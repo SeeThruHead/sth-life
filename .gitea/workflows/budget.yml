@@ -1,0 +1,34 @@
+name: budget
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/budget/**"
+      - "packages/**"
+      - "package.json"
+      - "bun.lock"
+      - ".moon/**"
+      - "dagger/**"
+      - ".gitea/workflows/budget.yml"
+  pull_request:
+    paths:
+      - "apps/budget/**"
+      - "packages/**"
+      - "package.json"
+      - "bun.lock"
+      - ".moon/**"
+      - "dagger/**"
+      - ".gitea/workflows/budget.yml"
+
+jobs:
+  check:
+    runs-on: homelab
+    env:
+      DAGGER_NO_NAG: "1"
+      DOCKER_HOST: tcp://172.17.0.1:2375
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Dagger
+        run: curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
+      - name: Check budget
+        run: dagger call check --source . --app budget
