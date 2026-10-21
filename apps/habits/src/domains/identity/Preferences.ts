@@ -1,0 +1,100 @@
+import { DayCutoffHour, TimeZoneName } from "../../kernel/Day.ts"
+import { Effect, Schema } from "effect"
+
+export const Look = Schema.Literals(["soft", "crisp", "calm"])
+
+export type Look = typeof Look.Type
+
+export const Palette = Schema.Literals(["linen", "ember", "tide", "moss", "dusk", "graphite", "bloom"])
+
+export type Palette = typeof Palette.Type
+
+export const Mode = Schema.Literals(["light", "dark"])
+
+export type Mode = typeof Mode.Type
+
+export const Appearance = Schema.Struct({ look: Look, palette: Palette, mode: Mode })
+
+export type Appearance = typeof Appearance.Type
+
+export const defaultAppearance: Appearance = { look: "soft", palette: "linen", mode: "light" }
+
+export const ReminderSlot = Schema.Literals(["morning", "afternoon", "evening"])
+
+export type ReminderSlot = typeof ReminderSlot.Type
+
+export const MinuteOfDay = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1439 })).pipe(
+  Schema.brand("MinuteOfDay")
+)
+
+export type MinuteOfDay = typeof MinuteOfDay.Type
+
+export const Percent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 })).pipe(Schema.brand("Percent"))
+
+export type Percent = typeof Percent.Type
+
+export const Reminder = Schema.Struct({ slot: ReminderSlot, on: Schema.Boolean, minute: MinuteOfDay })
+
+export type Reminder = typeof Reminder.Type
+
+export const defaultReminders: ReadonlyArray<Reminder> = [
+  { slot: "morning", on: true, minute: MinuteOfDay.make(480) },
+  { slot: "afternoon", on: false, minute: MinuteOfDay.make(780) },
+  { slot: "evening", on: true, minute: MinuteOfDay.make(1230) }
+]
+
+export const Settings = Schema.Struct({
+  appearance: Appearance,
+  away: Schema.Boolean,
+  awayShare: Percent,
+  reminders: Schema.Array(Reminder)
+})
+
+export type Settings = typeof Settings.Type
+
+export const defaultSettings: Settings = {
+  appearance: defaultAppearance,
+  away: false,
+  awayShare: Percent.make(20),
+  reminders: defaultReminders
+}
+
+export const StoredSettings = Schema.Struct({
+  appearance: Appearance.pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed(defaultSettings.appearance))),
+  away: Schema.Boolean.pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed(defaultSettings.away))),
+  awayShare: Percent.pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed(defaultSettings.awayShare))),
+  reminders: Schema.Array(Reminder).pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed(defaultSettings.reminders)))
+})
+
+export const Preferences = Schema.Struct({
+  timeZone: TimeZoneName,
+  dayCutoffHour: DayCutoffHour,
+  ...Settings.fields
+})
+
+export type Preferences = typeof Preferences.Type
+
+export const defaultPreferences: Preferences = {
+  timeZone: TimeZoneName.make("America/Toronto"),
+  dayCutoffHour: DayCutoffHour.make(2),
+  ...defaultSettings
+}
+
+export const PreferencesPatch = Schema.Struct({
+  timeZone: Schema.optionalKey(TimeZoneName),
+  dayCutoffHour: Schema.optionalKey(DayCutoffHour),
+  appearance: Schema.optionalKey(Appearance),
+  away: Schema.optionalKey(Schema.Boolean),
+  awayShare: Schema.optionalKey(Percent),
+  reminders: Schema.optionalKey(Schema.Array(Reminder))
+})
+
+export type PreferencesPatch = typeof PreferencesPatch.Type
+
+export const changesReminders = (patch: PreferencesPatch): boolean =>
+  ["reminders", "timeZone", "dayCutoffHour"].some((key) => key in patch)
+
+export const applyPatch = (preferences: Preferences, patch: PreferencesPatch): Preferences => ({
+  ...preferences,
+  ...patch
+})
