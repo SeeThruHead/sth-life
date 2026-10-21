@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
-import { isPureDomainModule } from "./layout.ts"
+import { isPureDomainModule } from "@sth-life/lint/layout.ts"
 
 const Moon = Schema.Struct({ fileGroups: Schema.Struct({ pure: Schema.Array(Schema.String) }) })
 

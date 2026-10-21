@@ -6,7 +6,7 @@ export default defineConfig({
     name: "logic",
     include: ["src/client/app/**/*.test.ts", "lint/**/*.test.ts", "tools/**/*.test.ts"],
     coverage: {
-      ...fullCoverage(["src/client/app/**/update.ts", "tools/attribution.ts", "lint/duplicates.ts"]),
+      ...fullCoverage(["src/client/app/**/update.ts", "tools/attribution.ts"]),
       reportsDirectory: "coverage/logic"
     }
   }

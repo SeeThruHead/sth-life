@@ -16,8 +16,7 @@ export default defineConfig({
         "src/client/pages/**/model.ts",
         "src/client/app/**/update.ts",
         "src/client/pages/**/props.ts",
-        "tools/attribution.ts",
-        "lint/duplicates.ts"
+        "tools/attribution.ts"
       ]),
       reportsDirectory: "coverage/logic"
     }

@@ -1,7 +1,0 @@
-{
-  "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "semi": false,
-  "trailingComma": "none",
-  "printWidth": 120,
-  "ignorePatterns": ["lint/fixtures/**", ".tickets/**", "dagger/sdk/**", ".moon/cache/**"]
-}

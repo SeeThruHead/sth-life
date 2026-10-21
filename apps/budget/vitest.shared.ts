@@ -1,5 +1,5 @@
 import type { ViteUserConfig } from "vitest/config"
-import { isPureDomainModule } from "./lint/layout.ts"
+import { isPureDomainModule } from "@sth-life/lint/layout.ts"
 
 export const fullCoverage = (include: ReadonlyArray<string>, exclude: ReadonlyArray<string> = []) =>
   ({

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
-import { consumerOf, fanIn, verdicts } from "./fanIn.ts"
+import { consumerOf, fanIn, verdicts } from "@sth-life/lint/fanIn.ts"
 
 const Baseline = Schema.fromJsonString(Schema.Record(Schema.String, Schema.Int))
 

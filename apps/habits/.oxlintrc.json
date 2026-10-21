@@ -1,52 +1,19 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "unicorn", "oxc", "import"],
-  "jsPlugins": ["./lint/house-rules.ts"],
-  "categories": {
-    "correctness": "error",
-    "suspicious": "error"
-  },
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../packages/lint/oxlintrc.json"],
   "ignorePatterns": ["lint/fixtures/**"],
-  "rules": {
-    "typescript/no-explicit-any": "error",
-    "typescript/consistent-type-definitions": ["error", "type"],
-    "typescript/no-non-null-assertion": "error",
-    "import/no-cycle": "error",
-    "house/no-loops": "error",
-    "house/no-let": "error",
-    "house/no-mutation": "error",
-    "house/no-comments": "error",
-    "house/no-nested-if": "error",
-    "house/no-multiline-logical": "error",
-    "house/no-casts": "error",
-    "house/deterministic": "error",
-    "house/days-from-clock": "error",
-    "house/run-at-entry-only": "error",
-    "house/no-gen-wrapper": "error",
-    "house/boundaries": "error",
-    "house/shared-logic": "warn",
-    "no-underscore-dangle": [
-      "error",
-      {
-        "allow": ["_tag"]
-      }
-    ],
-    "import/no-unassigned-import": [
-      "error",
-      {
-        "allow": ["@fontsource-variable/**", "virtual:**", "**/*.css"]
-      }
-    ],
-    "house/markup-in-components": "error"
-  },
   "overrides": [
     {
       "files": ["e2e/support/fixtures.ts"],
-      "rules": { "no-empty-pattern": "off" }
+      "rules": {
+        "no-empty-pattern": "off"
+      }
     },
     {
       "files": ["src/client/api/LocalStore.browser.ts"],
-      "rules": { "import/default": "off" }
+      "rules": {
+        "import/default": "off"
+      }
     }
   ]
 }
