@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Arbitrary, Schema } from "effect"
-import { addDays, weekStart } from "../../kernel/Day.ts"
+import { addDays, weekStart } from "@sth-life/kernel/Day.ts"
 import { avoid, daily, daysAgo, historyAt, historyOf, today } from "./fixtures.testing.ts"
 import * as Plan from "./Plan.ts"
 import * as Streak from "./Streak.ts"

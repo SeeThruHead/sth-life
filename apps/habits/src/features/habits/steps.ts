@@ -2,8 +2,8 @@ import { Effect } from "effect"
 import { Catalogue } from "../../domains/catalogue/Catalogue.ts"
 import { withDefaults } from "../../domains/catalogue/Habit.ts"
 import type * as Action from "../../framework/Action.ts"
-import { Actor } from "../../kernel/Actor.ts"
-import { Today } from "../../kernel/Today.ts"
+import { Actor } from "@sth-life/kernel/Actor.ts"
+import { Today } from "@sth-life/kernel/Today.ts"
 import type { ArchiveHabit, CreateCategory, CreateHabit, ListHabits, UpdateCategory, UpdateHabit } from "./contract.ts"
 
 export const createCategory = Effect.fnUntraced(function* (input: Action.Input<typeof CreateCategory>) {

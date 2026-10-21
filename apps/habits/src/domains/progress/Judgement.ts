@@ -1,5 +1,5 @@
-import { addDays, weekStart } from "../../kernel/Day.ts"
-import type { Day } from "../../kernel/Day.ts"
+import { addDays, weekStart } from "@sth-life/kernel/Day.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import * as History from "./History.ts"
 import * as Plan from "./Plan.ts"
 import { isMet, isTracked } from "./Rules.ts"

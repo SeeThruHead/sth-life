@@ -1,6 +1,6 @@
 import { Effect, Option } from "effect"
 import type { SqlClient } from "effect/sql"
-import { Actor } from "../kernel/Actor.ts"
+import { Actor } from "@sth-life/kernel/Actor.ts"
 import type * as Action from "./Action.ts"
 import type { Handler } from "./Handler.ts"
 import type { Outbox } from "./Outbox.ts"

@@ -1,6 +1,6 @@
 import { DateTime, Effect, Layer, Option } from "effect"
-import { DayCutoffHour, TimeZoneName, dayOf } from "../../kernel/Day.ts"
-import { Today } from "../../kernel/Today.ts"
+import { DayCutoffHour, TimeZoneName, dayOf } from "@sth-life/kernel/Day.ts"
+import { Today } from "@sth-life/kernel/Today.ts"
 import { LocalLog } from "./LocalLog.ts"
 
 const fallback = { timeZone: TimeZoneName.make("UTC"), dayCutoffHour: DayCutoffHour.make(2) }

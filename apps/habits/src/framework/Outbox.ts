@@ -1,7 +1,7 @@
 import { Context, DateTime, Duration, Effect, Exit, Layer, Option, Queue, Schema } from "effect"
 import type { Crypto } from "effect"
 import { OutboxId } from "../kernel/Ids.ts"
-import { newId } from "../kernel/NewId.ts"
+import { newId } from "@sth-life/kernel/NewId.ts"
 import { OutboxRepo } from "./OutboxRepo.ts"
 import type { OutboxRow } from "./OutboxRepo.ts"
 

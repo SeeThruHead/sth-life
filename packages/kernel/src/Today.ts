@@ -8,4 +8,4 @@ export class Today extends Context.Service<
   {
     of(userId: UserId): Effect.Effect<Day>
   }
->()("habits/kernel/Today") {}
+>()("sth-life/kernel/Today") {}

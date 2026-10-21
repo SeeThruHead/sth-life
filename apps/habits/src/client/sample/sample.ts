@@ -12,7 +12,7 @@ import { defaultPreferences } from "../../domains/identity/Preferences.ts"
 import type { Appearance } from "../../domains/identity/Preferences.ts"
 import { Count } from "../../domains/tracking/DayCount.ts"
 import type { DayCount } from "../../domains/tracking/DayCount.ts"
-import { Day, addDays } from "../../kernel/Day.ts"
+import { Day, addDays } from "@sth-life/kernel/Day.ts"
 import { ApiTokenId, BoardId, CategoryId, HabitId, UserId } from "../../kernel/Ids.ts"
 import type { Data } from "../app/model.ts"
 

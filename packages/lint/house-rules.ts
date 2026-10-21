@@ -64,7 +64,7 @@ const posix = (file: string): string => file.split(Path.sep).join("/")
 const packageSource = /\/packages\/([^/]+)\/src\/(.+)$/
 
 const srcPath = (file: string): string | undefined => {
-  const normalized = posix(file)
+  const normalized = posix(Path.resolve(file))
   const inPackage = packageSource.exec(normalized)
   if (inPackage !== null) return `${inPackage[1]}/${inPackage[2]}`
   const index = normalized.lastIndexOf("/src/")
@@ -279,7 +279,7 @@ const dayFormatters = new Set(["formatIsoDate", "formatIsoDateUtc"])
 
 const sqlDateFunctions = /\b(substr|substring|date|datetime|strftime|julianday)\s*\(/i
 
-const ownsDays = (file: string): boolean => posix(file).endsWith("src/kernel/Day.ts")
+const ownsDays = (file: string): boolean => srcPath(file) === "kernel/Day.ts"
 
 const shippedBefore = "2026102000"
 

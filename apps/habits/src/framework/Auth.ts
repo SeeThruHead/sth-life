@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { RpcMiddleware } from "effect/rpc"
-import type { Actor } from "../kernel/Actor.ts"
+import type { Actor } from "@sth-life/kernel/Actor.ts"
 
 export class Unauthenticated extends Schema.TaggedError<Unauthenticated, { readonly brand: unique symbol }>()(
   "Unauthenticated",

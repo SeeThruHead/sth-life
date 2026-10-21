@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
-import { addDays, weekStart } from "../../kernel/Day.ts"
-import type { Day } from "../../kernel/Day.ts"
+import { addDays, weekStart } from "@sth-life/kernel/Day.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import { HabitId } from "../../kernel/Ids.ts"
 import { avoid, daily, daysAgo, historyAt, historyOf, today } from "./fixtures.testing.ts"
 import { judge } from "./Judgement.ts"

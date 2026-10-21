@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Option } from "effect"
 import { Cookies, Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { Actor } from "../kernel/Actor.ts"
+import { Actor } from "@sth-life/kernel/Actor.ts"
 import type { UserId } from "../kernel/Ids.ts"
 import { Authenticated, Unauthenticated } from "./Auth.ts"
 

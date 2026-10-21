@@ -1,5 +1,5 @@
-import { addDays, daysBetween } from "../../kernel/Day.ts"
-import type { Day } from "../../kernel/Day.ts"
+import { addDays, daysBetween } from "@sth-life/kernel/Day.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import type { HabitId } from "../../kernel/Ids.ts"
 
 export type HabitDay = { readonly habitId: HabitId; readonly day: Day; readonly count: number }

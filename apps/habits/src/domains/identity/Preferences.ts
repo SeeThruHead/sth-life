@@ -1,4 +1,4 @@
-import { DayCutoffHour, TimeZoneName } from "../../kernel/Day.ts"
+import { DayCutoffHour, TimeZoneName } from "@sth-life/kernel/Day.ts"
 import { Effect, Schema } from "effect"
 
 export const Look = Schema.Literals(["soft", "crisp", "calm"])

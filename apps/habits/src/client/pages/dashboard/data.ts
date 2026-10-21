@@ -1,7 +1,7 @@
 import type { Slot } from "../../../domains/catalogue/Habit.ts"
 import type { Hue } from "../../../domains/catalogue/Hue.ts"
 import type { CategoryId, HabitId } from "../../../kernel/Ids.ts"
-import { beforeLast, lastDays } from "../../../kernel/Series.ts"
+import { beforeLast, lastDays } from "@sth-life/kernel/Series.ts"
 import * as Progress from "../../lib/progress.ts"
 import type { DayScore } from "../../lib/progress.ts"
 import type { Weeks } from "../../lib/range.ts"

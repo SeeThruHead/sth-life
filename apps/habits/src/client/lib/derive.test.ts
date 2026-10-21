@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { Schema } from "effect"
-import { Day } from "../../kernel/Day.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { habits } from "../sample/sample.ts"
 import * as D from "./derive.ts"
 import * as S from "./series.ts"

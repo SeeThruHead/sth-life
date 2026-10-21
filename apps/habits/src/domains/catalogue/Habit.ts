@@ -1,5 +1,5 @@
 import { Equal, Option, Schema, Struct } from "effect"
-import { Day } from "../../kernel/Day.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { CategoryId, HabitId } from "../../kernel/Ids.ts"
 import { Name } from "./Name.ts"
 import { Hue } from "./Hue.ts"

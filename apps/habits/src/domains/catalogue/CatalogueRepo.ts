@@ -1,7 +1,7 @@
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Stores } from "../../framework/Stores.ts"
 import { LiveError, commit, read, storeOf } from "../../framework/Live.ts"
-import { Day } from "../../kernel/Day.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { CategoryId, HabitId } from "../../kernel/Ids.ts"
 import type { AuditId, UserId } from "../../kernel/Ids.ts"
 import { Category, CategoryName } from "./Category.ts"

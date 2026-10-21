@@ -1,5 +1,5 @@
 import { Context, DateTime, Effect, Layer, Option } from "effect"
-import type { Day } from "../../kernel/Day.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import type { DeviceId, EntryId, HabitId, UserId } from "../../kernel/Ids.ts"
 import { TrackingRepo } from "./TrackingRepo.ts"
 import { DayFull, EntryNotFound, FutureDay, NotUndoable, NothingToUndo } from "./Entry.ts"

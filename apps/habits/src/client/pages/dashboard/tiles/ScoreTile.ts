@@ -2,7 +2,7 @@ import type { Html, HtmlBuilder } from "foldkit/html"
 import { TrendChart } from "../../../components/data/Charts.ts"
 import { BigNumber, Stat, StatRow } from "../../../components/data/Stat.ts"
 import { TileHeader } from "../../../components/dashboard/Tile.ts"
-import { lastDays } from "../../../../kernel/Series.ts"
+import { lastDays } from "@sth-life/kernel/Series.ts"
 import * as Progress from "../../../lib/progress.ts"
 import { colors } from "../../../theme/tokens.stylex.ts"
 import {

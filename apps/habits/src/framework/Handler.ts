@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { SqlClient, SqlError } from "effect/sql"
-import { Actor } from "../kernel/Actor.ts"
+import { Actor } from "@sth-life/kernel/Actor.ts"
 import type * as Action from "./Action.ts"
 import { attributesOf } from "./ActionSpan.ts"
 import { afterSuccess } from "./Live.ts"

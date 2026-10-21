@@ -3,7 +3,7 @@ import { Notifications } from "../../domains/notifications/Notifications.ts"
 import { NoPushDevices, testNotice } from "../../domains/notifications/Push.ts"
 import * as Handler from "../../framework/Handler.ts"
 import { Outbox } from "../../framework/Outbox.ts"
-import { Actor } from "../../kernel/Actor.ts"
+import { Actor } from "@sth-life/kernel/Actor.ts"
 import { DisablePush, EnablePush, GetPushKey, SendTestNotification } from "./contract.ts"
 
 export const getPushKey = Handler.make(

@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { freshStore, rows } from "../../../test/live.ts"
-import { Day } from "../../kernel/Day.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { CategoryId, HabitId } from "../../kernel/Ids.ts"
 import { CategoryName } from "./Category.ts"
 import { events } from "./Events.ts"

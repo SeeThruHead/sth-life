@@ -6,7 +6,7 @@ import { asActor, atNow, breakTable, Infrastructure, signedIn } from "../../test
 import { Catalogue } from "../domains/catalogue/Catalogue.ts"
 import { CategoryName } from "../domains/catalogue/Category.ts"
 import { Identity } from "../domains/identity/Identity.ts"
-import { Actor } from "../kernel/Actor.ts"
+import { Actor } from "@sth-life/kernel/Actor.ts"
 import type { UserId } from "../kernel/Ids.ts"
 import * as Action from "./Action.ts"
 import * as Handler from "./Handler.ts"

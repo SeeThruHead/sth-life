@@ -3,7 +3,7 @@ import { Identity } from "../domains/identity/Identity.ts"
 import * as ReminderTimes from "../domains/identity/ReminderTimes.ts"
 import type { Due } from "../domains/identity/ReminderTimes.ts"
 import { sendReminder } from "../features/progress/handlers.ts"
-import { Actor } from "../kernel/Actor.ts"
+import { Actor } from "@sth-life/kernel/Actor.ts"
 import type { UserId } from "../kernel/Ids.ts"
 
 type Next = Due & { readonly userId: UserId }

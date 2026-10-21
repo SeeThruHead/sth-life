@@ -5,7 +5,7 @@ import { atNow, breakTable, loggedEvents, signedIn, TestServices } from "../../t
 import { Catalogue } from "../domains/catalogue/Catalogue.ts"
 import { Dashboards } from "../domains/dashboards/Dashboards.ts"
 import { Tracking } from "../domains/tracking/Tracking.ts"
-import { Day } from "../kernel/Day.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import * as Import from "./Import.ts"
 
 const TestLayer = Import.Legacy.pipe(Layer.provideMerge(TestServices))

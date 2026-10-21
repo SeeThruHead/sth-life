@@ -1,9 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
 import { DateTime, Effect, Exit, Layer } from "effect"
 import { atNow, Infrastructure, now, breakStoreTable } from "../../../test/support.ts"
-import { Day } from "../../kernel/Day.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { DeviceId, EntryId, HabitId, UserId } from "../../kernel/Ids.ts"
-import { newId } from "../../kernel/NewId.ts"
+import { newId } from "@sth-life/kernel/NewId.ts"
 import { Tracking } from "./Tracking.ts"
 
 const TestLayer = Tracking.layer.pipe(Layer.provideMerge(Infrastructure))

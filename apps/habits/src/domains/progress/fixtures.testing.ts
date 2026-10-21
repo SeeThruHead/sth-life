@@ -1,4 +1,4 @@
-import { Day, addDays } from "../../kernel/Day.ts"
+import { Day, addDays } from "@sth-life/kernel/Day.ts"
 import { HabitId } from "../../kernel/Ids.ts"
 import * as History from "./History.ts"
 import type { Rules } from "./Rules.ts"

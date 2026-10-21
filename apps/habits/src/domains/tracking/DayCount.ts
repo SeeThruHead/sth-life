@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { Day } from "../../kernel/Day.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { HabitId } from "../../kernel/Ids.ts"
 
 export const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).pipe(Schema.brand("Count"))

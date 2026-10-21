@@ -1,7 +1,7 @@
 import { DateTime } from "effect"
 import type { Habit } from "../../domains/catalogue/Habit.ts"
-import { addDays, weekStart } from "../../kernel/Day.ts"
-import type { Day } from "../../kernel/Day.ts"
+import { addDays, weekStart } from "@sth-life/kernel/Day.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 
 const midnight = (day: Day) => DateTime.makeUnsafe(`${day}T00:00:00Z`)
 

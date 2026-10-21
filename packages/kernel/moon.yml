@@ -1,0 +1,10 @@
+$schema: https://moonrepo.dev/schemas/project.json
+tasks:
+  typecheck:
+    command: bun run typecheck
+  lint:
+    command: bun run lint
+  test:
+    command: bun run test
+  check:
+    deps: [typecheck, lint, test]

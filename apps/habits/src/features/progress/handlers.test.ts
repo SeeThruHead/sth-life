@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { asActor, atNow, browserAt, givenCategory, givenHabit, signedIn, TestServices } from "../../../test/support.ts"
-import { Day } from "../../kernel/Day.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { logHabit } from "../log/handlers.ts"
 import { updateHabit } from "../habits/handlers.ts"
 import { getProgress, sendReminder } from "./handlers.ts"

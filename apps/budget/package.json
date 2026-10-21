@@ -41,6 +41,7 @@
     "@mantine/dates": "7.17.8",
     "@mantine/hooks": "7.17.8",
     "@mantine/notifications": "7.17.8",
+    "@sth-life/kernel": "workspace:*",
     "@tabler/icons-react": "3.36.1",
     "dayjs": "1.11.19",
     "effect": "4.0.5",

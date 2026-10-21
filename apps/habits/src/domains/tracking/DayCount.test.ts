@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Day } from "../../kernel/Day.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { HabitId } from "../../kernel/Ids.ts"
 import { Count, adjust, countOn } from "./DayCount.ts"
 

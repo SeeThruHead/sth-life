@@ -1,5 +1,5 @@
-import { isAfter } from "../../kernel/Day.ts"
-import type { Day } from "../../kernel/Day.ts"
+import { isAfter } from "@sth-life/kernel/Day.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 
 export type Press = "log" | "undo"
 

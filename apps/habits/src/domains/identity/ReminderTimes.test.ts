@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { DateTime, Option } from "effect"
-import { DayCutoffHour } from "../../kernel/Day.ts"
+import { DayCutoffHour } from "@sth-life/kernel/Day.ts"
 import { MinuteOfDay, changesReminders, defaultReminders } from "./Preferences.ts"
 import * as ReminderTimes from "./ReminderTimes.ts"
 

@@ -1,5 +1,5 @@
-import { addDays, daysBetween, weekStart } from "../../kernel/Day.ts"
-import type { Day } from "../../kernel/Day.ts"
+import { addDays, daysBetween, weekStart } from "@sth-life/kernel/Day.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import type { Rules } from "./Rules.ts"
 
 type Offsets = ReadonlyArray<number>

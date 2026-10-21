@@ -4,7 +4,7 @@ import type { Crypto } from "effect"
 import { KeyValueStore } from "effect/persistence"
 import { ProfileView } from "../../features/account/contract.ts"
 import { DeviceId } from "../../kernel/Ids.ts"
-import { newId } from "../../kernel/NewId.ts"
+import { newId } from "@sth-life/kernel/NewId.ts"
 
 export class LocalLog extends Context.Service<
   LocalLog,

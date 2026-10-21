@@ -6,4 +6,4 @@ export class Actor extends Context.Service<
   {
     readonly userId: UserId
   }
->()("habits/kernel/Actor") {}
+>()("sth-life/kernel/Actor") {}

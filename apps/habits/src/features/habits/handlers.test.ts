@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { asActor, at, atNow, signedIn, TestServices } from "../../../test/support.ts"
 import { CategoryName } from "../../domains/catalogue/Category.ts"
 import { HabitName, PerWeek, Target, Unit } from "../../domains/catalogue/Habit.ts"
-import { Day } from "../../kernel/Day.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { CategoryId } from "../../kernel/Ids.ts"
 import { archiveHabit, createCategory, createHabit, listHabits, updateCategory, updateHabit } from "./handlers.ts"
 

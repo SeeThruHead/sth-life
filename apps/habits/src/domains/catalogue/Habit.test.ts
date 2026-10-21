@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Arbitrary, Option, Schema } from "effect"
-import { Day } from "../../kernel/Day.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { CategoryId, HabitId } from "../../kernel/Ids.ts"
 import { CategoryNotFound } from "./Category.ts"
 import {

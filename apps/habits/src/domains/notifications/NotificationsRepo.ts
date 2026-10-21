@@ -1,6 +1,6 @@
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient, SqlError, SqlSchema } from "effect/sql"
-import type { Day } from "../../kernel/Day.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import { PushDeviceId, UserId } from "../../kernel/Ids.ts"
 import { PushEndpoint, PushKey, VapidPublicKey } from "./Push.ts"
 import type { PushDevice, PushSubscription } from "./Push.ts"

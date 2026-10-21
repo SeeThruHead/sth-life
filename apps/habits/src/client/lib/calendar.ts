@@ -1,4 +1,4 @@
-import type { Day } from "../../kernel/Day.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import { weekLabels } from "./derive.ts"
 import * as Progress from "./progress.ts"
 

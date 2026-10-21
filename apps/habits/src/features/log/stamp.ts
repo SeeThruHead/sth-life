@@ -1,7 +1,7 @@
 import { DateTime, Effect } from "effect"
 import { DeviceId, EntryId } from "../../kernel/Ids.ts"
 import type { DeviceId as Device, EntryId as Entry } from "../../kernel/Ids.ts"
-import { newId } from "../../kernel/NewId.ts"
+import { newId } from "@sth-life/kernel/NewId.ts"
 
 export type Stamp = {
   readonly entryId?: Entry

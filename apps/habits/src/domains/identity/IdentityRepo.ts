@@ -1,6 +1,6 @@
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient, SqlError, SqlSchema } from "effect/sql"
-import { DayCutoffHour, TimeZoneName } from "../../kernel/Day.ts"
+import { DayCutoffHour, TimeZoneName } from "@sth-life/kernel/Day.ts"
 import { ApiTokenId, SessionId, UserId } from "../../kernel/Ids.ts"
 import { DisplayName, PasswordHash, Subject, User, Username } from "./Account.ts"
 import { ApiTokenName, ApiTokenSummary, SecretHash } from "./ApiToken.ts"

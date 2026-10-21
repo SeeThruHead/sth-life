@@ -6,7 +6,7 @@ import { HabitConfig, HabitPatch, changes, isEmptyPatch } from "../../../domains
 import { Hue } from "../../../domains/catalogue/Hue.ts"
 import type { Category } from "../../../domains/catalogue/Category.ts"
 import type { Habit } from "../../../domains/catalogue/Habit.ts"
-import type { Day } from "../../../kernel/Day.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import { CategoryId, HabitId } from "../../../kernel/Ids.ts"
 import * as Editor from "./editor/draft.ts"
 

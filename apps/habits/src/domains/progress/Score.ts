@@ -1,5 +1,5 @@
-import type { Day } from "../../kernel/Day.ts"
-import { beforeLast, chunk, lastDays } from "../../kernel/Series.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
+import { beforeLast, chunk, lastDays } from "@sth-life/kernel/Series.ts"
 import type * as History from "./History.ts"
 import { judgeDays } from "./Judgement.ts"
 import type { Judgement } from "./Judgement.ts"

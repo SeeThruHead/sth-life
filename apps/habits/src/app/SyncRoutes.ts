@@ -3,7 +3,7 @@ import { RpcSerialization, RpcServer } from "effect/rpc"
 import * as Authentication from "../framework/Authentication.ts"
 import { EventLog } from "../framework/EventLog.ts"
 import { Page, Sync, SyncRejected } from "../framework/SyncProtocol.ts"
-import { Actor } from "../kernel/Actor.ts"
+import { Actor } from "@sth-life/kernel/Actor.ts"
 
 const wrongStore = new SyncRejected({ reason: "WrongStore", head: 0 })
 

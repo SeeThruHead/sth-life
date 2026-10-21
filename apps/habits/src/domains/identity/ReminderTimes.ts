@@ -1,6 +1,6 @@
 import { DateTime, Option } from "effect"
-import { DayCutoffHour, addDays, dayOf } from "../../kernel/Day.ts"
-import type { Day, DayClock } from "../../kernel/Day.ts"
+import { DayCutoffHour, addDays, dayOf } from "@sth-life/kernel/Day.ts"
+import type { Day, DayClock } from "@sth-life/kernel/Day.ts"
 import { ReminderSlot } from "./Preferences.ts"
 import type { Reminder } from "./Preferences.ts"
 

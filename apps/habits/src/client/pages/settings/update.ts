@@ -12,7 +12,7 @@ import {
   ReminderSlot
 } from "../../../domains/identity/Preferences.ts"
 import type { Preferences } from "../../../domains/identity/Preferences.ts"
-import { DayCutoffHour } from "../../../kernel/Day.ts"
+import { DayCutoffHour } from "@sth-life/kernel/Day.ts"
 import { PushState } from "../../api/BrowserPush.ts"
 import { ApiTokenId } from "../../../kernel/Ids.ts"
 

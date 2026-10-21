@@ -1,6 +1,6 @@
 import { Duration, Effect, Option } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { Actor } from "../kernel/Actor.ts"
+import { Actor } from "@sth-life/kernel/Actor.ts"
 
 export const path = "/otel/v1/traces"
 

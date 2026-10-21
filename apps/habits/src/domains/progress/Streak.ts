@@ -1,5 +1,5 @@
-import { addDays, daysBetween } from "../../kernel/Day.ts"
-import type { Day } from "../../kernel/Day.ts"
+import { addDays, daysBetween } from "@sth-life/kernel/Day.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import { judgeDays } from "./Judgement.ts"
 import type { Judgement } from "./Judgement.ts"
 import type { History } from "./History.ts"

@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex"
 import type { Html, HtmlBuilder } from "foldkit/html"
-import { chunk, lastDays } from "../../../kernel/Series.ts"
+import { chunk, lastDays } from "@sth-life/kernel/Series.ts"
 import { weeklyScores } from "../../lib/progress.ts"
 import { isWeekly, visibleDays } from "../../lib/series.ts"
 import { sx, sxv } from "../../theme/sx.ts"
