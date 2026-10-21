@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "prepare": "effect-tsgo patch && lefthook install",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.ui.json",
     "lint": "oxlint",
     "format": "oxfmt",

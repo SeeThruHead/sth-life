@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react"
+import type { Meta, StoryObj } from "@storybook/react-vite"
 import { Button, Box, Group, SimpleGrid, Stack, Text, Title } from "@mantine/core"
 
 const meta: Meta = {
