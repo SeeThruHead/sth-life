@@ -1,4 +1,5 @@
 $schema: https://moonrepo.dev/schemas/project.json
+dependsOn: [kernel, lint]
 fileGroups:
   config:
     - package.json
@@ -24,6 +25,7 @@ fileGroups:
 tasks:
   check:
     command: bun run check
+    deps: ["^:check"]
   typecheck:
     command: bun run typecheck
   lint:
