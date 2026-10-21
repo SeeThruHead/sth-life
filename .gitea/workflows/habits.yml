@@ -9,6 +9,7 @@ on:
       - "bun.lock"
       - ".moon/**"
       - "dagger/**"
+      - "scripts/ci/**"
       - ".gitea/workflows/habits.yml"
   pull_request:
     paths:
@@ -32,3 +33,18 @@ jobs:
         run: curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
       - name: Check habits
         run: dagger call check --source . --app habits
+      - name: Publish
+        if: github.event_name == 'push'
+        env:
+          APP: habits
+          IMAGE: gitea.sthloc.vip/sth/habits
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: ./scripts/ci/publish
+      - name: Deploy through homelab
+        if: github.event_name == 'push'
+        env:
+          APP: habits
+          IMAGE: gitea.sthloc.vip/sth/habits
+          GITEA_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          REVISION: ${{ github.sha }}
+        run: ./scripts/ci/reconcile
