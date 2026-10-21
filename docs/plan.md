@@ -14,6 +14,7 @@ its own, and later integrate through a `life` app. This records what is decided 
 - **Meals** is MealOps ported onto LiveStore, keeping its React UI and its event storm.
 - **Effect Workflow and Cluster** stay out until a cross-app flow needs durable, long-running steps.
 - **CI**: one pipeline per app, from one shared Dagger module.
+- **Habits lives here.** Since 2026-10-21 prod habits is the LiveStore version, built and deployed from this repo (`.gitea/workflows/habits.yml`: check, publish the image, pin the homelab `habits` stack). The old `habits` repo is archived; its pre-LiveStore main is history only.
 - **Order now**: repo shell, habits moved in, budget moved in, shells for meals and projects. `life` and the integration are planned together before any of it is built.
 
 ## Open
@@ -21,6 +22,5 @@ its own, and later integrate through a `life` app. This records what is decided 
 - How the apps talk: the per-app RPC client packages, the shared `Agenda` idea for a combined Today, where cross-app commitments ("this weekend: the desk project") live.
 - Deploying the whole stack as one container and as one container per app from the same repo, both first class.
 - One UI technology eventually (habits is FoldKit; budget and meals are React and Mantine).
-- When prod habits moves from the old `habits` repo to this one (for now the old repo keeps deploying prod, and its `staging` branch deploys habits-staging).
 - Per-app session cookie names (the framework still uses `habits_session`), so apps mounted on one host do not share a cookie.
 - Trimming each app's `AGENTS.md` down to what is specific to it, now that the shared rules are here.
