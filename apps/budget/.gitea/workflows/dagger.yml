@@ -1,0 +1,33 @@
+name: budget
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: homelab
+    env:
+      DAGGER_NO_NAG: "1"
+      DOCKER_HOST: tcp://172.17.0.1:2375
+      IMAGE: gitea.sthloc.vip/sth/budget
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Dagger
+        run: curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
+      - name: Check
+        run: dagger call check --source .
+      - name: Publish
+        if: github.event_name == 'push' && hashFiles('src/app/server.ts') != ''
+        env:
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          CHANNEL: ${{ github.ref_name == 'main' && 'latest' || 'staging' }}
+        run: ./scripts/ci/publish
+      - name: Deploy through homelab
+        if: github.event_name == 'push' && hashFiles('src/app/server.ts') != ''
+        env:
+          GITEA_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          BUDGET_REVISION: ${{ github.sha }}
+          BUDGET_BRANCH: ${{ github.ref_name }}
+          BUDGET_STACK: ${{ github.ref_name == 'main' && 'budget' || 'budget-staging' }}
+        run: BUDGET_IMAGE="$(cat image.txt)" ./scripts/ci/reconcile

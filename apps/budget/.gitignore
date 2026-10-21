@@ -1,0 +1,12 @@
+.data*
+.env*
+*.db
+*.db-*
+coverage/
+dist/
+node_modules/
+dagger/sdk/
+.moon/cache/
+image.txt
+test-results/
+playwright-report/

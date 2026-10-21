@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "exactOptionalPropertyTypes": false,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "verbatimModuleSyntax": false,
+    "noImplicitOverride": false,
+    "noPropertyAccessFromIndexSignature": false,
+    "types": ["bun", "@testing-library/jest-dom"]
+  },
+  "include": ["src/client", ".storybook", "vitest.setup.ts"],
+  "exclude": []
+}
