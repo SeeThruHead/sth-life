@@ -15,8 +15,8 @@ import type { HabitOptions } from "../src/domains/catalogue/Habit.ts"
 import type { Hue } from "../src/domains/catalogue/Hue.ts"
 import { Identity } from "../src/domains/identity/Identity.ts"
 import { DisplayName, Password, Subject, Username } from "../src/domains/identity/Account.ts"
-import * as Database from "../src/framework/Database.ts"
-import { Stores } from "../src/framework/Stores.ts"
+import * as Database from "@sth-life/framework/Database.ts"
+import { Stores } from "@sth-life/framework/Stores.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { PushEndpoint, PushKey } from "../src/domains/notifications/Push.ts"
@@ -199,7 +199,7 @@ export const loggedEvents = (userId: UserId, expected: number) =>
 
 export const breakStoreTable = Effect.fnUntraced(function* (userId: UserId, table: string) {
   const stores = yield* Stores
-  const store = yield* stores.forUser(userId)
+  const store = yield* stores.forStore(userId)
 
   store.query({ query: `DROP TABLE ${table}`, bindValues: {} })
 })

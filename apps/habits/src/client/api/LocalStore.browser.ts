@@ -4,7 +4,7 @@ import { createStore, makeShutdownDeferred, provideOtel, queryDb } from "@livest
 import type { LiveStoreSchema, ShutdownDeferred } from "@livestore/livestore"
 import { Deferred, Effect, Layer, Option, Queue, Ref, Schema, Scope, Stream } from "effect"
 import { schema as liveSchema } from "../../app/LiveSchema.ts"
-import * as StoreCache from "../../framework/StoreCache.ts"
+import * as StoreCache from "@sth-life/framework/StoreCache.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { LocalStore, NotSignedIn } from "./LocalStore.ts"
 import LiveStoreWorker from "./livestore.worker.ts?worker"
@@ -30,11 +30,11 @@ export const layer: Layer.Layer<LocalStore> = Layer.effect(
         Effect.forkIn(scope)
       )
 
-    const make = Effect.fnUntraced(function* (userId: UserId) {
+    const make = Effect.fnUntraced(function* (storeId: string) {
       const shutdown = yield* makeShutdownDeferred
       const store = yield* createStore({
         schema,
-        storeId: userId,
+        storeId,
         disableDevtools: true,
         shutdownDeferred: shutdown,
         adapter: makePersistedAdapter({
@@ -77,6 +77,6 @@ export const layer: Layer.Layer<LocalStore> = Layer.effect(
         )
       )
 
-    return LocalStore.of({ use, user, changes, online })
+    return LocalStore.of({ open: storeFor, use, user, changes, online })
   })
 )

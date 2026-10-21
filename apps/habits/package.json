@@ -36,6 +36,7 @@
     "@livestore/common": "0.5.0",
     "@livestore/livestore": "0.5.0",
     "@livestore/wa-sqlite": "0.5.0",
+    "@sth-life/framework": "workspace:*",
     "@sth-life/kernel": "workspace:*",
     "@stylexjs/stylex": "0.19.1",
     "effect": "4.0.5",

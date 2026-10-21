@@ -1,7 +1,7 @@
 import { BunCrypto, BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
 import { Config, Effect, Layer, Option } from "effect"
-import * as Database from "../framework/Database.ts"
-import * as Observability from "../framework/Observability.ts"
+import * as Database from "@sth-life/framework/Database.ts"
+import * as Observability from "@sth-life/framework/Observability.ts"
 import { migrations } from "./migrations.ts"
 import { App, version } from "./Routes.ts"
 

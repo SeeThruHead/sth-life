@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { Profile } from "../../domains/identity/Account.ts"
 import { ApiTokenName, ApiTokenNotFound, ApiTokenSummary, Secret } from "../../domains/identity/ApiToken.ts"
 import { Preferences, PreferencesPatch } from "../../domains/identity/Preferences.ts"
-import * as Action from "../../framework/Action.ts"
+import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { ApiTokenId } from "../../kernel/Ids.ts"
 

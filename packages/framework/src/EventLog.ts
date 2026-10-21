@@ -32,7 +32,7 @@ export class EventLog extends Context.Service<
     append(storeId: string, batch: ReadonlyArray<Event>): Effect.Effect<number, SyncRejected>
     pull(storeId: string, after: number, live: boolean): Stream.Stream<Page, SyncRejected>
   }
->()("habits/framework/EventLog") {
+>()("sth-life/framework/EventLog") {
   static readonly layer: Layer.Layer<EventLog, never, EventLogRepo> = Layer.effect(
     EventLog,
     Effect.gen(function* () {

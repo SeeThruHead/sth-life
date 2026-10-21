@@ -1,4 +1,4 @@
-import * as Handler from "../../framework/Handler.ts"
+import * as Handler from "@sth-life/framework/Handler.ts"
 import { ArchiveHabit, CreateCategory, CreateHabit, ListHabits, UpdateCategory, UpdateHabit } from "./contract.ts"
 import * as Steps from "./steps.ts"
 

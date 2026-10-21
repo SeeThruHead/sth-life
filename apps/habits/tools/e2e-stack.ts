@@ -3,8 +3,8 @@ import { Console, Context, Effect, FileSystem, Layer, Option, Ref } from "effect
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { migrations } from "../src/app/migrations.ts"
 import { App, version } from "../src/app/Routes.ts"
-import * as Database from "../src/framework/Database.ts"
-import * as Observability from "../src/framework/Observability.ts"
+import * as Database from "@sth-life/framework/Database.ts"
+import * as Observability from "@sth-life/framework/Observability.ts"
 
 const ignored = HttpServerResponse.jsonUnsafe({})
 

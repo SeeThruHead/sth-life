@@ -2,12 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Context, Effect, Exit, Layer, Option, Ref, Schema } from "effect"
 import type { Tracer } from "effect"
 import { SqlClient } from "effect/sql"
-import { asActor, atNow, breakTable, Infrastructure, signedIn } from "../../test/support.ts"
-import { Catalogue } from "../domains/catalogue/Catalogue.ts"
-import { CategoryName } from "../domains/catalogue/Category.ts"
-import { Identity } from "../domains/identity/Identity.ts"
-import { Actor } from "@sth-life/kernel/Actor.ts"
-import type { UserId } from "../kernel/Ids.ts"
+import { asSomeone, atNow, breakTable, Infrastructure, someone } from "../test/support.ts"
 import * as Action from "./Action.ts"
 import * as Handler from "./Handler.ts"
 import { defineTopic, deliverer, Outbox } from "./Outbox.ts"
@@ -18,8 +13,8 @@ class ProbeFailed extends Schema.TaggedError<ProbeFailed, { readonly brand: uniq
 const Greeting = defineTopic("test.greeting", Schema.Struct({ to: Schema.String }))
 
 const Probe = Action.command("Probe", {
-  description: "Creates a category, queues a greeting, then fails if asked to.",
-  input: { name: CategoryName, fail: Schema.Boolean },
+  description: "Writes a note, queues a greeting, then fails if asked to.",
+  input: { name: Schema.String, fail: Schema.Boolean },
   success: Schema.Void,
   error: ProbeFailed
 })
@@ -31,8 +26,7 @@ class Seen extends Context.Service<Seen, Ref.Ref<Option.Option<Tracer.AnySpan>>>
 const probe = Handler.make(
   Probe,
   Effect.fnUntraced(function* (input) {
-    const actor = yield* Actor
-    const catalogue = yield* Catalogue
+    const sql = yield* SqlClient.SqlClient
     const outbox = yield* Outbox
     const seen = yield* Seen
 
@@ -40,11 +34,7 @@ const probe = Handler.make(
       Effect.flatMap((span) => Ref.set(seen, span.parent)),
       Effect.ignore
     )
-
-    yield* catalogue.createCategory(actor.userId, {
-      name: input.name,
-      hue: "sage"
-    })
+    yield* sql`INSERT INTO probe_notes (name) VALUES (${input.name})`.pipe(Effect.orDie)
     yield* outbox.enqueue(Greeting, { to: input.name })
     if (input.fail) return yield* new ProbeFailed()
   })
@@ -62,9 +52,14 @@ const RecordingOutbox = Layer.unwrap(
   })
 ).pipe(Layer.provide(OutboxRepo.layer))
 
-const TestLayer = Layer.mergeAll(Catalogue.layer, Identity.layer, RecordingOutbox).pipe(
+const ProbeTable = Layer.effectDiscard(
+  Effect.flatMap(SqlClient.SqlClient, (sql) => sql`CREATE TABLE probe_notes (name TEXT NOT NULL)`.pipe(Effect.orDie))
+)
+
+const TestLayer = RecordingOutbox.pipe(
   Layer.provideMerge(Delivered.layer),
   Layer.provideMerge(Seen.layer),
+  Layer.provideMerge(ProbeTable),
   Layer.provideMerge(Infrastructure)
 )
 
@@ -75,13 +70,7 @@ const actionSpan = Effect.gen(function* () {
   return Object.fromEntries(span.value.attributes)
 })
 
-const categories = Effect.fnUntraced(function* (userId: UserId) {
-  const catalogue = yield* Catalogue
-
-  return (yield* catalogue.listCategories(userId)).length
-})
-
-const count = Effect.fnUntraced(function* (table: "framework_outbox") {
+const count = Effect.fnUntraced(function* (table: "probe_notes" | "framework_outbox") {
   const sql = yield* SqlClient.SqlClient
   const rows = yield* sql<{ readonly n: number }>`SELECT count(*) AS n FROM ${sql(table)}`
 
@@ -92,15 +81,13 @@ describe("Handler.make", () => {
   it.effect("names the action span and records who ran it, what they sent and that it worked", () =>
     Effect.gen(function* () {
       yield* atNow
-      const actor = yield* signedIn
 
-      yield* probe.run({ name: CategoryName.make("Fitness"), fail: false }).pipe(asActor(actor))
-      const attributes = yield* actionSpan
+      yield* asSomeone(probe.run({ name: "Fitness", fail: false }))
 
-      assert.deepInclude(attributes, {
+      assert.deepInclude(yield* actionSpan, {
         action: "Probe",
         "action.kind": "command",
-        "user.id": actor.userId,
+        "user.id": someone.userId,
         "input.name": "Fitness",
         "input.fail": false,
         outcome: "ok"
@@ -108,28 +95,15 @@ describe("Handler.make", () => {
     }).pipe(Effect.provide(TestLayer))
   )
 
-  it.effect("records a refused action as rejected, with the error's tag", () =>
+  it.effect("records a refused action as rejected, with the error's tag, and rolls back every write", () =>
     Effect.gen(function* () {
       yield* atNow
-      const actor = yield* signedIn
 
-      yield* probe.run({ name: CategoryName.make("Fitness"), fail: true }).pipe(asActor(actor), Effect.flip)
-      const attributes = yield* actionSpan
-
-      assert.deepInclude(attributes, { outcome: "rejected", "error.tag": "ProbeFailed" })
-    }).pipe(Effect.provide(TestLayer))
-  )
-
-  it.effect("rolls back every write, outbox rows included, when the handler fails", () =>
-    Effect.gen(function* () {
-      yield* atNow
-      const actor = yield* signedIn
-      const error = yield* probe
-        .run({ name: CategoryName.make("Fitness"), fail: true })
-        .pipe(asActor(actor), Effect.flip)
+      const error = yield* asSomeone(probe.run({ name: "Fitness", fail: true })).pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "ProbeFailed")
-      assert.strictEqual(yield* categories(actor.userId), 0)
+      assert.deepInclude(yield* actionSpan, { outcome: "rejected", "error.tag": "ProbeFailed" })
+      assert.strictEqual(yield* count("probe_notes"), 0)
       assert.strictEqual(yield* count("framework_outbox"), 0)
     }).pipe(Effect.provide(TestLayer))
   )
@@ -137,13 +111,12 @@ describe("Handler.make", () => {
   it.effect("commits writes and outbox rows together, and delivers after commit", () =>
     Effect.gen(function* () {
       yield* atNow
-      const actor = yield* signedIn
       const outbox = yield* Outbox
       const delivered = yield* Delivered
 
-      yield* probe.run({ name: CategoryName.make("Fitness"), fail: false }).pipe(asActor(actor))
+      yield* asSomeone(probe.run({ name: "Fitness", fail: false }))
 
-      assert.strictEqual(yield* categories(actor.userId), 1)
+      assert.strictEqual(yield* count("probe_notes"), 1)
       assert.deepStrictEqual(yield* Ref.get(delivered), [])
       assert.strictEqual(yield* outbox.deliverDue, 1)
       assert.deepStrictEqual(yield* Ref.get(delivered), ["Fitness"])
@@ -154,24 +127,21 @@ describe("Handler.make", () => {
   it.effect("rolls back the handler's writes when its outbox row can't be stored", () =>
     Effect.gen(function* () {
       yield* atNow
-      const actor = yield* signedIn
       yield* breakTable("framework_outbox")
 
-      const exit = yield* probe
-        .run({ name: CategoryName.make("Fitness"), fail: false })
-        .pipe(asActor(actor), Effect.exit)
+      const exit = yield* asSomeone(probe.run({ name: "Fitness", fail: false })).pipe(Effect.exit)
 
       assert.isTrue(Exit.hasDies(exit))
-      assert.strictEqual(yield* categories(actor.userId), 0)
+      assert.strictEqual(yield* count("probe_notes"), 0)
     }).pipe(Effect.provide(TestLayer))
   )
 
   it.effect("turns a database fault outside a handler into a defect, not a user error", () =>
     Effect.gen(function* () {
-      yield* breakTable("catalogue_categories")
+      yield* breakTable("probe_notes")
       const sql = yield* SqlClient.SqlClient
 
-      const exit = yield* Handler.transaction(sql`SELECT * FROM catalogue_categories`).pipe(Effect.exit)
+      const exit = yield* Handler.transaction(sql`SELECT * FROM probe_notes`).pipe(Effect.exit)
 
       assert.isTrue(Exit.hasDies(exit))
     }).pipe(Effect.provide(TestLayer))

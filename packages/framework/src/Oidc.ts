@@ -34,7 +34,7 @@ export class Oidc extends Context.Service<
       callbackUrl: URL
     ): Effect.Effect<{ readonly subject: string; readonly displayName: string }, OidcError>
   }
->()("habits/framework/Oidc") {
+>()("sth-life/framework/Oidc") {
   static readonly layer = (
     config: OidcConfig,
     options?: Pick<client.DiscoveryRequestOptions, typeof client.customFetch>

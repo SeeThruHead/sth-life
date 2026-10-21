@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { Dashboards } from "../../domains/dashboards/Dashboards.ts"
-import type * as Action from "../../framework/Action.ts"
+import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import type { CreateBoard, DeleteBoard, ListBoards, SaveBoard } from "./contract.ts"
 

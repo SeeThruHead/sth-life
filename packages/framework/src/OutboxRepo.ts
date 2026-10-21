@@ -1,6 +1,6 @@
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient, SqlError, SqlSchema } from "effect/sql"
-import { OutboxId } from "../kernel/Ids.ts"
+import { OutboxId } from "@sth-life/kernel/Ids.ts"
 
 export const OutboxRow = Schema.Struct({
   id: OutboxId,
@@ -35,7 +35,7 @@ export class OutboxRepo extends Context.Service<
       readonly nextAttemptAt: DateTime.Utc | null
     }): Effect.Effect<void, OutboxRepoError>
   }
->()("habits/framework/OutboxRepo") {
+>()("sth-life/framework/OutboxRepo") {
   static readonly layer: Layer.Layer<OutboxRepo, never, SqlClient.SqlClient> = Layer.effect(
     OutboxRepo,
     Effect.gen(function* () {

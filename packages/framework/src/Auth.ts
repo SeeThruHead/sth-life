@@ -8,6 +8,6 @@ export class Unauthenticated extends Schema.TaggedError<Unauthenticated, { reado
 ) {}
 
 export class Authenticated extends RpcMiddleware.Service<Authenticated, { provides: Actor }>()(
-  "habits/framework/Auth/Authenticated",
+  "sth-life/framework/Auth/Authenticated",
   { error: Unauthenticated }
 ) {}

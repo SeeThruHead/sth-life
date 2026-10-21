@@ -1,7 +1,7 @@
 import { Config, Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import type { Crypto } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
-import { DeliveryFailed, defineTopic } from "../../framework/Outbox.ts"
+import { DeliveryFailed, defineTopic } from "@sth-life/framework/Outbox.ts"
 import { PushDeviceId } from "../../kernel/Ids.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import type { UserId } from "../../kernel/Ids.ts"

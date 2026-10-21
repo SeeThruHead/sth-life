@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { Board, BoardName, BoardNotFound, Tile } from "../../domains/dashboards/Board.ts"
-import * as Action from "../../framework/Action.ts"
+import * as Action from "@sth-life/framework/Action.ts"
 import { BoardId } from "../../kernel/Ids.ts"
 
 export const ListBoards = Action.query("ListBoards", {

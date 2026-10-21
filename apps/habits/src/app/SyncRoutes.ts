@@ -1,8 +1,8 @@
 import { Effect, Layer, Stream } from "effect"
 import { RpcSerialization, RpcServer } from "effect/rpc"
-import * as Authentication from "../framework/Authentication.ts"
-import { EventLog } from "../framework/EventLog.ts"
-import { Page, Sync, SyncRejected } from "../framework/SyncProtocol.ts"
+import * as Authentication from "@sth-life/framework/Authentication.ts"
+import { EventLog } from "@sth-life/framework/EventLog.ts"
+import { Page, Sync, SyncRejected } from "@sth-life/framework/SyncProtocol.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 
 const wrongStore = new SyncRejected({ reason: "WrongStore", head: 0 })

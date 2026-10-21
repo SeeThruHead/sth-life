@@ -1,5 +1,5 @@
 $schema: https://moonrepo.dev/schemas/project.json
-dependsOn: [kernel, lint]
+dependsOn: [kernel, framework, lint]
 fileGroups:
   config:
     - package.json

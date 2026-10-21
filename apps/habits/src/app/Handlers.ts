@@ -12,7 +12,7 @@ import {
 import { getCounts, logHabit, syncEntries, undoEntry, undoLast } from "../features/log/handlers.ts"
 import { disablePush, enablePush, getPushKey, sendTestNotification } from "../features/notifications/handlers.ts"
 import { getProgress, sendReminder } from "../features/progress/handlers.ts"
-import * as Transport from "../framework/Transport.ts"
+import * as Transport from "@sth-life/framework/Transport.ts"
 import { Api } from "./Api.ts"
 import { Tools } from "./Tools.ts"
 

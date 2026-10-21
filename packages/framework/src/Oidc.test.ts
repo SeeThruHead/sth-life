@@ -3,7 +3,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Layer, Redacted, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import * as client from "openid-client"
-import { Crypto } from "../../test/support.ts"
+import { Crypto } from "../test/support.ts"
 import { Oidc } from "./Oidc.ts"
 
 const config = {

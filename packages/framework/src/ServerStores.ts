@@ -2,7 +2,6 @@ import { makeAdapter } from "@livestore/adapter-node"
 import { createStore, provideOtel } from "@livestore/livestore"
 import type { LiveStoreSchema } from "@livestore/livestore"
 import { Effect, Layer, Scope } from "effect"
-import type { UserId } from "../kernel/Ids.ts"
 import { EventLog } from "./EventLog.ts"
 import * as StoreCache from "./StoreCache.ts"
 import { backend } from "./SyncBackend.ts"
@@ -24,7 +23,7 @@ export const layer = (schema: LiveStoreSchema): Layer.Layer<Stores, never, Event
         })
       )
 
-      const make = (storeId: UserId) =>
+      const make = (storeId: string) =>
         createStore({
           schema,
           storeId,
@@ -36,8 +35,8 @@ export const layer = (schema: LiveStoreSchema): Layer.Layer<Stores, never, Event
           })
         }).pipe(provideOtel({}), Effect.orDie, Scope.provide(scope))
 
-      const forUser = yield* StoreCache.make(make)
+      const forStore = yield* StoreCache.make(make)
 
-      return Stores.of({ forUser })
+      return Stores.of({ forStore })
     })
   )

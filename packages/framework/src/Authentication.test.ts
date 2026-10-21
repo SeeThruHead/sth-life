@@ -1,0 +1,113 @@
+import { BunHttpPlatform, BunServices } from "@effect/platform-bun"
+import { assert, describe, it } from "@effect/vitest"
+import { Effect, Layer, Option, Schema } from "effect"
+import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
+import { Rpc, RpcClient, RpcGroup, RpcSerialization, RpcServer } from "effect/rpc"
+import { Actor } from "@sth-life/kernel/Actor.ts"
+import { UserId } from "@sth-life/kernel/Ids.ts"
+import { Authenticated } from "./Auth.ts"
+import * as Authentication from "./Authentication.ts"
+
+const shane = UserId.make("01900000-0000-7000-8000-0000000000aa")
+const agent = UserId.make("01900000-0000-7000-8000-0000000000bb")
+
+const Resolver = Layer.succeed(Authentication.ActorResolver)(
+  Authentication.ActorResolver.of({
+    fromSession: (token) => Effect.succeed(token === "good-session" ? Option.some(shane) : Option.none()),
+    fromApiToken: (token) => Effect.succeed(token === "good-token" ? Option.some(agent) : Option.none())
+  })
+)
+
+const WhoAmI = Rpc.make("WhoAmI", { success: Schema.String }).middleware(Authenticated)
+
+const Group = RpcGroup.make(WhoAmI)
+
+const Handlers = Group.toLayer({ WhoAmI: () => Effect.map(Actor, (actor) => actor.userId) })
+
+const whoAmI = Effect.map(Actor, (actor) => HttpServerResponse.text(actor.userId))
+
+const Routes = Layer.mergeAll(
+  RpcServer.layerHttp({ group: Group, path: "/rpc", protocol: "http" }).pipe(
+    Layer.provide([Handlers, Authentication.rpcLayer, RpcSerialization.layerNdjson])
+  ),
+  HttpRouter.add("GET", "/session", whoAmI).pipe(Layer.provide(Authentication.sessionMiddleware.layer)),
+  HttpRouter.add("GET", "/bearer", whoAmI).pipe(Layer.provide(Authentication.bearerMiddleware.layer))
+).pipe(Layer.provide(Resolver))
+
+type Fetch = (input: string, init?: RequestInit) => Promise<Response>
+
+const server = Effect.acquireRelease(
+  Effect.sync(() =>
+    HttpRouter.toWebHandler(Routes.pipe(Layer.provide([BunServices.layer, BunHttpPlatform.layer])), {
+      disableLogger: true
+    })
+  ),
+  ({ dispose }) => Effect.promise(dispose)
+).pipe(
+  Effect.map(
+    ({ handler }): Fetch =>
+      (input, init) =>
+        handler(new Request(new URL(input, "http://app.test"), init))
+  )
+)
+
+const call = (fetch: Fetch, headers: Record<string, string>) =>
+  RpcClient.make(Group).pipe(
+    Effect.flatMap((client) => client.WhoAmI()),
+    Effect.provide(
+      RpcClient.layerProtocolHttp({ url: "http://app.test/rpc" }).pipe(
+        Layer.provide([FetchHttpClient.layer, RpcSerialization.layerNdjson])
+      )
+    ),
+    Effect.provideService(
+      FetchHttpClient.Fetch,
+      Object.assign(
+        (input: URL | RequestInfo, init?: RequestInit) =>
+          fetch(input instanceof Request ? input.url : String(input), {
+            ...init,
+            headers: { ...Object.fromEntries(new Headers(init?.headers).entries()), ...headers }
+          }),
+        { preconnect: globalThis.fetch.preconnect }
+      )
+    )
+  )
+
+const text = (response: Response) => Effect.promise(() => response.text())
+
+const cookie = `${Authentication.sessionCookie}=good-session`
+
+describe("Authentication", () => {
+  it.effect("RPC calls run as the session's or the bearer token's user, and are refused with neither", () =>
+    Effect.gen(function* () {
+      const fetch = yield* server
+
+      const bySession = yield* call(fetch, { cookie })
+      const byToken = yield* call(fetch, { authorization: "Bearer good-token" })
+      const tokenWins = yield* call(fetch, { cookie, authorization: "Bearer good-token" })
+      const blank = yield* call(fetch, { authorization: "Bearer " }).pipe(Effect.flip)
+      const stranger = yield* call(fetch, { cookie: `${Authentication.sessionCookie}=stolen` }).pipe(Effect.flip)
+      const nobody = yield* call(fetch, {}).pipe(Effect.flip)
+
+      assert.deepStrictEqual([bySession, byToken, tokenWins], [shane, agent, agent])
+      assert.deepStrictEqual(
+        [blank._tag, stranger._tag, nobody._tag],
+        ["Unauthenticated", "Unauthenticated", "Unauthenticated"]
+      )
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("HTTP routes take a session or token where allowed, and answer 401 otherwise", () =>
+    Effect.gen(function* () {
+      const fetch = yield* server
+
+      const session = yield* Effect.promise(() => fetch("/session", { headers: { cookie } }))
+      const token = yield* Effect.promise(() => fetch("/bearer", { headers: { authorization: "Bearer good-token" } }))
+      const cookieOnBearer = yield* Effect.promise(() => fetch("/bearer", { headers: { cookie } }))
+      const anonymous = yield* Effect.promise(() => fetch("/session"))
+
+      assert.strictEqual(yield* text(session), shane)
+      assert.strictEqual(yield* text(token), agent)
+      assert.deepStrictEqual([cookieOnBearer.status, anonymous.status], [401, 401])
+    }).pipe(Effect.scoped)
+  )
+})

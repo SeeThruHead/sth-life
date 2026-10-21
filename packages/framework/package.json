@@ -1,0 +1,35 @@
+{
+  "name": "@sth-life/framework",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint -c ../lint/oxlintrc.json src test",
+    "test": "bun --bun vitest run",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
+  "dependencies": {
+    "@effect/sql-sqlite-bun": "4.0.5",
+    "@livestore/adapter-node": "0.5.0",
+    "@livestore/common": "0.5.0",
+    "@livestore/livestore": "0.5.0",
+    "@sth-life/kernel": "workspace:*",
+    "effect": "4.0.5",
+    "openid-client": "6.8.8"
+  },
+  "devDependencies": {
+    "@effect/platform-bun": "4.0.5",
+    "@effect/vitest": "4.0.5",
+    "@sth-life/lint": "workspace:*",
+    "@types/bun": "1.4.3",
+    "@vitest/coverage-istanbul": "5.0.5",
+    "oxfmt": "0.73.0",
+    "oxlint": "1.88.0",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  }
+}

@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { HabitNotFound } from "../../domains/catalogue/Habit.ts"
 import { DayCount } from "../../domains/tracking/DayCount.ts"
 import { DayFull, Entry, EntryNotFound, FutureDay, NotUndoable, NothingToUndo } from "../../domains/tracking/Entry.ts"
-import * as Action from "../../framework/Action.ts"
+import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { DeviceId, EntryId, HabitId } from "../../kernel/Ids.ts"
 

@@ -3,7 +3,7 @@ import { Dashboards } from "../../domains/dashboards/Dashboards.ts"
 import { Identity } from "../../domains/identity/Identity.ts"
 import type { LogIn, SignUp } from "../../domains/identity/Identity.ts"
 import type { DisplayName, Subject } from "../../domains/identity/Account.ts"
-import * as Handler from "../../framework/Handler.ts"
+import * as Handler from "@sth-life/framework/Handler.ts"
 
 export const signUp = Effect.fn("Account.signUp")(function* (input: SignUp) {
   const identity = yield* Identity

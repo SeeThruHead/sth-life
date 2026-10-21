@@ -1,6 +1,6 @@
 import { Context, DateTime, Duration, Effect, Exit, Layer, Option, Queue, Schema } from "effect"
 import type { Crypto } from "effect"
-import { OutboxId } from "../kernel/Ids.ts"
+import { OutboxId } from "@sth-life/kernel/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { OutboxRepo } from "./OutboxRepo.ts"
 import type { OutboxRow } from "./OutboxRepo.ts"
@@ -57,7 +57,7 @@ export class Outbox extends Context.Service<
     readonly waitForWork: Effect.Effect<void>
     readonly deliverDue: Effect.Effect<number>
   }
->()("habits/framework/Outbox") {
+>()("sth-life/framework/Outbox") {
   static readonly layer = (deliverers: ReadonlyArray<Deliverer>) =>
     Layer.effect(
       Outbox,

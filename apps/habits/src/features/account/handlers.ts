@@ -1,8 +1,8 @@
 import { Effect } from "effect"
 import { Identity } from "../../domains/identity/Identity.ts"
 import { changesReminders } from "../../domains/identity/Preferences.ts"
-import { Outbox } from "../../framework/Outbox.ts"
-import * as Handler from "../../framework/Handler.ts"
+import { Outbox } from "@sth-life/framework/Outbox.ts"
+import * as Handler from "@sth-life/framework/Handler.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { CreateApiToken, GetProfile, RevokeApiToken, UpdatePreferences } from "./contract.ts"
 

@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Exit, Layer, Schema } from "effect"
-import { atNow, Infrastructure } from "../../test/support.ts"
+import { asSomeone, atNow, Infrastructure } from "../test/support.ts"
 import * as Action from "./Action.ts"
 import * as Handler from "./Handler.ts"
 import { Outbox } from "./Outbox.ts"
@@ -27,6 +27,15 @@ describe("Transport.tool", () => {
       const exit = yield* tool({ text: "hello" }).pipe(Effect.exit)
 
       assert.isTrue(Exit.hasDies(exit))
+    }).pipe(Effect.provide(TestLayer))
+  )
+
+  it.effect("runs the handler as the signed-in actor", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const tool = yield* Transport.tool(echo)
+
+      assert.strictEqual(yield* asSomeone(tool({ text: "hello" })), "hello")
     }).pipe(Effect.provide(TestLayer))
   )
 })

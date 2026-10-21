@@ -14,7 +14,7 @@ import {
 } from "../../../test/support.ts"
 import { Notifications } from "../../domains/notifications/Notifications.ts"
 import { NoticeBody, PushKey, testNotice } from "../../domains/notifications/Push.ts"
-import { Outbox } from "../../framework/Outbox.ts"
+import { Outbox } from "@sth-life/framework/Outbox.ts"
 import { PushDeviceId } from "../../kernel/Ids.ts"
 import { disablePush, enablePush, getPushKey, sendTestNotification } from "./handlers.ts"
 

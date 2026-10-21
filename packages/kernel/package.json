@@ -8,7 +8,9 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint -c ../lint/oxlintrc.json src",
-    "test": "bun --bun vitest run"
+    "test": "bun --bun vitest run",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
   },
   "dependencies": {
     "effect": "4.0.5"
@@ -19,6 +21,7 @@
     "@sth-life/lint": "workspace:*",
     "@types/bun": "1.4.3",
     "@vitest/coverage-istanbul": "5.0.5",
+    "oxfmt": "0.73.0",
     "oxlint": "1.88.0",
     "typescript": "7.0.2",
     "vitest": "5.0.5"

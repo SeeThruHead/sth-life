@@ -19,7 +19,7 @@ import { Identity } from "../domains/identity/Identity.ts"
 import { MinuteOfDay, defaultReminders } from "../domains/identity/Preferences.ts"
 import { updatePreferences } from "../features/account/handlers.ts"
 import { enablePush } from "../features/notifications/handlers.ts"
-import { Outbox } from "../framework/Outbox.ts"
+import { Outbox } from "@sth-life/framework/Outbox.ts"
 import { step } from "./Reminders.ts"
 
 const given = Effect.gen(function* () {

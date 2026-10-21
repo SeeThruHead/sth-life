@@ -1,6 +1,6 @@
 import { Effect } from "effect"
-import * as Handler from "../../framework/Handler.ts"
-import { afterSuccess } from "../../framework/Live.ts"
+import * as Handler from "@sth-life/framework/Handler.ts"
+import { afterSuccess } from "@sth-life/framework/Live.ts"
 import { GetCounts, LogHabit, SyncEntries, UndoEntry, UndoLast } from "./contract.ts"
 import type { PendingEntry, SyncResult } from "./contract.ts"
 import { countsFor, logTap, undoEntry as retract, undoLastTap } from "./steps.ts"

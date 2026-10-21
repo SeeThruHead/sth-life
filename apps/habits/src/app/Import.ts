@@ -4,8 +4,8 @@ import { CatalogueLegacyRepo } from "../domains/catalogue/CatalogueLegacyRepo.ts
 import { DashboardsLegacyRepo } from "../domains/dashboards/DashboardsLegacyRepo.ts"
 import { Identity } from "../domains/identity/Identity.ts"
 import { TrackingLegacyRepo } from "../domains/tracking/TrackingLegacyRepo.ts"
-import { EventLog } from "../framework/EventLog.ts"
-import type { Encoded } from "../framework/Live.ts"
+import { EventLog } from "@sth-life/framework/EventLog.ts"
+import type { Encoded } from "@sth-life/framework/Live.ts"
 import type { UserId } from "../kernel/Ids.ts"
 
 export const importedBy = "import"

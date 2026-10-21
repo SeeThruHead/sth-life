@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { Category, CategoryName, CategoryNotFound } from "../../domains/catalogue/Category.ts"
 import { Habit, HabitKind, HabitName, HabitNotFound, HabitOptions, HabitPatch } from "../../domains/catalogue/Habit.ts"
 import { Hue } from "../../domains/catalogue/Hue.ts"
-import * as Action from "../../framework/Action.ts"
+import * as Action from "@sth-life/framework/Action.ts"
 import { CategoryId, HabitId } from "../../kernel/Ids.ts"
 
 export const Catalogue = Schema.Struct({ categories: Schema.Array(Category), habits: Schema.Array(Habit) })

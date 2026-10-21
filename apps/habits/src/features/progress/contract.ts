@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { ReminderSlot } from "../../domains/identity/ReminderTimes.ts"
-import * as Action from "../../framework/Action.ts"
+import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { HabitId } from "../../kernel/Ids.ts"
 

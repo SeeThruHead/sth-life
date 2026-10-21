@@ -14,7 +14,7 @@ import type { Category } from "../src/domains/catalogue/Category.ts"
 import type { Habit } from "../src/domains/catalogue/Habit.ts"
 import { Dashboards } from "../src/domains/dashboards/Dashboards.ts"
 import { Tracking } from "../src/domains/tracking/Tracking.ts"
-import * as StoreCache from "../src/framework/StoreCache.ts"
+import * as StoreCache from "@sth-life/framework/StoreCache.ts"
 import type { UserId } from "../src/kernel/Ids.ts"
 
 const schema: LiveStoreSchema = liveSchema
@@ -25,10 +25,10 @@ const memory: Layer.Layer<LocalStore> = Layer.effect(
     const scope = yield* Effect.scope
     const current = yield* Ref.make(Option.none<UserId>())
 
-    const make = (userId: UserId) =>
+    const make = (storeId: string) =>
       createStore({
         schema,
-        storeId: userId,
+        storeId,
         disableDevtools: true,
         adapter: makeAdapter({ storage: { type: "in-memory" }, clientId: "phone" })
       }).pipe(provideOtel({}), Effect.orDie, Scope.provide(scope))
@@ -36,6 +36,7 @@ const memory: Layer.Layer<LocalStore> = Layer.effect(
     const storeFor = yield* StoreCache.make(make)
 
     return LocalStore.of({
+      open: storeFor,
       use: (userId) => Effect.tap(storeFor(userId), () => Ref.set(current, Option.some(userId))),
       user: Effect.flatMap(Ref.get(current), (found) =>
         Option.match(found, { onNone: () => Effect.fail(new NotSignedIn()), onSome: Effect.succeed })

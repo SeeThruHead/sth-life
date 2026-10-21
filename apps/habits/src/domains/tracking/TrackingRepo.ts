@@ -1,6 +1,6 @@
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
-import { Stores } from "../../framework/Stores.ts"
-import { LiveError, commit, read, storeOf } from "../../framework/Live.ts"
+import { Stores } from "@sth-life/framework/Stores.ts"
+import { LiveError, commit, read, storeOf } from "@sth-life/framework/Live.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import type { Day as DayValue } from "@sth-life/kernel/Day.ts"
 import { HabitId } from "../../kernel/Ids.ts"

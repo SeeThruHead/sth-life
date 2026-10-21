@@ -1,6 +1,6 @@
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
-import { LiveError, commit, read, storeOf } from "../../framework/Live.ts"
-import { Stores } from "../../framework/Stores.ts"
+import { LiveError, commit, read, storeOf } from "@sth-life/framework/Live.ts"
+import { Stores } from "@sth-life/framework/Stores.ts"
 import { BoardId } from "../../kernel/Ids.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { Board, BoardName, Tile } from "./Board.ts"

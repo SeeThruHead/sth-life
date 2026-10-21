@@ -7,7 +7,7 @@ import {
   PushSubscription,
   VapidPublicKey
 } from "../../domains/notifications/Push.ts"
-import * as Action from "../../framework/Action.ts"
+import * as Action from "@sth-life/framework/Action.ts"
 
 export const GetPushKey = Action.query("GetPushKey", {
   description:

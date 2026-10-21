@@ -2,7 +2,6 @@ import type { LiveStoreSchema, Store } from "@livestore/livestore"
 import type { LiveStoreEvent } from "@livestore/common/schema"
 import { Context, Effect, Option, Ref, Schema } from "effect"
 import { Stores } from "./Stores.ts"
-import type { UserId } from "../kernel/Ids.ts"
 
 export type Bind = { readonly [key: string]: string | number | null }
 
@@ -10,7 +9,7 @@ export class LiveError extends Schema.TaggedError<LiveError, { readonly brand: u
   cause: Schema.Defect()
 }) {}
 
-export const storeOf = (userId: UserId) => Effect.flatMap(Stores, (stores) => stores.forUser(userId))
+export const storeOf = (storeId: string) => Effect.flatMap(Stores, (stores) => stores.forStore(storeId))
 
 export const read = <S extends Schema.Top>(
   store: Store,
@@ -31,7 +30,7 @@ export type Event = LiveStoreEvent.Input.ForSchema<LiveStoreSchema.Any>
 
 type Deferred = { readonly store: Store; readonly events: ReadonlyArray<Event> }
 
-const Pending = Context.Reference<Option.Option<Ref.Ref<ReadonlyArray<Deferred>>>>("habits/framework/Live/Pending", {
+const Pending = Context.Reference<Option.Option<Ref.Ref<ReadonlyArray<Deferred>>>>("sth-life/framework/Live/Pending", {
   defaultValue: () => Option.none()
 })
 

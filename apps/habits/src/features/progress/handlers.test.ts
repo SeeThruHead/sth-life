@@ -6,7 +6,7 @@ import { logHabit } from "../log/handlers.ts"
 import { updateHabit } from "../habits/handlers.ts"
 import { getProgress, sendReminder } from "./handlers.ts"
 import { enablePush } from "../notifications/handlers.ts"
-import { Outbox } from "../../framework/Outbox.ts"
+import { Outbox } from "@sth-life/framework/Outbox.ts"
 
 describe("progress handlers", () => {
   it.effect("report how each habit is going: today, its streak, this week and the last four weeks", () =>

@@ -89,6 +89,7 @@
         "@livestore/common": "0.5.0",
         "@livestore/livestore": "0.5.0",
         "@livestore/wa-sqlite": "0.5.0",
+        "@sth-life/framework": "workspace:*",
         "@sth-life/kernel": "workspace:*",
         "@stylexjs/stylex": "0.19.1",
         "effect": "4.0.5",
@@ -120,6 +121,29 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/framework": {
+      "name": "@sth-life/framework",
+      "dependencies": {
+        "@effect/sql-sqlite-bun": "4.0.5",
+        "@livestore/adapter-node": "0.5.0",
+        "@livestore/common": "0.5.0",
+        "@livestore/livestore": "0.5.0",
+        "@sth-life/kernel": "workspace:*",
+        "effect": "4.0.5",
+        "openid-client": "6.8.8",
+      },
+      "devDependencies": {
+        "@effect/platform-bun": "4.0.5",
+        "@effect/vitest": "4.0.5",
+        "@sth-life/lint": "workspace:*",
+        "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.0.5",
+        "oxfmt": "0.73.0",
+        "oxlint": "1.88.0",
+        "typescript": "7.0.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/kernel": {
       "name": "@sth-life/kernel",
       "dependencies": {
@@ -131,6 +155,7 @@
         "@sth-life/lint": "workspace:*",
         "@types/bun": "1.4.3",
         "@vitest/coverage-istanbul": "5.0.5",
+        "oxfmt": "0.73.0",
         "oxlint": "1.88.0",
         "typescript": "7.0.2",
         "vitest": "5.0.5",
@@ -143,6 +168,7 @@
         "@types/bun": "1.4.3",
         "@vitest/coverage-istanbul": "5.0.5",
         "effect": "4.0.5",
+        "oxfmt": "0.73.0",
         "oxlint": "1.88.0",
         "typescript": "7.0.2",
         "vitest": "5.0.5",
@@ -637,6 +663,8 @@
     "@rollup/pluginutils": ["@rollup/pluginutils@5.4.0", "", { "dependencies": { "@types/estree": "^1.0.0", "estree-walker": "^2.0.2", "picomatch": "^4.0.2" }, "peerDependencies": { "rollup": "^1.20.0||^2.0.0||^3.0.0||^4.0.0" }, "optionalPeers": ["rollup"] }, "sha512-MfPp06CjRLfXQ3wY0R8vJDYBy/MvVcc9OulEfR0B8Iv9ko+GCNaRZ+EpJYFl27LhKsZK0o420sYCRHCjfCgeUg=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
+
+    "@sth-life/framework": ["@sth-life/framework@workspace:packages/framework"],
 
     "@sth-life/kernel": ["@sth-life/kernel@workspace:packages/kernel"],
 

@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Option } from "effect"
 import { Cookies, Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { Actor } from "@sth-life/kernel/Actor.ts"
-import type { UserId } from "../kernel/Ids.ts"
+import type { UserId } from "@sth-life/kernel/Ids.ts"
 import { Authenticated, Unauthenticated } from "./Auth.ts"
 
 export const sessionCookie = "habits_session"
@@ -12,7 +12,7 @@ export class ActorResolver extends Context.Service<
     readonly fromSession: (token: string) => Effect.Effect<Option.Option<UserId>>
     readonly fromApiToken: (token: string) => Effect.Effect<Option.Option<UserId>>
   }
->()("habits/framework/Authentication/ActorResolver") {}
+>()("sth-life/framework/Authentication/ActorResolver") {}
 
 const bearerToken = (headers: Headers.Headers): Option.Option<string> =>
   Headers.get(headers, "authorization").pipe(

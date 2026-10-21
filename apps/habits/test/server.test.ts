@@ -7,8 +7,8 @@ import { SqlClient } from "effect/sql"
 import { Api } from "../src/app/Api.ts"
 import { migrations } from "../src/app/migrations.ts"
 import { App, version } from "../src/app/Routes.ts"
-import * as Database from "../src/framework/Database.ts"
-import * as Observability from "../src/framework/Observability.ts"
+import * as Database from "@sth-life/framework/Database.ts"
+import * as Observability from "@sth-life/framework/Observability.ts"
 import { browserAt } from "./support.ts"
 
 const collector = Effect.acquireRelease(

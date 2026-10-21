@@ -35,7 +35,7 @@ export class EventLogRepo extends Context.Service<
     append(storeId: string, batch: ReadonlyArray<Event>, now: DateTime.Utc): Effect.Effect<void, EventLogRepoError>
     readonly backendId: Effect.Effect<string, EventLogRepoError>
   }
->()("habits/framework/EventLogRepo") {
+>()("sth-life/framework/EventLogRepo") {
   static readonly layer: Layer.Layer<EventLogRepo, never, SqlClient.SqlClient> = Layer.effect(
     EventLogRepo,
     Effect.gen(function* () {
