@@ -7,6 +7,13 @@ fileGroups:
     - tsconfig.json
     - vitest.shared.ts
     - lint/layout.ts
+  upstream:
+    - /package.json
+    - /bun.lock
+    - /packages/lint/*.ts
+    - /packages/lint/oxlintrc.json
+    - /packages/kernel/src/**/*
+    - /packages/kernel/package.json
   pure:
     - src/kernel/**/*
     - src/client/lib/**/*
@@ -18,22 +25,28 @@ tasks:
   check:
     command: bun run check
     deps: ["^:check"]
+    inputs: ["**/*", "@group(upstream)"]
   typecheck:
     command: bun run typecheck
+    inputs: ["**/*", "@group(upstream)"]
   lint:
     command: bun run lint
+    inputs: ["**/*", "@group(upstream)"]
   test:
     command: bun run test
+    inputs: ["**/*", "@group(upstream)"]
   test-pure:
     command: bun run test:pure
     inputs:
       - "@group(config)"
+      - "@group(upstream)"
       - "@group(pure)"
       - vitest.pure.config.ts
   test-logic:
     command: bun run test:logic
     inputs:
       - "@group(config)"
+      - "@group(upstream)"
       - "@group(pure)"
       - src/client/**/*
       - lint/**/*
@@ -44,6 +57,7 @@ tasks:
     command: bun run test:server
     inputs:
       - "@group(config)"
+      - "@group(upstream)"
       - src/**/*
       - "!src/client/**/*"
       - test/**/*
@@ -52,6 +66,7 @@ tasks:
     command: bun run test:components
     inputs:
       - "@group(config)"
+      - "@group(upstream)"
       - src/client/**/*
       - src/domains/**/*
       - src/kernel/**/*
@@ -63,6 +78,7 @@ tasks:
     command: bun run test:e2e
     inputs:
       - "@group(config)"
+      - "@group(upstream)"
       - src/**/*
       - e2e/**/*
       - tools/e2e-stack.ts
