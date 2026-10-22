@@ -25,7 +25,7 @@ const Code = Schema.fromJsonString(
 )
 
 const fetchProvider: client.CustomFetch = async (url, options) => {
-  if (String(url).endsWith("/.well-known/openid-configuration"))
+  if (url.endsWith("/.well-known/openid-configuration"))
     return Response.json({
       issuer: config.issuer.href,
       authorization_endpoint: "https://pocketid.test/authorize",
@@ -35,8 +35,8 @@ const fetchProvider: client.CustomFetch = async (url, options) => {
       subject_types_supported: ["public"],
       id_token_signing_alg_values_supported: ["RS256"]
     })
-  assert.strictEqual(String(url), "https://pocketid.test/token")
-  const form = new URLSearchParams(String(options?.body))
+  assert.strictEqual(url, "https://pocketid.test/token")
+  const form = new URLSearchParams(options?.body instanceof URLSearchParams ? options.body : undefined)
   assert.strictEqual(form.get("client_id"), "habits")
   assert.strictEqual(form.get("client_secret"), "client-secret")
   assert.strictEqual(form.get("redirect_uri"), config.redirectUri.href)

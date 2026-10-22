@@ -10,6 +10,12 @@
       }
     },
     {
+      "files": ["e2e/global-setup.ts"],
+      "rules": {
+        "effecttsgo/new-promise": "off"
+      }
+    },
+    {
       "files": ["src/client/api/LocalStore.browser.ts"],
       "rules": {
         "import/default": "off"

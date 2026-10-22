@@ -52,9 +52,7 @@ export const layer: Layer.Layer<LocalStore> = Layer.effect(
 
     const use = (userId: UserId) => Effect.tap(storeFor(userId), () => Ref.set(current, Option.some(userId)))
 
-    const user = Effect.flatMap(Ref.get(current), (found) =>
-      Option.match(found, { onNone: () => Effect.fail(new NotSignedIn()), onSome: Effect.succeed })
-    )
+    const user = Effect.flatMap(Ref.get(current), (found) => Effect.fromOption(found, () => new NotSignedIn()))
 
     const changes = (userId: UserId) =>
       Stream.unwrap(

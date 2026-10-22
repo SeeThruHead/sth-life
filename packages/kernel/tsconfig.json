@@ -31,10 +31,7 @@
       {
         "name": "@effect/language-service",
         "namespaceImportPackages": ["effect", "@effect/*"],
-        "diagnosticSeverity": {
-          "unstableApiUsage": "off",
-          "experimentalApiUsage": "off"
-        }
+        "diagnostics": false
       }
     ]
   },

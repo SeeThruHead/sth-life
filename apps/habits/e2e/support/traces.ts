@@ -2,9 +2,9 @@ import { Schema } from "effect"
 
 const Value = Schema.Struct({
   stringValue: Schema.optionalKey(Schema.String),
-  intValue: Schema.optionalKey(Schema.Union([Schema.String, Schema.Number])),
+  intValue: Schema.optionalKey(Schema.Union([Schema.String, Schema.Finite])),
   boolValue: Schema.optionalKey(Schema.Boolean),
-  doubleValue: Schema.optionalKey(Schema.Number)
+  doubleValue: Schema.optionalKey(Schema.Finite)
 })
 
 const Attribute = Schema.Struct({ key: Schema.String, value: Value })
@@ -16,7 +16,7 @@ const OtlpSpan = Schema.Struct({
   name: Schema.String,
   startTimeUnixNano: Schema.String,
   attributes: Schema.optionalKey(Schema.Array(Attribute)),
-  status: Schema.optionalKey(Schema.Struct({ code: Schema.optionalKey(Schema.Number) }))
+  status: Schema.optionalKey(Schema.Struct({ code: Schema.optionalKey(Schema.Finite) }))
 })
 
 const Batch = Schema.Struct({

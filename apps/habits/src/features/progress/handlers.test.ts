@@ -24,7 +24,7 @@ describe("progress handlers", () => {
       const one = yield* getProgress.run({ habitId: alcohol.id }).pipe(run)
 
       assert.deepStrictEqual(
-        report.map((habit) => [String(habit.name), habit.today, habit.streak, habit.doneThisWeek, habit.score]),
+        report.map((habit) => [habit.name, habit.today, habit.streak, habit.doneThisWeek, habit.score]),
         [
           ["Vitamins", "Done", 1, 1, 100],
           ["Alcohol", "Clean", 9, 0, 100]

@@ -38,9 +38,7 @@ const memory: Layer.Layer<LocalStore> = Layer.effect(
     return LocalStore.of({
       open: storeFor,
       use: (userId) => Effect.tap(storeFor(userId), () => Ref.set(current, Option.some(userId))),
-      user: Effect.flatMap(Ref.get(current), (found) =>
-        Option.match(found, { onNone: () => Effect.fail(new NotSignedIn()), onSome: Effect.succeed })
-      ),
+      user: Effect.flatMap(Ref.get(current), (found) => Effect.fromOption(found, () => new NotSignedIn())),
       changes: () => Stream.empty,
       online: () => Stream.make(true)
     })

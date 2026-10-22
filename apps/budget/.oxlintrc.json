@@ -43,7 +43,11 @@
         "eslint/no-unused-expressions": "off",
         "unicorn/consistent-function-scoping": "off",
         "import/no-unassigned-import": "off",
-        "house/markup-in-components": "off"
+        "house/markup-in-components": "off",
+        "typescript/no-floating-promises": "off",
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/new-promise": "off"
       }
     }
   ]

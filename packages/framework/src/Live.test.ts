@@ -11,7 +11,7 @@ describe("Live", () => {
     Effect.gen(function* () {
       const store = yield* freshStore
 
-      const missing = yield* read(store, "SELECT * FROM nowhere", {}, Schema.Unknown).pipe(Effect.flip)
+      const missing = yield* read(store, "SELECT * FROM nowhere", {}, Schema.Array(Schema.Struct({}))).pipe(Effect.flip)
       const mismatched = yield* read(
         store,
         "SELECT 1 AS n",

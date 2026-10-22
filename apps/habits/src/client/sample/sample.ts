@@ -24,7 +24,7 @@ const uuid = (prefix: string, index: number) =>
   `01900000-0000-7000-8000-${prefix}${String(index).padStart(12 - prefix.length, "0")}`
 
 const noise = (seed: string, index: number): number => {
-  const hashed = [...`${seed}:${index}`].reduce(
+  const hashed = Array.from(`${seed}:${index}`).reduce(
     (hash, char) => Math.imul(hash ^ (char.codePointAt(0) ?? 0), 16777619) >>> 0,
     2166136261
   )

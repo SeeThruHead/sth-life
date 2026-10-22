@@ -18,7 +18,7 @@ all share. Read `docs/plan.md` for where the monorepo is going and what has been
 
 - Bun installs and runs everything (workspaces with isolated installs, so a package only sees the dependencies it declares). moon runs tasks and caches them. Never invoke a tool binary directly: use the package's scripts (`bun run check` inside a project) or moon (`bun run moon run habits:check`, `bun run check:affected` at the root).
 - An app's `check` runs the checks of the packages it depends on first (`dependsOn` in its `moon.yml`).
-- Versions are pinned exactly and kept the same across projects (Effect 4.0.5, LiveStore 0.5.0, TypeScript 7.0.2, vitest 5.0.5, oxlint 1.88.0). Change a version everywhere at once.
+- Versions are pinned exactly and kept the same across projects (Effect 4.0.5, LiveStore 0.5.0, TypeScript 7.0.2, vitest 5.0.5, oxlint 1.88.0, oxlint-tsgolint 7.0.2004, @effect/tsgo 0.53.4). Change a version everywhere at once. `@effect/tsgo` patches only the TypeScript, oxlint and oxlint-tsgolint versions its README lists as supported, so bump those together.
 - One Dagger module (`dagger/`) checks any app; each app has its own Gitea workflow (`.gitea/workflows/<app>.yml`) that runs when the app or the shared code changes.
 - Lefthook at the root: typecheck and lint of affected projects before a commit, tests of affected projects before a push, and the no-AI-attribution check on commit messages.
 
@@ -51,7 +51,9 @@ all share. Read `docs/plan.md` for where the monorepo is going and what has been
 
 `packages/lint/layout.ts` is the one place that says which domain files are server-only (the service named after its domain, `*Repo.ts`, `migrations.ts`, identity's `Passwords` and `Secrets`); every other file in a domain is a pure concept module that the client may share. Each app's vitest configs read the same list.
 
-Built-in rules also on: `typescript/no-explicit-any`, `typescript/consistent-type-definitions` (type), `typescript/no-non-null-assertion`, `import/no-cycle`, and the correctness and suspicious categories.
+Built-in rules also on: `typescript/no-explicit-any`, `typescript/consistent-type-definitions` (type), `typescript/no-non-null-assertion`, `import/no-cycle`, and the correctness and suspicious categories. Lint is type-aware (`oxlint-tsgolint`), so those categories include the type-aware TypeScript rules, except the ones that clash with house conventions: `consistent-return` (`return yield*` on failure), `unbound-method` (service members are closures), `no-unnecessary-type-conversion` (`String()` strips a brand), and the two type-assertion rules (`house/no-casts` already bans casts).
+
+Effect diagnostics come from oxlint only (`effecttsgo/*` rules); the language service in each `tsconfig.json` has `diagnostics: false`, so `tsc` reports none and nothing is reported twice. `packages/lint/oxlintrc.json` lists every `effecttsgo` rule as `error` or `off`. On: the `@effect/tsgo` strict preset (its default diagnostics) without `unstable-api-usage` and `experimental-api-usage`, plus `any-unknown-in-error-context`, `abort-controller-in-effect`, `extends-native-error`, `instance-of-schema`, `new-promise`, and `global-console`, `global-timers` and `process-env` with their `-in-effect` forms. Off because a house rule covers them: `global-date`, `global-random`, `crypto-random-uuid` (`house/deterministic`) and `unsafe-effect-type-assertion` (`house/no-casts`). The rest of `effect-native`, `style` and `antipattern` are off because they clash with house style or fire across most files (`prefer-effect-array`, `strict-effect-provide` in tests, `prefer-namespace-import`).
 
 ## What reviewers check instead
 

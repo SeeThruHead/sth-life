@@ -62,7 +62,7 @@ describe("Day", () => {
 describe("TimeZoneName", () => {
   it("accepts IANA zones and explains what is wrong with anything else", () => {
     assert.isTrue(Schema.is(TimeZoneName)("America/Toronto"))
-    const result = Schema.decodeUnknownExit(TimeZoneName)("Mars/Olympus")
+    const result = Schema.decodeExit(TimeZoneName)("Mars/Olympus")
 
     assert.isTrue(Exit.isFailure(result))
     assert.include(String(result), "unknown IANA time zone")

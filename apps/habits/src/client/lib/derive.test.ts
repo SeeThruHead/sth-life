@@ -32,6 +32,6 @@ describe("dates and labels", () => {
     expect(S.visibleDays(4, 3)).toBe(24)
     expect(S.isWeekly(4)).toBe(false)
     expect(S.isWeekly(12)).toBe(true)
-    expect(weekOptions.map((option) => Schema.decodeUnknownSync(Weeks)(option.value))).toEqual([4, 12, 26])
+    expect(weekOptions.map((option) => Schema.decodeSync(Weeks)(option.value))).toEqual([4, 12, 26])
   })
 })

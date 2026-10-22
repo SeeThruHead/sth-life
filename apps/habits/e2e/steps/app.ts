@@ -155,7 +155,7 @@ Then("the {string} trace commits on the phone through {string}", async ({ traces
 })
 
 const pushed = (trace: Trace, event: string): boolean =>
-  trace.spans.some((span) => span.name === "Sync.Push" && String(span.attributes["events"]).includes(event))
+  trace.spans.some((span) => span.name === "Sync.Push" && span.attributes["events"].includes(event))
 
 const stored = (trace: Trace): boolean =>
   ["EventLog.append", "EventLogRepo.append", "sqlite"].every((name) => trace.spans.some((span) => span.name === name))

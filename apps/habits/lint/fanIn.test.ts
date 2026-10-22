@@ -35,7 +35,7 @@ describe("fan-in", () => {
   })
 
   it("no concept module in the codebase is used more widely than its baseline", () => {
-    const baseline = Schema.decodeUnknownSync(Baseline)(readFileSync("lint/fan-in.json", "utf8"))
+    const baseline = Schema.decodeSync(Baseline)(readFileSync("lint/fan-in.json", "utf8"))
 
     assert.deepStrictEqual(verdicts(fanIn(sources), baseline), [])
   })

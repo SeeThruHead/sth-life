@@ -21,8 +21,9 @@ export const read = <S extends Schema.Top>(
     try: () => store.query({ query, bindValues }),
     catch: (cause) => new LiveError({ cause })
   }).pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(schema)),
-    Effect.mapError((cause) => (cause instanceof LiveError ? cause : new LiveError({ cause }))),
+    Effect.flatMap((rows) =>
+      Schema.decodeUnknownEffect(schema)(rows).pipe(Effect.mapError((cause) => new LiveError({ cause })))
+    ),
     Effect.withSpan("LiveStore.query")
   )
 

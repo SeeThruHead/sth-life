@@ -23,7 +23,7 @@ const handler = (client: HttpClient.HttpClient, collector: Option.Option<URL>) =
     onSome: (url) =>
       forward(client, url).pipe(
         Effect.as(HttpServerResponse.empty({ status: 202 })),
-        Effect.catch(() => Effect.succeed(HttpServerResponse.empty({ status: 502 })))
+        Effect.orElseSucceed(() => HttpServerResponse.empty({ status: 502 }))
       )
   })
 

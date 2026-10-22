@@ -68,12 +68,7 @@ describe("notifications handlers", () => {
       yield* enablePush.run(phone).pipe(run)
       const known = yield* getPushKey.run({ endpoint: phone.endpoint }).pipe(run)
       const anonymous = yield* getPushKey.run({}).pipe(run)
-      const restarted = yield* Effect.provide(
-        Effect.gen(function* () {
-          return yield* Notifications
-        }),
-        Notifications.layer
-      )
+      const restarted = yield* Effect.provide(Effect.service(Notifications), Notifications.layer)
 
       assert.isFalse(fresh.known)
       assert.isTrue(known.known)

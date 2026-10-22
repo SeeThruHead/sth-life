@@ -58,12 +58,12 @@ export class EventLog extends Context.Service<
         Stream.paginate(
           after,
           Effect.fnUntraced(function* (cursor: number) {
-            const batch = yield* repo.after(storeId, cursor, pageSize).pipe(Effect.orDie)
+            const batch = yield* repo.after(storeId, cursor, pageSize)
             const last = lastOf(batch, cursor)
-            const remaining = yield* repo.count(storeId, last).pipe(Effect.orDie)
+            const remaining = yield* repo.count(storeId, last)
 
             return [[{ batch, remaining, backendId }], remaining > 0 ? Option.some(last) : Option.none()] as const
-          })
+          }, Effect.orDie)
         )
 
       const live = (storeId: string, after: number): Stream.Stream<Page> =>

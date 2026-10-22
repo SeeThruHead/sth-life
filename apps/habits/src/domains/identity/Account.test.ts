@@ -24,7 +24,7 @@ describe("identity model", () => {
   })
 
   it("settings saved before a field existed decode with that field's default", () => {
-    const decoded = Schema.decodeUnknownSync(StoredSettings)({ away: true })
+    const decoded = Schema.decodeSync(StoredSettings)({ away: true })
 
     assert.deepStrictEqual(decoded, { ...defaultSettings, away: true })
   })

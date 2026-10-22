@@ -299,8 +299,10 @@ const isShippedMigration = (node: unknown): boolean => {
 const templateText = (node: unknown): string => {
   const quasis = field(field(node, "quasi"), "quasis")
 
-  return Array.isArray(quasis) ? quasis.map((quasi) => String(field(field(quasi, "value"), "raw") ?? "")).join(" ") : ""
+  return Array.isArray(quasis) ? quasis.map((quasi) => textOf(field(field(quasi, "value"), "raw"))).join(" ") : ""
 }
+
+const textOf = (value: unknown): string => (typeof value === "string" ? value : "")
 
 const rules: Readonly<Record<string, Rule>> = {
   "no-loops": rule((context) => {

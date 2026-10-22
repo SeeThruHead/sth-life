@@ -50,7 +50,7 @@ const rows = (userId: UserId, query: string, bind: { readonly [key: string]: str
 
 const first = (userId: UserId, query: string, bind: { readonly [key: string]: string }) =>
   Effect.flatMap(rows(userId, query, bind), (found) =>
-    found[0] === undefined ? Effect.succeed(Option.none<Entry>()) : Effect.map(toEntry(found[0]), Option.some)
+    found[0] === undefined ? Effect.succeed(Option.none<Entry>()) : Effect.asSome(toEntry(found[0]))
   )
 
 export class TrackingRepo extends Context.Service<

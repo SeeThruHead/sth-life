@@ -140,9 +140,9 @@ describe("SyncBackend", () => {
   it.effect("a server with a different id, or one that is behind the phone, makes the phone start over", () =>
     Effect.gen(function* () {
       const answers = yield* Ref.make(["server-1", "server-2"])
-      const next = Effect.flatMap(
+      const next = Effect.map(
         Ref.getAndUpdate(answers, (all) => all.slice(1)),
-        (all) => Effect.succeed(all[0] ?? "")
+        (all) => all[0] ?? ""
       )
       const replaced = yield* connected({
         pull: () => Stream.fromEffect(Effect.map(next, (backendId) => ({ batch: [], remaining: 0, backendId }))),

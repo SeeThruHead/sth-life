@@ -10,12 +10,14 @@
     "format:check": "oxfmt --check"
   },
   "devDependencies": {
+    "@effect/tsgo": "0.53.4",
     "@effect/vitest": "4.0.5",
     "@types/bun": "1.4.3",
     "@vitest/coverage-istanbul": "5.0.5",
     "effect": "4.0.5",
     "oxfmt": "0.73.0",
     "oxlint": "1.88.0",
+    "oxlint-tsgolint": "7.0.2004",
     "typescript": "7.0.2",
     "vitest": "5.0.5"
   }
