@@ -14,7 +14,7 @@ import { CategoryName } from "../domains/catalogue/Category.ts"
 import { HabitName } from "../domains/catalogue/Habit.ts"
 import { Identity } from "../domains/identity/Identity.ts"
 import { ApiTokenName } from "../domains/identity/ApiToken.ts"
-import { sessionCookie } from "@sth-life/framework/Authentication.ts"
+import { sessionCookie } from "./Session.ts"
 import { Api } from "./Api.ts"
 import { RoutesWith } from "./Routes.ts"
 

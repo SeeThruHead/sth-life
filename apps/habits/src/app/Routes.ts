@@ -21,6 +21,7 @@ import { schema } from "./LiveSchema.ts"
 import * as SyncRoutes from "./SyncRoutes.ts"
 import * as AccountRoutes from "./AccountRoutes.ts"
 import * as HttpTracing from "./HttpTracing.ts"
+import * as Session from "./Session.ts"
 import * as Import from "./Import.ts"
 import { Api } from "./Api.ts"
 import { RpcHandlers, ToolHandlers } from "./Handlers.ts"
@@ -65,7 +66,8 @@ const Domains = Layer.mergeAll(
   Dashboards.layer,
   Notifications.layer,
   Days,
-  Identity.actorResolverNoDeps
+  Identity.actorResolverNoDeps,
+  Session.layer
 ).pipe(Layer.provide(IdentityRepo.layer), Layer.provideMerge(Live))
 
 const Framework = Layer.unwrap(

@@ -11,6 +11,10 @@ import * as Authentication from "./Authentication.ts"
 const shane = UserId.make("01900000-0000-7000-8000-0000000000aa")
 const agent = UserId.make("01900000-0000-7000-8000-0000000000bb")
 
+const cookieName = "test_session"
+
+const Cookie = Layer.succeed(Authentication.SessionCookie)(Authentication.SessionCookie.of({ name: cookieName }))
+
 const Resolver = Layer.succeed(Authentication.ActorResolver)(
   Authentication.ActorResolver.of({
     fromSession: (token) => Effect.succeed(token === "good-session" ? Option.some(shane) : Option.none()),
@@ -32,7 +36,7 @@ const Routes = Layer.mergeAll(
   ),
   HttpRouter.add("GET", "/session", whoAmI).pipe(Layer.provide(Authentication.sessionMiddleware.layer)),
   HttpRouter.add("GET", "/bearer", whoAmI).pipe(Layer.provide(Authentication.bearerMiddleware.layer))
-).pipe(Layer.provide(Resolver))
+).pipe(Layer.provide([Resolver, Cookie]))
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -74,7 +78,7 @@ const call = (fetch: Fetch, headers: Record<string, string>) =>
 
 const text = (response: Response) => Effect.promise(() => response.text())
 
-const cookie = `${Authentication.sessionCookie}=good-session`
+const cookie = `${cookieName}=good-session`
 
 describe("Authentication", () => {
   it.effect("RPC calls run as the session's or the bearer token's user, and are refused with neither", () =>
@@ -85,13 +89,14 @@ describe("Authentication", () => {
       const byToken = yield* call(fetch, { authorization: "Bearer good-token" })
       const tokenWins = yield* call(fetch, { cookie, authorization: "Bearer good-token" })
       const blank = yield* call(fetch, { authorization: "Bearer " }).pipe(Effect.flip)
-      const stranger = yield* call(fetch, { cookie: `${Authentication.sessionCookie}=stolen` }).pipe(Effect.flip)
+      const stranger = yield* call(fetch, { cookie: `${cookieName}=stolen` }).pipe(Effect.flip)
       const nobody = yield* call(fetch, {}).pipe(Effect.flip)
+      const otherApp = yield* call(fetch, { cookie: "habits_session=good-session" }).pipe(Effect.flip)
 
       assert.deepStrictEqual([bySession, byToken, tokenWins], [shane, agent, agent])
       assert.deepStrictEqual(
-        [blank._tag, stranger._tag, nobody._tag],
-        ["Unauthenticated", "Unauthenticated", "Unauthenticated"]
+        [blank._tag, stranger._tag, nobody._tag, otherApp._tag],
+        ["Unauthenticated", "Unauthenticated", "Unauthenticated", "Unauthenticated"]
       )
     }).pipe(Effect.scoped)
   )

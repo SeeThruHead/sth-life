@@ -4,8 +4,6 @@ import { Actor } from "@sth-life/kernel/Actor.ts"
 import type { UserId } from "@sth-life/kernel/Ids.ts"
 import { Authenticated, Unauthenticated } from "./Auth.ts"
 
-export const sessionCookie = "habits_session"
-
 export class ActorResolver extends Context.Service<
   ActorResolver,
   {
@@ -14,6 +12,15 @@ export class ActorResolver extends Context.Service<
   }
 >()("sth-life/framework/Authentication/ActorResolver") {}
 
+export class SessionCookie extends Context.Service<SessionCookie, { readonly name: string }>()(
+  "sth-life/framework/Authentication/SessionCookie"
+) {}
+
+type Identify = {
+  readonly resolver: ActorResolver["Service"]
+  readonly cookie: string
+}
+
 const bearerToken = (headers: Headers.Headers): Option.Option<string> =>
   Headers.get(headers, "authorization").pipe(
     Option.filter((value) => value.startsWith("Bearer ")),
@@ -21,41 +28,45 @@ const bearerToken = (headers: Headers.Headers): Option.Option<string> =>
     Option.filter((token) => token.length > 0)
   )
 
-const sessionToken = (headers: Headers.Headers): Option.Option<string> =>
+const sessionToken = (headers: Headers.Headers, cookie: string): Option.Option<string> =>
   Headers.get(headers, "cookie").pipe(
-    Option.flatMap((header) => Option.fromNullishOr(Cookies.parseHeader(header)[sessionCookie]))
+    Option.flatMap((header) => Option.fromNullishOr(Cookies.parseHeader(header)[cookie]))
   )
 
 const resolveBearer = Effect.fn("Authentication.resolveBearer")(function* (
-  resolver: ActorResolver["Service"],
+  identify: Identify,
   headers: Headers.Headers
 ) {
   const bearer = bearerToken(headers)
   if (Option.isNone(bearer)) return Option.none<UserId>()
 
-  return yield* resolver.fromApiToken(bearer.value)
+  return yield* identify.resolver.fromApiToken(bearer.value)
 })
 
-const resolveAny = Effect.fn("Authentication.resolveAny")(function* (
-  resolver: ActorResolver["Service"],
-  headers: Headers.Headers
-) {
-  if (Option.isSome(bearerToken(headers))) return yield* resolveBearer(resolver, headers)
+const resolveAny = Effect.fn("Authentication.resolveAny")(function* (identify: Identify, headers: Headers.Headers) {
+  if (Option.isSome(bearerToken(headers))) return yield* resolveBearer(identify, headers)
 
-  const session = sessionToken(headers)
+  const session = sessionToken(headers, identify.cookie)
   if (Option.isNone(session)) return Option.none<UserId>()
 
-  return yield* resolver.fromSession(session.value)
+  return yield* identify.resolver.fromSession(session.value)
+})
+
+const identity = Effect.gen(function* () {
+  const resolver = yield* ActorResolver
+  const cookie = yield* SessionCookie
+
+  return { resolver, cookie: cookie.name }
 })
 
 export const rpcLayer = Layer.effect(
   Authenticated,
   Effect.gen(function* () {
-    const resolver = yield* ActorResolver
+    const identify = yield* identity
 
     return Authenticated.of(
       Effect.fnUntraced(function* (effect, { headers }) {
-        const userId = yield* resolveAny(resolver, headers)
+        const userId = yield* resolveAny(identify, headers)
         if (Option.isNone(userId)) return yield* new Unauthenticated()
 
         return yield* Effect.provideService(effect, Actor, Actor.of({ userId: userId.value }))
@@ -65,15 +76,15 @@ export const rpcLayer = Layer.effect(
 )
 
 const actorMiddleware = (
-  resolve: (resolver: ActorResolver["Service"], headers: Headers.Headers) => Effect.Effect<Option.Option<UserId>>
+  resolve: (identify: Identify, headers: Headers.Headers) => Effect.Effect<Option.Option<UserId>>
 ) =>
   HttpRouter.middleware<{ provides: Actor }>()(
     Effect.gen(function* () {
-      const resolver = yield* ActorResolver
+      const identify = yield* identity
 
       return Effect.fnUntraced(function* (httpEffect) {
         const request = yield* HttpServerRequest.HttpServerRequest
-        const userId = yield* resolve(resolver, request.headers)
+        const userId = yield* resolve(identify, request.headers)
         if (Option.isNone(userId)) return HttpServerResponse.empty({ status: 401 })
 
         return yield* Effect.provideService(httpEffect, Actor, Actor.of({ userId: userId.value }))
