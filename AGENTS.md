@@ -31,3 +31,37 @@ all share. Read `docs/plan.md` for where the monorepo is going and what has been
 - The house lint rules (`packages/lint`) apply to every project: no loops, no `let`, no mutation, no casts, no comments, no nested ifs, deterministic time and randomness, boundaries between domains, client and server. `packages/<p>/src/x.ts` is treated as `<p>/x.ts`, so framework code may use SQL and clients may not import it.
 - Test first, 100% coverage per suite, and read the trace of a flow before calling it done.
 - Work is tracked with `tk`: monorepo work in `.tickets/` at the root, app work in the app's own `.tickets/`. Put the ticket id first in every commit subject, one ticket per commit.
+
+## What the linter enforces
+
+`packages/lint/house-rules.ts` is an oxlint JS plugin; each rule has fixtures in `packages/lint/fixtures/` checked by `packages/lint/house-rules.test.ts`.
+
+| Rule                                                        | What it stops                                                                                                                                                                                                                                       |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `house/boundaries`                                          | a domain importing another domain; `effect/sql` outside `*Repo.ts`, `migrations.ts`, `framework/` and tests; client code importing server code or Bun/SQL packages; handlers importing a transport; a concept module importing `Context` or `Layer` |
+| `house/markup-in-components`                                | `h.*` element calls or StyleX definitions anywhere in `src/client` except `components/`, `theme/` and `stories/`                                                                                                                                    |
+| `house/run-at-entry-only`                                   | `Effect.run*` or `runMain` anywhere but `src/app/server.ts` and `tools/` scripts                                                                                                                                                                    |
+| `house/no-casts`                                            | `as` and `<T>` casts (`as const` is fine)                                                                                                                                                                                                           |
+| `house/deterministic`                                       | `Date`, `Date.now`, `Math.random`, `crypto.randomUUID`                                                                                                                                                                                              |
+| `house/days-from-clock`                                     | `DateTime.formatIsoDate` outside `kernel/Day.ts`, and SQL date functions (`substr`, `date`, `strftime`, ...) outside migrations shipped before the rule; a Day comes only from `dayOf` with the user's time zone and 2 a.m. cutoff                  |
+| `house/shared-logic` (warning)                              | the same logic, even with names changed, written both in client code and in server code or a pure module (40-token windows; `packages/lint/duplicates.ts`); move it into one pure domain module both import                                                  |
+| `house/no-gen-wrapper`                                      | a function with parameters that only returns `Effect.gen` (use `Effect.fn`)                                                                                                                                                                         |
+| `house/no-loops`, `no-let`, `no-mutation`                   | loops, `let`/`var`, in-place array methods, property assignment, `Object.assign` onto existing values, `++`/`--`                                                                                                                                    |
+| `house/no-comments`, `no-nested-if`, `no-multiline-logical` | comments, nested `if`, multi-line and/or chains                                                                                                                                                                                                     |
+
+`packages/lint/layout.ts` is the one place that says which domain files are server-only (the service named after its domain, `*Repo.ts`, `migrations.ts`, identity's `Passwords` and `Secrets`); every other file in a domain is a pure concept module that the client may share. Each app's vitest configs read the same list.
+
+Built-in rules also on: `typescript/no-explicit-any`, `typescript/consistent-type-definitions` (type), `typescript/no-non-null-assertion`, `import/no-cycle`, and the correctness and suspicious categories.
+
+## What reviewers check instead
+
+These need judgment, so they are not lint rules.
+
+- Every value with domain meaning is branded; every key is a branded UUIDv7.
+- Every resource is acquired in a scope, by the one module that owns that kind of resource.
+- Each function reads at one level of abstraction: handlers orchestrate, services execute the domain, pure modules hold the rules, repositories hold SQL.
+- A rule written in `client/` or inside a service instead of the pure module that owns the concept is a defect.
+- No near-duplicate helpers; a second caller means one shared module.
+- Nothing outside the database happens inside a handler's transaction; it goes through the outbox.
+- Public RPC and MCP contracts, schemas and stored rows only grow: nothing removed, renamed or given a new meaning.
+- Spans: `Effect.fn` names match `Module.method`. Business code does not annotate spans or log; the action span gets its attributes at the boundary.
