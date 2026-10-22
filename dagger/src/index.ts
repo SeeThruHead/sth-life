@@ -19,6 +19,7 @@ export class SthLifeCi {
       ])
       .withExec(["git", "config", "--global", "--add", "safe.directory", "/repo"])
       .withExec(["bun", "install", "--frozen-lockfile", "--ignore-scripts"])
+      .withExec(["bun", "run", "patch"])
       .withExec(["sh", "-c", `cd apps/${app} && if grep -q '"browsers:install"' package.json; then bun run browsers:install; fi`])
       .withExec(["bun", "run", "moon", "run", `${app}:check`])
       .stdout()

@@ -20,6 +20,7 @@ const expected = [
   "deterministic.ts house(deterministic) 1",
   "deterministic.ts house(deterministic) 1",
   "deterministic.ts house(deterministic) 1",
+  "floating-effect.ts effecttsgo(floating-effect) 4",
   "gen-wrapper.ts house(no-gen-wrapper) 2",
   "let.ts house(no-let) 2",
   "loops.ts house(no-loops) 3",
@@ -45,25 +46,43 @@ const expected = [
   "src/features/log/handlers.ts house(boundaries) 1"
 ]
 
-const lintFixtures = Effect.tryPromise(() =>
-  new Response(
-    Bun.spawn(
-      ["./node_modules/.bin/oxlint", "--no-ignore", "-c", "fixtures.oxlintrc.json", "-f", "json", "fixtures"],
-      {
-        stdout: "pipe",
-        stderr: "ignore"
-      }
-    ).stdout
-  ).text()
-)
+class NoReport extends Schema.TaggedError<NoReport, { readonly brand: unique symbol }>()("NoReport", {
+  hint: Schema.String,
+  stderr: Schema.String
+}) {}
 
-it.effect("each house rule reports exactly the fixture lines it should, and clean code reports nothing", () =>
-  Effect.gen(function* () {
-    const report = yield* Schema.decodeEffect(Report)(yield* lintFixtures)
-    const found = report.diagnostics
-      .map((d) => `${d.filename.replace(/^.*lint\/fixtures\//, "").replace(/^fixtures\//, "")} ${d.code} ${d.labels[0]?.span.line ?? 0}`)
-      .toSorted()
+const textOf = (stream: ReadableStream<Uint8Array>) => Effect.tryPromise(() => new Response(stream).text())
 
-    assert.deepStrictEqual(found, expected)
-  })
+const lintFixtures = Effect.gen(function* () {
+  const child = Bun.spawn(
+    ["./node_modules/.bin/oxlint", "--no-ignore", "-c", "fixtures.oxlintrc.json", "-f", "json", "fixtures"],
+    { stdout: "pipe", stderr: "pipe" }
+  )
+  const [stdout, stderr] = yield* Effect.all([textOf(child.stdout), textOf(child.stderr)])
+
+  return yield* Schema.decodeEffect(Report)(stdout).pipe(
+    Effect.mapError(
+      () =>
+        new NoReport({
+          hint: "oxlint printed no report; an unpatched oxlint has no effecttsgo plugin, run `bun run patch`",
+          stderr
+        })
+    )
+  )
+})
+
+it.effect(
+  "each house rule, and the Effect rules only a patched oxlint has, report exactly the fixture lines they should, and clean code reports nothing",
+  () =>
+    Effect.gen(function* () {
+      const report = yield* lintFixtures
+      const found = report.diagnostics
+        .map(
+          (d) =>
+            `${d.filename.replace(/^.*lint\/fixtures\//, "").replace(/^fixtures\//, "")} ${d.code} ${d.labels[0]?.span.line ?? 0}`
+        )
+        .toSorted()
+
+      assert.deepStrictEqual(found, expected)
+    })
 )

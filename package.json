@@ -7,7 +7,10 @@
     "packages/*"
   ],
   "scripts": {
-    "prepare": "effect-tsgo patch --oxlint && lefthook install",
+    "prepare": "bun run setup",
+    "setup": "bun run patch && lefthook install",
+    "patch": "effect-tsgo patch --oxlint",
+    "unpatch": "effect-tsgo unpatch --oxlint",
     "moon": "moon",
     "check": "moon run :check",
     "check:affected": "moon run :check --affected"

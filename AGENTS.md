@@ -21,6 +21,7 @@ all share. Read `docs/plan.md` for where the monorepo is going and what has been
 - Versions are pinned exactly and kept the same across projects (Effect 4.0.5, LiveStore 0.5.0, TypeScript 7.0.2, vitest 5.0.5, oxlint 1.88.0, oxlint-tsgolint 7.0.2004, @effect/tsgo 0.53.4). Change a version everywhere at once. `@effect/tsgo` patches only the TypeScript, oxlint and oxlint-tsgolint versions its README lists as supported, so bump those together.
 - One Dagger module (`dagger/`) checks any app; each app has its own Gitea workflow (`.gitea/workflows/<app>.yml`) that runs when the app or the shared code changes.
 - Lefthook at the root: typecheck and lint of affected projects before a commit, tests of affected projects before a push, and the no-AI-attribution check on commit messages.
+- `bun run setup` at the root (run by `prepare` on install) patches TypeScript and oxlint with `@effect/tsgo` (`bun run patch`) and installs the Lefthook hooks. Dagger installs with `--ignore-scripts` and runs `bun run patch` itself. An unpatched oxlint has no `effecttsgo` rules, so `packages/lint/fixtures/floating-effect.ts` fails the lint tests with a `NoReport` error that says to run `bun run patch`. `bun run unpatch` restores the original binaries.
 
 ## Shared rules
 
