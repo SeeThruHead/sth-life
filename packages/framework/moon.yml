@@ -1,13 +1,12 @@
 $schema: https://moonrepo.dev/schemas/project.json
-dependsOn: [kernel, lint]
 fileGroups:
   upstream:
     - /package.json
-    - /bun.lock
+    - /packages/lint/package.json
     - /packages/lint/*.ts
     - /packages/lint/oxlintrc.json
-    - /packages/kernel/src/**/*
     - /packages/kernel/package.json
+    - /packages/kernel/src/**/*
 tasks:
   typecheck:
     command: bun run typecheck

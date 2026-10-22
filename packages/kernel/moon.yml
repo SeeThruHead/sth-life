@@ -1,9 +1,8 @@
 $schema: https://moonrepo.dev/schemas/project.json
-dependsOn: [lint]
 fileGroups:
   upstream:
     - /package.json
-    - /bun.lock
+    - /packages/lint/package.json
     - /packages/lint/*.ts
     - /packages/lint/oxlintrc.json
 tasks:

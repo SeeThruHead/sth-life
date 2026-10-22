@@ -1,21 +1,19 @@
 $schema: https://moonrepo.dev/schemas/project.json
-dependsOn: [kernel, framework, lint]
 fileGroups:
   config:
     - package.json
-    - bun.lock
     - tsconfig.json
     - vitest.shared.ts
     - lint/layout.ts
   upstream:
     - /package.json
-    - /bun.lock
+    - /packages/lint/package.json
     - /packages/lint/*.ts
     - /packages/lint/oxlintrc.json
-    - /packages/kernel/src/**/*
     - /packages/kernel/package.json
-    - /packages/framework/src/**/*
+    - /packages/kernel/src/**/*
     - /packages/framework/package.json
+    - /packages/framework/src/**/*
   pure:
     - src/kernel/**/*
     - src/client/lib/**/*
