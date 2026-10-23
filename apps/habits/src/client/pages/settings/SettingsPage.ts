@@ -2,10 +2,9 @@ import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineView } from "foldkit/submodel"
 import { Button } from "../../components/controls/Button.ts"
-import { FieldError } from "../../components/controls/Field.ts"
 import { Segmented } from "../../components/controls/Segmented.ts"
 import { Stepper } from "../../components/controls/Stepper.ts"
-import { TextInput } from "../../components/controls/TextInput.ts"
+import { TextControl } from "../../components/controls/TextField.ts"
 import { Toggle } from "../../components/controls/Toggle.ts"
 import { Card } from "../../components/layout/Card.ts"
 import { Columns } from "../../components/layout/Columns.ts"
@@ -241,19 +240,14 @@ const agents = (h: HtmlBuilder<Message>, props: Props): Html =>
       stacked: true,
       children: [
         SettingText(h, { label: "Connect an agent", hint: "Claude Code, Codex or Claude Desktop" }),
-        Stack(h, {
-          direction: "row",
-          children: [
-            TextInput(h, {
-              label: "Token name",
-              value: props.ui.tokenName,
-              placeholder: "Claude Code",
-              onChange: (name) => Message.ChangedTokenName({ name })
-            }),
-            Button(h, { label: "Create token", onPress: Message.CreatedToken() })
-          ]
+        ...TextControl(h, {
+          inputLabel: "Token name",
+          field: props.ui.tokenName,
+          placeholder: "Claude Code",
+          onChange: (name) => Message.ChangedTokenName({ name }),
+          onLeave: Message.LeftTokenName(),
+          action: Button(h, { label: "Create token", onPress: Message.CreatedToken() })
         }),
-        ...Option.match(props.ui.error, { onNone: () => [], onSome: (text) => [FieldError(h, { text })] }),
         ...Option.match(props.ui.secret, {
           onNone: () => [],
           onSome: (secret) => [

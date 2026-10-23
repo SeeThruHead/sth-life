@@ -1,7 +1,8 @@
 import { Option, Schema } from "effect"
 import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
-import { ApiTokenName } from "../../../domains/identity/ApiToken.ts"
+import * as Form from "@sth-life/framework/Form.ts"
+import { ApiTokenName, ApiTokenNameInput } from "../../../domains/identity/ApiToken.ts"
 import {
   Look,
   MinuteOfDay,
@@ -16,10 +17,11 @@ import { DayCutoffHour } from "@sth-life/kernel/Day.ts"
 import { PushState } from "../../api/BrowserPush.ts"
 import { ApiTokenId } from "../../../kernel/Ids.ts"
 
+const tokenForm = Form.make({ tokenName: ApiTokenNameInput })
+
 export const Model = Schema.Struct({
-  tokenName: Schema.String,
+  tokenName: Form.Text,
   secret: Schema.Option(Schema.String),
-  error: Schema.Option(Schema.String),
   push: PushState,
   pushKey: Schema.NullOr(Schema.String),
   pushNote: Schema.Option(Schema.String)
@@ -27,9 +29,8 @@ export const Model = Schema.Struct({
 export type Model = typeof Model.Type
 
 export const initial: Model = {
-  tokenName: "",
+  ...tokenForm.blank,
   secret: Option.none(),
-  error: Option.none(),
   push: "checking",
   pushKey: null,
   pushNote: Option.none()
@@ -45,6 +46,7 @@ export const Message = defineMessageUnion({
   ToggledReminder: { slot: ReminderSlot },
   SteppedReminder: { slot: ReminderSlot, by: Schema.Int },
   ChangedTokenName: { name: Schema.String },
+  LeftTokenName: {},
   CreatedToken: {},
   RevokedToken: { id: ApiTokenId },
   DismissedSecret: {},
@@ -85,16 +87,17 @@ const reminders = (
   change: (reminder: Preferences["reminders"][number]) => Preferences["reminders"][number]
 ) => preferences.reminders.map((reminder) => (reminder.slot === slot ? change(reminder) : reminder))
 
-const decodeName = Schema.decodeUnknownOption(ApiTokenName)
+const createdToken = (model: Model): Return => {
+  const checked = tokenForm.submit(model)
 
-const createdToken = (model: Model): Return =>
-  Option.match(decodeName(model.tokenName.trim()), {
-    onNone: () => ({ model: { ...model, error: Option.some("Name the token after the agent that will use it") } }),
-    onSome: (name) => ({
-      model: { ...model, tokenName: "", error: Option.none() },
-      outMessage: OutMessage.CreateToken({ name })
+  return Option.match(checked.values, {
+    onNone: () => ({ model: checked.draft }),
+    onSome: ({ tokenName }) => ({
+      model: { ...model, ...tokenForm.blank },
+      outMessage: OutMessage.CreateToken({ name: tokenName })
     })
   })
+}
 
 const enablePush = (model: Model): Return =>
   model.pushKey === null
@@ -122,7 +125,8 @@ export const update = (model: Model, message: Message, preferences: Preferences)
           minute: MinuteOfDay.make(clamp(reminder.minute + by, 300, 1380))
         }))
       }),
-    ChangedTokenName: ({ name }) => ({ model: { ...model, tokenName: name, error: Option.none() } }),
+    ChangedTokenName: ({ name }) => ({ model: tokenForm.edit(model, "tokenName", name) }),
+    LeftTokenName: () => ({ model: tokenForm.leave(model, "tokenName") }),
     CreatedToken: () => createdToken(model),
     RevokedToken: ({ id }) => ({ model, outMessage: OutMessage.RevokeToken({ id }) }),
     DismissedSecret: () => ({ model: { ...model, secret: Option.none() } }),

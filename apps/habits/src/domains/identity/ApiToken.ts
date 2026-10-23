@@ -1,11 +1,15 @@
 import { ApiTokenId } from "../../kernel/Ids.ts"
 import { Schema } from "effect"
 
-export const ApiTokenName = Schema.String.check(Schema.isTrimmed(), Schema.isNonEmpty(), Schema.isMaxLength(80)).pipe(
-  Schema.brand("ApiTokenName")
-)
+export const ApiTokenName = Schema.String.check(
+  Schema.isTrimmed({ message: "Remove the spaces at the start and end" }),
+  Schema.isNonEmpty({ message: "Name the token after the agent that will use it" }),
+  Schema.isMaxLength(80, { message: "Use 80 characters or fewer" })
+).pipe(Schema.brand("ApiTokenName"))
 
 export type ApiTokenName = typeof ApiTokenName.Type
+
+export const ApiTokenNameInput = Schema.Trim.pipe(Schema.decodeTo(ApiTokenName))
 
 export const Secret = Schema.String.check(Schema.isMinLength(32)).pipe(Schema.brand("Secret"))
 

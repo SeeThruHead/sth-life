@@ -270,12 +270,16 @@ describe("preferences and progress", () => {
   })
   it("requires a token name and only exposes a newly received secret until dismissed", () => {
     const invalid = settingsAfter(Settings.initial, Settings.Message.CreatedToken()).model
-    expect(Option.isSome(invalid.error)).toBe(true)
+    expect(Form.errors(invalid.tokenName)).toEqual(["Name the token after the agent that will use it"])
     const named = settingsAfter(invalid, Settings.Message.ChangedTokenName({ name: " Agent " })).model
-    expect(Option.isNone(named.error)).toBe(true)
+    expect(Form.errors(named.tokenName)).toEqual([])
+    const long = settingsAfter(Settings.initial, Settings.Message.ChangedTokenName({ name: "a".repeat(81) })).model
+    expect(Form.errors(settingsAfter(long, Settings.Message.LeftTokenName()).model.tokenName)).toEqual([
+      "Use 80 characters or fewer"
+    ])
     const created = settingsAfter(named, Settings.Message.CreatedToken())
     expect(created.outMessage).toMatchObject({ _tag: "CreateToken", name: "Agent" })
-    expect(created.model.tokenName).toBe("")
+    expect(created.model.tokenName).toEqual(Form.blank)
     const received = settingsAfter(created.model, Settings.Message.ReceivedSecret({ secret: "secret" })).model
     expect(Option.getOrThrow(received.secret)).toBe("secret")
     expect(Option.isNone(settingsAfter(received, Settings.Message.DismissedSecret()).model.secret)).toBe(true)
