@@ -2,7 +2,7 @@
 id: sl-hth9
 status: open
 deps: []
-links: []
+links: [sl-b84i]
 created: 2026-10-21T14:56:19Z
 type: task
 priority: 2

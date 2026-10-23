@@ -2,7 +2,7 @@
 id: sl-gcpg
 status: open
 deps: []
-links: []
+links: [sl-crb3]
 created: 2026-10-21T14:56:19Z
 type: task
 priority: 2
