@@ -18,3 +18,7 @@ Today each form keeps a single error string and repeats the domain rule in a han
 **2026-10-23T01:06:51Z**
 
 Pilot: packages/framework/src/Form.ts, category editor migrated, TextField control, Storybook Forms stories, house/boundaries keeps client code off foldkit/fieldValidation. Rollout to the other habits forms follows under this ticket.
+
+**2026-10-23T01:17:11Z**
+
+Habits rollout done: category editor, habit editor, password page, settings token. Budget's React forms (copied components) are next; they need a React TextField over the same Form core.
