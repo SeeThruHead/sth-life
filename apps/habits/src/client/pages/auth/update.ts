@@ -1,34 +1,41 @@
 import { Option, Schema } from "effect"
 import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
+import * as Form from "@sth-life/framework/Form.ts"
+import { DisplayNameInput, Password, UsernameInput } from "../../../domains/identity/Account.ts"
 
 export const Mode = Schema.Literals(["login", "signup"])
 export type Mode = typeof Mode.Type
 
+const logInForm = Form.make({ username: UsernameInput, password: Password })
+
+const signUpForm = Form.make({ displayName: DisplayNameInput, username: UsernameInput, password: Password })
+
 export const Model = Schema.Struct({
   mode: Mode,
-  username: Schema.String,
-  password: Schema.String,
-  displayName: Schema.String,
-  error: Schema.Option(Schema.String),
+  username: Form.Text,
+  password: Form.Text,
+  displayName: Form.Text,
+  failure: Schema.Option(Schema.String),
   busy: Schema.Boolean
 })
 export type Model = typeof Model.Type
 
 export const initial: Model = {
+  ...signUpForm.blank,
   mode: "login",
-  username: "",
-  password: "",
-  displayName: "",
-  error: Option.none(),
+  failure: Option.none(),
   busy: false
 }
 
 export const Message = defineMessageUnion({
   ChoseMode: { mode: Mode },
   ChangedUsername: { value: Schema.String },
+  LeftUsername: {},
   ChangedPassword: { value: Schema.String },
+  LeftPassword: {},
   ChangedDisplayName: { value: Schema.String },
+  LeftDisplayName: {},
   Submitted: {},
   Failed: { error: Schema.String }
 })
@@ -41,38 +48,41 @@ export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
 
-const missing = (model: Model): Option.Option<string> => {
-  if (model.username.trim() === "") return Option.some("Enter a username")
-  if (model.password === "") return Option.some("Enter a password")
-  if (model.mode === "signup" && model.displayName.trim() === "") return Option.some("Enter your name")
+type Credentials = { readonly username: string; readonly password: string; readonly displayName: string }
 
-  return Option.none()
+const sending = (model: Model, values: Credentials): Return => ({
+  model: { ...model, failure: Option.none(), busy: true },
+  outMessage: OutMessage.Submit({ mode: model.mode, ...values })
+})
+
+const submitted = (model: Model): Return => {
+  if (model.mode === "login") {
+    const checked = logInForm.submit(model)
+
+    return Option.match(checked.values, {
+      onNone: () => ({ model: checked.draft }),
+      onSome: (values) => sending(checked.draft, { ...values, displayName: "" })
+    })
+  }
+  const checked = signUpForm.submit(model)
+
+  return Option.match(checked.values, {
+    onNone: () => ({ model: checked.draft }),
+    onSome: (values) => sending(checked.draft, values)
+  })
 }
 
-const submitted = (model: Model): Return =>
-  Option.match(missing(model), {
-    onSome: (error) => ({ model: { ...model, error: Option.some(error) } }),
-    onNone: () => ({
-      model: { ...model, error: Option.none(), busy: true },
-      outMessage: OutMessage.Submit({
-        mode: model.mode,
-        username: model.username.trim().toLowerCase(),
-        password: model.password,
-        displayName: model.displayName.trim()
-      })
-    })
-  })
-
-const edit = (model: Model, change: Partial<Model>): Return => ({
-  model: { ...model, ...change, error: Option.none() }
-})
+const changed = (model: Model): Return => ({ model: { ...model, failure: Option.none() } })
 
 export const update = (model: Model, message: Message): Return =>
   Message.match<Return>(message, {
-    ChoseMode: ({ mode }) => edit(model, { mode }),
-    ChangedUsername: ({ value }) => edit(model, { username: value }),
-    ChangedPassword: ({ value }) => edit(model, { password: value }),
-    ChangedDisplayName: ({ value }) => edit(model, { displayName: value }),
+    ChoseMode: ({ mode }) => changed({ ...model, mode }),
+    ChangedUsername: ({ value }) => changed(signUpForm.edit(model, "username", value)),
+    LeftUsername: () => ({ model: signUpForm.leave(model, "username") }),
+    ChangedPassword: ({ value }) => changed(signUpForm.edit(model, "password", value)),
+    LeftPassword: () => ({ model: signUpForm.leave(model, "password") }),
+    ChangedDisplayName: ({ value }) => changed(signUpForm.edit(model, "displayName", value)),
+    LeftDisplayName: () => ({ model: signUpForm.leave(model, "displayName") }),
     Submitted: () => (model.busy ? { model } : submitted(model)),
-    Failed: ({ error }) => ({ model: { ...model, busy: false, error: Option.some(error) } })
+    Failed: ({ error }) => ({ model: { ...model, busy: false, failure: Option.some(error) } })
   })

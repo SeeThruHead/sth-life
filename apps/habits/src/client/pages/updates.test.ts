@@ -28,9 +28,20 @@ const categoryOf = (model: Habits.Model) => Option.getOrThrow(model.category)
 
 describe("sign in form", () => {
   it("validates credentials, normalizes submitted names, and prevents duplicate submission", () => {
-    expect(Option.getOrThrow(Auth.update(Auth.initial, Auth.Message.Submitted()).model.error)).toBe("Enter a username")
+    const empty = Auth.update(Auth.initial, Auth.Message.Submitted()).model
+    expect(Form.errors(empty.username)).toEqual(["Enter a username"])
+    expect(Form.errors(empty.password)).toEqual(["Enter a password"])
+    expect(Form.errors(empty.displayName)).toEqual([])
     const username = Auth.update(Auth.initial, Auth.Message.ChangedUsername({ value: " SHANE " })).model
-    expect(Option.getOrThrow(Auth.update(username, Auth.Message.Submitted()).model.error)).toBe("Enter a password")
+    expect(Form.errors(Auth.update(username, Auth.Message.Submitted()).model.password)).toEqual(["Enter a password"])
+    const odd = Auth.update(Auth.initial, Auth.Message.ChangedUsername({ value: "a!" })).model
+    expect(Form.errors(Auth.update(odd, Auth.Message.LeftUsername()).model.username)).toEqual([
+      "3 to 32 characters: lowercase letters, digits, dot, dash or underscore"
+    ])
+    const long = Auth.update(Auth.initial, Auth.Message.ChangedPassword({ value: "p".repeat(201) })).model
+    expect(Form.errors(Auth.update(long, Auth.Message.LeftPassword()).model.password)).toEqual([
+      "Use 200 characters or fewer"
+    ])
     const password = Auth.update(username, Auth.Message.ChangedPassword({ value: " secret " })).model
     const login = Auth.update(password, Auth.Message.Submitted())
     expect(login.outMessage).toEqual(
@@ -39,15 +50,21 @@ describe("sign in form", () => {
     expect(login.model.busy).toBe(true)
     expect(Auth.update(login.model, Auth.Message.Submitted())).toEqual({ model: login.model })
     const signup = Auth.update(password, Auth.Message.ChoseMode({ mode: "signup" })).model
-    expect(Option.getOrThrow(Auth.update(signup, Auth.Message.Submitted()).model.error)).toBe("Enter your name")
+    expect(Form.errors(Auth.update(signup, Auth.Message.Submitted()).model.displayName)).toEqual(["Enter your name"])
+    const unnamed = Auth.update(signup, Auth.Message.ChangedDisplayName({ value: "n".repeat(121) })).model
+    expect(Form.errors(Auth.update(unnamed, Auth.Message.LeftDisplayName()).model.displayName)).toEqual([
+      "Use 120 characters or fewer"
+    ])
     const named = Auth.update(signup, Auth.Message.ChangedDisplayName({ value: " Shane " })).model
     expect(Auth.update(named, Auth.Message.Submitted()).outMessage).toEqual(
       Auth.OutMessage.Submit({ mode: "signup", username: "shane", password: " secret ", displayName: "Shane" })
     )
     const failed = Auth.update(login.model, Auth.Message.Failed({ error: "Denied" })).model
     expect(failed.busy).toBe(false)
-    expect(Option.getOrThrow(failed.error)).toBe("Denied")
-    expect(Option.isNone(Auth.update(failed, Auth.Message.ChangedUsername({ value: "other" })).model.error)).toBe(true)
+    expect(Option.getOrThrow(failed.failure)).toBe("Denied")
+    expect(Option.isNone(Auth.update(failed, Auth.Message.ChangedUsername({ value: "other" })).model.failure)).toBe(
+      true
+    )
   })
 })
 

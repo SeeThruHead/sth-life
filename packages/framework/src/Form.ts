@@ -67,7 +67,7 @@ export const filled = notValidated
 export const errors = (field: Text): ReadonlyArray<string> => (field._tag === "Invalid" ? field.errors : [])
 
 export const messages = (rule: Rule, value: string): ReadonlyArray<string> =>
-  Result.match(Schema.decodeResult(rule)(value, { errors: "all" }), {
+  Result.match(Schema.decodeResult(rule)(value), {
     onSuccess: () => [],
     onFailure: (error) => Array.dedupe(labels(error.issue))
   })

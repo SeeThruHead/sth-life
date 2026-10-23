@@ -3,9 +3,8 @@ import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineView } from "foldkit/submodel"
 import { Button } from "../../components/controls/Button.ts"
 import { Field, FieldError } from "../../components/controls/Field.ts"
-import { PasswordInput } from "../../components/controls/PasswordInput.ts"
 import { Segmented } from "../../components/controls/Segmented.ts"
-import { TextInput } from "../../components/controls/TextInput.ts"
+import { TextField } from "../../components/controls/TextField.ts"
 import { Centered } from "../../components/layout/Centered.ts"
 import { Form } from "../../components/layout/Form.ts"
 import type { Look } from "../../theme/themes.ts"
@@ -17,16 +16,14 @@ export type Props = { readonly ui: Model; readonly look: Look }
 const signUpFields = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> =>
   props.ui.mode === "signup"
     ? [
-        Field(h, {
+        TextField(h, {
           label: "Your name",
-          children: [
-            TextInput(h, {
-              label: "Your name",
-              value: props.ui.displayName,
-              placeholder: "Shane",
-              onChange: (value) => Message.ChangedDisplayName({ value })
-            })
-          ]
+          inputLabel: "Your name",
+          field: props.ui.displayName,
+          placeholder: "Shane",
+          autocomplete: "name",
+          onChange: (value) => Message.ChangedDisplayName({ value }),
+          onLeave: Message.LeftDisplayName()
         })
       ]
     : []
@@ -55,29 +52,26 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
             ]
           }),
           ...signUpFields(h, props),
-          Field(h, {
+          TextField(h, {
             label: "Username",
-            children: [
-              TextInput(h, {
-                label: "Username",
-                value: props.ui.username,
-                placeholder: "shane",
-                onChange: (value) => Message.ChangedUsername({ value })
-              })
-            ]
+            inputLabel: "Username",
+            field: props.ui.username,
+            placeholder: "shane",
+            autocomplete: "username",
+            onChange: (value) => Message.ChangedUsername({ value }),
+            onLeave: Message.LeftUsername()
           }),
-          Field(h, {
+          TextField(h, {
             label: "Password",
-            children: [
-              PasswordInput(h, {
-                label: "Password",
-                value: props.ui.password,
-                autocomplete: props.ui.mode === "signup" ? "new-password" : "current-password",
-                onChange: (value) => Message.ChangedPassword({ value })
-              })
-            ]
+            inputLabel: "Password",
+            field: props.ui.password,
+            placeholder: "",
+            type: "password",
+            autocomplete: props.ui.mode === "signup" ? "new-password" : "current-password",
+            onChange: (value) => Message.ChangedPassword({ value }),
+            onLeave: Message.LeftPassword()
           }),
-          ...Option.match(props.ui.error, { onNone: () => [], onSome: (text) => [FieldError(h, { text })] }),
+          ...Option.match(props.ui.failure, { onNone: () => [], onSome: (text) => [FieldError(h, { text })] }),
           Button(h, { label: "Continue", onPress: Message.Submitted(), submit: true })
         ]
       })

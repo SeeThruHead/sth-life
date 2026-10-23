@@ -32,7 +32,8 @@ export type TextInputProps<M> = {
   readonly onChange: (value: string) => M
   readonly onLeave?: M
   readonly invalid?: boolean
-  readonly type?: "text" | "date"
+  readonly type?: "text" | "date" | "password"
+  readonly autocomplete?: "current-password" | "new-password" | "username" | "name"
 }
 
 export const TextInput = <M>(h: HtmlBuilder<M>, props: TextInputProps<M>): Html =>
@@ -40,6 +41,7 @@ export const TextInput = <M>(h: HtmlBuilder<M>, props: TextInputProps<M>): Html 
     ...sx(h, styles.input, props.invalid === true && styles.invalid),
     h.AriaLabel(props.label),
     ...(props.type === undefined ? [] : [h.Type(props.type)]),
+    ...(props.autocomplete === undefined ? [] : [h.Autocomplete(props.autocomplete)]),
     ...(props.invalid === true ? [h.AriaInvalid(true)] : []),
     h.Value(props.value),
     h.Placeholder(props.placeholder),

@@ -128,7 +128,7 @@ export const auth = (appearance: Appearance, mode: AuthUpdate.Mode, error: strin
   mount<AuthUpdate.Model, AuthUpdate.Message>(
     {
       Model: AuthUpdate.Model,
-      model: { ...AuthUpdate.initial, mode, error: Option.fromNullishOr(error) },
+      model: { ...AuthUpdate.initial, mode, failure: Option.fromNullishOr(error) },
       update: (model, message) => ({ model: AuthUpdate.update(model, message).model }),
       view: (ui, h: HtmlBuilder<AuthUpdate.Message>) => AuthPage.page({ ui, look: appearance.look }, h)
     },

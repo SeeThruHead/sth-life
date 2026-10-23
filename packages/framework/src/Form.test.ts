@@ -21,10 +21,11 @@ const Unlabelled = Schema.String.check(Schema.isMaxLength(1))
 const form = Form.make({ name: Name, code: Code })
 
 describe("Form", () => {
-  it("a field reports the messages its schema's checks carry, every failing one once", () => {
+  it("a field reports the message of the first check it fails, in the order the schema lists them", () => {
     assert.deepStrictEqual(Form.messages(Name, "   "), ["Enter a name"])
     assert.deepStrictEqual(Form.messages(Name, " Robins "), ["Use 5 characters or fewer"])
-    assert.deepStrictEqual(Form.messages(Code, "A"), ["Use at least 2 characters", "Use lowercase letters"])
+    assert.deepStrictEqual(Form.messages(Code, "A"), ["Use at least 2 characters"])
+    assert.deepStrictEqual(Form.messages(Code, "AB"), ["Use lowercase letters"])
     assert.deepStrictEqual(Form.messages(Name, " Ash "), [])
   })
 
@@ -52,7 +53,7 @@ describe("Form", () => {
     assert.deepStrictEqual(Form.errors(typed.code), [])
 
     const left = form.leave(typed, "code")
-    assert.deepStrictEqual(Form.errors(left.code), ["Use at least 2 characters", "Use lowercase letters"])
+    assert.deepStrictEqual(Form.errors(left.code), ["Use at least 2 characters"])
 
     const fixed = form.edit(left, "code", "ab")
     assert.deepStrictEqual(fixed.code, { _tag: "Valid", value: "ab" })

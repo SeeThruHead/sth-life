@@ -9,7 +9,8 @@ export type TextControlProps<M> = {
   readonly placeholder: string
   readonly onChange: (value: string) => M
   readonly onLeave: M
-  readonly type?: "text" | "date"
+  readonly type?: "text" | "date" | "password"
+  readonly autocomplete?: "current-password" | "new-password" | "username" | "name"
 }
 
 export const TextControl = <M>(h: HtmlBuilder<M>, props: TextControlProps<M>): ReadonlyArray<Html> => [
@@ -20,7 +21,8 @@ export const TextControl = <M>(h: HtmlBuilder<M>, props: TextControlProps<M>): R
     onChange: props.onChange,
     onLeave: props.onLeave,
     invalid: props.field._tag === "Invalid",
-    ...(props.type === undefined ? {} : { type: props.type })
+    ...(props.type === undefined ? {} : { type: props.type }),
+    ...(props.autocomplete === undefined ? {} : { autocomplete: props.autocomplete })
   }),
   ...Form.errors(props.field).map((text) => FieldError(h, { text }))
 ]
