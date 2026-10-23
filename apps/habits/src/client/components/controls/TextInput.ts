@@ -21,7 +21,8 @@ const styles = stylex.create({
     paddingInline: "14px",
     outline: "none",
     ":focus": { borderColor: colors.accent }
-  }
+  },
+  invalid: { borderColor: colors.clay, ":focus": { borderColor: colors.clay } }
 })
 
 export type TextInputProps<M> = {
@@ -29,15 +30,19 @@ export type TextInputProps<M> = {
   readonly value: string
   readonly placeholder: string
   readonly onChange: (value: string) => M
+  readonly onLeave?: M
+  readonly invalid?: boolean
   readonly type?: "text" | "date"
 }
 
 export const TextInput = <M>(h: HtmlBuilder<M>, props: TextInputProps<M>): Html =>
   h.input([
-    ...sx(h, styles.input),
+    ...sx(h, styles.input, props.invalid === true && styles.invalid),
     h.AriaLabel(props.label),
     ...(props.type === undefined ? [] : [h.Type(props.type)]),
+    ...(props.invalid === true ? [h.AriaInvalid(true)] : []),
     h.Value(props.value),
     h.Placeholder(props.placeholder),
-    h.OnInput(props.onChange)
+    h.OnInput(props.onChange),
+    ...(props.onLeave === undefined ? [] : [h.OnBlur(props.onLeave)])
   ])

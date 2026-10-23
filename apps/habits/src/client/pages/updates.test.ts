@@ -1,6 +1,7 @@
 import { HabitName } from "../../domains/catalogue/Habit.ts"
 import { describe, expect, it } from "vitest"
 import { Option } from "effect"
+import * as Form from "@sth-life/framework/Form.ts"
 import * as Auth from "./auth/update.ts"
 import * as Habits from "./habits/update.ts"
 import * as Editor from "./habits/editor/draft.ts"
@@ -110,9 +111,13 @@ describe("habit editor lifecycle", () => {
     expect(Habits.update(Habits.initial, Habits.Message.SavedCategory(), context)).toEqual({ model: Habits.initial })
     const started = Habits.update(Habits.initial, Habits.Message.StartedCategory(), context).model
     const invalid = Habits.update(started, Habits.Message.SavedCategory(), context).model
-    expect(categoryOf(invalid).error).toBe("Give the category a name up to 80 characters")
+    expect(Form.errors(categoryOf(invalid).name)).toEqual(["Enter a name"])
     const named = Habits.update(invalid, Habits.Message.ChangedCategoryName({ name: " Health " }), context).model
-    expect(categoryOf(named).error).toBeNull()
+    expect(Form.errors(categoryOf(named).name)).toEqual([])
+    const typed = Habits.update(started, Habits.Message.ChangedCategoryName({ name: "x".repeat(81) }), context).model
+    expect(Form.errors(categoryOf(typed).name)).toEqual([])
+    const left = Habits.update(typed, Habits.Message.LeftCategoryName(), context).model
+    expect(Form.errors(categoryOf(left).name)).toEqual(["Use 80 characters or fewer"])
     const colored = Habits.update(named, Habits.Message.ChoseCategoryHue({ hue: "clay" }), context).model
     expect(Habits.update(colored, Habits.Message.SavedCategory(), context).outMessage).toMatchObject({
       _tag: "CreateCategory",

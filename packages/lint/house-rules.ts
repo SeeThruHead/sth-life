@@ -185,6 +185,8 @@ const boundaryViolation = (file: string, specifier: string, names: ReadonlyArray
     return "a concept module holds types and pure functions; services and layers belong in the domain's service"
   if (isClientFile(from) && serverOnlyPackages.some((pattern) => pattern.test(specifier)))
     return `client code must not import ${specifier}`
+  if (isClientFile(from) && specifier === "foldkit/fieldValidation")
+    return "forms use @sth-life/framework/Form.ts, which takes each field's rules and messages from its domain schema"
   if (posix(file).endsWith("/handlers.ts") && /^effect\/(rpc|ai|http)/.test(specifier))
     return "handlers orchestrate domain services; transports belong in framework/ and app/"
 

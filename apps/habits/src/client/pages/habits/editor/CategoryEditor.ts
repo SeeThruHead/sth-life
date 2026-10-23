@@ -1,8 +1,9 @@
 import type { Html, HtmlBuilder } from "foldkit/html"
+import type * as Form from "@sth-life/framework/Form.ts"
 import { Button } from "../../../components/controls/Button.ts"
-import { Field, FieldError } from "../../../components/controls/Field.ts"
+import { Field } from "../../../components/controls/Field.ts"
 import { Swatches } from "../../../components/controls/Swatches.ts"
-import { TextInput } from "../../../components/controls/TextInput.ts"
+import { TextField } from "../../../components/controls/TextField.ts"
 import { PageHeader } from "../../../components/layout/PageHeader.ts"
 import { Stack } from "../../../components/layout/Stack.ts"
 import type { Hue } from "../../../../domains/catalogue/Hue.ts"
@@ -11,10 +12,10 @@ import type { Look } from "../../../theme/themes.ts"
 
 export type CategoryEditorProps<M> = {
   readonly look: Look
-  readonly name: string
+  readonly name: Form.Text
   readonly hue: Hue
-  readonly error: string | null
   readonly onName: (name: string) => M
+  readonly onNameLeft: M
   readonly onHue: (hue: Hue) => M
   readonly onSave: M
   readonly onCancel: M
@@ -29,11 +30,13 @@ export const CategoryEditor = <M>(h: HtmlBuilder<M>, props: CategoryEditorProps<
         title: "New category",
         actions: [Button(h, { label: "Cancel", onPress: props.onCancel, tone: "quiet" })]
       }),
-      Field(h, {
+      TextField(h, {
         label: "Name",
-        children: [
-          TextInput(h, { label: "Category name", value: props.name, placeholder: "Fitness", onChange: props.onName })
-        ]
+        inputLabel: "Category name",
+        field: props.name,
+        placeholder: "Fitness",
+        onChange: props.onName,
+        onLeave: props.onNameLeft
       }),
       Field(h, {
         label: "Colour",
@@ -46,7 +49,6 @@ export const CategoryEditor = <M>(h: HtmlBuilder<M>, props: CategoryEditorProps<
           })
         ]
       }),
-      ...(props.error === null ? [] : [FieldError(h, { text: props.error })]),
       Stack(h, { direction: "row", children: [Button(h, { label: "Add category", onPress: props.onSave })] })
     ]
   })

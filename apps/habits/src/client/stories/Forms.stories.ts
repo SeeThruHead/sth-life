@@ -1,0 +1,70 @@
+import type { Meta, StoryObj } from "@storybook/html-vite"
+import { Option } from "effect"
+import * as Form from "@sth-life/framework/Form.ts"
+import { CategoryNameInput } from "../../domains/catalogue/Category.ts"
+import { TextField } from "../components/controls/TextField.ts"
+import { Stack } from "../components/layout/Stack.ts"
+import { appearanceOf } from "./globals.ts"
+import type { Globals } from "./globals.ts"
+import { gallery, press } from "./gallery.ts"
+import { labelled, row } from "./mount.ts"
+import * as Programs from "./programs.ts"
+
+const meta: Meta = { title: "Forms", parameters: { layout: "fullscreen" } }
+
+export default meta
+
+type Context = { readonly globals: Globals }
+
+const check = Form.validate(CategoryNameInput)
+
+const opened = (name: Form.Text) => ({ draft: Option.none(), category: Option.some({ name, hue: "sky" as const }) })
+
+export const CategoryEditor: StoryObj = {
+  name: "Category editor (type, tab away, add)",
+  render: (_args, { globals }: Context) =>
+    row([
+      labelled("Untouched", Programs.habits(appearanceOf(globals), "phone", opened(Form.blank))),
+      labelled(
+        "Left with 81 characters",
+        Programs.habits(appearanceOf(globals), "phone", opened(check("x".repeat(81))))
+      ),
+      labelled("Submitted empty", Programs.habits(appearanceOf(globals), "phone", opened(check(""))))
+    ])
+}
+
+export const TextFieldStates: StoryObj = {
+  name: "Text field states",
+  render: (_args, { globals }: Context) =>
+    gallery(appearanceOf(globals), "text-field", (h) =>
+      Stack(h, {
+        gap: 0,
+        children: [
+          TextField(h, {
+            label: "Not judged yet",
+            inputLabel: "Untouched",
+            field: Form.filled("Fitn"),
+            placeholder: "Fitness",
+            onChange: press,
+            onLeave: press("left")
+          }),
+          TextField(h, {
+            label: "Valid",
+            inputLabel: "Valid",
+            field: check("Fitness"),
+            placeholder: "Fitness",
+            onChange: press,
+            onLeave: press("left")
+          }),
+          TextField(h, {
+            label: "Invalid",
+            inputLabel: "Invalid",
+            field: check(""),
+            placeholder: "Fitness",
+            onChange: press,
+            onLeave: press("left")
+          })
+        ]
+      })
+    )
+}

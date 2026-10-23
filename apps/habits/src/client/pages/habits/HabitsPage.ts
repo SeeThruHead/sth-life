@@ -63,8 +63,8 @@ const sheets = (h: HtmlBuilder<Message>, props: Props, placement: "cover" | "sid
             look: props.look,
             name: draft.name,
             hue: draft.hue,
-            error: draft.error,
             onName: (name) => Message.ChangedCategoryName({ name }),
+            onNameLeft: Message.LeftCategoryName(),
             onHue: (hue) => Message.ChoseCategoryHue({ hue }),
             onSave: Message.SavedCategory(),
             onCancel: Message.CancelledCategory()

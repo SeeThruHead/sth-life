@@ -7,6 +7,8 @@ export const CategoryName = Name.pipe(Schema.brand("CategoryName"))
 
 export type CategoryName = typeof CategoryName.Type
 
+export const CategoryNameInput = Schema.Trim.pipe(Schema.decodeTo(CategoryName))
+
 export const CategoryFields = Schema.Struct({ name: CategoryName, hue: Hue })
 
 export type CategoryFields = typeof CategoryFields.Type

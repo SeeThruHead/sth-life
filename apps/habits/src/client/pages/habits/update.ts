@@ -1,7 +1,8 @@
 import { Option, Result, Schema } from "effect"
 import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
-import { CategoryFields, CategoryName } from "../../../domains/catalogue/Category.ts"
+import { CategoryFields, CategoryNameInput } from "../../../domains/catalogue/Category.ts"
+import * as Form from "@sth-life/framework/Form.ts"
 import { HabitConfig, HabitPatch, changes, isEmptyPatch } from "../../../domains/catalogue/Habit.ts"
 import { Hue } from "../../../domains/catalogue/Hue.ts"
 import type { Category } from "../../../domains/catalogue/Category.ts"
@@ -10,7 +11,9 @@ import type { Day } from "@sth-life/kernel/Day.ts"
 import { CategoryId, HabitId } from "../../../kernel/Ids.ts"
 import * as Editor from "./editor/draft.ts"
 
-const CategoryDraft = Schema.Struct({ name: Schema.String, hue: Hue, error: Schema.NullOr(Schema.String) })
+const categoryForm = Form.make({ name: CategoryNameInput })
+
+const CategoryDraft = Schema.Struct({ name: Form.Text, hue: Hue })
 type CategoryDraft = typeof CategoryDraft.Type
 
 export const Model = Schema.Struct({
@@ -31,6 +34,7 @@ export const Message = defineMessageUnion({
   GotEditor: { message: Editor.Message },
   StartedCategory: {},
   ChangedCategoryName: { name: Schema.String },
+  LeftCategoryName: {},
   ChoseCategoryHue: { hue: Hue },
   SavedCategory: {},
   CancelledCategory: {},
@@ -100,29 +104,25 @@ const loggedToday = (model: Model): Return => {
   })
 }
 
-const decodeName = Schema.decodeUnknownOption(CategoryName)
-
 const savedCategory = (model: Model): Return =>
   Option.match(model.category, {
     onNone: () => ({ model }),
-    onSome: (draft) =>
-      Option.match(decodeName(draft.name.trim()), {
-        onNone: () => ({
-          model: {
-            ...model,
-            category: Option.some({ ...draft, error: "Give the category a name up to 80 characters" })
-          }
-        }),
-        onSome: (name) => ({
+    onSome: (draft) => {
+      const checked = categoryForm.submit(draft)
+
+      return Option.match(checked.values, {
+        onNone: () => ({ model: { ...model, category: Option.some(checked.draft) } }),
+        onSome: ({ name }) => ({
           model: { ...model, category: Option.none() },
           outMessage: OutMessage.CreateCategory({ fields: { name, hue: draft.hue } })
         })
       })
+    }
   })
 
-const editCategory = (model: Model, change: Partial<CategoryDraft>): Model => ({
+const editCategory = (model: Model, change: (draft: CategoryDraft) => CategoryDraft): Model => ({
   ...model,
-  category: Option.map(model.category, (draft) => ({ ...draft, ...change, error: null }))
+  category: Option.map(model.category, change)
 })
 
 export const update = (model: Model, message: Message, context: Context): Return =>
@@ -136,9 +136,12 @@ export const update = (model: Model, message: Message, context: Context): Return
     GotEditor: ({ message: child }) => ({
       model: { ...model, draft: Option.map(model.draft, (draft) => Editor.update(draft, child)) }
     }),
-    StartedCategory: () => ({ model: { ...model, category: Option.some({ name: "", hue: "sky", error: null }) } }),
-    ChangedCategoryName: ({ name }) => ({ model: editCategory(model, { name }) }),
-    ChoseCategoryHue: ({ hue }) => ({ model: editCategory(model, { hue }) }),
+    StartedCategory: () => ({ model: { ...model, category: Option.some({ ...categoryForm.blank, hue: "sky" }) } }),
+    ChangedCategoryName: ({ name }) => ({
+      model: editCategory(model, (draft) => categoryForm.edit(draft, "name", name))
+    }),
+    LeftCategoryName: () => ({ model: editCategory(model, (draft) => categoryForm.leave(draft, "name")) }),
+    ChoseCategoryHue: ({ hue }) => ({ model: editCategory(model, (draft) => ({ ...draft, hue })) }),
     SavedCategory: () => savedCategory(model),
     CancelledCategory: () => ({ model: { ...model, category: Option.none() } }),
     CategoryAdded: ({ id, hue }) => ({

@@ -11,7 +11,7 @@ all share. Read `docs/plan.md` for where the monorepo is going and what has been
 | `apps/meals` | MealOps, to be ported onto this stack (design only for now) |
 | `apps/projects` | Linear-light to-do app (not started) |
 | `packages/kernel` | ids every app needs, `Actor`, `newId`, days, `Today` |
-| `packages/framework` | actions, handlers, auth, database, outbox, observability, LiveStore sync and server stores |
+| `packages/framework` | actions, handlers, auth, database, outbox, observability, LiveStore sync and server stores, forms |
 | `packages/lint` | the house lint rules (oxlint plugin), their fixtures, the base oxlint config |
 
 ## Tooling
@@ -34,13 +34,23 @@ all share. Read `docs/plan.md` for where the monorepo is going and what has been
 - Test first, 100% coverage per suite, and read the trace of a flow before calling it done.
 - Work is tracked with `tk`: monorepo work in `.tickets/` at the root, app work in the app's own `.tickets/`. Put the ticket id first in every commit subject, one ticket per commit.
 
+## Forms
+
+Every form is built the same way, with `packages/framework/src/Form.ts`. Never write a validation message in client code, and never keep a form error as a loose string.
+
+- The rule for a field is the domain schema that decodes what the person typed into the domain value: `CategoryNameInput = Schema.Trim.pipe(Schema.decodeTo(CategoryName))`. It lives in the domain's concept module, next to the type it produces, so the server and the form check the same thing.
+- Every check on that schema carries a `message` written for the person filling in the form: `Schema.isMaxLength(80, { message: "Use 80 characters or fewer" })`. A check without one shows "Check this value", never Effect's developer text.
+- The page builds one form from its rules: `const categoryForm = Form.make({ name: CategoryNameInput })`. Each text field in the draft is a `Form.Text` (`NotValidated`, `Valid` or `Invalid` with its messages, the same shape as FoldKit's field state), and the draft schema says so: `Schema.Struct({ name: Form.Text, hue: Hue })`. Values a control can't get wrong (a colour swatch, a toggle) stay plain.
+- Messages per text field: a change (`form.edit(draft, "name", value)`) and leaving the field (`form.leave(draft, "name")`). A field is judged once it has been left or submitted, and from then on on every change. Submit is `form.submit(draft)`: it checks every field and returns the checked draft and, when all pass, the decoded values. Send the values, never the raw text.
+- The view renders each text field with the app's `TextField` control, which takes the `Form.Text` and shows its messages, so a field cannot be drawn without its errors. `house/boundaries` stops client code importing FoldKit's `fieldValidation` rules.
+
 ## What the linter enforces
 
 `packages/lint/house-rules.ts` is an oxlint JS plugin; each rule has fixtures in `packages/lint/fixtures/` checked by `packages/lint/house-rules.test.ts`.
 
 | Rule                                                        | What it stops                                                                                                                                                                                                                                       |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `house/boundaries`                                          | a domain importing another domain; `effect/sql` outside `*Repo.ts`, `migrations.ts`, `framework/` and tests; client code importing server code or Bun/SQL packages; handlers importing a transport; a concept module importing `Context` or `Layer` |
+| `house/boundaries`                                          | a domain importing another domain; `effect/sql` outside `*Repo.ts`, `migrations.ts`, `framework/` and tests; client code importing server code, Bun/SQL packages or FoldKit's `fieldValidation`; handlers importing a transport; a concept module importing `Context` or `Layer` |
 | `house/markup-in-components`                                | `h.*` element calls or StyleX definitions anywhere in `src/client` except `components/`, `theme/` and `stories/`                                                                                                                                    |
 | `house/run-at-entry-only`                                   | `Effect.run*` or `runMain` anywhere but `src/app/server.ts` and `tools/` scripts                                                                                                                                                                    |
 | `house/no-casts`                                            | `as` and `<T>` casts (`as const` is fine)                                                                                                                                                                                                           |
