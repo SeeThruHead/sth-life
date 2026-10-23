@@ -319,7 +319,7 @@ describe("habits", () => {
 
     assert.deepStrictEqual(names(drafting), ["CreateCategory"])
     assert.deepStrictEqual(sessionOf(created).data.catalogue.categories, [category])
-    assert.strictEqual(Option.getOrThrow(sessionOf(created).ui.habits.draft).categoryId, category.id)
+    assert.strictEqual(Option.getOrThrow(sessionOf(created).ui.habits.draft).categoryId.value, category.id)
   })
 })
 

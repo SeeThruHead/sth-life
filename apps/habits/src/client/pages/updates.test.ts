@@ -88,7 +88,34 @@ describe("habit editor lifecycle", () => {
     expect(Option.isNone(saved.model.draft)).toBe(true)
     expect(Habits.update(Habits.initial, Habits.Message.Saved(), context)).toEqual({ model: Habits.initial })
     const fresh = Habits.update(Habits.initial, Habits.Message.StartedNew(), context).model
-    expect(draftOf(Habits.update(fresh, Habits.Message.Saved(), context).model).error).toBe("Give the habit a name")
+    const unsaved = draftOf(Habits.update(fresh, Habits.Message.Saved(), context).model)
+    expect(Form.errors(unsaved.name)).toEqual(["Enter a name"])
+    const noCategory = Habits.update(Habits.initial, Habits.Message.StartedNew(), {
+      habits,
+      categories: [],
+      today
+    }).model
+    expect(Form.errors(draftOf(Habits.update(noCategory, Habits.Message.Saved(), context).model).categoryId)).toEqual([
+      "Choose a category, or add one first"
+    ])
+    const counted = [
+      Editor.Message.ChangedName({ name: "Water" }),
+      Editor.Message.ChoseMeasure({ measure: "count" }),
+      Editor.Message.ChangedUnit({ unit: "u".repeat(25) }),
+      Editor.Message.LeftUnit(),
+      Editor.Message.LeftName()
+    ].reduce((model, message) => Habits.update(model, Habits.Message.GotEditor({ message }), context).model, fresh)
+    expect(Form.errors(draftOf(counted).unit)).toEqual(["Use 24 characters or fewer"])
+    expect(Form.errors(draftOf(counted).name)).toEqual([])
+    const tapped = Habits.update(
+      counted,
+      Habits.Message.GotEditor({ message: Editor.Message.ChoseMeasure({ measure: "check" }) }),
+      context
+    ).model
+    expect(Habits.update(tapped, Habits.Message.Saved(), context).outMessage).toMatchObject({
+      _tag: "CreateHabit",
+      config: { name: "Water", unit: "", target: 1 }
+    })
     expect(Option.isNone(Habits.update(fresh, Habits.Message.Cancelled(), context).model.draft)).toBe(true)
     expect(Habits.update(opened, Habits.Message.Archived(), context).outMessage).toEqual(
       Habits.OutMessage.ArchiveHabit({ habitId: habit.id })
@@ -130,9 +157,9 @@ describe("habit editor lifecycle", () => {
       today
     }).model
     const added = Habits.Message.CategoryAdded({ id: category.id, hue: category.hue })
-    expect(draftOf(Habits.update(empty, added, context).model).categoryId).toBe(category.id)
+    expect(draftOf(Habits.update(empty, added, context).model).categoryId.value).toBe(category.id)
     const existing = Habits.update(Habits.initial, Habits.Message.OpenedHabit({ id: habit.id }), context).model
-    expect(draftOf(Habits.update(existing, added, context).model).categoryId).toBe(habit.categoryId)
+    expect(draftOf(Habits.update(existing, added, context).model).categoryId.value).toBe(habit.categoryId)
     expect(Habits.update(Habits.initial, added, context).model).toEqual(Habits.initial)
   })
 })

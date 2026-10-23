@@ -1,4 +1,4 @@
-import { Option, Result, Schema } from "effect"
+import { Option, Schema } from "effect"
 import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
 import { CategoryFields, CategoryNameInput } from "../../../domains/catalogue/Category.ts"
@@ -75,11 +75,14 @@ const saving = (draft: Editor.Draft, config: HabitConfig): { readonly outMessage
 const saved = (model: Model): Return =>
   Option.match(model.draft, {
     onNone: () => ({ model }),
-    onSome: (draft) =>
-      Result.match(Editor.toConfig(draft), {
-        onFailure: (error) => ({ model: { ...model, draft: Option.some({ ...draft, error }) } }),
-        onSuccess: (config) => ({ model: { ...model, draft: Option.none() }, ...saving(draft, config) })
+    onSome: (draft) => {
+      const checked = Editor.check(draft)
+
+      return Option.match(checked.config, {
+        onNone: () => ({ model: { ...model, draft: Option.some(checked.draft) } }),
+        onSome: (config) => ({ model: { ...model, draft: Option.none() }, ...saving(draft, config) })
       })
+    }
   })
 
 const archived = (model: Model): Return => {
@@ -148,7 +151,7 @@ export const update = (model: Model, message: Message, context: Context): Return
       model: {
         ...model,
         draft: Option.map(model.draft, (draft) =>
-          draft.categoryId === null ? { ...draft, categoryId: id, hue } : draft
+          Editor.hasCategory(draft) ? draft : Editor.update(draft, Editor.Message.ChoseCategory({ id, hue }))
         )
       }
     })

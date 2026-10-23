@@ -3,8 +3,7 @@ import * as Form from "@sth-life/framework/Form.ts"
 import { Field, FieldError } from "./Field.ts"
 import { TextInput } from "./TextInput.ts"
 
-export type TextFieldProps<M> = {
-  readonly label: string
+export type TextControlProps<M> = {
   readonly inputLabel: string
   readonly field: Form.Text
   readonly placeholder: string
@@ -13,19 +12,20 @@ export type TextFieldProps<M> = {
   readonly type?: "text" | "date"
 }
 
+export const TextControl = <M>(h: HtmlBuilder<M>, props: TextControlProps<M>): ReadonlyArray<Html> => [
+  TextInput(h, {
+    label: props.inputLabel,
+    value: props.field.value,
+    placeholder: props.placeholder,
+    onChange: props.onChange,
+    onLeave: props.onLeave,
+    invalid: props.field._tag === "Invalid",
+    ...(props.type === undefined ? {} : { type: props.type })
+  }),
+  ...Form.errors(props.field).map((text) => FieldError(h, { text }))
+]
+
+export type TextFieldProps<M> = TextControlProps<M> & { readonly label: string }
+
 export const TextField = <M>(h: HtmlBuilder<M>, props: TextFieldProps<M>): Html =>
-  Field(h, {
-    label: props.label,
-    children: [
-      TextInput(h, {
-        label: props.inputLabel,
-        value: props.field.value,
-        placeholder: props.placeholder,
-        onChange: props.onChange,
-        onLeave: props.onLeave,
-        invalid: props.field._tag === "Invalid",
-        ...(props.type === undefined ? {} : { type: props.type })
-      }),
-      ...Form.errors(props.field).map((text) => FieldError(h, { text }))
-    ]
-  })
+  Field(h, { label: props.label, children: TextControl(h, props) })

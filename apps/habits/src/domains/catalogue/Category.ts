@@ -9,6 +9,10 @@ export type CategoryName = typeof CategoryName.Type
 
 export const CategoryNameInput = Schema.Trim.pipe(Schema.decodeTo(CategoryName))
 
+export const CategoryChoice = Schema.String.check(
+  Schema.isNonEmpty({ message: "Choose a category, or add one first" })
+).pipe(Schema.decodeTo(CategoryId))
+
 export const CategoryFields = Schema.Struct({ name: CategoryName, hue: Hue })
 
 export type CategoryFields = typeof CategoryFields.Type

@@ -8,6 +8,8 @@ export const HabitName = Name.pipe(Schema.brand("HabitName"))
 
 export type HabitName = typeof HabitName.Type
 
+export const HabitNameInput = Schema.Trim.pipe(Schema.decodeTo(HabitName))
+
 export const HabitKind = Schema.Literals(["do", "avoid"])
 
 export type HabitKind = typeof HabitKind.Type
@@ -24,9 +26,14 @@ export const Target = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1
 
 export type Target = typeof Target.Type
 
-export const Unit = Schema.String.check(Schema.isTrimmed(), Schema.isMaxLength(24)).pipe(Schema.brand("Unit"))
+export const Unit = Schema.String.check(
+  Schema.isTrimmed({ message: "Remove the spaces at the start and end" }),
+  Schema.isMaxLength(24, { message: "Use 24 characters or fewer" })
+).pipe(Schema.brand("Unit"))
 
 export type Unit = typeof Unit.Type
+
+export const UnitInput = Schema.Trim.pipe(Schema.decodeTo(Unit))
 
 export const PerWeek = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 7 })).pipe(Schema.brand("PerWeek"))
 

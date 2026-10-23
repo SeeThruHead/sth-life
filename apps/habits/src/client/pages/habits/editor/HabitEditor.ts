@@ -5,7 +5,9 @@ import { Field, FieldError, FieldLine } from "../../../components/controls/Field
 import { Segmented } from "../../../components/controls/Segmented.ts"
 import { Stepper } from "../../../components/controls/Stepper.ts"
 import { Swatches } from "../../../components/controls/Swatches.ts"
+import { TextControl, TextField } from "../../../components/controls/TextField.ts"
 import { TextInput } from "../../../components/controls/TextInput.ts"
+import * as Form from "@sth-life/framework/Form.ts"
 import { Toggle } from "../../../components/controls/Toggle.ts"
 import { PageHeader } from "../../../components/layout/PageHeader.ts"
 import { Stack } from "../../../components/layout/Stack.ts"
@@ -58,7 +60,7 @@ const measureFields = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): Readon
             label: "Daily target",
             children: [
               FieldLine(h, {
-                text: habit.unit === "" ? "Amount" : `${habit.unit} a day`,
+                text: habit.unit.value === "" ? "Amount" : `${habit.unit.value} a day`,
                 control: Stepper(h, {
                   label: "target",
                   value: habit.target.toLocaleString("en-CA"),
@@ -66,11 +68,12 @@ const measureFields = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): Readon
                   onMore: toMessage(Message.SteppedTarget({ by: step }))
                 })
               }),
-              TextInput(h, {
-                label: "Unit",
-                value: habit.unit,
+              ...TextControl(h, {
+                inputLabel: "Unit",
+                field: habit.unit,
                 placeholder: "Unit, like cups or pages",
-                onChange: (unit) => toMessage(Message.ChangedUnit({ unit }))
+                onChange: (unit) => toMessage(Message.ChangedUnit({ unit })),
+                onLeave: toMessage(Message.LeftUnit())
               })
             ]
           })
@@ -134,16 +137,13 @@ export const HabitEditor = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): H
         title: isNew ? "New habit" : "Edit habit",
         actions: [Button(h, { label: "Cancel", onPress: props.onCancel, tone: "quiet" })]
       }),
-      Field(h, {
+      TextField(h, {
         label: "Name",
-        children: [
-          TextInput(h, {
-            label: "Name",
-            value: habit.name,
-            placeholder: "Read 20 minutes",
-            onChange: (name) => toMessage(Message.ChangedName({ name }))
-          })
-        ]
+        inputLabel: "Name",
+        field: habit.name,
+        placeholder: "Read 20 minutes",
+        onChange: (name) => toMessage(Message.ChangedName({ name })),
+        onLeave: toMessage(Message.LeftName())
       }),
       Field(h, {
         label: "Type",
@@ -191,7 +191,7 @@ export const HabitEditor = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): H
               label: category.name,
               color: hueVar(category.hue)
             })),
-            selected: habit.categoryId ?? undefined,
+            selected: props.categories.find((category) => category.id === habit.categoryId.value)?.id,
             onChoose: (id) =>
               toMessage(
                 Message.ChoseCategory({
@@ -199,7 +199,8 @@ export const HabitEditor = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): H
                   hue: props.categories.find((category) => category.id === id)?.hue ?? habit.hue
                 })
               )
-          })
+          }),
+          ...Form.errors(habit.categoryId).map((text) => FieldError(h, { text }))
         ]
       }),
       Field(h, {
@@ -239,7 +240,6 @@ export const HabitEditor = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): H
           })
         ]
       }),
-      ...(habit.error === null ? [] : [FieldError(h, { text: habit.error })]),
       Stack(h, {
         direction: "row",
         spread: true,

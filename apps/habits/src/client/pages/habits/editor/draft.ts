@@ -1,17 +1,29 @@
-import { Option, Result, Schema } from "effect"
+import { Option, Schema } from "effect"
 import { defineMessageUnion } from "foldkit/message"
-import { HabitConfig, HabitKind, Measure, Slot, configOf } from "../../../../domains/catalogue/Habit.ts"
+import * as Form from "@sth-life/framework/Form.ts"
+import { CategoryChoice } from "../../../../domains/catalogue/Category.ts"
+import {
+  HabitConfig,
+  HabitKind,
+  HabitNameInput,
+  Measure,
+  Slot,
+  UnitInput,
+  configOf
+} from "../../../../domains/catalogue/Habit.ts"
 import { Hue } from "../../../../domains/catalogue/Hue.ts"
 import type { Category } from "../../../../domains/catalogue/Category.ts"
 import type { Habit } from "../../../../domains/catalogue/Habit.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { CategoryId, HabitId } from "../../../../kernel/Ids.ts"
 
+const habitForm = Form.make({ name: HabitNameInput, unit: UnitInput, categoryId: CategoryChoice })
+
 export const Draft = Schema.Struct({
   habitId: Schema.NullOr(HabitId),
-  name: Schema.String,
-  unit: Schema.String,
-  categoryId: Schema.NullOr(CategoryId),
+  name: Form.Text,
+  unit: Form.Text,
+  categoryId: Form.Text,
   kind: HabitKind,
   measure: Measure,
   target: Schema.Int,
@@ -23,16 +35,14 @@ export const Draft = Schema.Struct({
   makeUp: Schema.Boolean,
   hue: Hue,
   trackedSince: Day,
-  original: Schema.NullOr(HabitConfig),
-  error: Schema.NullOr(Schema.String)
+  original: Schema.NullOr(HabitConfig)
 })
 export type Draft = typeof Draft.Type
 
 export const blank = (categories: ReadonlyArray<Category>, today: Day): Draft => ({
+  ...habitForm.blank,
   habitId: null,
-  name: "",
-  unit: "",
-  categoryId: categories[0]?.id ?? null,
+  categoryId: Form.filled(categories[0]?.id ?? ""),
   kind: "do",
   measure: "check",
   target: 1,
@@ -44,42 +54,42 @@ export const blank = (categories: ReadonlyArray<Category>, today: Day): Draft =>
   makeUp: true,
   hue: categories[0]?.hue ?? "sage",
   trackedSince: today,
-  original: null,
-  error: null
+  original: null
 })
 
 export const fromHabit = (habit: Habit): Draft => ({
-  habitId: habit.id,
   ...configOf(habit),
-  original: configOf(habit),
-  error: null
+  habitId: habit.id,
+  name: Form.filled(habit.name),
+  unit: Form.filled(habit.unit),
+  categoryId: Form.filled(habit.categoryId),
+  original: configOf(habit)
 })
+
+export const hasCategory = (draft: Draft): boolean => draft.categoryId.value !== ""
 
 const decodeConfig = Schema.decodeUnknownOption(HabitConfig)
 
 const decodeDay = Schema.decodeUnknownOption(Day)
 
-export const toConfig = (draft: Draft): Result.Result<HabitConfig, string> => {
-  if (draft.name.trim() === "") return Result.fail("Give the habit a name")
-  if (draft.categoryId === null) return Result.fail("Choose a category, or add one first")
+const counted = (draft: Draft): boolean => draft.measure !== "check"
 
-  return Option.match(
-    decodeConfig({
-      ...draft,
-      name: draft.name.trim(),
-      target: draft.measure === "check" ? 1 : draft.target,
-      unit: draft.measure === "check" ? "" : draft.unit.trim()
-    }),
-    {
-      onNone: () => Result.fail("Names are up to 80 characters and units up to 24"),
-      onSome: Result.succeed
-    }
-  )
+export const check = (draft: Draft): { readonly draft: Draft; readonly config: Option.Option<HabitConfig> } => {
+  const checked = habitForm.submit(counted(draft) ? draft : { ...draft, unit: Form.blank })
+
+  return {
+    draft: { ...checked.draft, unit: counted(draft) ? checked.draft.unit : draft.unit },
+    config: Option.flatMap(checked.values, (values) =>
+      decodeConfig({ ...draft, ...values, target: counted(draft) ? draft.target : 1 })
+    )
+  }
 }
 
 export const Message = defineMessageUnion({
   ChangedName: { name: Schema.String },
+  LeftName: {},
   ChangedUnit: { unit: Schema.String },
+  LeftUnit: {},
   ChoseKind: { kind: HabitKind },
   ChoseMeasure: { measure: Measure },
   ChoseSlot: { slot: Slot },
@@ -97,23 +107,23 @@ export type Message = typeof Message.Type
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 
-const edit = (draft: Draft, change: Partial<Draft>): Draft => ({ ...draft, ...change, error: null })
-
 export const update = (draft: Draft, message: Message): Draft =>
   Message.match<Draft>(message, {
-    ChangedName: ({ name }) => edit(draft, { name }),
-    ChangedUnit: ({ unit }) => edit(draft, { unit }),
-    ChoseKind: ({ kind }) => edit(draft, draft.habitId === null ? { kind, streak: kind === "avoid" } : { kind }),
-    ChoseMeasure: ({ measure }) => edit(draft, { measure }),
-    ChoseSlot: ({ slot }) => edit(draft, { slot }),
-    ChoseCategory: ({ id, hue }) => edit(draft, { categoryId: id, hue }),
-    ChoseHue: ({ hue }) => edit(draft, { hue }),
-    SteppedTarget: ({ by }) => edit(draft, { target: clamp(draft.target + by, 1, 100000) }),
-    SteppedPerWeek: ({ by }) => edit(draft, { perWeek: clamp(draft.perWeek + by, 1, 7) }),
-    SteppedRest: ({ by }) => edit(draft, { restDays: clamp(draft.restDays + by, 0, 3) }),
-    SteppedWeight: ({ by }) => edit(draft, { weight: clamp(draft.weight + by, 1, 5) }),
-    ToggledStreak: () => edit(draft, { streak: !draft.streak }),
-    ToggledMakeUp: () => edit(draft, { makeUp: !draft.makeUp }),
+    ChangedName: ({ name }) => habitForm.edit(draft, "name", name),
+    LeftName: () => habitForm.leave(draft, "name"),
+    ChangedUnit: ({ unit }) => habitForm.edit(draft, "unit", unit),
+    LeftUnit: () => habitForm.leave(draft, "unit"),
+    ChoseKind: ({ kind }) => ({ ...draft, kind, ...(draft.habitId === null ? { streak: kind === "avoid" } : {}) }),
+    ChoseMeasure: ({ measure }) => ({ ...draft, measure }),
+    ChoseSlot: ({ slot }) => ({ ...draft, slot }),
+    ChoseCategory: ({ id, hue }) => ({ ...habitForm.edit(draft, "categoryId", id), hue }),
+    ChoseHue: ({ hue }) => ({ ...draft, hue }),
+    SteppedTarget: ({ by }) => ({ ...draft, target: clamp(draft.target + by, 1, 100000) }),
+    SteppedPerWeek: ({ by }) => ({ ...draft, perWeek: clamp(draft.perWeek + by, 1, 7) }),
+    SteppedRest: ({ by }) => ({ ...draft, restDays: clamp(draft.restDays + by, 0, 3) }),
+    SteppedWeight: ({ by }) => ({ ...draft, weight: clamp(draft.weight + by, 1, 5) }),
+    ToggledStreak: () => ({ ...draft, streak: !draft.streak }),
+    ToggledMakeUp: () => ({ ...draft, makeUp: !draft.makeUp }),
     ChangedTrackedSince: ({ day }) =>
-      Option.match(decodeDay(day), { onNone: () => draft, onSome: (trackedSince) => edit(draft, { trackedSince }) })
+      Option.match(decodeDay(day), { onNone: () => draft, onSome: (trackedSince) => ({ ...draft, trackedSince }) })
   })
