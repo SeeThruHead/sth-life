@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
+import { Traces } from "@sth-life/framework/Traces.ts"
 import * as HttpTracing from "./HttpTracing.ts"
 import { isTraced, spanName } from "./HttpTracing.ts"
 
@@ -45,4 +46,30 @@ describe("HttpTracing", () => {
   it("names a request span by method and path, without the query string", () => {
     assert.strictEqual(spanName({ method: "GET", url: "/auth/oidc/callback?code=secret" }), "GET /auth/oidc/callback")
   })
+})
+const served = Layer.mergeAll(
+  HttpRouter.add("GET", "/healthz", HttpServerResponse.text("ok")),
+  HttpRouter.add("POST", "/rpc", HttpServerResponse.text("ok"))
+)
+
+describe("HttpTracing spans", () => {
+  it.effect("the server opens a span named after an API request, and none for a health check", () =>
+    Effect.gen(function* () {
+      const traces = yield* Traces
+      const context = yield* Effect.context()
+      const app = served
+
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() => HttpRouter.toWebHandler(app, { disableLogger: true })),
+        ({ handler }) =>
+          Effect.promise(async () => {
+            await handler(new Request("http://habits.test/healthz"), context)
+            await handler(new Request("http://habits.test/rpc?x=1", { method: "POST" }), context)
+          }),
+        ({ dispose }) => Effect.promise(dispose)
+      )
+
+      assert.deepStrictEqual(yield* traces.paths, ["POST /rpc"])
+    }).pipe(Effect.provide(Layer.mergeAll(Traces.layer, HttpTracing.layer)))
+  )
 })

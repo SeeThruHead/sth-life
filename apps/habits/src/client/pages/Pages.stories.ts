@@ -106,3 +106,8 @@ export const EditingLayout: StoryObj = {
   parameters: { layout: "fullscreen" },
   render: (_args, { globals }: Context) => Programs.dashboard(appearanceOf(globals), 0, true)
 }
+
+export const PocketIdSignIn: StoryObj = {
+  name: "Sign in with Pocket ID",
+  render: (_args, { globals }: Context) => Programs.auth(appearanceOf(globals), "login", null, true)
+}

@@ -111,7 +111,7 @@ const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => (
 Runtime.run(
   Runtime.makeApplication({
     Model,
-    init: () => init(initial(globalThis.innerWidth, origin)),
+    init: () => init(initial(globalThis.innerWidth, origin, import.meta.env["VITE_POCKET_ID"] === "true")),
     update,
     view: (model, h) => ({ title: "habits", body: view(model, h) }),
     subscriptions,

@@ -1,6 +1,6 @@
 import { BunHttpPlatform, BunServices } from "@effect/platform-bun"
 import { assert, describe, it } from "@effect/vitest"
-import { Context, Effect, Layer, Option, Redacted, Ref, Schema, Stream } from "effect"
+import { Context, Effect, Fiber, Layer, Option, Redacted, Ref, Schema, Stream } from "effect"
 import type { Crypto } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientResponse, HttpRouter } from "effect/http"
 import type { HttpClientRequest } from "effect/http"
@@ -8,6 +8,7 @@ import { RpcClient, RpcSerialization } from "effect/rpc"
 import type { Rpc, RpcGroup } from "effect/rpc"
 import { EventSequenceNumber } from "@livestore/common/schema"
 import { Sync } from "@sth-life/framework/SyncProtocol.ts"
+import { Traces } from "@sth-life/framework/Traces.ts"
 import type { SqlClient } from "effect/sql"
 import { atNow, credentials, signedIn, TestServices } from "../../test/support.ts"
 import { CategoryName } from "../domains/catalogue/Category.ts"
@@ -81,7 +82,9 @@ const serverWith = (options: { readonly oidc?: typeof pocketId; readonly collect
     )
   )
 
-const TestLayer = Layer.mergeAll(TestServices, Layer.effect(Collector, Ref.make<ReadonlyArray<Forwarded>>([])))
+const TestLayer = Layer.mergeAll(TestServices, Layer.effect(Collector, Ref.make<ReadonlyArray<Forwarded>>([]))).pipe(
+  Layer.provideMerge(Traces.layer)
+)
 
 const server = serverWith()
 
@@ -187,6 +190,15 @@ const post = (fetch: Fetch, path: string, body: unknown, cookie?: string) =>
     })
   )
 
+const syncEvent = (seq: number, name: string) => ({
+  name,
+  args: {},
+  seqNum: EventSequenceNumber.Global.make(seq),
+  parentSeqNum: EventSequenceNumber.Global.make(seq - 1),
+  clientId: "phone",
+  sessionId: "session"
+})
+
 const sessionFrom = (response: Response) => {
   const header = response.headers.get("set-cookie") ?? ""
 
@@ -201,7 +213,7 @@ describe("Routes", () => {
 
       const signedUp = yield* post(fetch, "/auth/signup", credentials)
       const { header, cookie } = sessionFrom(signedUp)
-      assert.strictEqual(signedUp.status, 200)
+      assert.strictEqual(signedUp.status, 204)
       assert.match(header, /HttpOnly/i)
       assert.match(header, /SameSite=Strict/i)
       assert.match(header, /Secure/i)
@@ -212,13 +224,14 @@ describe("Routes", () => {
       assert.lengthOf(yield* client.ListBoards({}), 2)
 
       const loggedOut = yield* post(fetch, "/auth/logout", {}, cookie)
-      assert.strictEqual(loggedOut.status, 200)
+      assert.strictEqual(loggedOut.status, 204)
       assert.match(loggedOut.headers.get("set-cookie") ?? "", new RegExp(`${sessionCookie}=;`))
+      assert.match(loggedOut.headers.get("set-cookie") ?? "", /Path=\/(;|$)/)
       const stale = yield* client.GetProfile({}).pipe(Effect.flip)
       assert.strictEqual(stale._tag, "Unauthenticated")
 
       const loggedIn = yield* post(fetch, "/auth/login", { username: "shane", password: "correct horse battery" })
-      assert.strictEqual(loggedIn.status, 200)
+      assert.strictEqual(loggedIn.status, 204)
       const again = yield* rpcClient(withHeader(fetch, "cookie", sessionFrom(loggedIn).cookie))
       assert.strictEqual((yield* again.GetProfile({})).profile.displayName, "Shane")
     }).pipe(Effect.provide(TestLayer))
@@ -241,7 +254,7 @@ describe("Routes", () => {
       assert.strictEqual(invalid.status, 400)
       assert.strictEqual(wrong.status, 401)
       assert.strictEqual(malformed.status, 401)
-      assert.strictEqual(anonymousLogout.status, 200)
+      assert.strictEqual(anonymousLogout.status, 204)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -317,6 +330,36 @@ describe("Routes", () => {
       assert.strictEqual(elsewhere._tag === "SyncRejected" ? elsewhere.reason : elsewhere._tag, "WrongStore")
       assert.strictEqual(peeking._tag === "SyncRejected" ? peeking.reason : peeking._tag, "WrongStore")
       assert.strictEqual(anonymous._tag, "Unauthenticated")
+    }).pipe(Effect.scoped, Effect.provide(TestLayer))
+  )
+
+  it.effect("a live pull receives what is pushed after it began, and each push's span names the events it stored", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const actor = yield* signedIn
+      const identity = yield* Identity
+      const traces = yield* Traces
+      const session = yield* identity.issueSession(actor.userId)
+      const phone = yield* syncClient(withHeader(yield* server, "cookie", `${sessionCookie}=${session}`))
+
+      yield* phone.Push({ storeId: actor.userId, batch: [syncEvent(1, "v1.First"), syncEvent(2, "v1.Second")] })
+      assert.deepInclude(yield* traces.attributesOf("Sync.Push"), { events: "v1.First,v1.Second" })
+
+      const watching = yield* Effect.forkChild(
+        Stream.runCollect(
+          phone.Pull({ storeId: actor.userId, after: 2, live: true }).pipe(
+            Stream.filter((page) => page.batch.length > 0),
+            Stream.take(1)
+          )
+        )
+      )
+      yield* phone.Push({ storeId: actor.userId, batch: [syncEvent(3, "v1.Third")] })
+      const pages = yield* Fiber.join(watching)
+
+      assert.deepStrictEqual(
+        pages.flatMap((page) => page.batch.map((entry) => entry.name)),
+        ["v1.Third"]
+      )
     }).pipe(Effect.scoped, Effect.provide(TestLayer))
   )
 

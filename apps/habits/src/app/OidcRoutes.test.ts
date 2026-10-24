@@ -7,6 +7,7 @@ import { Dashboards } from "../domains/dashboards/Dashboards.ts"
 import { Identity } from "../domains/identity/Identity.ts"
 import { ActorResolver } from "@sth-life/framework/Authentication.ts"
 import { Oidc, OidcError } from "@sth-life/framework/Oidc.ts"
+import { Traces } from "@sth-life/framework/Traces.ts"
 import * as AccountRoutes from "./AccountRoutes.ts"
 import * as OidcRoutes from "./OidcRoutes.ts"
 
@@ -121,6 +122,32 @@ describe("Pocket ID routes", () => {
       assert.strictEqual(yield* Effect.promise(() => callback.text()), "Pocket ID returned an invalid profile.")
       assert.strictEqual(callback.headers.get("set-cookie"), null)
       assert.strictEqual(yield* rowCount("identity_users"), 0)
+    }).pipe(Effect.provide(TestServices))
+  )
+})
+describe("Pocket ID traces", () => {
+  it.effect("a login and its callback each leave one span, and the callback's span holds the account work", () =>
+    Effect.gen(function* () {
+      const traces = yield* Traces
+      const { handler } = yield* server
+
+      yield* request(handler, "/auth/oidc/login")
+      yield* request(handler, "/auth/oidc/callback?code=valid", "habits_login=login-state")
+      const paths = yield* traces.paths
+
+      assert.include(paths, "OidcRoutes.login")
+      assert.include(paths, "OidcRoutes.callback")
+      assert.include(paths, "OidcRoutes.callback > Account.oidcLogin")
+    }).pipe(Effect.provide(TestServices.pipe(Layer.provideMerge(Traces.layer))))
+  )
+
+  it.effect("a callback without its login cookie says the login expired", () =>
+    Effect.gen(function* () {
+      const { handler } = yield* server
+
+      const result = yield* request(handler, "/auth/oidc/callback?code=valid")
+
+      assert.strictEqual(yield* Effect.promise(() => result.text()), "Login expired. Please start again.")
     }).pipe(Effect.provide(TestServices))
   )
 })

@@ -124,15 +124,15 @@ export const dashboard = (appearance: Appearance, boardIndex: number, editing: b
   )
 }
 
-export const auth = (appearance: Appearance, mode: AuthUpdate.Mode, error: string | null) =>
+export const auth = (appearance: Appearance, mode: AuthUpdate.Mode, error: string | null, pocketId = false) =>
   mount<AuthUpdate.Model, AuthUpdate.Message>(
     {
       Model: AuthUpdate.Model,
       model: { ...AuthUpdate.initial, mode, failure: Option.fromNullishOr(error) },
       update: (model, message) => ({ model: AuthUpdate.update(model, message).model }),
-      view: (ui, h: HtmlBuilder<AuthUpdate.Message>) => AuthPage.page({ ui, look: appearance.look }, h)
+      view: (ui, h: HtmlBuilder<AuthUpdate.Message>) => AuthPage.page({ ui, look: appearance.look, pocketId }, h)
     },
     appearance,
     "phone",
-    id(appearance, `auth-${mode}`)
+    id(appearance, `auth-${mode}-${pocketId}`)
   )

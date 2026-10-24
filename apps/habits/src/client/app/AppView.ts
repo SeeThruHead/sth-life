@@ -144,7 +144,7 @@ const body = (h: HtmlBuilder<Message>, model: Model): Html => {
     return h.submodel({
       slotId: "auth",
       view: AuthPage.view,
-      model: { ui: session.auth, look: defaultAppearance.look },
+      model: { ui: session.auth, look: defaultAppearance.look, pocketId: model.pocketId },
       toParentMessage: (message) => Message.GotAuth({ message })
     })
 

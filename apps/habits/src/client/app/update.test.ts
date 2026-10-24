@@ -41,8 +41,8 @@ const clients = Layer.mergeAll(
   OtlpExporter.layerFlusher
 )
 
-const phone = initial(390, "https://habits.test")
-const desk = initial(1400, "https://habits.test")
+const phone = initial(390, "https://habits.test", false)
+const desk = initial(1400, "https://habits.test", false)
 const data = Sample.data()
 const stretch = required(Sample.habits.find((habit) => habit.name === "Stretch"))
 const meditate = required(Sample.habits.find((habit) => habit.name === "Meditate"))

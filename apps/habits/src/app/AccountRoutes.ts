@@ -22,9 +22,7 @@ const cookieOptions = (policy: CookiePolicy) =>
 const failure = (status: number, message: string) => HttpServerResponse.json({ error: message }, { status })
 
 const withSession = (policy: CookiePolicy) => (secret: string) =>
-  HttpServerResponse.json({ ok: true }).pipe(
-    Effect.flatMap(HttpServerResponse.setCookie(sessionCookie, secret, cookieOptions(policy)))
-  )
+  HttpServerResponse.setCookie(HttpServerResponse.empty(), sessionCookie, secret, cookieOptions(policy))
 
 const invalid = (error: { readonly message: string }) => failure(400, error.message)
 
@@ -58,11 +56,9 @@ const logIn = (policy: CookiePolicy) =>
 const logOut = Effect.gen(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const token = sessionToken(request)
-  if (Option.isSome(token)) yield* Sessions.logOut(token.value)
+  yield* Option.match(token, { onNone: () => Effect.void, onSome: Sessions.logOut })
 
-  return yield* HttpServerResponse.json({ ok: true }).pipe(
-    Effect.flatMap(HttpServerResponse.expireCookie(sessionCookie, { path: "/" }))
-  )
+  return yield* HttpServerResponse.expireCookie(HttpServerResponse.empty(), sessionCookie, { path: "/" })
 })
 
 export const layer = (policy: CookiePolicy, passwordLogin = true) =>

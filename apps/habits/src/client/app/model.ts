@@ -53,6 +53,7 @@ export type Ready = Extract<Session, { readonly _tag: "Ready" }>
 export const Model = Schema.Struct({
   width: Schema.Finite,
   origin: Schema.String,
+  pocketId: Schema.Boolean,
   session: Session,
   notice: Schema.Option(Schema.String),
   offline: Schema.Boolean
@@ -61,9 +62,10 @@ export type Model = typeof Model.Type
 
 export const isWide = (model: Model): boolean => model.width >= wideAt
 
-export const initial = (width: number, origin: string): Model => ({
+export const initial = (width: number, origin: string, pocketId: boolean): Model => ({
   width,
   origin,
+  pocketId,
   session: { _tag: "Loading" },
   notice: Option.none(),
   offline: false
