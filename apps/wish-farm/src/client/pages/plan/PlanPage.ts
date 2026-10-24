@@ -73,7 +73,7 @@ const notYet = (h: HtmlBuilder<Message>, props: PageProps, spaced: boolean): Rea
       ]
 
 const overview = (h: HtmlBuilder<Message>, props: PageProps): ReadonlyArray<Html> =>
-  props.layout === "wide"
+  props.layout !== "compact"
     ? [
         Columns(h, {
           template: "minmax(0, 3fr) minmax(320px, 2fr)",
@@ -176,7 +176,7 @@ const narrow = (h: HtmlBuilder<Message>, props: PageProps): ReadonlyArray<Html> 
   if (props.ui.view === "overview") return overview(h, props)
   if (props.ui.view === "timeline") return [Stack(h, { gap: 0, children: timeline(h, props, props.days) })]
 
-  return [calendar(h, props, props.layout === "medium"), ...selectedDay(h, props)]
+  return [calendar(h, props, false), ...selectedDay(h, props)]
 }
 
 const wide = (h: HtmlBuilder<Message>, props: PageProps): ReadonlyArray<Html> => {
@@ -207,7 +207,7 @@ export const page = (props: PageProps, h: HtmlBuilder<Message>): Html =>
         ? [
             Stack(h, {
               gap: 18,
-              children: [tabs(h, props), ...(props.layout === "wide" ? wide(h, props) : narrow(h, props))]
+              children: [tabs(h, props), ...(props.layout === "compact" ? narrow(h, props) : wide(h, props))]
             })
           ]
         : [
