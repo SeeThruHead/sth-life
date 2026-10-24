@@ -6,10 +6,13 @@ import * as Form from "@sth-life/framework/Form.ts"
 import { HabitConfig, HabitPatch, changes, isEmptyPatch } from "../../../domains/catalogue/Habit.ts"
 import { Hue } from "../../../domains/catalogue/Hue.ts"
 import type { Category } from "../../../domains/catalogue/Category.ts"
+import { GroupFields } from "../../../domains/catalogue/Group.ts"
+import type { Group } from "../../../domains/catalogue/Group.ts"
 import type { Habit } from "../../../domains/catalogue/Habit.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
-import { CategoryId, HabitId } from "../../../kernel/Ids.ts"
+import { CategoryId, GroupId, HabitId } from "../../../kernel/Ids.ts"
 import * as Editor from "./editor/draft.ts"
+import * as GroupEditor from "./editor/group.ts"
 
 const categoryForm = Form.make({ name: CategoryNameInput })
 
@@ -18,11 +21,18 @@ type CategoryDraft = typeof CategoryDraft.Type
 
 export const Model = Schema.Struct({
   draft: Schema.Option(Editor.Draft),
-  category: Schema.Option(CategoryDraft)
+  category: Schema.Option(CategoryDraft),
+  group: Schema.Option(GroupEditor.GroupDraft),
+  choosingGroup: Schema.Boolean
 })
 export type Model = typeof Model.Type
 
-export const initial: Model = { draft: Option.none(), category: Option.none() }
+export const initial: Model = {
+  draft: Option.none(),
+  category: Option.none(),
+  group: Option.none(),
+  choosingGroup: false
+}
 
 export const Message = defineMessageUnion({
   OpenedHabit: { id: HabitId },
@@ -38,7 +48,16 @@ export const Message = defineMessageUnion({
   ChoseCategoryHue: { hue: Hue },
   SavedCategory: {},
   CancelledCategory: {},
-  CategoryAdded: { id: CategoryId, hue: Hue }
+  CategoryAdded: { id: CategoryId, hue: Hue },
+  StartedGroup: { habitId: Schema.NullOr(HabitId) },
+  OpenedGroup: { id: GroupId },
+  GotGroup: { message: GroupEditor.Message },
+  SavedGroup: {},
+  RemovedGroup: {},
+  CancelledGroup: {},
+  ChoosingGroup: { open: Schema.Boolean },
+  JoinedGroup: { id: GroupId },
+  LeftGroup: {}
 })
 export type Message = typeof Message.Type
 
@@ -47,7 +66,9 @@ export const OutMessage = defineMessageUnion({
   UpdateHabit: { habitId: HabitId, patch: HabitPatch },
   ArchiveHabit: { habitId: HabitId },
   LogToday: { habitId: HabitId },
-  CreateCategory: { fields: CategoryFields }
+  CreateCategory: { fields: CategoryFields },
+  SaveGroup: { groupId: Schema.NullOr(GroupId), fields: GroupFields },
+  RemoveGroup: { groupId: GroupId }
 })
 export type OutMessage = typeof OutMessage.Type
 
@@ -56,11 +77,13 @@ export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
 export type Context = {
   readonly habits: ReadonlyArray<Habit>
   readonly categories: ReadonlyArray<Category>
+  readonly groups: ReadonlyArray<Group>
   readonly today: Day
 }
 
 const opened = (model: Model, context: Context, id: HabitId): Model => ({
   ...model,
+  choosingGroup: false,
   draft: Option.map(Option.fromNullishOr(context.habits.find((habit) => habit.id === id)), Editor.fromHabit)
 })
 
@@ -128,11 +151,95 @@ const editCategory = (model: Model, change: (draft: CategoryDraft) => CategoryDr
   category: Option.map(model.category, change)
 })
 
+const editingHabit = (model: Model): Option.Option<HabitId> =>
+  Option.flatMap(model.draft, (draft) => Option.fromNullishOr(draft.habitId))
+
+const savedGroup = (model: Model): Return =>
+  Option.match(model.group, {
+    onNone: () => ({ model }),
+    onSome: (draft) => {
+      const checked = GroupEditor.check(draft)
+
+      return Option.match(checked.fields, {
+        onNone: () => ({ model: { ...model, group: Option.some(checked.draft) } }),
+        onSome: (fields) => ({
+          model: { ...model, group: Option.none() },
+          outMessage: OutMessage.SaveGroup({ groupId: draft.groupId, fields })
+        })
+      })
+    }
+  })
+
+const removedGroup = (model: Model): Return => {
+  const closed = { ...model, group: Option.none() }
+
+  return Option.match(
+    Option.flatMap(model.group, (draft) => Option.fromNullishOr(draft.groupId)),
+    {
+      onNone: () => ({ model: closed }),
+      onSome: (groupId) => ({ model: closed, outMessage: OutMessage.RemoveGroup({ groupId }) })
+    }
+  )
+}
+
+const findGroup = (context: Context, matches: (group: Group) => boolean) =>
+  Option.fromNullishOr(context.groups.find(matches))
+
+const joined = (model: Model, context: Context, id: GroupId): Return => {
+  const closed = { ...model, choosingGroup: false }
+  const joining = Option.all({ habitId: editingHabit(model), group: findGroup(context, (group) => group.id === id) })
+
+  return Option.match(joining, {
+    onNone: () => ({ model: closed }),
+    onSome: ({ habitId, group }) => ({
+      model: closed,
+      outMessage: OutMessage.SaveGroup({
+        groupId: group.id,
+        fields: { name: group.name, habitIds: [...group.habitIds, habitId], restDays: group.restDays }
+      })
+    })
+  })
+}
+
+const leaving = (group: Group, habitId: HabitId): OutMessage => {
+  const rest = group.habitIds.filter((id) => id !== habitId)
+  if (rest.length < 2) return OutMessage.RemoveGroup({ groupId: group.id })
+
+  return OutMessage.SaveGroup({
+    groupId: group.id,
+    fields: { name: group.name, habitIds: rest, restDays: group.restDays }
+  })
+}
+
+const left = (model: Model, context: Context): Return => {
+  const found = Option.flatMap(editingHabit(model), (habitId) =>
+    Option.map(
+      findGroup(context, (group) => group.habitIds.includes(habitId)),
+      (group) => leaving(group, habitId)
+    )
+  )
+
+  return Option.match(found, {
+    onNone: () => ({ model }),
+    onSome: (outMessage) => ({ model, outMessage })
+  })
+}
+
+const openedGroup = (model: Model, context: Context, id: GroupId): Model => ({
+  ...model,
+  group: Option.map(
+    findGroup(context, (group) => group.id === id),
+    GroupEditor.fromGroup
+  )
+})
+
 export const update = (model: Model, message: Message, context: Context): Return =>
   Message.match<Return>(message, {
     OpenedHabit: ({ id }) => ({ model: opened(model, context, id) }),
-    StartedNew: () => ({ model: { ...model, draft: Option.some(Editor.blank(context.categories, context.today)) } }),
-    Cancelled: () => ({ model: { ...model, draft: Option.none() } }),
+    StartedNew: () => ({
+      model: { ...model, choosingGroup: false, draft: Option.some(Editor.blank(context.categories, context.today)) }
+    }),
+    Cancelled: () => ({ model: { ...model, draft: Option.none(), choosingGroup: false } }),
     Saved: () => saved(model),
     Archived: () => archived(model),
     LoggedToday: () => loggedToday(model),
@@ -154,5 +261,18 @@ export const update = (model: Model, message: Message, context: Context): Return
           Editor.hasCategory(draft) ? draft : Editor.update(draft, Editor.Message.ChoseCategory({ id, hue }))
         )
       }
-    })
+    }),
+    StartedGroup: ({ habitId }) => ({
+      model: { ...model, choosingGroup: false, group: Option.some(GroupEditor.blank(habitId)) }
+    }),
+    OpenedGroup: ({ id }) => ({ model: openedGroup(model, context, id) }),
+    GotGroup: ({ message: child }) => ({
+      model: { ...model, group: Option.map(model.group, (draft) => GroupEditor.update(draft, child)) }
+    }),
+    SavedGroup: () => savedGroup(model),
+    RemovedGroup: () => removedGroup(model),
+    CancelledGroup: () => ({ model: { ...model, group: Option.none() } }),
+    ChoosingGroup: ({ open }) => ({ model: { ...model, choosingGroup: open } }),
+    JoinedGroup: ({ id }) => joined(model, context, id),
+    LeftGroup: () => left(model, context)
   })

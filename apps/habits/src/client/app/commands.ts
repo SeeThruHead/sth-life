@@ -3,12 +3,13 @@ import { OtlpExporter } from "effect/observability"
 import * as Command from "foldkit/command"
 import * as File from "foldkit/file"
 import { CategoryFields } from "../../domains/catalogue/Category.ts"
+import { GroupFields } from "../../domains/catalogue/Group.ts"
 import { HabitConfig, HabitPatch } from "../../domains/catalogue/Habit.ts"
 import { Board } from "../../domains/dashboards/Board.ts"
 import { ApiTokenName } from "../../domains/identity/ApiToken.ts"
 import { PreferencesPatch } from "../../domains/identity/Preferences.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { ApiTokenId, EntryId, HabitId } from "../../kernel/Ids.ts"
+import { ApiTokenId, EntryId, GroupId, HabitId } from "../../kernel/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { ApiClient, AuthClient } from "../api/ApiClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
@@ -161,6 +162,23 @@ export const CreateCategory = Command.define("CreateCategory", {
       Effect.map((category) => Message.CategoryCreated({ category })),
       Effect.catch(failed)
     )
+})
+
+export const SaveGroup = Command.define("SaveGroup", {
+  args: { groupId: Schema.NullOr(GroupId), fields: GroupFields },
+  messages: [Message.GroupSaved, Message.Failed],
+  execute: ({ groupId, fields }) =>
+    asUser(HabitSteps.saveGroup({ ...fields, ...(groupId === null ? {} : { groupId }) })).pipe(
+      Effect.map((group) => Message.GroupSaved({ group })),
+      Effect.catch(failed)
+    )
+})
+
+export const RemoveGroup = Command.define("RemoveGroup", {
+  args: { groupId: GroupId },
+  messages: [Message.GroupRemoved, Message.Failed],
+  execute: ({ groupId }) =>
+    asUser(HabitSteps.removeGroup({ groupId })).pipe(Effect.as(Message.GroupRemoved({ groupId })), Effect.catch(failed))
 })
 
 export const SavePreferences = Command.define("SavePreferences", {

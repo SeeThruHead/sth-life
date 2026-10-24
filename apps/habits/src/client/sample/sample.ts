@@ -2,6 +2,7 @@ import { DateTime } from "effect"
 import { CategoryName } from "../../domains/catalogue/Category.ts"
 import { HabitName, PerWeek, RestDays, Target, Unit, Weight } from "../../domains/catalogue/Habit.ts"
 import type { Category } from "../../domains/catalogue/Category.ts"
+import { GroupName } from "../../domains/catalogue/Group.ts"
 import type { Habit, HabitKind, Measure, Slot } from "../../domains/catalogue/Habit.ts"
 import type { Hue } from "../../domains/catalogue/Hue.ts"
 import { BoardName, TileKey, TileRef, defaultLayouts } from "../../domains/dashboards/Board.ts"
@@ -13,7 +14,7 @@ import type { Appearance } from "../../domains/identity/Preferences.ts"
 import { Count } from "../../domains/tracking/DayCount.ts"
 import type { DayCount } from "../../domains/tracking/DayCount.ts"
 import { Day, addDays } from "@sth-life/kernel/Day.ts"
-import { ApiTokenId, BoardId, CategoryId, HabitId, UserId } from "../../kernel/Ids.ts"
+import { ApiTokenId, BoardId, CategoryId, GroupId, HabitId, UserId } from "../../kernel/Ids.ts"
 import type { Data } from "../app/model.ts"
 
 export const today = Day.make("2026-10-18")
@@ -203,3 +204,27 @@ export const empty = (appearance: Appearance): Data => ({
   catalogue: { categories: [], habits: [], groups: [] },
   counts: { today, from, to: today, counts: [] }
 })
+
+const bikeRide = habitOf({ name: "Bike ride", category: 1, slot: "evening", chance: 0.5, perWeek: 1 }, 40)
+
+export const grouped = (appearance: Appearance): Data => {
+  const base = data(appearance)
+  const gym = habits.find((habit) => habit.name === "Gym") ?? bikeRide
+
+  return {
+    ...base,
+    catalogue: {
+      ...base.catalogue,
+      habits: [...habits, bikeRide],
+      groups: [
+        {
+          id: GroupId.make(uuid("f", 1)),
+          name: GroupName.make("Workouts"),
+          habitIds: [gym.id, bikeRide.id],
+          restDays: RestDays.make(1),
+          startsOn: today
+        }
+      ]
+    }
+  }
+}

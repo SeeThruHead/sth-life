@@ -75,6 +75,76 @@ export const HabitsEmpty: StoryObj = {
     Programs.habits(appearanceOf(globals), "phone", Habits.initial, Sample.empty(appearanceOf(globals)))
 }
 
+const grouped = (globals: Globals) => Sample.grouped(appearanceOf(globals))
+
+export const HabitGroups: StoryObj = {
+  name: "Habits, with groups",
+  render: (_args, { globals }: Context) =>
+    Programs.habits(appearanceOf(globals), "phone", Habits.initial, grouped(globals)),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole("button", { name: /^Workouts/ }))
+    const sheet = within(await canvas.findByRole("dialog", { name: "Group" }))
+    await expect(
+      sheet.getByText(
+        "Gym and Bike ride never land on the same day, with at least 1 rest day between them, across weeks too."
+      )
+    ).toBeTruthy()
+    await expect(sheet.getByRole("button", { name: /^Bike ride/, pressed: true })).toBeTruthy()
+  }
+}
+
+export const HabitGroupsWide: StoryObj = {
+  name: "Habits, with groups, wide",
+  render: (_args, { globals }: Context) =>
+    Programs.habits(appearanceOf(globals), "wide", Habits.initial, grouped(globals))
+}
+
+export const NewGroup: StoryObj = {
+  name: "Group editor, new",
+  render: (_args, { globals }: Context) =>
+    Programs.habits(
+      appearanceOf(globals),
+      "phone",
+      Habits.update(Habits.initial, Habits.Message.StartedGroup({ habitId: null }), {
+        ...grouped(globals).catalogue,
+        today: Sample.today
+      }).model,
+      grouped(globals)
+    ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const sheet = within(await canvas.findByRole("dialog", { name: "Group" }))
+    await userEvent.click(sheet.getByRole("button", { name: "Add group" }))
+    await waitFor(() => expect(sheet.getByText("Choose at least two habits")).toBeTruthy())
+    await expect(sheet.getByRole("button", { name: /^Gym/ }).hasAttribute("disabled")).toBe(true)
+    await userEvent.click(sheet.getByRole("button", { name: /^Meditate/ }))
+    await userEvent.click(sheet.getByRole("button", { name: /^Read 20 minutes/ }))
+    await waitFor(() => expect(sheet.queryByText("Choose at least two habits")).toBeNull())
+  }
+}
+
+export const AddToGroup: StoryObj = {
+  name: "Habit editor, adding to a group",
+  render: (_args, { globals }: Context) => {
+    const data = grouped(globals)
+    const laundry = data.catalogue.habits.find((habit) => habit.name === "Laundry")
+    const ui = { ...Habits.initial, draft: Option.fromNullishOr(laundry).pipe(Option.map(fromHabit)) }
+
+    return Programs.habits(appearanceOf(globals), "phone", ui, data)
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const habitSheet = within(await canvas.findByRole("dialog", { name: "Habit" }))
+    await userEvent.click(habitSheet.getByRole("button", { name: "Add to group" }))
+    await waitFor(() => expect(habitSheet.getByText("Pick a group, or start a new one with this habit.")).toBeTruthy())
+    await expect(habitSheet.getByRole("button", { name: /^Workouts/ })).toBeTruthy()
+    await userEvent.click(habitSheet.getByRole("button", { name: /^New group/ }))
+    const groupSheet = within(await canvas.findByRole("dialog", { name: "Group" }))
+    await expect(groupSheet.getByRole("button", { name: /^Laundry/, pressed: true })).toBeTruthy()
+  }
+}
+
 export const Settings: StoryObj = {
   render: (_args, { globals }: Context) => Programs.settings(appearanceOf(globals), "phone")
 }

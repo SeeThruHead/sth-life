@@ -9,6 +9,7 @@ import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
 import { gallery, press } from "@sth-life/framework/client/stories/gallery.ts"
 import { labelled, row } from "@sth-life/framework/client/stories/mount.ts"
 import * as Programs from "./programs.ts"
+import * as Habits from "../pages/habits/update.ts"
 
 const meta: Meta = { title: "Forms", parameters: { layout: "fullscreen" } }
 
@@ -18,7 +19,7 @@ type Context = { readonly globals: Globals }
 
 const check = Form.validate(CategoryNameInput)
 
-const opened = (name: Form.Text) => ({ draft: Option.none(), category: Option.some({ name, hue: "sky" as const }) })
+const opened = (name: Form.Text) => ({ ...Habits.initial, category: Option.some({ name, hue: "sky" as const }) })
 
 export const CategoryEditor: StoryObj = {
   name: "Category editor (type, tab away, add)",

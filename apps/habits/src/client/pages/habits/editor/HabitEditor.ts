@@ -9,13 +9,18 @@ import { TextControl, TextField } from "@sth-life/framework/client/components/co
 import { TextInput } from "@sth-life/framework/client/components/controls/TextInput.ts"
 import * as Form from "@sth-life/framework/Form.ts"
 import { Toggle } from "@sth-life/framework/client/components/controls/Toggle.ts"
+import { Card } from "@sth-life/framework/client/components/layout/Card.ts"
 import { PageHeader } from "@sth-life/framework/client/components/layout/PageHeader.ts"
 import { Stack } from "@sth-life/framework/client/components/layout/Stack.ts"
 import { Slot } from "../../../../domains/catalogue/Habit.ts"
 import type { Category } from "../../../../domains/catalogue/Category.ts"
 import { hueVar, hues } from "../../../theme/hues.ts"
 import type { Look } from "@sth-life/framework/client/theme/themes.ts"
+import { HabitListRow } from "../../../components/habits/HabitListRow.ts"
+import { RowName, RowNote, RowText } from "../../../components/habits/TapRow.ts"
+import type { GroupId } from "../../../../kernel/Ids.ts"
 import { slotLabels } from "../../../lib/wording.ts"
+import type { GroupChoice, GroupSlot } from "../habit.ts"
 import { Message } from "./draft.ts"
 import type { Draft } from "./draft.ts"
 
@@ -23,13 +28,95 @@ export type HabitEditorProps<M> = {
   readonly look: Look
   readonly draft: Draft
   readonly categories: ReadonlyArray<Category>
-  readonly scheduledWith: string | null
+  readonly group: GroupSlot
   readonly toMessage: (message: Message) => M
   readonly onSave: M
   readonly onCancel: M
   readonly onArchive: M
   readonly onLog: M
   readonly onNewCategory: M
+  readonly groupActions: GroupActions<M>
+}
+
+export type GroupActions<M> = {
+  readonly onChoose: (open: boolean) => M
+  readonly onJoin: (id: GroupId) => M
+  readonly onNew: M
+  readonly onEdit: (id: GroupId) => M
+  readonly onLeave: M
+}
+
+const choiceRow = <M>(h: HtmlBuilder<M>, choice: GroupChoice, onPress: M, first: boolean): Html =>
+  HabitListRow(h, {
+    first,
+    onOpen: onPress,
+    children: [RowText(h, { children: [RowName(h, { text: choice.name }), RowNote(h, { text: choice.note })] })]
+  })
+
+const choosing = <M>(
+  h: HtmlBuilder<M>,
+  props: HabitEditorProps<M>,
+  groups: ReadonlyArray<GroupChoice>
+): ReadonlyArray<Html> => [
+  FieldNote(h, { text: "Pick a group, or start a new one with this habit." }),
+  Card(h, {
+    look: props.look,
+    children: [
+      ...groups.map((choice, index) => choiceRow(h, choice, props.groupActions.onJoin(choice.id), index === 0)),
+      HabitListRow(h, {
+        first: groups.length === 0,
+        onOpen: props.groupActions.onNew,
+        children: [
+          RowText(h, {
+            children: [RowName(h, { text: "New group" }), RowNote(h, { text: "Name it and pick its habits" })]
+          })
+        ]
+      })
+    ]
+  }),
+  Stack(h, {
+    direction: "row",
+    children: [Button(h, { label: "Not now", onPress: props.groupActions.onChoose(false), tone: "quiet" })]
+  })
+]
+
+const groupBody = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): ReadonlyArray<Html> => {
+  const slot = props.group
+  const actions = props.groupActions
+  if (slot._tag === "Avoid") return []
+  if (slot._tag === "Unsaved")
+    return [
+      FieldNote(h, { text: "Add the habit first, then you can group it with habits it shouldn't share a day with." })
+    ]
+  if (slot._tag === "In")
+    return [
+      FieldNote(h, { text: slot.text }),
+      Stack(h, {
+        direction: "row",
+        children: [
+          Button(h, { label: "Edit group", onPress: actions.onEdit(slot.groupId), tone: "quiet" }),
+          Button(h, { label: slot.last ? "Remove group" : "Leave group", onPress: actions.onLeave, tone: "quiet" })
+        ]
+      })
+    ]
+  if (slot.choosing) return choosing(h, props, slot.groups)
+
+  return [
+    FieldLine(h, {
+      text: "Keep it off the same day as other habits",
+      control: Button(h, {
+        label: slot.groups.length === 0 ? "New group" : "Add to group",
+        onPress: slot.groups.length === 0 ? actions.onNew : actions.onChoose(true),
+        tone: "quiet"
+      })
+    })
+  ]
+}
+
+const groupField = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): ReadonlyArray<Html> => {
+  const body = groupBody(h, props)
+
+  return body.length === 0 ? [] : [Field(h, { label: "Group", children: body })]
 }
 
 const measureFields = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): ReadonlyArray<Html> => {
@@ -100,7 +187,6 @@ const measureFields = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): Readon
             onMore: toMessage(Message.SteppedRest({ by: 1 }))
           })
         }),
-        ...(props.scheduledWith === null ? [] : [FieldNote(h, { text: props.scheduledWith })]),
         ...(habit.perWeek === 7
           ? []
           : [
@@ -115,6 +201,7 @@ const measureFields = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): Readon
             ])
       ]
     }),
+    ...groupField(h, props),
     Field(h, {
       label: "Streak",
       children: [

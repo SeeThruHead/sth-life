@@ -3,6 +3,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Fiber, Layer, Option } from "effect"
 import { OtlpExporter } from "effect/observability"
 import { TestClock } from "effect/testing"
+import { GroupName } from "../../domains/catalogue/Group.ts"
 import { HabitName } from "../../domains/catalogue/Habit.ts"
 import { ApiTokenName } from "../../domains/identity/ApiToken.ts"
 import { defaultPreferences } from "../../domains/identity/Preferences.ts"
@@ -333,6 +334,29 @@ describe("habits", () => {
     assert.deepStrictEqual(names(drafting), ["CreateCategory"])
     assert.deepStrictEqual(sessionOf(created).data.catalogue.categories, [category])
     assert.strictEqual(Option.getOrThrow(sessionOf(created).ui.habits.draft).categoryId.value, category.id)
+  })
+})
+
+describe("groups", () => {
+  it("saving a group sends it and keeps the saved group; removing one drops it straight away", () => {
+    const loaded = update(phone, Message.Loaded({ data: Sample.grouped(defaultPreferences.appearance) })).model
+    const workouts = required(sessionOf(loaded).data.catalogue.groups[0])
+    const saved = run(loaded, [
+      Message.GotHabits({ message: Habits.Message.OpenedGroup({ id: workouts.id }) }),
+      Message.GotHabits({ message: Habits.Message.SavedGroup() })
+    ])
+    const renamed = { ...workouts, name: GroupName.make("Training") }
+    const kept = update(saved.model, Message.GroupSaved({ group: renamed })).model
+    const removed = run(loaded, [
+      Message.GotHabits({ message: Habits.Message.OpenedGroup({ id: workouts.id }) }),
+      Message.GotHabits({ message: Habits.Message.RemovedGroup() })
+    ])
+
+    assert.deepStrictEqual(names(saved), ["SaveGroup"])
+    assert.deepStrictEqual(sessionOf(kept).data.catalogue.groups, [renamed])
+    assert.deepStrictEqual(names(removed), ["RemoveGroup"])
+    assert.deepStrictEqual(sessionOf(removed.model).data.catalogue.groups, [])
+    assert.strictEqual(update(removed.model, Message.GroupRemoved({ groupId: workouts.id })).model, removed.model)
   })
 })
 

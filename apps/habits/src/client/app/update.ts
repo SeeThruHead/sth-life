@@ -148,6 +148,7 @@ const withCommands = (step: Step, commands: Update.Commands<Message>): Step => (
 const context = (session: Ready): Habits.Context => ({
   habits: session.data.catalogue.habits,
   categories: session.data.catalogue.categories,
+  groups: session.data.catalogue.groups,
   today: session.data.counts.today
 })
 
@@ -173,7 +174,15 @@ const habits = (session: Ready, message: Habits.Message): Step => {
       })),
       commands: [Commands.ArchiveHabit({ habitId })]
     }),
-    CreateCategory: ({ fields }) => ({ session: base, commands: [Commands.CreateCategory({ fields })] })
+    CreateCategory: ({ fields }) => ({ session: base, commands: [Commands.CreateCategory({ fields })] }),
+    SaveGroup: ({ groupId, fields }) => ({ session: base, commands: [Commands.SaveGroup({ groupId, fields })] }),
+    RemoveGroup: ({ groupId }) => ({
+      session: withData(base, (data) => ({
+        ...data,
+        catalogue: { ...data.catalogue, groups: data.catalogue.groups.filter((group) => group.id !== groupId) }
+      })),
+      commands: [Commands.RemoveGroup({ groupId })]
+    })
   })
 }
 
@@ -316,6 +325,14 @@ export const update = (model: Model, message: Message): Return =>
           Habits.Message.CategoryAdded({ id: category.id, hue: category.hue })
         )
       ),
+    GroupSaved: ({ group }) =>
+      onReady(model, (session) => ({
+        session: withData(session, (data) => ({
+          ...data,
+          catalogue: { ...data.catalogue, groups: upsert(data.catalogue.groups, group) }
+        }))
+      })),
+    GroupRemoved: () => ({ model }),
     PreferencesSaved: ({ preferences }) =>
       onReady(model, (session) => ({ session: withData(session, (data) => withPreferences(data, preferences)) })),
     TokenCreated: ({ secret, token }) =>

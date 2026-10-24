@@ -1,11 +1,12 @@
 import { Schema } from "effect"
 import { Category } from "../../domains/catalogue/Category.ts"
+import { Group } from "../../domains/catalogue/Group.ts"
 import { Habit } from "../../domains/catalogue/Habit.ts"
 import { Board } from "../../domains/dashboards/Board.ts"
 import { ApiTokenSummary } from "../../domains/identity/ApiToken.ts"
 import { Preferences } from "../../domains/identity/Preferences.ts"
 import { defineMessageUnion } from "foldkit/message"
-import { BoardId, HabitId } from "../../kernel/Ids.ts"
+import { BoardId, GroupId, HabitId } from "../../kernel/Ids.ts"
 import * as Auth from "../pages/auth/update.ts"
 import * as Dashboard from "../pages/dashboard/update.ts"
 import * as Habits from "../pages/habits/update.ts"
@@ -41,6 +42,8 @@ export const Message = defineMessageUnion({
   HabitSaved: { habit: Habit },
   HabitArchived: { habitId: HabitId },
   CategoryCreated: { category: Category },
+  GroupSaved: { group: Group },
+  GroupRemoved: { groupId: GroupId },
   PreferencesSaved: { preferences: Preferences },
   TokenCreated: { secret: Schema.String, token: ApiTokenSummary },
   TokenRevoked: { tokenId: Schema.String },

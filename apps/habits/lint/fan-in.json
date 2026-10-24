@@ -1,5 +1,6 @@
 {
   "domains/catalogue/Category.ts": 4,
+  "domains/catalogue/Group.ts": 4,
   "domains/catalogue/Habit.ts": 8,
   "domains/catalogue/Hue.ts": 5,
   "domains/dashboards/Board.ts": 4,

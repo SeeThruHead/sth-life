@@ -8,6 +8,8 @@ const styles = stylex.create({
   block: { display: "flex", flexDirection: "column", gap: "6px", minWidth: 0 },
   item: { display: "flex", alignItems: "center", gap: "10px", minWidth: 0 },
   dot: { width: "10px", height: "10px", borderRadius: "999px", backgroundColor: "var(--cat)", flexShrink: 0 },
+  dots: { display: "flex", alignItems: "center", flexShrink: 0 },
+  stacked: { marginLeft: "-3px", boxShadow: `0 0 0 2px ${colors.surface}` },
   hollow: {
     backgroundColor: "transparent",
     borderWidth: "2px",
@@ -48,3 +50,9 @@ export const Value = <M>(h: HtmlBuilder<M>, props: { readonly text: string; read
 
 export const Detail = <M>(h: HtmlBuilder<M>, props: { readonly text: string }): Html =>
   h.p(sx(h, styles.detail), [props.text])
+
+export const Dots = <M>(h: HtmlBuilder<M>, props: { readonly hues: ReadonlyArray<string> }): Html =>
+  h.span(
+    sx(h, styles.dots),
+    props.hues.map((hue, index) => h.span(sxv(h, { "--cat": hue }, styles.dot, index > 0 && styles.stacked), []))
+  )

@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Schema, SchemaTransformation } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { GroupId, HabitId } from "../../kernel/Ids.ts"
 import { RestDays } from "./Habit.ts"
@@ -8,9 +8,21 @@ export const GroupName = Name.pipe(Schema.brand("GroupName"))
 
 export type GroupName = typeof GroupName.Type
 
+export const GroupNameInput = Schema.Trim.pipe(Schema.decodeTo(GroupName))
+
 export const GroupMembers = Schema.Array(HabitId).check(
   Schema.isMinLength(2, { message: "Choose at least two habits" }),
-  Schema.makeFilter((ids) => new Set(ids).size === ids.length || "Choose each habit once")
+  Schema.makeFilter((ids) => new Set(ids).size === ids.length, { message: "Choose each habit once" })
+)
+
+export const GroupMembersInput = Schema.String.pipe(
+  Schema.decodeTo(
+    GroupMembers,
+    SchemaTransformation.transform({
+      decode: (text: string): ReadonlyArray<string> => (text === "" ? [] : text.split(",")),
+      encode: (ids: ReadonlyArray<string>) => ids.join(",")
+    })
+  )
 )
 
 export const GroupFields = Schema.Struct({ name: GroupName, habitIds: GroupMembers, restDays: RestDays })

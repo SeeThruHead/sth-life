@@ -258,3 +258,18 @@ When("I turn off its make-ups", async ({ page }) => {
 Then("its make-ups are off", async ({ page }) => {
   await expect(page.getByRole("switch", { name: "Allow make-ups" })).toHaveAttribute("aria-checked", "false")
 })
+
+When("I start a group from it named {string} with {string}", async ({ page }, name: string, other: string) => {
+  await page.getByRole("dialog", { name: "Habit" }).getByRole("button", { name: "New group" }).click()
+  const sheet = page.getByRole("dialog", { name: "Group" })
+  await sheet.getByLabel("Group name").fill(name)
+  await sheet.getByRole("button", { name: new RegExp(`^${other}`) }).click()
+  await sheet.getByRole("button", { name: "Add group" }).click()
+  await expect(sheet).toBeHidden()
+  await expect(page.getByText(`Scheduled with ${other} in ${name}`, { exact: false })).toBeVisible()
+})
+
+When("I leave its group", async ({ page }) => {
+  await page.getByRole("dialog", { name: "Habit" }).getByRole("button", { name: "Remove group" }).click()
+  await expect(page.getByText("Keep it off the same day as other habits")).toBeVisible()
+})

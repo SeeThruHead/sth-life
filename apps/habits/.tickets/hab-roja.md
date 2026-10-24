@@ -1,6 +1,6 @@
 ---
 id: hab-roja
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-24T19:37:51Z

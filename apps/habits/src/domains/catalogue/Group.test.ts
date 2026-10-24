@@ -2,7 +2,8 @@ import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { GroupId, HabitId } from "../../kernel/Ids.ts"
-import { GroupFields, GroupNotFound, HabitInAnotherGroup, clashes } from "./Group.ts"
+import * as Form from "@sth-life/framework/Form.ts"
+import { GroupFields, GroupMembersInput, GroupNameInput, GroupNotFound, HabitInAnotherGroup, clashes } from "./Group.ts"
 import type { Group } from "./Group.ts"
 import { RestDays } from "./Habit.ts"
 import { GroupName } from "./Group.ts"
@@ -28,6 +29,17 @@ describe("groups", () => {
     assert.strictEqual(problem({ name: "Workouts", habitIds: [gym, spinbike], restDays: 1 }), "ok")
     assert.include(problem({ name: "Workouts", habitIds: [gym], restDays: 1 }), "Choose at least two habits")
     assert.include(problem({ name: "Workouts", habitIds: [gym, gym], restDays: 1 }), "Choose each habit once")
+  })
+
+  it("reads what a person typed and picked into a name and members, in their words", () => {
+    assert.deepStrictEqual(Form.messages(GroupNameInput, "  Workouts "), [])
+    assert.deepStrictEqual(Form.messages(GroupNameInput, " "), ["Enter a name"])
+    assert.deepStrictEqual(Form.messages(GroupMembersInput, `${gym},${spinbike}`), [])
+    assert.deepStrictEqual(Form.messages(GroupMembersInput, ""), ["Choose at least two habits"])
+    assert.deepStrictEqual(Form.messages(GroupMembersInput, gym), ["Choose at least two habits"])
+    assert.deepStrictEqual(Form.messages(GroupMembersInput, `${gym},${gym}`), ["Choose each habit once"])
+    assert.deepStrictEqual(Schema.decodeSync(GroupMembersInput)(`${gym},${spinbike}`), [gym, spinbike])
+    assert.strictEqual(Schema.encodeSync(GroupMembersInput)([gym, spinbike]), `${gym},${spinbike}`)
   })
 
   it("finds habits that are already in a different group", () => {

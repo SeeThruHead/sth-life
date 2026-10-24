@@ -5,6 +5,10 @@ import * as Form from "@sth-life/framework/Form.ts"
 import * as Auth from "./auth/update.ts"
 import * as Habits from "./habits/update.ts"
 import * as Editor from "./habits/editor/draft.ts"
+import * as GroupEditor from "./habits/editor/group.ts"
+import { GroupName } from "../../domains/catalogue/Group.ts"
+import { RestDays } from "../../domains/catalogue/Habit.ts"
+import { GroupId } from "../../kernel/Ids.ts"
 import * as Dashboard from "./dashboard/update.ts"
 import * as Settings from "./settings/update.ts"
 import * as Progress from "./progress/update.ts"
@@ -22,7 +26,7 @@ const required = <A>(value: A | undefined): A => {
 const habit = required(habits[0])
 const category = required(categories[0])
 const other = required(habits[1])
-const context = { habits, categories, today }
+const context = { habits, categories, groups: [], today }
 const draftOf = (model: Habits.Model) => Option.getOrThrow(model.draft)
 const categoryOf = (model: Habits.Model) => Option.getOrThrow(model.category)
 
@@ -72,8 +76,12 @@ describe("habit editor lifecycle", () => {
   it("opens known habits, rejects missing ones, validates and saves edits", () => {
     expect(
       Option.isNone(
-        Habits.update(Habits.initial, Habits.Message.OpenedHabit({ id: habit.id }), { habits: [], categories, today })
-          .model.draft
+        Habits.update(Habits.initial, Habits.Message.OpenedHabit({ id: habit.id }), {
+          habits: [],
+          categories,
+          groups: [],
+          today
+        }).model.draft
       )
     ).toBe(true)
     const opened = Habits.update(Habits.initial, Habits.Message.OpenedHabit({ id: habit.id }), context).model
@@ -110,6 +118,7 @@ describe("habit editor lifecycle", () => {
     const noCategory = Habits.update(Habits.initial, Habits.Message.StartedNew(), {
       habits,
       categories: [],
+      groups: [],
       today
     }).model
     expect(Form.errors(draftOf(Habits.update(noCategory, Habits.Message.Saved(), context).model).categoryId)).toEqual([
@@ -171,6 +180,7 @@ describe("habit editor lifecycle", () => {
     const empty = Habits.update(Habits.initial, Habits.Message.StartedNew(), {
       habits: [],
       categories: [],
+      groups: [],
       today
     }).model
     const added = Habits.Message.CategoryAdded({ id: category.id, hue: category.hue })
@@ -178,6 +188,129 @@ describe("habit editor lifecycle", () => {
     const existing = Habits.update(Habits.initial, Habits.Message.OpenedHabit({ id: habit.id }), context).model
     expect(draftOf(Habits.update(existing, added, context).model).categoryId.value).toBe(habit.categoryId)
     expect(Habits.update(Habits.initial, added, context).model).toEqual(Habits.initial)
+  })
+})
+
+const groupOf = (model: Habits.Model) => Option.getOrThrow(model.group)
+
+describe("groups on the habits page", () => {
+  const third = required(habits[2])
+  const workouts = {
+    id: GroupId.make("01900000-0000-7000-8000-0000000000f1"),
+    name: GroupName.make("Workouts"),
+    habitIds: [habit.id, other.id],
+    restDays: RestDays.make(1),
+    startsOn: today
+  }
+  const grouped = { ...context, groups: [workouts] }
+  const step = (model: Habits.Model, message: Habits.Message, with_ = grouped) => Habits.update(model, message, with_)
+  const editing = (model: Habits.Model, message: GroupEditor.Message) =>
+    step(model, Habits.Message.GotGroup({ message })).model
+
+  it("makes a new group from what was named and picked, and checks it first", () => {
+    const started = step(Habits.initial, Habits.Message.StartedGroup({ habitId: null })).model
+    expect(groupOf(started).habitIds.value).toBe("")
+    const unchecked = step(started, Habits.Message.SavedGroup())
+    expect(unchecked.outMessage).toBeUndefined()
+    expect(Form.errors(groupOf(unchecked.model).name)).toEqual(["Enter a name"])
+    expect(Form.errors(groupOf(unchecked.model).habitIds)).toEqual(["Choose at least two habits"])
+
+    const named = editing(started, GroupEditor.Message.ChangedName({ name: " Mornings " }))
+    const left = editing(named, GroupEditor.Message.LeftName())
+    const picked = [habit.id, third.id, other.id].reduce(
+      (model, habitId) => editing(model, GroupEditor.Message.ToggledHabit({ habitId })),
+      left
+    )
+    const unpicked = editing(picked, GroupEditor.Message.ToggledHabit({ habitId: other.id }))
+    const rested = [1, 1, 1, -4].reduce(
+      (model, by) => editing(model, GroupEditor.Message.SteppedRest({ by })),
+      unpicked
+    )
+    expect(groupOf(rested).restDays).toBe(0)
+    expect(groupOf(editing(unpicked, GroupEditor.Message.SteppedRest({ by: 5 }))).restDays).toBe(3)
+
+    const saved = step(rested, Habits.Message.SavedGroup())
+    expect(Option.isNone(saved.model.group)).toBe(true)
+    expect(saved.outMessage).toEqual(
+      Habits.OutMessage.SaveGroup({
+        groupId: null,
+        fields: { name: GroupName.make("Mornings"), habitIds: [habit.id, third.id], restDays: RestDays.make(0) }
+      })
+    )
+    expect(step(Habits.initial, Habits.Message.SavedGroup())).toEqual({ model: Habits.initial })
+  })
+
+  it("starts a group with the habit being edited already picked", () => {
+    const started = step(Habits.initial, Habits.Message.StartedGroup({ habitId: third.id })).model
+    expect(GroupEditor.members(groupOf(started))).toEqual([third.id])
+    expect(groupOf(started).restDays).toBe(1)
+  })
+
+  it("opens a group to change or remove it, and closes without a trace when cancelled", () => {
+    expect(
+      Option.isNone(
+        step(Habits.initial, Habits.Message.OpenedGroup({ id: GroupId.make("01900000-0000-7000-8000-0000000000f9") }))
+          .model.group
+      )
+    ).toBe(true)
+    const opened = step(Habits.initial, Habits.Message.OpenedGroup({ id: workouts.id })).model
+    expect(GroupEditor.members(groupOf(opened))).toEqual([habit.id, other.id])
+
+    const renamed = editing(opened, GroupEditor.Message.ChangedName({ name: "Training" }))
+    expect(step(renamed, Habits.Message.SavedGroup()).outMessage).toEqual(
+      Habits.OutMessage.SaveGroup({
+        groupId: workouts.id,
+        fields: { name: GroupName.make("Training"), habitIds: workouts.habitIds, restDays: workouts.restDays }
+      })
+    )
+    expect(step(opened, Habits.Message.RemovedGroup())).toEqual({
+      model: { ...opened, group: Option.none() },
+      outMessage: Habits.OutMessage.RemoveGroup({ groupId: workouts.id })
+    })
+    const fresh = step(Habits.initial, Habits.Message.StartedGroup({ habitId: null })).model
+    expect(step(fresh, Habits.Message.RemovedGroup())).toEqual({ model: Habits.initial })
+    expect(step(opened, Habits.Message.CancelledGroup()).model).toEqual(Habits.initial)
+    expect(editing(Habits.initial, GroupEditor.Message.LeftName())).toEqual(Habits.initial)
+  })
+
+  it("puts the habit being edited into a group, and takes it out again", () => {
+    const thirdOpen = step(Habits.initial, Habits.Message.OpenedHabit({ id: third.id })).model
+    const choosing = step(thirdOpen, Habits.Message.ChoosingGroup({ open: true })).model
+    expect(choosing.choosingGroup).toBe(true)
+    expect(step(choosing, Habits.Message.ChoosingGroup({ open: false })).model.choosingGroup).toBe(false)
+
+    const joined = step(choosing, Habits.Message.JoinedGroup({ id: workouts.id }))
+    expect(joined.model.choosingGroup).toBe(false)
+    expect(joined.outMessage).toEqual(
+      Habits.OutMessage.SaveGroup({
+        groupId: workouts.id,
+        fields: { name: workouts.name, habitIds: [habit.id, other.id, third.id], restDays: workouts.restDays }
+      })
+    )
+    expect(
+      step(choosing, Habits.Message.JoinedGroup({ id: GroupId.make("01900000-0000-7000-8000-0000000000f9") }))
+        .outMessage
+    ).toBeUndefined()
+
+    const three = { ...context, groups: [{ ...workouts, habitIds: [habit.id, other.id, third.id] }] }
+    expect(step(thirdOpen, Habits.Message.LeftGroup(), three).outMessage).toEqual(
+      Habits.OutMessage.SaveGroup({
+        groupId: workouts.id,
+        fields: { name: workouts.name, habitIds: [habit.id, other.id], restDays: workouts.restDays }
+      })
+    )
+    const habitOpen = step(Habits.initial, Habits.Message.OpenedHabit({ id: habit.id })).model
+    expect(step(habitOpen, Habits.Message.LeftGroup()).outMessage).toEqual(
+      Habits.OutMessage.RemoveGroup({ groupId: workouts.id })
+    )
+    expect(step(thirdOpen, Habits.Message.LeftGroup()).outMessage).toBeUndefined()
+  })
+
+  it("forgets an open group list when another habit opens, a new one starts, or the editor closes", () => {
+    const choosing = { ...Habits.initial, choosingGroup: true }
+    expect(step(choosing, Habits.Message.OpenedHabit({ id: habit.id })).model.choosingGroup).toBe(false)
+    expect(step(choosing, Habits.Message.StartedNew()).model.choosingGroup).toBe(false)
+    expect(step(choosing, Habits.Message.Cancelled()).model.choosingGroup).toBe(false)
   })
 })
 
