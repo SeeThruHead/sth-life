@@ -246,6 +246,24 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/ynab": {
+      "name": "@sth-life/ynab",
+      "dependencies": {
+        "effect": "4.0.5",
+      },
+      "devDependencies": {
+        "@effect/platform-bun": "4.0.5",
+        "@effect/vitest": "4.0.5",
+        "@sth-life/lint": "workspace:*",
+        "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.0.5",
+        "oxfmt": "0.73.0",
+        "oxlint": "1.88.0",
+        "oxlint-tsgolint": "7.0.2004",
+        "typescript": "7.0.2",
+        "vitest": "5.0.5",
+      },
+    },
   },
   "packages": {
     "@acemir/cssom": ["@acemir/cssom@0.9.32", "", {}, "sha512-OijrAUu7rrJhSIoHNg6LMPS5e344nwUHA+1EFYYjrh64D+GmytUsfBQjci45TjT+rd5Spsp8B5xsZDT+TgyXXQ=="],
@@ -825,6 +843,8 @@
     "@sth-life/kernel": ["@sth-life/kernel@workspace:packages/kernel"],
 
     "@sth-life/lint": ["@sth-life/lint@workspace:packages/lint"],
+
+    "@sth-life/ynab": ["@sth-life/ynab@workspace:packages/ynab"],
 
     "@storybook/addon-a11y": ["@storybook/addon-a11y@10.6.2", "", { "dependencies": { "@storybook/global": "^5.0.0", "axe-core": "^4.2.0" }, "peerDependencies": { "storybook": "^10.6.2" } }, "sha512-zleS+btwrTRcUf3opbZntKsEt6PTqAtxsek08tx5jh5fRvd6wWmtnwW3uaBcypfIKnheTB3KGljJwFX+Mc+Umg=="],
 
