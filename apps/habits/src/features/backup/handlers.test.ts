@@ -82,7 +82,7 @@ describe("backup handlers", () => {
         assert.strictEqual(notEmpty._tag, "AccountNotEmpty")
         assert.strictEqual(
           notEmpty.message,
-          "This account already has habits; a backup can only be restored into an empty account"
+          "This account already has habits; your data can only be imported into an account with none"
         )
         assert.deepStrictEqual([notBackup._tag, notBackup.message], ["BackupUnreadable", "That file isn't a backup"])
         assert.strictEqual(unfit.message, "That backup's contents don't fit this version of habits")

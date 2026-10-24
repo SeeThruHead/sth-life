@@ -7,7 +7,7 @@ export class AccountNotEmpty extends Schema.TaggedError<AccountNotEmpty, { reado
   {}
 ) {
   override get message() {
-    return "This account already has habits; a backup can only be restored into an empty account"
+    return "This account already has habits; your data can only be imported into an account with none"
   }
 }
 
@@ -20,7 +20,7 @@ export const Restored = Schema.Struct({
 
 export const ExportData = Action.query("ExportData", {
   description:
-    "Export everything in your habits account (preferences, categories, habits, every tap, undo and slip, dashboards) as a versioned backup file, as JSON text. readable lays the JSON out with indentation for a person to read.",
+    "Export my data: everything in your habits account (preferences, categories, habits, every tap, undo and slip, dashboards) as a versioned file, as JSON text. It holds no passwords or tokens. readable lays the JSON out with indentation for a person to read.",
   input: { readable: Schema.optionalKey(Schema.Boolean) },
   success: Schema.Struct({ file: Schema.String }),
   error: Schema.Never
@@ -28,7 +28,7 @@ export const ExportData = Action.query("ExportData", {
 
 export const ImportData = Action.command("ImportData", {
   description:
-    "Restore a habits backup file (any format version ever released) into this account. The account must have no habits yet. Returns how much was restored.",
+    "Import my data: load a file from ExportData (any format version ever released) into this account. The account must have no habits yet. Returns how much was imported.",
   input: { file: Schema.String },
   success: Restored,
   error: Schema.Union([BackupUnreadable, AccountNotEmpty])

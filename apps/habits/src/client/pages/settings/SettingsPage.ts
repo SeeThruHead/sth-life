@@ -285,12 +285,12 @@ const exportControl = (h: HtmlBuilder<Message>, backup: BackupState): Html => {
 
 const restoreHints: { readonly [tag in BackupState["_tag"]]?: string } = {
   Checking: "Reading the file…",
-  Restoring: "Restoring…"
+  Restoring: "Importing…"
 }
 
 const restoreHint = (backup: BackupState): string => {
-  if (backup._tag === "Confirming") return `This backup has ${summaryText(backup.summary)}. Restore it?`
-  if (backup._tag === "Restored") return `Restored ${summaryText(backup.summary)}.`
+  if (backup._tag === "Confirming") return `This file has ${summaryText(backup.summary)}. Import it?`
+  if (backup._tag === "Restored") return `Imported ${summaryText(backup.summary)}.`
   if (backup._tag === "Failed") return backup.reason
 
   return restoreHints[backup._tag] ?? "Only into an account with no habits yet"
@@ -299,7 +299,7 @@ const restoreHint = (backup: BackupState): string => {
 const restoreControls = (h: HtmlBuilder<Message>, backup: BackupState): ReadonlyArray<Html> => {
   if (backup._tag === "Confirming")
     return [
-      Button(h, { label: "Restore", onPress: Message.ConfirmedRestore() }),
+      Button(h, { label: "Import", onPress: Message.ConfirmedRestore() }),
       Button(h, { label: "Cancel", onPress: Message.CancelledRestore(), tone: "quiet" })
     ]
   if (backup._tag === "Checking" || backup._tag === "Restoring") return []
@@ -308,17 +308,20 @@ const restoreControls = (h: HtmlBuilder<Message>, backup: BackupState): Readonly
 }
 
 const backups = (h: HtmlBuilder<Message>, props: Props): Html =>
-  group(h, props, "Backup", [
+  group(h, props, "Your data", [
     SettingRow(h, {
       first: true,
       children: [
-        SettingText(h, { label: "Export", hint: "Everything in habits, as one file you can restore later" }),
+        SettingText(h, {
+          label: "Export my data",
+          hint: "Your habits, taps and dashboards as one file you can import later"
+        }),
         exportControl(h, props.ui.backup)
       ]
     }),
     SettingRow(h, {
       children: [
-        SettingText(h, { label: "Restore", hint: restoreHint(props.ui.backup) }),
+        SettingText(h, { label: "Import my data", hint: restoreHint(props.ui.backup) }),
         SettingControls(h, { children: restoreControls(h, props.ui.backup) })
       ]
     })

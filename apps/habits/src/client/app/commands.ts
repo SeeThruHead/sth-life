@@ -203,7 +203,7 @@ export const ExportBackup = Command.define("ExportBackup", {
       toSettings(
         Settings.Message.GotExport({
           href: `data:application/json;charset=utf-8,${encodeURIComponent(file)}`,
-          fileName: "habits-backup.json"
+          fileName: "habits-my-data.json"
         })
       )
     ),

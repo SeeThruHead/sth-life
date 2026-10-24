@@ -237,12 +237,12 @@ describe("backups in settings", () => {
     const pressed = settingsAfter(Settings.initial, Settings.Message.PressedExport())
     const ready = settingsAfter(
       pressed.model,
-      Settings.Message.GotExport({ href: "data:x", fileName: "habits-backup.json" })
+      Settings.Message.GotExport({ href: "data:x", fileName: "habits-my-data.json" })
     )
 
     expect(pressed.model.backup).toEqual({ _tag: "Preparing" })
     expect(pressed.outMessage).toEqual(Settings.OutMessage.ExportBackup())
-    expect(ready.model.backup).toEqual({ _tag: "Ready", href: "data:x", fileName: "habits-backup.json" })
+    expect(ready.model.backup).toEqual({ _tag: "Ready", href: "data:x", fileName: "habits-my-data.json" })
   })
 
   it("restore reads a chosen file, shows what's in it, and only restores once confirmed", () => {

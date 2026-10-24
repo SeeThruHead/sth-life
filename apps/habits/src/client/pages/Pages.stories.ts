@@ -85,11 +85,11 @@ export const SettingsBackupReady: StoryObj = {
     Programs.settings(appearanceOf(globals), "phone", {
       _tag: "Ready",
       href: "data:application/json;charset=utf-8,%7B%7D",
-      fileName: "habits-backup.json"
+      fileName: "habits-my-data.json"
     }),
   play: async ({ canvasElement }) => {
     const link = await within(canvasElement).findByRole("link", { name: "Save file" })
-    await expect(link.getAttribute("download")).toBe("habits-backup.json")
+    await expect(link.getAttribute("download")).toBe("habits-my-data.json")
   }
 }
 
@@ -104,7 +104,7 @@ export const SettingsRestoreConfirm: StoryObj = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await canvas.findByText(
-      "This backup has 14 habits, 5 categories, 1203 taps, undos and slips, 2 dashboards. Restore it?"
+      "This file has 14 habits, 5 categories, 1203 taps, undos and slips, 2 dashboards. Import it?"
     )
     await userEvent.click(canvas.getByRole("button", { name: "Cancel" }))
     await waitFor(() => expect(canvas.getByRole("button", { name: "Choose file" })).toBeTruthy())
