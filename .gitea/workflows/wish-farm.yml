@@ -33,3 +33,18 @@ jobs:
         run: curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
       - name: Check wish-farm
         run: dagger call check --source . --app wish-farm
+      - name: Publish
+        if: github.event_name == 'push'
+        env:
+          APP: wish-farm
+          IMAGE: gitea.sthloc.vip/sth/wish-farm
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: ./scripts/ci/publish
+      - name: Deploy through homelab
+        if: github.event_name == 'push'
+        env:
+          APP: wish-farm
+          IMAGE: gitea.sthloc.vip/sth/wish-farm
+          GITEA_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          REVISION: ${{ github.sha }}
+        run: ./scripts/ci/reconcile
