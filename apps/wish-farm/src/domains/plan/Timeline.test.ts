@@ -362,6 +362,19 @@ describe("the plan, for any money", () => {
     )
   })
 
+  it("a wish without a deadline never makes a deadline missed that putting deadlines first would meet", () => {
+    fc.assert(
+      fc.property(inputs, (drawn) => {
+        const deadlinesFirst = drawn.wishes
+          .toSorted((a, b) => Number(a.deadline === undefined) - Number(b.deadline === undefined))
+          .map((each, index) => ({ ...each, priority: Priority.make(index + 1) }))
+        const reachable = plan({ ...drawn, wishes: deadlinesFirst }).missed.length === 0
+
+        expect(!reachable || plan(drawn).missed.length === 0).toBe(true)
+      })
+    )
+  })
+
   it("amounts are whole cents", () => {
     fc.assert(
       fc.property(inputs, (drawn) => {

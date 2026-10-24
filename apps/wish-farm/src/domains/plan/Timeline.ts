@@ -63,7 +63,8 @@ type Calendar = {
   readonly income: ReadonlyMap<Day, ReadonlyArray<Earning>>
   readonly charges: ReadonlyMap<Day, ReadonlyArray<Charge>>
   readonly totals: ReadonlyArray<number>
-  readonly billsAhead: ReadonlyArray<number>
+  readonly billsAhead: ReadonlyMap<string, ReadonlyArray<number>>
+  readonly payable: ReadonlyArray<ExpenseId>
   readonly today: Day
 }
 
@@ -94,6 +95,19 @@ const upToBalance = (expense: Expense, dues: ReadonlyArray<Due>): ReadonlyArray<
     ).kept
 }
 
+const subsetsOf = <A>(items: ReadonlyArray<A>): ReadonlyArray<ReadonlyArray<A>> =>
+  items.reduce<ReadonlyArray<ReadonlyArray<A>>>((sets, item) => [...sets, ...sets.map((set) => [...set, item])], [[]])
+
+const keyOf = (paid: ReadonlyArray<ExpenseId>): string => paid.join(",")
+
+type Flow = { readonly earned: number; readonly owed: number }
+
+const deepestDip = (flows: ReadonlyArray<Flow>): ReadonlyArray<number> =>
+  flows.reduceRight<{ readonly ahead: ReadonlyArray<number>; readonly carry: number }>(
+    (acc, flow) => ({ ahead: [acc.carry, ...acc.ahead], carry: Math.max(0, flow.owed - flow.earned + acc.carry) }),
+    { ahead: [], carry: 0 }
+  ).ahead
+
 const calendarOf = (input: PlanInput): Calendar => {
   const pay = input.schedule === undefined ? [] : paydays(input.schedule, input.today, input.until)
   const lumps = input.lumpSums.filter((lump) => lump.day >= input.today && lump.day <= input.until)
@@ -114,17 +128,23 @@ const calendarOf = (input: PlanInput): Calendar => {
       )
     )
   )
-  const flows = daysFrom(input.today, input.until).map((day) => ({
-    earned: (income.get(day) ?? []).reduce((sum, earning) => sum + earning.amount, 0),
-    owed: (charges.get(day) ?? []).reduce((sum, due) => sum + due.amount, 0)
-  }))
-  const totals = flows.map((flow) => flow.earned - flow.owed)
-  const billsAhead = flows.reduceRight<{ readonly ahead: ReadonlyArray<number>; readonly carry: number }>(
-    (acc, flow) => ({ ahead: [acc.carry, ...acc.ahead], carry: Math.max(0, flow.owed - flow.earned + acc.carry) }),
-    { ahead: [], carry: 0 }
-  ).ahead
+  const days = daysFrom(input.today, input.until)
+  const flowsWithout = (paid: ReadonlySet<ExpenseId>): ReadonlyArray<Flow> =>
+    days.map((day) => ({
+      earned: (income.get(day) ?? []).reduce((sum, earning) => sum + earning.amount, 0),
+      owed: (charges.get(day) ?? [])
+        .filter((due) => !paid.has(due.expense.id))
+        .reduce((sum, due) => sum + due.amount, 0)
+    }))
+  const totals = flowsWithout(new Set()).map((flow) => flow.earned - flow.owed)
+  const payable = [
+    ...new Set(input.wishes.flatMap((wish) => (wish.cost._tag === "PaysOff" ? [wish.cost.expenseId] : [])))
+  ].toSorted()
+  const billsAhead = new Map(
+    subsetsOf(payable).map((paid) => [keyOf(paid), deepestDip(flowsWithout(new Set(paid)))] as const)
+  )
 
-  return { income, charges, totals, billsAhead, today: input.today }
+  return { income, charges, totals, billsAhead, payable, today: input.today }
 }
 
 const netBetween = (calendar: Calendar, after: Day, through: Day): number =>
@@ -185,16 +205,29 @@ const returnExcess = (state: State, wish: Wish): State => {
   )
 }
 
+const heldBackOn = (calendar: Calendar, day: Day, state: State): number => {
+  const paid = calendar.payable.filter((id) => state.ended.has(id))
+  const ahead = Option.fromNullishOr(calendar.billsAhead.get(keyOf(paid)))
+
+  return Option.getOrElse(
+    Option.flatMap(ahead, (each) => Arr.get(each, daysBetween(calendar.today, day))),
+    constant(0)
+  )
+}
+
+const before = (deadline: Day, except: Wish): boolean => except.deadline === undefined || deadline < except.deadline
+
 const reserve = (wishes: ReadonlyArray<Wish>, state: State, day: Day, calendar: Calendar, except: Wish): number => {
   const dated = wishes
     .flatMap((wish) => (wish.deadline === undefined ? [] : [{ wish, deadline: wish.deadline }]))
     .filter(({ wish, deadline }) => wish !== except && pending(wish, state) && deadline >= day)
+    .filter(({ deadline }) => before(deadline, except))
     .toSorted((a, b) => a.deadline.localeCompare(b.deadline))
 
   return dated.reduce(
     (acc, { wish, deadline }) => {
       const needed = acc.needed + remaining(wish, state)
-      const short = needed - netBetween(calendar, day, deadline)
+      const short = needed - netBetween(calendar, day, deadline) + heldBackOn(calendar, deadline, state)
 
       return { needed, held: Math.max(acc.held, short) }
     },
@@ -210,11 +243,9 @@ const allowance = (
   input: PlanInput,
   calendar: Calendar
 ) => {
-  const ahead = Option.getOrElse(Arr.get(calendar.billsAhead, daysBetween(calendar.today, day)), constant(0))
-  const spendable = Math.max(0, state.cash - input.floor - ahead)
-  const dueSoon = wish.deadline !== undefined && wish.deadline >= day
+  const spendable = Math.max(0, state.cash - input.floor - heldBackOn(calendar, day, state))
 
-  return dueSoon ? spendable : Math.max(0, spendable - reserve(wishes, state, day, calendar, wish))
+  return Math.max(0, spendable - reserve(wishes, state, day, calendar, wish))
 }
 
 const endPaidOff = (state: State, wish: Wish, day: Day, expenses: ReadonlyArray<Expense>): State => {
