@@ -38,6 +38,7 @@
     "@livestore/wa-sqlite": "0.5.0",
     "@sth-life/framework": "workspace:*",
     "@sth-life/kernel": "workspace:*",
+    "@sth-life/platform": "workspace:*",
     "@stylexjs/stylex": "0.19.1",
     "effect": "4.0.5",
     "foldkit": "0.168.0",

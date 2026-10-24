@@ -13,6 +13,8 @@ fileGroups:
     - /packages/kernel/src/**/*
     - /packages/framework/package.json
     - /packages/framework/src/**/*
+    - /packages/platform/package.json
+    - /packages/platform/src/**/*
     - /packages/ynab/package.json
     - /packages/ynab/src/**/*
   pure:

@@ -4,4 +4,6 @@ import { Database } from "bun:sqlite"
 import { used as service } from "../../../domains/identity/Identity.ts"
 import { used as shared } from "../../../domains/catalogue/Catalogue.ts"
 import { used as database } from "@sth-life/framework/Database.ts"
-export const all = [used, kind, Database, service, shared, database]
+import { used as platform } from "@sth-life/platform/App.ts"
+import { used as definition } from "../../../app/Definition.ts"
+export const all = [used, kind, Database, service, shared, database, platform, definition]

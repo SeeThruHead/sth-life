@@ -18,6 +18,8 @@ COPY packages/kernel/package.json packages/kernel/
 COPY packages/kernel/src packages/kernel/src
 COPY packages/framework/package.json packages/framework/
 COPY packages/framework/src packages/framework/src
+COPY packages/platform/package.json packages/platform/
+COPY packages/platform/src packages/platform/src
 COPY apps/habits/package.json apps/habits/
 COPY apps/habits/src apps/habits/src
 COPY --from=build /repo/apps/habits/dist/client apps/habits/dist/client

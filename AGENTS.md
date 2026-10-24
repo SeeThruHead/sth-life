@@ -14,6 +14,7 @@ for how the apps run together and talk to each other.
 | `apps/projects` | Linear-light to-do app (not started) |
 | `packages/kernel` | ids every app needs, `Actor`, `newId`, days, `Today` |
 | `packages/framework` | actions, handlers, auth, database, outbox, observability, LiveStore sync and server stores, forms |
+| `packages/platform` | the app runner: an app definition (`App.make`) and the services the platform gives each app (`docs/architecture.md`) |
 | `packages/lint` | the house lint rules (oxlint plugin), their fixtures, the base oxlint config |
 | `packages/ynab` | YNAB API client (Effect HttpClient, schemas for the endpoints in use) |
 

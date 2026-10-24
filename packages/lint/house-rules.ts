@@ -134,7 +134,8 @@ const serverOnlyTargets: ReadonlyArray<RegExp> = [
   /\/handlers\.ts$/,
   /Repo\.ts$/,
   /^framework\/(Handler|Database|Outbox|OutboxRepo|Authentication|Transport|Observability|migrations)\.ts$/,
-  /^app\/(Handlers|Routes|Tools|server|migrations)\.ts$/
+  /^app\/(Handlers|Routes|Tools|Definition|server|migrations)\.ts$/,
+  /^platform\//
 ]
 
 const serverOnlyPackages: ReadonlyArray<RegExp> = [
