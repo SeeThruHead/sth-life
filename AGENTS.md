@@ -2,17 +2,20 @@
 
 Shane's life apps in one monorepo: small, self-hosted, local-first apps that each work on their own and will later
 integrate. Each app keeps its own `apps/<app>/AGENTS.md` for what is specific to it; this file holds the rules they
-all share. Read `docs/plan.md` for where the monorepo is going and what has been decided.
+all share. Read `docs/plan.md` for where the monorepo is going and what has been decided, and `docs/architecture.md`
+for how the apps run together and talk to each other.
 
 | Path | What |
 | --- | --- |
 | `apps/habits` | habit tracker (LiveStore version), FoldKit UI |
+| `apps/wish-farm` | wish planner: paycheques, bills and wishes on a timeline, linked to YNAB, FoldKit UI |
 | `apps/budget` | YNAB-style budget, React and Mantine UI, design stage |
 | `apps/meals` | MealOps, to be ported onto this stack (design only for now) |
 | `apps/projects` | Linear-light to-do app (not started) |
 | `packages/kernel` | ids every app needs, `Actor`, `newId`, days, `Today` |
 | `packages/framework` | actions, handlers, auth, database, outbox, observability, LiveStore sync and server stores, forms |
 | `packages/lint` | the house lint rules (oxlint plugin), their fixtures, the base oxlint config |
+| `packages/ynab` | YNAB API client (Effect HttpClient, schemas for the endpoints in use) |
 
 ## Tooling
 
@@ -27,7 +30,7 @@ all share. Read `docs/plan.md` for where the monorepo is going and what has been
 ## Shared rules
 
 - Effect v4. Read `~/code/reference/effect/LLMS.md` and check APIs against `~/code/reference/effect/packages` before writing Effect, never from memory. LiveStore APIs are checked against `node_modules/@livestore/*/dist/**/*.d.ts`.
-- Each app is a vertical slice: its own domains, events, server, UI, database and MCP server. Apps never import each other's code. When one app needs another, it calls that app's RPC client (`packages/<app>-rpc`, once those exist). Shared code lives in `packages/` and knows nothing about any app.
+- Each app is a vertical slice: its own domains, events, routes, UI, database and MCP surface. Apps never import each other's code. They tell each other what happened with published events on the platform's bus, and use another app's RPC only when a decision depends on that app's consistency boundary (`docs/architecture.md`). Shared code lives in `packages/` and knows nothing about any app.
 - Data that changes is events (LiveStore), versioned (`v1.Name`), and an event never changes meaning once shipped.
 - Every key is a branded UUIDv7; every value with domain meaning is branded. The cross-app identity of a person is their OIDC identity (issuer and subject), not an app's internal key.
 - The house lint rules (`packages/lint`) apply to every project: no loops, no `let`, no mutation, no casts, no comments, no nested ifs, deterministic time and randomness, boundaries between domains, client and server. `packages/<p>/src/x.ts` is treated as `<p>/x.ts`, so framework code may use SQL and clients may not import it.

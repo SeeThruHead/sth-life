@@ -1,0 +1,77 @@
+# Suite architecture
+
+How the life apps run together and talk to each other. Decided 2026-10-24; not built yet. Today habits and wish-farm each run in their own container (see "Getting there").
+
+There are two frameworks, with different jobs:
+
+- **The platform** (the runner): runs apps, gives them their input and output, keeps one app's failure away from the others, and carries events between them. This document is mostly about it.
+- **The application framework** (`packages/framework`): what an app is built from, so a feature is mostly domain behaviour. It already has actions, handlers, login, forms, LiveStore sync, the outbox and trace tests. What it still lacks is the app shell each app repeats (`Routes.ts`, `server.ts`, registration in `Api`, `Tools` and `Handlers`); see `engineering-philosophy.md`.
+
+## Apps and the runner
+
+An app is a value in Effect code: its name, its migrations, its routes, and the services it needs. The runner is a function that takes a list of apps and the port for each, and runs them. Running one app and running five are the same call:
+
+```ts
+Runner.run([habits, wishFarm, budget, meals, projects], {
+  ports: { habits: 3001, "wish-farm": 3002, budget: 3003, meals: 3004, projects: 3005 }
+})
+```
+
+- **One image, one container, one process.** Environment configuration says which apps are on. An app that is off is not loaded and opens no port.
+- **Every app has its own subdomain** (`habits.sthloc.vip`, `wish-farm.sthloc.vip`), always. Each app listens on its own port; Traefik sends each hostname to its port on the one container. Apps never see their hostname, and nothing is served under a path prefix.
+- **Every app has its own folder**, `/data/<app>/`, holding its database, its LiveStore server stores and its env file (OIDC client id and secret, and anything else only it needs, such as wish-farm's budget token key).
+- **Sign-in stays per app.** Each app does its own Pocket ID login and keeps its own users. Separate subdomains give each app its own cookies.
+
+### Failures stay inside the app
+
+Each app runs in its own fiber and scope. When an app fails, starting or running, the runner catches the error or defect, logs it with the app's name, marks the app down in its health check and restarts it with growing back-off. The other apps carry on.
+
+This only covers what passes through Effect. A blocked event loop, running out of memory or a native crash still takes the process, and every app in it, down. If an app ever needs more isolation than that, it runs in its own container with the same code.
+
+## What the platform provides
+
+Input and output are platform services. An app asks for services; the runner decides what backs them, each limited to that app:
+
+- **SQL**: the runner opens the app's own database file, runs the app's migrations, and gives the app a `SqlClient` for that file only. The app owns its tables and migrations; the platform owns the connection and never queries the app's tables. No two apps share a client.
+- **Files**: a `FileSystem` that refuses any path outside the app's folder.
+- **Outbound HTTP**: an `HttpClient` that traces every call with the app's name.
+- **Configuration** read only from the app's own env file, plus crypto, the clock and the trace exporter (one per process; every span carries the app's name).
+- **LiveStore server stores**, kept in the app's folder.
+- **The event bus** (below).
+
+App code then never knows it runs on Bun or SQLite, and tests provide in-memory versions of the same services.
+
+## The event bus
+
+Apps tell each other what happened with published events, carried by the platform.
+
+**Published events are a public contract**, separate from an app's LiveStore events. LiveStore events are private and change with the app; published events are versioned schemas (`v1.WishBought`) that only grow and never change meaning. When a change should be announced, the app writes its own events and the published event in the same transaction.
+
+**How an event travels:**
+
+1. **Outbox (the publishing app owns it).** The published event is written to the app's outbox in the same transaction as the change, with its id (a UUIDv7) made there.
+2. **Relay (the platform).** The relay sends the app's outbox, in order, to the bus log, and deletes an outbox row only after the bus log confirms it saved that event. Anything still in the outbox is sent again, whatever happened before; the relay never gives up on a row.
+3. **Bus log (the platform owns it).** One append-only store in `/data/bus`, outside every app. It refuses an event id it already has and answers that it has it, so a resent event is stored once. It numbers each app's events in order as it saves them.
+4. **Delivery.** The bus hands new events to subscribers in memory and keeps recent ones in memory. The log on disk is read only when a subscriber is behind: after a restart, after a crash, or when an app is switched on.
+5. **Subscriber (owns its position).** Each subscribing app keeps, in its own database, how far it has handled each publisher's events, and saves the new position in the same transaction as the changes the events cause. Work that leaves the database (a call to YNAB, a push) goes into the subscriber's own outbox.
+
+Nothing is lost and nothing is handled twice. An event the bus never confirmed is still in the outbox and is sent again; one it has is refused as a duplicate; a subscriber whose work didn't commit still has its old position and reads the event again; one whose work committed has moved past it. No app ever reads another app's database to catch up, and a subscriber catches up even while the publisher is off.
+
+- The bus log is kept forever for now, so an app switched on later can replay everything. Trim it only once its size matters.
+- Events are in order within each publisher. There is no order across publishers.
+- This is the outbox pattern with at-least-once sending and duplicates dropped at the receiver, the same guarantees as Kafka with stored consumer offsets or Azure Service Bus duplicate detection. Only the bus's delivery would change if apps ever ran in separate containers.
+
+## How apps talk to each other
+
+- **Events for what happened.** An app that needs another app's data keeps its own read-only copy, built from that app's events, and reads it whenever it likes, even while the other app is off.
+- **RPC when a decision depends on another app's consistency boundary**, where an out-of-date copy could make it wrong. The call is either a just-in-time read of the owner's current state or a request the owner's own rules can refuse (Budget refusing to assign the same dollars twice). Either is consistent; the owner decides inside its own transaction what is its to decide.
+- **Endpoints speak the owner's concepts.** An endpoint makes sense with no particular caller in mind. The owner offers no endpoint for a decision that belongs to a caller (Budget has no `canAffordWish`; Wish Farm reads the balance and decides). An owner may offer a summary of its own data when the data is too big to send (a trading app answering "has this person traded riskily in the last six months?" rather than sending six months of trades).
+- **Agents and outside callers** use each app's RPC and MCP, as now.
+- **Apps never import each other's code.** They share only each app's public contract package: its RPC contract and its published event schemas.
+
+## Getting there
+
+1. Each app becomes an app definition: its `server.ts` stops building its own server and database, and hands over its migrations, routes and the services it needs. Nothing in production changes.
+2. The runner and the platform services, running habits and wish-farm in one process on two ports.
+3. One image and one homelab stack (`life`): one container, a Traefik router per app, `/home/sth/docker-apps/life/data/<app>/`. Move each app's data folder, start it, check both apps, remove the two old stacks.
+4. The event bus: relay, bus log, subscriber positions, and the first published events.
