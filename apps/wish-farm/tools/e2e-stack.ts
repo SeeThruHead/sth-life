@@ -1,7 +1,10 @@
 import { BunCrypto, BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
 import { Console, Context, Effect, FileSystem, Layer, Option, Ref } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { migrations } from "../src/app/migrations.ts"
+import { migrations as own } from "../src/app/migrations.ts"
+import { withPlatform } from "@sth-life/platform/Migrations.ts"
+
+const migrations = withPlatform(own)
 import { App, version } from "../src/app/Routes.ts"
 import * as Database from "@sth-life/framework/Database.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"

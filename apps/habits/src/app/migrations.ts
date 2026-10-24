@@ -1,16 +1,6 @@
-import { migrations as catalogue } from "../domains/catalogue/migrations.ts"
-import { migrations as dashboards } from "../domains/dashboards/migrations.ts"
-import { migrations as identity } from "../domains/identity/migrations.ts"
-import { migrations as notifications } from "../domains/notifications/migrations.ts"
-import { migrations as tracking } from "../domains/tracking/migrations.ts"
+import { Effect } from "effect"
 import type { Migrations } from "@sth-life/framework/Database.ts"
-import { migrations as framework } from "@sth-life/framework/migrations.ts"
+import { setup as identity } from "../domains/identity/migrations.ts"
+import { setup as notifications } from "../domains/notifications/migrations.ts"
 
-export const migrations: Migrations = {
-  ...framework,
-  ...identity,
-  ...catalogue,
-  ...tracking,
-  ...dashboards,
-  ...notifications
-}
+export const migrations: Migrations = { "2026102702_habits_setup": Effect.andThen(identity, notifications) }

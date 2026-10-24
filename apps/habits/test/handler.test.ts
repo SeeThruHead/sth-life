@@ -168,10 +168,10 @@ describe("Handler.make", () => {
 
   it.effect("turns a database fault outside a handler into a defect, not a user error", () =>
     Effect.gen(function* () {
-      yield* breakTable("catalogue_categories")
+      yield* breakTable("notifications_reminders_sent")
       const sql = yield* SqlClient.SqlClient
 
-      const exit = yield* Handler.transaction(sql`SELECT * FROM catalogue_categories`).pipe(Effect.exit)
+      const exit = yield* Handler.transaction(sql`SELECT * FROM notifications_reminders_sent`).pipe(Effect.exit)
 
       assert.isTrue(Exit.hasDies(exit))
     }).pipe(Effect.provide(TestLayer))

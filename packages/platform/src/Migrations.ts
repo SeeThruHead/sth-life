@@ -1,7 +1,7 @@
-import { busMigrations } from "@sth-life/framework/migrations.ts"
+import { migrations as framework } from "@sth-life/framework/migrations.ts"
 import type { Migrations } from "@sth-life/framework/Database.ts"
 
-export const withPlatform = (migrations: Migrations): Migrations => ({ ...busMigrations, ...migrations })
+export const withPlatform = (migrations: Migrations): Migrations => ({ ...framework, ...migrations })
 
 const numberOf = (id: string): number => Number(id.split("_")[0])
 

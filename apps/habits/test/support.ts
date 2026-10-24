@@ -5,7 +5,10 @@ import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 import type { HttpClientRequest } from "effect/http"
 import { TestClock, TestCrypto } from "effect/testing"
 import { SqlClient } from "effect/sql"
-import { migrations } from "../src/app/migrations.ts"
+import { migrations as own } from "../src/app/migrations.ts"
+import { withPlatform } from "@sth-life/platform/Migrations.ts"
+
+const migrations = withPlatform(own)
 import { Live, Services } from "../src/app/Routes.ts"
 import { Catalogue } from "../src/domains/catalogue/Catalogue.ts"
 import { CategoryName } from "../src/domains/catalogue/Category.ts"

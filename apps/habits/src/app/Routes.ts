@@ -22,7 +22,6 @@ import * as SyncRoutes from "@sth-life/framework/SyncRoutes.ts"
 import * as AccountRoutes from "./AccountRoutes.ts"
 import * as HttpTracing from "@sth-life/framework/HttpTracing.ts"
 import * as Session from "./Session.ts"
-import * as Import from "./Import.ts"
 import { Api } from "./Api.ts"
 import { RpcHandlers, ToolHandlers } from "./Handlers.ts"
 import * as OidcRoutes from "./OidcRoutes.ts"
@@ -83,7 +82,7 @@ const Framework = Layer.unwrap(
 ).pipe(Layer.provide(OutboxRepo.layer))
 
 export const ServicesWith = (passwords: Layer.Layer<Passwords>) =>
-  Layer.mergeAll(Framework, Import.layer).pipe(Layer.provideMerge(Domains), Layer.provide(passwords))
+  Framework.pipe(Layer.provideMerge(Domains), Layer.provide(passwords))
 
 export const Services = ServicesWith(Passwords.bun)
 

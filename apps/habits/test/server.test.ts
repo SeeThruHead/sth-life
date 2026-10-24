@@ -5,7 +5,10 @@ import { FetchHttpClient, HttpServer } from "effect/http"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import { SqlClient } from "effect/sql"
 import { Api } from "../src/app/Api.ts"
-import { migrations } from "../src/app/migrations.ts"
+import { migrations as own } from "../src/app/migrations.ts"
+import { withPlatform } from "@sth-life/platform/Migrations.ts"
+
+const migrations = withPlatform(own)
 import { App, version } from "../src/app/Routes.ts"
 import * as Database from "@sth-life/framework/Database.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"

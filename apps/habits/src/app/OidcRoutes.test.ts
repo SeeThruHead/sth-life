@@ -87,7 +87,6 @@ describe("Pocket ID routes", () => {
       assert.strictEqual((yield* dashboards.list(userId)).length, 2)
       yield* request(handler, "/auth/oidc/callback?code=valid", "habits_login=login-state")
       assert.strictEqual(yield* rowCount("identity_users"), 1)
-      assert.strictEqual(yield* rowCount("catalogue_habits"), 0)
     }).pipe(Effect.provide(TestServices))
   )
 

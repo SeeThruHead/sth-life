@@ -2,8 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Context, Effect, Fiber, Layer, Ref, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { SqlClient } from "effect/sql"
-import { atNow, breakTable, Infrastructure } from "../test/support.ts"
-import { migrations } from "./migrations.ts"
+import { atNow, Infrastructure } from "../test/support.ts"
 import { DeliveryFailed, defineTopic, deliverer, Outbox } from "./Outbox.ts"
 import { OutboxRepo } from "./OutboxRepo.ts"
 
@@ -116,12 +115,13 @@ describe("Outbox", () => {
     Effect.gen(function* () {
       yield* atNow
       const outbox = yield* Outbox
+      const sql = yield* SqlClient.SqlClient
       yield* Layer.build(Outbox.worker)
 
-      yield* breakTable("framework_outbox")
+      yield* sql`ALTER TABLE framework_outbox RENAME TO framework_outbox_away`
       yield* outbox.wake
       yield* TestClock.adjust("1 second")
-      yield* migrations["2026101801_framework_outbox"]
+      yield* sql`ALTER TABLE framework_outbox_away RENAME TO framework_outbox`
 
       yield* outbox.enqueue(Greeting, { to: "after the failure" })
       yield* outbox.wake

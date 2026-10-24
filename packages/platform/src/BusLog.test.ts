@@ -6,7 +6,7 @@ import { EventId } from "@sth-life/kernel/Ids.ts"
 import { Bus } from "@sth-life/framework/Bus.ts"
 import { BusRepo } from "@sth-life/framework/BusRepo.ts"
 import * as Database from "@sth-life/framework/Database.ts"
-import { busMigrations } from "@sth-life/framework/migrations.ts"
+import { migrations as framework } from "@sth-life/framework/migrations.ts"
 import { defineTopic } from "@sth-life/framework/Outbox.ts"
 import { Publisher } from "@sth-life/framework/Publisher.ts"
 import { on, subscribe } from "@sth-life/framework/Subscriptions.ts"
@@ -126,7 +126,7 @@ describe("apps talking over the bus", () => {
         const outbox = yield* Effect.flatMap(BusRepo, (repo) => repo.waiting(10)).pipe(
           Effect.provide(
             BusRepo.layer.pipe(
-              Layer.provide(Database.layer({ filename: `${root}/shop/shop.db`, migrations: busMigrations }))
+              Layer.provide(Database.layer({ filename: `${root}/shop/shop.db`, migrations: framework }))
             )
           )
         )

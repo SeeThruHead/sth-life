@@ -1,6 +1,6 @@
-import { migrations as identity } from "../domains/identity/migrations.ts"
-import { migrations as budget } from "../domains/budget/migrations.ts"
+import { Effect } from "effect"
 import type { Migrations } from "@sth-life/framework/Database.ts"
-import { migrations as framework } from "@sth-life/framework/migrations.ts"
+import { setup as budget } from "../domains/budget/migrations.ts"
+import { setup as identity } from "../domains/identity/migrations.ts"
 
-export const migrations: Migrations = { ...framework, ...identity, ...budget }
+export const migrations: Migrations = { "2026102702_wish_farm_setup": Effect.andThen(identity, budget) }

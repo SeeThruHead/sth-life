@@ -1,6 +1,6 @@
 ---
 id: sl-hj45
-status: open
+status: in_progress
 deps: [sl-gxg4]
 links: []
 created: 2026-10-24T15:45:46Z
