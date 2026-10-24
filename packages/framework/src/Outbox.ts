@@ -127,6 +127,8 @@ export class Outbox extends Context.Service<
       })
     )
 
+  static readonly withoutDeliveries = Outbox.layer([])
+
   static readonly worker = Layer.effectDiscard(
     Effect.gen(function* () {
       const outbox = yield* Outbox

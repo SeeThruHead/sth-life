@@ -16,7 +16,7 @@ const Echo = Action.query("Echo", {
 
 const echo = Handler.make(Echo, (input) => Effect.succeed(input.text))
 
-const TestLayer = Outbox.layer([]).pipe(Layer.provide(OutboxRepo.layer), Layer.provideMerge(Infrastructure))
+const TestLayer = Outbox.withoutDeliveries.pipe(Layer.provide(OutboxRepo.layer), Layer.provideMerge(Infrastructure))
 
 describe("Transport.tool", () => {
   it.effect("refuses to run a handler for a call that reached it without a signed-in actor", () =>
