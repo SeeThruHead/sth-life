@@ -1,4 +1,4 @@
-import { Option, Schema } from "effect"
+import { Option } from "effect"
 import type { HtmlBuilder } from "foldkit/html"
 import * as AppView from "../app/AppView.ts"
 import * as AppMessages from "../app/messages.ts"
@@ -8,6 +8,7 @@ import * as AuthPage from "../pages/auth/AuthPage.ts"
 import * as AuthUpdate from "../pages/auth/update.ts"
 import * as PlanPage from "../pages/plan/PlanPage.ts"
 import * as PlanProps from "../pages/plan/props.ts"
+import * as PlanUi from "../pages/plan/update.ts"
 import * as SettingsPage from "../pages/settings/SettingsPage.ts"
 import * as SettingsProps from "../pages/settings/props.ts"
 import * as SettingsUpdate from "../pages/settings/update.ts"
@@ -19,20 +20,27 @@ import type { Frame } from "./mount.ts"
 const id = (appearance: Appearance, name: string) =>
   `${name}-${appearance.look}-${appearance.palette}-${appearance.mode}`
 
-const Still = Schema.Struct({})
+const frameFor = (width: number): Frame => {
+  if (width >= 1024) return "tablet"
 
-export const plan = (appearance: Appearance, frame: Frame = "phone", planned = Sample.plan) =>
-  mount<typeof Still.Type, { readonly _tag: "Nothing" }>(
+  return width >= 600 ? "fold" : "phone"
+}
+
+export const plan = (appearance: Appearance, width = 390, planned = Sample.plan, ui = PlanUi.initial) => {
+  const forecast = Sample.forecastFor(planned)
+
+  return mount<PlanUi.Model, PlanUi.Message>(
     {
-      Model: Still,
-      model: {},
-      update: (model) => ({ model }),
-      view: (_model, h) => PlanPage.page(PlanProps.propsFrom(planned, Sample.forecastFor(planned), appearance.look), h)
+      Model: PlanUi.Model,
+      model: ui,
+      update: PlanUi.update,
+      view: (state, h) => PlanPage.page(PlanProps.pagePropsFrom(planned, forecast, appearance.look, state, width), h)
     },
     appearance,
-    frame,
-    id(appearance, `plan-${frame}-${planned.wishes.length}`)
+    frameFor(width),
+    id(appearance, `plan-${width}-${planned.wishes.length}-${ui.view}`)
   )
+}
 
 export const settings = (
   appearance: Appearance,

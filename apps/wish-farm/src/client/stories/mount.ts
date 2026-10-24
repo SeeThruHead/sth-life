@@ -23,6 +23,8 @@ const styles = stylex.create({
     flexShrink: 0,
     position: "relative"
   },
+  fold: { width: "720px", height: "860px", borderRadius: "28px" },
+  tablet: { width: "1366px", height: "1024px", borderRadius: "24px" },
   scroll: { height: "100%", overflowY: "auto", position: "relative" },
   wide: { width: "100%", minHeight: "100vh" },
   panel: { padding: "24px", minHeight: "100vh", boxSizing: "border-box" },
@@ -39,7 +41,7 @@ const styles = stylex.create({
   }
 })
 
-export type Frame = "phone" | "small-phone" | "wide" | "panel"
+export type Frame = "phone" | "small-phone" | "fold" | "tablet" | "wide" | "panel"
 
 const element = (tag: string, className: string | undefined): HTMLElement => {
   const node = document.createElement(tag)
@@ -51,6 +53,8 @@ const element = (tag: string, className: string | undefined): HTMLElement => {
 const frameStyles = (frame: Frame) => {
   if (frame === "phone") return [styles.phone]
   if (frame === "small-phone") return [styles.phone, styles.small]
+  if (frame === "fold") return [styles.phone, styles.fold]
+  if (frame === "tablet") return [styles.phone, styles.tablet]
   if (frame === "wide") return [styles.wide]
 
   return [styles.panel]

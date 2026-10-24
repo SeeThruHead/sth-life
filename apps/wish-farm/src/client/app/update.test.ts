@@ -7,6 +7,7 @@ import { ApiClient, AuthClient } from "../api/ApiClient.ts"
 import { AppVersion } from "../api/AppVersion.ts"
 import { Phone } from "../../../test/phone.ts"
 import * as Auth from "../pages/auth/update.ts"
+import * as PlanUi from "../pages/plan/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import * as Sample from "../sample/sample.ts"
 import { Message } from "./messages.ts"
@@ -107,6 +108,17 @@ describe("signing in", () => {
     const loggingOut = update(loadedOn(phone), settingsMessage(Settings.Message.PressedLogOut()))
     assert.deepStrictEqual(names(loggingOut), ["LogOut"])
     assert.strictEqual(update(loggingOut.model, Message.SignedOut()).model.session._tag, "SignedOut")
+  })
+})
+
+describe("plan", () => {
+  it("the plan page keeps its view and month while the app runs", () => {
+    const calendar = update(
+      loadedOn(phone),
+      Message.GotPlan({ message: PlanUi.Message.ChoseView({ view: "calendar" }) })
+    )
+    assert.deepStrictEqual(names(calendar), [])
+    assert.strictEqual(sessionOf(calendar.model).ui.plan.view, "calendar")
   })
 })
 

@@ -8,6 +8,7 @@ import type { AppVersion } from "../api/AppVersion.ts"
 import type { LocalStore } from "../api/LocalStore.ts"
 import type { Crypto } from "effect"
 import * as Auth from "../pages/auth/update.ts"
+import * as PlanUi from "../pages/plan/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import * as Commands from "./commands.ts"
 import { Message } from "./messages.ts"
@@ -104,6 +105,10 @@ export const update = (model: Model, message: Message): Return =>
     DismissedNotice: () => ({ model: { ...model, notice: Option.none() } }),
     Navigated: ({ page }) => onReady(model, (session) => ({ session: { ...session, page } })),
     GotAuth: ({ message: child }) => auth(model, child),
+    GotPlan: ({ message: child }) =>
+      onReady(model, (session) => ({
+        session: { ...session, ui: { ...session.ui, plan: PlanUi.update(session.ui.plan, child).model } }
+      })),
     GotSettings: ({ message: child }) => onReady(model, (session) => settings(session, child)),
     ConnectionChanged: ({ online }) => ({ model: { ...model, offline: !online } }),
     DismissedOffline: () => ({ model: { ...model, offline: false } }),

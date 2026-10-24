@@ -26,17 +26,22 @@ const settings = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: b
     toParentMessage: (message) => Message.GotSettings({ message })
   })
 
+const plan = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
+  h.submodel({
+    slotId: "plan",
+    view: PlanPage.view,
+    model: PlanProps.pagePropsFrom(
+      session.data.plan,
+      session.data.forecast,
+      session.data.profile.profile.preferences.appearance.look,
+      session.ui.plan,
+      model.width
+    ),
+    toParentMessage: (message) => Message.GotPlan({ message })
+  })
+
 const current = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: boolean): Html =>
-  session.page === "settings"
-    ? settings(h, model, session, wide)
-    : PlanPage.page(
-        PlanProps.propsFrom(
-          session.data.plan,
-          session.data.forecast,
-          session.data.profile.profile.preferences.appearance.look
-        ),
-        h
-      )
+  session.page === "settings" ? settings(h, model, session, wide) : plan(h, model, session)
 
 const phone = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
   PhoneShell(h, {

@@ -3,6 +3,7 @@ import { ApiTokenSummary } from "../../domains/identity/ApiToken.ts"
 import { Preferences } from "../../domains/identity/Preferences.ts"
 import { defineMessageUnion } from "foldkit/message"
 import * as Auth from "../pages/auth/update.ts"
+import * as PlanUi from "../pages/plan/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { Data, Page } from "./model.ts"
 
@@ -19,6 +20,7 @@ export const Message = defineMessageUnion({
   DismissedNotice: {},
   Navigated: { page: Page },
   GotAuth: { message: Auth.Message },
+  GotPlan: { message: PlanUi.Message },
   GotSettings: { message: Settings.Message },
   ConnectionChanged: { online: Schema.Boolean },
   DismissedOffline: {},
