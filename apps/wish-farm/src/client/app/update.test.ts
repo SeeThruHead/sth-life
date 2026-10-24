@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { vi } from "vitest"
 import { Effect, Layer, Option } from "effect"
 import { OtlpExporter } from "effect/observability"
 import { ApiTokenName } from "../../domains/identity/ApiToken.ts"
@@ -7,6 +8,7 @@ import { ApiClient, AuthClient } from "../api/ApiClient.ts"
 import { AppVersion } from "../api/AppVersion.ts"
 import { Phone } from "../../../test/phone.ts"
 import * as Auth from "../pages/auth/update.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import * as PlanUi from "../pages/plan/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import * as Sample from "../sample/sample.ts"
@@ -119,6 +121,13 @@ describe("plan", () => {
     )
     assert.deepStrictEqual(names(calendar), [])
     assert.strictEqual(sessionOf(calendar.model).ui.plan.view, "calendar")
+    const picked = update(
+      calendar.model,
+      Message.GotPlan({ message: PlanUi.Message.SelectedDay({ day: Day.make("2026-10-30") }) })
+    )
+    assert.deepStrictEqual(names(picked), ["RevealDay"])
+    assert.strictEqual(update(picked.model, Message.GotPlan({ message: PlanUi.Message.Aligned() })).model, picked.model)
+    assert.strictEqual(update(phone, Message.GotPlan({ message: PlanUi.Message.Aligned() })).model, phone)
   })
 })
 
@@ -196,6 +205,19 @@ describe("the shell", () => {
     assert.deepStrictEqual(names(update(loadedOn(phone), Message.Resumed())), ["CheckVersion", "LoadAll"])
     assert.deepStrictEqual(names(update(phone, Message.VersionChecked())), [])
   })
+
+  it.effect("a plan page command comes back to the plan page", () =>
+    Effect.gen(function* () {
+      const picked = update(
+        loadedOn(phone),
+        Message.GotPlan({ message: PlanUi.Message.SelectedDay({ day: Day.make("2026-10-30") }) })
+      )
+      vi.stubGlobal("document", { querySelectorAll: () => [] })
+      const revealed = yield* required(picked.commands?.[0]).effect
+      vi.unstubAllGlobals()
+      assert.deepStrictEqual(revealed, Message.GotPlan({ message: PlanUi.Message.Aligned() }))
+    }).pipe(Effect.provide(clients))
+  )
 
   it.effect("the commands it issues can run against the phone's services", () =>
     Effect.gen(function* () {

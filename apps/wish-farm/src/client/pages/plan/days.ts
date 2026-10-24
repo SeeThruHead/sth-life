@@ -119,3 +119,31 @@ export const byMonth = (days: ReadonlyArray<PlanDay>): ReadonlyArray<MonthGroup>
       ? [...groups.slice(0, -1), { month, days: [...current.days, entry] }]
       : [...groups, { month, days: [entry] }]
   }, [])
+
+export type Totals = { readonly in: number; readonly out: number; readonly saved: number }
+
+const counted: { readonly [kind in EventKind]: keyof Totals | null } = {
+  pay: "in",
+  windfall: "in",
+  bill: "out",
+  save: "saved",
+  funded: "saved",
+  payoff: "saved",
+  stops: null,
+  missed: null
+}
+
+export const totalsOf = (days: ReadonlyArray<PlanDay>): Totals =>
+  days
+    .flatMap((entry) => entry.events)
+    .reduce<Totals>(
+      (sum, event) => {
+        const into = counted[event.kind]
+
+        return into === null || event.amount === null ? sum : { ...sum, [into]: sum[into] + event.amount }
+      },
+      { in: 0, out: 0, saved: 0 }
+    )
+
+export const calendarMonths = (today: Day, days: ReadonlyArray<PlanDay>): ReadonlyArray<Day> =>
+  months(today, days.at(-1)?.day ?? today)

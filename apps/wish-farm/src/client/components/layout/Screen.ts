@@ -15,9 +15,11 @@ const styles = stylex.create({
     paddingInline: "18px",
     boxSizing: "border-box",
     WebkitFontSmoothing: "antialiased"
-  }
+  },
+  fill: { height: "100%", minHeight: 0, display: "flex", flexDirection: "column", paddingBottom: 0 }
 })
 
-export type ScreenProps = { readonly children: ReadonlyArray<Html> }
+export type ScreenProps = { readonly fill?: boolean; readonly children: ReadonlyArray<Html> }
 
-export const Screen = <M>(h: HtmlBuilder<M>, props: ScreenProps): Html => h.div(sx(h, styles.screen), props.children)
+export const Screen = <M>(h: HtmlBuilder<M>, props: ScreenProps): Html =>
+  h.div(sx(h, styles.screen, props.fill === true && styles.fill), props.children)

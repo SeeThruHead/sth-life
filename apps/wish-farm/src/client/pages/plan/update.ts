@@ -1,32 +1,27 @@
-import { Option, Schema } from "effect"
-import { defineMessageUnion } from "foldkit/message"
-import { Day } from "@sth-life/kernel/Day.ts"
-import { addMonths } from "../../../kernel/Calendar.ts"
+import { Option } from "effect"
+import type { Update } from "foldkit"
+import { FollowScroll, RevealDay } from "./commands.ts"
+import { Message } from "./messages.ts"
+import type { Model, Pane, View } from "./messages.ts"
 
-export const View = Schema.Literals(["overview", "timeline", "calendar"])
-export type View = typeof View.Type
+export { Message, Model, Pane, View, initial } from "./messages.ts"
 
-export const Model = Schema.Struct({ view: View, month: Schema.Option(Day), selected: Schema.Option(Day) })
-export type Model = typeof Model.Type
+export type Return = Update.Return<Model, Message>
 
-export const initial: Model = { view: "timeline", month: Option.none(), selected: Option.none() }
+const leads = (model: Model, pane: Pane): boolean => Option.contains(model.leading, pane)
 
-export const Message = defineMessageUnion({
-  ChoseView: { view: View },
-  MovedMonth: { from: Day, by: Schema.Int },
-  SelectedDay: { day: Day }
-})
-export type Message = typeof Message.Type
+const scrolled = (model: Model, pane: Pane): Return =>
+  model.locked && leads(model, pane) ? { model, commands: [FollowScroll({ from: pane })] } : { model }
 
-const firstOf = (day: Day): Day => Day.make(`${day.slice(0, 7)}-01`)
-
-export const shownMonth = (model: Model, today: Day): Day => Option.getOrElse(model.month, () => firstOf(today))
-
-export const update = (model: Model, message: Message): { readonly model: Model } =>
+export const update = (model: Model, message: Message): Return =>
   Message.match(message, {
     ChoseView: ({ view }) => ({ model: { ...model, view } }),
-    MovedMonth: ({ from, by }) => ({
-      model: { ...model, month: Option.some(addMonths(firstOf(from), by)), selected: Option.none() }
-    }),
-    SelectedDay: ({ day }) => ({ model: { ...model, selected: Option.some(day), month: Option.some(firstOf(day)) } })
+    SelectedDay: ({ day }) => ({ model: { ...model, selected: Option.some(day) }, commands: [RevealDay({ day })] }),
+    ClosedDay: () => ({ model: { ...model, selected: Option.none() } }),
+    ToggledLock: () => ({ model: { ...model, locked: !model.locked } }),
+    Led: ({ pane }) => (leads(model, pane) ? { model } : { model: { ...model, leading: Option.some(pane) } }),
+    Scrolled: ({ pane }) => scrolled(model, pane),
+    Aligned: () => ({ model })
   })
+
+export const shownView = (view: View, wide: boolean): View => (wide && view === "overview" ? "timeline" : view)

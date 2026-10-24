@@ -38,7 +38,9 @@ const styles = stylex.create({
   }
 })
 
-export type Frame = "phone" | "small-phone" | "fold" | "tablet" | "wide" | "panel"
+export type Device = "iphone" | "duo-closed" | "duo-open" | "galaxy-closed" | "galaxy-open" | "tablet"
+
+export type Frame = "phone" | "small-phone" | Device | "wide" | "panel"
 
 const element = (tag: string, className: string | undefined, style = ""): HTMLElement => {
   const node = document.createElement(tag)
@@ -48,11 +50,19 @@ const element = (tag: string, className: string | undefined, style = ""): HTMLEl
   return node
 }
 
-const devices: { readonly [frame in Frame]?: readonly [number, number] } = {
-  phone: [390, 844],
-  "small-phone": [390, 844],
-  fold: [840, 620],
+export const devices: { readonly [device in Device]: readonly [number, number] } = {
+  iphone: [390, 844],
+  "duo-closed": [466, 678],
+  "duo-open": [890, 626],
+  "galaxy-closed": [412, 960],
+  "galaxy-open": [750, 832],
   tablet: [1376, 1032]
+}
+
+const sizes: { readonly [frame in Frame]?: readonly [number, number] } = {
+  ...devices,
+  phone: devices.iphone,
+  "small-phone": devices.iphone
 }
 
 const room = 80
@@ -61,7 +71,7 @@ const fit = (frame: Frame, width: number, height: number): number =>
   frame === "small-phone" ? 0.62 : Math.min(1, (window.innerWidth - room) / width, (window.innerHeight - room) / height)
 
 const sizeOf = (frame: Frame): string => {
-  const device = devices[frame]
+  const device = sizes[frame]
   if (device === undefined) return ""
   const [width, height] = device
 
@@ -71,8 +81,9 @@ const sizeOf = (frame: Frame): string => {
 const frameStyles = (frame: Frame) => {
   if (frame === "phone") return [styles.phone]
   if (frame === "small-phone") return [styles.phone]
-  if (frame === "fold") return [styles.phone, styles.fold]
+  if (frame === "duo-open" || frame === "galaxy-open") return [styles.phone, styles.fold]
   if (frame === "tablet") return [styles.phone, styles.tablet]
+  if (frame in devices) return [styles.phone]
   if (frame === "wide") return [styles.wide]
 
   return [styles.panel]
@@ -86,7 +97,7 @@ export const mount = <Model, Message extends { readonly _tag: string }>(
 ): HTMLElement => {
   const root = element("div", stylex.props(...frameStyles(frame)).className, sizeOf(frame))
   const scroller = element("div", stylex.props(frame === "wide" ? styles.wide : styles.scroll).className)
-  const container = element("div", undefined)
+  const container = element("div", undefined, "height: 100%")
   container.setAttribute("id", `${id}-${appearance.look}-${appearance.palette}-${appearance.mode}`)
   scroller.append(container)
   root.append(scroller)

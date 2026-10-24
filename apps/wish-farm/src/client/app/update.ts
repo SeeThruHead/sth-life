@@ -1,5 +1,6 @@
 import { Option } from "effect"
 import type { Update } from "foldkit"
+import * as Command from "foldkit/command"
 import type { OtlpExporter } from "effect/observability"
 import { applyPatch } from "../../domains/identity/Preferences.ts"
 import type { PreferencesPatch } from "../../domains/identity/Preferences.ts"
@@ -63,6 +64,16 @@ const withPreferences = (data: Data, patch: PreferencesPatch): Data => ({
   }
 })
 
+const plan = (model: Model, message: PlanUi.Message): Return => {
+  if (model.session._tag !== "Ready") return { model }
+  const session = model.session
+  const next = PlanUi.update(session.ui.plan, message)
+  const commands = Command.mapMessages(next.commands, (lifted) => Message.GotPlan({ message: lifted }))
+  if (next.model === session.ui.plan) return { model, commands }
+
+  return { model: { ...model, session: { ...session, ui: { ...session.ui, plan: next.model } } }, commands }
+}
+
 const settings = (session: Ready, message: Settings.Message): Step => {
   const next = Settings.update(session.ui.settings, message, session.data.profile.profile.preferences)
   const base: Ready = { ...session, ui: { ...session.ui, settings: next.model } }
@@ -105,10 +116,7 @@ export const update = (model: Model, message: Message): Return =>
     DismissedNotice: () => ({ model: { ...model, notice: Option.none() } }),
     Navigated: ({ page }) => onReady(model, (session) => ({ session: { ...session, page } })),
     GotAuth: ({ message: child }) => auth(model, child),
-    GotPlan: ({ message: child }) =>
-      onReady(model, (session) => ({
-        session: { ...session, ui: { ...session.ui, plan: PlanUi.update(session.ui.plan, child).model } }
-      })),
+    GotPlan: ({ message: child }) => plan(model, child),
     GotSettings: ({ message: child }) => onReady(model, (session) => settings(session, child)),
     ConnectionChanged: ({ online }) => ({ model: { ...model, offline: !online } }),
     DismissedOffline: () => ({ model: { ...model, offline: false } }),

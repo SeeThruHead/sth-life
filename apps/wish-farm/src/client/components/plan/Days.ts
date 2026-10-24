@@ -15,6 +15,35 @@ const styles = stylex.create({
     fontSize: "18px",
     fontWeight: shape.displayWeight
   },
+  sheet: {
+    position: "sticky",
+    bottom: 0,
+    zIndex: 3,
+    marginInline: "-18px",
+    marginTop: "12px",
+    paddingInline: "18px",
+    paddingBottom: "calc(14px + env(safe-area-inset-bottom))",
+    paddingTop: "6px",
+    maxHeight: "50vh",
+    overflowY: "auto",
+    backgroundColor: colors.surface,
+    borderTopWidth: "1px",
+    borderTopStyle: "solid",
+    borderTopColor: colors.line,
+    boxShadow: "0 -10px 30px rgba(0, 0, 0, 0.12)"
+  },
+  sheetBar: { display: "flex", justifyContent: "flex-end" },
+  close: {
+    appearance: "none",
+    borderWidth: 0,
+    backgroundColor: "transparent",
+    color: colors.inkSoft,
+    fontFamily: "inherit",
+    fontSize: "14px",
+    fontWeight: 650,
+    padding: "8px 2px",
+    cursor: "pointer"
+  },
   monthRule: { flex: 1, height: "1px", backgroundColor: colors.line },
   day: {
     display: "grid",
@@ -26,7 +55,8 @@ const styles = stylex.create({
     borderTopColor: colors.line
   },
   dayFirst: { borderTopWidth: 0 },
-  daySelected: { backgroundColor: colors.empty, borderRadius: shape.radiusControl, paddingInline: "8px" },
+  daySelected: { boxShadow: `inset 3px 0 0 ${colors.accent}`, paddingLeft: "12px" },
+  dateSelected: { color: colors.accent },
   date: { fontSize: "14px", fontWeight: 700 },
   cash: { fontSize: "12px", color: colors.inkSoft, marginTop: "2px" },
   events: { display: "flex", flexDirection: "column", gap: "4px", minWidth: 0 },
@@ -61,6 +91,7 @@ export const MonthDivider = <M>(h: HtmlBuilder<M>, props: MonthDividerProps): Ht
   h.h2(sx(h, styles.month), [h.span([], [props.name]), h.span([...sx(h, styles.monthRule), h.AriaHidden(true)], [])])
 
 export type DayBlockProps = {
+  readonly day: string
   readonly date: string
   readonly cash: string
   readonly first?: boolean
@@ -72,10 +103,17 @@ export const DayBlock = <M>(h: HtmlBuilder<M>, props: DayBlockProps): Html =>
   h.section(
     [
       ...sx(h, styles.day, props.first === true && styles.dayFirst, props.selected === true && styles.daySelected),
-      h.AriaLabel(props.date)
+      h.AriaLabel(props.date),
+      h.DataAttribute("day", props.day)
     ],
     [
-      h.div([], [h.div(sx(h, styles.date), [props.date]), h.div(sx(h, styles.cash), [props.cash])]),
+      h.div(
+        [],
+        [
+          h.div(sx(h, styles.date, props.selected === true && styles.dateSelected), [props.date]),
+          h.div(sx(h, styles.cash), [props.cash])
+        ]
+      ),
       h.div(sx(h, styles.events), props.children)
     ]
   )
@@ -94,3 +132,16 @@ export const EventLine = <M>(h: HtmlBuilder<M>, props: EventLineProps): Html =>
       props.amount
     ])
   ])
+
+export type DaySheetProps<M> = { readonly onClose: M; readonly children: ReadonlyArray<Html> }
+
+export const DaySheet = <M>(h: HtmlBuilder<M>, props: DaySheetProps<M>): Html =>
+  h.aside(
+    [...sx(h, styles.sheet), h.AriaLabel("Chosen day")],
+    [
+      h.div(sx(h, styles.sheetBar), [
+        h.button([...sx(h, styles.close), h.Type("button"), h.OnClick(props.onClose)], ["Close"])
+      ]),
+      ...props.children
+    ]
+  )

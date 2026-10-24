@@ -4,27 +4,29 @@ import { defineView } from "foldkit/submodel"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { Segmented } from "../../components/controls/Segmented.ts"
 import { Card } from "../../components/layout/Card.ts"
-import { Columns } from "../../components/layout/Columns.ts"
-import { Hint } from "../../components/layout/Hint.ts"
-import { Stack } from "../../components/layout/Stack.ts"
 import { EmptyState } from "../../components/layout/EmptyState.ts"
 import { PageHeader } from "../../components/layout/PageHeader.ts"
 import { Screen } from "../../components/layout/Screen.ts"
 import { Section } from "../../components/layout/Section.ts"
-import { CalendarCell, CalendarGrid, CellEvents, MonthNav } from "../../components/plan/Calendar.ts"
-import { DayBlock, EventLine, MonthDivider } from "../../components/plan/Days.ts"
+import { Stack } from "../../components/layout/Stack.ts"
+import { Toolbar } from "../../components/layout/Toolbar.ts"
+import { BlankCell, CalendarMonth, DayCell, WeekdayRow } from "../../components/plan/Calendar.ts"
+import { DayBlock, DaySheet, EventLine, MonthDivider } from "../../components/plan/Days.ts"
+import { Panes, ScrollLock } from "../../components/plan/Panes.ts"
 import { Timeline, TimelineItem } from "../../components/plan/Timeline.ts"
 import type { Tone } from "../../components/plan/Timeline.ts"
 import { SettingRow, SettingText } from "../../components/settings/SettingRow.ts"
 import { money, shortDay } from "../../lib/format.ts"
-import { byMonth, monthGrid, monthName } from "./days.ts"
+import { byMonth, calendarMonths, monthGrid, monthName, totalsOf } from "./days.ts"
 import type { PlanDay } from "./days.ts"
 import { shown } from "./props.ts"
 import type { MilestoneKind, PageProps } from "./props.ts"
-import { Message, shownMonth } from "./update.ts"
-import type { View } from "./update.ts"
+import { Message, shownView } from "./update.ts"
+import type { Pane, View } from "./update.ts"
 
 export type { PageProps as Props } from "./props.ts"
+
+type H = HtmlBuilder<Message>
 
 const tones: { readonly [kind in MilestoneKind]: Tone } = {
   funded: "wish",
@@ -34,7 +36,7 @@ const tones: { readonly [kind in MilestoneKind]: Tone } = {
   missed: "warning"
 }
 
-const comingUp = (h: HtmlBuilder<Message>, props: PageProps): Html =>
+const comingUp = (h: H, props: PageProps): Html =>
   Section(h, {
     look: props.look,
     title: "Coming up",
@@ -53,14 +55,14 @@ const comingUp = (h: HtmlBuilder<Message>, props: PageProps): Html =>
     ]
   })
 
-const notYet = (h: HtmlBuilder<Message>, props: PageProps, spaced: boolean): ReadonlyArray<Html> =>
+const notYet = (h: H, props: PageProps): ReadonlyArray<Html> =>
   props.waiting.length === 0
     ? []
     : [
         Section(h, {
           look: props.look,
           title: "Not in the next three years",
-          spaced,
+          spaced: true,
           children: [
             Card(h, {
               look: props.look,
@@ -72,19 +74,9 @@ const notYet = (h: HtmlBuilder<Message>, props: PageProps, spaced: boolean): Rea
         })
       ]
 
-const overview = (h: HtmlBuilder<Message>, props: PageProps): ReadonlyArray<Html> =>
-  props.layout !== "compact"
-    ? [
-        Columns(h, {
-          template: "minmax(0, 3fr) minmax(320px, 2fr)",
-          gap: 40,
-          children: [comingUp(h, props), Stack(h, { gap: 0, children: notYet(h, props, false) })]
-        })
-      ]
-    : [comingUp(h, props), ...notYet(h, props, true)]
-
-const dayBlock = (h: HtmlBuilder<Message>, props: PageProps, entry: PlanDay, first: boolean, marked = true): Html =>
+const dayBlock = (h: H, props: PageProps, entry: PlanDay, first: boolean, marked = true): Html =>
   DayBlock(h, {
+    day: entry.day,
     date: shortDay(entry.day, props.today),
     cash: `Left ${money(entry.cash)}`,
     first,
@@ -92,131 +84,130 @@ const dayBlock = (h: HtmlBuilder<Message>, props: PageProps, entry: PlanDay, fir
     children: entry.events.map((event) => EventLine(h, shown(event)))
   })
 
-const timeline = (h: HtmlBuilder<Message>, props: PageProps, days: ReadonlyArray<PlanDay>): ReadonlyArray<Html> =>
-  byMonth(days).flatMap((group) => [
+const timeline = (h: H, props: PageProps): ReadonlyArray<Html> =>
+  byMonth(props.days).flatMap((group) => [
     MonthDivider(h, { name: monthName(group.month) }),
     ...group.days.map((entry, index) => dayBlock(h, props, entry, index === 0))
   ])
 
-const calendar = (h: HtmlBuilder<Message>, props: PageProps, roomy: boolean): Html => {
-  const month = shownMonth(props.ui, props.today)
+const cellLabel = (props: PageProps, day: Day, count: number): string =>
+  `${shortDay(day, props.today)}, ${count} ${count === 1 ? "event" : "events"}`
 
-  return Stack(h, {
-    gap: 0,
-    children: [
-      MonthNav(h, {
-        name: monthName(month),
-        onPrevious: Message.MovedMonth({ from: month, by: -1 }),
-        onNext: Message.MovedMonth({ from: month, by: 1 })
-      }),
-      CalendarGrid(h, {
-        label: monthName(month),
-        children: monthGrid(month, props.days)
-          .flat()
-          .map((cell) =>
-            CalendarCell(h, {
+const month = (h: H, props: PageProps, first: Day, roomy: boolean): Html => {
+  const inMonth = props.days.filter((entry) => entry.day.startsWith(first.slice(0, 7)))
+  const totals = totalsOf(inMonth)
+
+  return CalendarMonth(h, {
+    name: monthName(first),
+    totals: { in: money(totals.in), out: money(totals.out), saved: money(totals.saved) },
+    children: monthGrid(first, inMonth)
+      .flat()
+      .map((cell) =>
+        cell.inMonth
+          ? DayCell(h, {
+              day: cell.day,
               number: Number(cell.day.slice(8, 10)),
-              label: `${shortDay(cell.day, props.today)}, ${cell.events.length} ${cell.events.length === 1 ? "event" : "events"}`,
-              inMonth: cell.inMonth,
+              label: cellLabel(props, cell.day, cell.events.length),
               today: cell.day === props.today,
+              past: cell.day < props.today,
               selected: Option.contains(props.ui.selected, cell.day),
               roomy,
               onSelect: Message.SelectedDay({ day: cell.day }),
-              children: CellEvents(h, {
-                roomy,
-                amounts: props.layout === "wide",
-                events: cell.events.map((event) => {
-                  const display = shown(event)
+              chips: cell.events.map((event) => {
+                const display = shown(event)
 
-                  return { tone: display.tone, label: display.label, amount: display.brief }
-                })
+                return { tone: display.tone, label: display.label, amount: display.brief }
               })
             })
-          )
-      })
-    ]
+          : BlankCell(h)
+      )
   })
 }
 
-const selectedDay = (h: HtmlBuilder<Message>, props: PageProps): ReadonlyArray<Html> =>
+const calendar = (h: H, props: PageProps, roomy: boolean): ReadonlyArray<Html> => [
+  WeekdayRow(h),
+  ...calendarMonths(props.today, props.days).map((first) => month(h, props, first, roomy))
+]
+
+const chosen = (h: H, props: PageProps, day: Day): Html => {
+  const entry = props.days.find((each) => each.day === day)
+
+  return dayBlock(h, props, entry === undefined ? { day, cash: 0, events: [] } : entry, true, false)
+}
+
+const sheet = (h: H, props: PageProps): ReadonlyArray<Html> =>
   Option.match(props.ui.selected, {
-    onNone: () => [Hint(h, { text: "Pick a day to see where the money goes." })],
-    onSome: (day: Day) => {
-      const entry = props.days.find((each) => each.day === day)
-
-      return entry === undefined
-        ? [Hint(h, { text: `Nothing happens on ${shortDay(day, props.today)}.` })]
-        : [dayBlock(h, props, entry, true, false)]
-    }
+    onNone: () => [],
+    onSome: (day: Day) => [DaySheet(h, { onClose: Message.ClosedDay(), children: [chosen(h, props, day)] })]
   })
 
-const inMonth = (props: PageProps): ReadonlyArray<PlanDay> => {
-  const month = shownMonth(props.ui, props.today).slice(0, 7)
-
-  return props.days.filter((entry) => entry.day.startsWith(month))
-}
-
-const tabs = (h: HtmlBuilder<Message>, props: PageProps): Html =>
-  Stack(h, { direction: "row", children: [segmented(h, props)] })
-
-const segmented = (h: HtmlBuilder<Message>, props: PageProps): Html =>
+const tabs = (h: H, props: PageProps, wide: boolean): Html =>
   Segmented(h, {
     look: props.look,
     label: "Plan view",
     options: [
-      { value: "overview", label: "Overview" },
+      ...(wide ? [] : [{ value: "overview" as const, label: "Overview" }]),
       { value: "timeline", label: "Timeline" },
       { value: "calendar", label: "Calendar" }
     ],
-    selected: props.ui.view,
+    selected: shownView(props.ui.view, wide),
     onChoose: (view: View) => Message.ChoseView({ view })
   })
 
-const narrow = (h: HtmlBuilder<Message>, props: PageProps): ReadonlyArray<Html> => {
-  if (props.ui.view === "overview") return overview(h, props)
-  if (props.ui.view === "timeline") return [Stack(h, { gap: 0, children: timeline(h, props, props.days) })]
+const phone = (h: H, props: PageProps): ReadonlyArray<Html> => {
+  if (props.ui.view === "overview") return [comingUp(h, props), ...notYet(h, props)]
+  if (props.ui.view === "timeline") return [Stack(h, { gap: 0, children: timeline(h, props) })]
 
-  return [calendar(h, props, false), ...selectedDay(h, props)]
+  return [Stack(h, { gap: 0, children: calendar(h, props, false) }), ...sheet(h, props)]
 }
 
-const wide = (h: HtmlBuilder<Message>, props: PageProps): ReadonlyArray<Html> => {
-  if (props.ui.view === "overview") return overview(h, props)
-  if (props.ui.view === "timeline")
-    return [
-      Columns(h, {
-        template: "minmax(0, 3fr) minmax(320px, 2fr)",
-        gap: 40,
-        children: [Stack(h, { gap: 0, children: timeline(h, props, props.days) }), comingUp(h, props)]
+const pane = (name: Pane, label: string, children: ReadonlyArray<Html>) => ({
+  name,
+  label,
+  onScroll: Message.Scrolled({ pane: name }),
+  onLead: Message.Led({ pane: name }),
+  children
+})
+
+const calendarShown = (props: PageProps): boolean => shownView(props.ui.view, true) === "calendar"
+
+const twoPanes = (h: H, props: PageProps): Html => {
+  const split = props.layout === "medium" ? "even" : "wide"
+
+  return calendarShown(props)
+    ? Panes(h, {
+        split,
+        first: pane("calendar", "Calendar", calendar(h, props, props.layout === "wide")),
+        second: pane("timeline", "Day by day", timeline(h, props))
       })
-    ]
-
-  return [
-    Columns(h, {
-      template: "minmax(0, 2fr) minmax(320px, 1fr)",
-      gap: 28,
-      children: [calendar(h, props, true), Stack(h, { gap: 0, children: timeline(h, props, inMonth(props)) })]
-    })
-  ]
+    : Panes(h, {
+        split,
+        first: pane("timeline", "Day by day", timeline(h, props)),
+        second: pane("calendar", "Milestones", [comingUp(h, props), ...notYet(h, props)])
+      })
 }
 
-export const page = (props: PageProps, h: HtmlBuilder<Message>): Html =>
-  Screen(h, {
-    children: [
-      PageHeader(h, { look: props.look, title: "Plan" }),
-      ...(props.started
-        ? [
-            Stack(h, {
-              gap: 18,
-              children: [tabs(h, props), ...(props.layout === "compact" ? narrow(h, props) : wide(h, props))]
-            })
-          ]
-        : [
-            EmptyState(h, {
-              title: "Nothing planned yet",
-              text: "Your paycheques, bills and wishes will appear here as a timeline once they are set up."
-            })
-          ])
-    ]
+const toolbar = (h: H, props: PageProps): Html =>
+  Toolbar(h, {
+    start: [tabs(h, props, true)],
+    end: calendarShown(props) ? [ScrollLock(h, { locked: props.ui.locked, onToggle: Message.ToggledLock() })] : []
   })
+
+const empty = (h: H): Html =>
+  EmptyState(h, {
+    title: "Nothing planned yet",
+    text: "Your paycheques, bills and wishes will appear here as a timeline once they are set up."
+  })
+
+export const page = (props: PageProps, h: H): Html => {
+  const header = PageHeader(h, { look: props.look, title: "Plan" })
+  if (!props.started) return Screen(h, { children: [header, empty(h)] })
+  if (props.layout === "compact")
+    return Screen(h, {
+      children: [header, Stack(h, { gap: 18, children: [tabs(h, props, false), ...phone(h, props)] })]
+    })
+
+  return Screen(h, { fill: true, children: [header, toolbar(h, props), twoPanes(h, props)] })
+}
 
 export const view = defineView<PageProps, Message>(page)

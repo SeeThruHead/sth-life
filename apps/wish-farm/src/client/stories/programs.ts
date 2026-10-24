@@ -14,19 +14,13 @@ import * as SettingsProps from "../pages/settings/props.ts"
 import * as SettingsUpdate from "../pages/settings/update.ts"
 import * as Sample from "../sample/sample.ts"
 import type { Appearance } from "../theme/themes.ts"
-import { mount } from "./mount.ts"
-import type { Frame } from "./mount.ts"
+import { devices, mount } from "./mount.ts"
+import type { Device } from "./mount.ts"
 
 const id = (appearance: Appearance, name: string) =>
   `${name}-${appearance.look}-${appearance.palette}-${appearance.mode}`
 
-const frameFor = (width: number): Frame => {
-  if (width >= 1024) return "tablet"
-
-  return width >= 600 ? "fold" : "phone"
-}
-
-export const plan = (appearance: Appearance, width = 390, planned = Sample.plan, ui = PlanUi.initial) => {
+export const plan = (appearance: Appearance, device: Device = "iphone", planned = Sample.plan, ui = PlanUi.initial) => {
   const forecast = Sample.forecastFor(planned)
 
   return mount<PlanUi.Model, PlanUi.Message>(
@@ -34,11 +28,12 @@ export const plan = (appearance: Appearance, width = 390, planned = Sample.plan,
       Model: PlanUi.Model,
       model: ui,
       update: PlanUi.update,
-      view: (state, h) => PlanPage.page(PlanProps.pagePropsFrom(planned, forecast, appearance.look, state, width), h)
+      view: (state, h) =>
+        PlanPage.page(PlanProps.pagePropsFrom(planned, forecast, appearance.look, state, devices[device][0]), h)
     },
     appearance,
-    frameFor(width),
-    id(appearance, `plan-${width}-${planned.wishes.length}-${ui.view}`)
+    device,
+    id(appearance, `plan-${device}-${planned.wishes.length}-${ui.view}`)
   )
 }
 
