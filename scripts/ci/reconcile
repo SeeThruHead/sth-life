@@ -9,8 +9,16 @@ stack="${STACK:-$APP}"
 pinned="$(cat image.txt)"
 head=$(git ls-remote "$remote/sth-life.git" refs/heads/main | cut -f1)
 if [ "$head" != "$REVISION" ]; then
-  echo "A newer sth-life commit exists; skipping this deployment."
-  exit 0
+  git fetch --quiet --depth 1 "$remote/sth-life.git" "$head"
+  built_from=(
+    "apps/$APP" packages package.json bun.lock .moon dagger scripts/ci ".gitea/workflows/$APP.yml"
+  )
+  newer=$(git diff --name-only "$REVISION" "$head" -- "${built_from[@]}")
+  if [ -n "$newer" ]; then
+    echo "A newer sth-life commit changes what $APP is built from; its own run deploys it."
+    exit 0
+  fi
+  echo "Newer sth-life commits don't touch $APP; deploying this build."
 fi
 case "$pinned" in
   "$IMAGE":*@sha256:*) ;;
