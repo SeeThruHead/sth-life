@@ -235,7 +235,11 @@ export class Identity extends Context.Service<
         Effect.provideContext(context)
       )
 
-      return ActorResolver.of({ fromApiToken, fromSession })
+      const subjectOf = Effect.fn("ActorResolver.subjectOf")(function* (userId: UserId) {
+        return Option.map(yield* repo.findUser(userId), (user): string => user.subject)
+      }, Effect.orDie)
+
+      return ActorResolver.of({ fromApiToken, fromSession, subjectOf })
     })
   )
 

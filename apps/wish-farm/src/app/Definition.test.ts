@@ -35,7 +35,7 @@ describe("the app definition", () => {
           (address) =>
             App.layer(
               { ...definition, layer: Layer.mergeAll(definition.layer, reportAddress(address)) },
-              { port: 0, folder, collector: Option.none() }
+              { port: 0, folder, collector: Option.none(), restart: Effect.void }
             ).pipe(Layer.provide(Layer.merge(environment, BusLog.layer(`${folder}/bus.db`)))),
           "/healthz"
         )

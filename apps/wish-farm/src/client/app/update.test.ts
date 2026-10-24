@@ -1,3 +1,4 @@
+import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { assert, describe, it } from "@effect/vitest"
 import { vi } from "vitest"
 import { Effect, Layer, Option } from "effect"
@@ -224,6 +225,26 @@ describe("settings", () => {
       update(phone, Message.PreferencesSaved({ preferences: data.profile.profile.preferences })).model,
       phone
     )
+  })
+})
+
+const admin = (model: Model, message: AdminBackup.Message) =>
+  update(model, Message.GotSettings({ message: Settings.Message.Admin({ message }) }))
+
+describe("admin backups", () => {
+  it("the first load checks admin rights, and an admin's back up, choose and restore each ask for the right work", () => {
+    const first = update(phone, Message.Loaded({ data }))
+    const again = update(first.model, Message.Loaded({ data }))
+    const confirming = admin(first.model, AdminBackup.Message.GotFile({ file: "{}", summary: { tables: 1, rows: 2 } }))
+
+    assert.deepStrictEqual(names(first), ["CheckAdmin"])
+    assert.deepStrictEqual(names(again), [])
+    assert.deepStrictEqual(names(admin(first.model, AdminBackup.Message.PressedBackUp())), ["BackUpNow"])
+    assert.deepStrictEqual(names(admin(first.model, AdminBackup.Message.PressedRestore())), ["ChooseAdminBackup"])
+    assert.deepStrictEqual(names(admin(confirming.model, AdminBackup.Message.ConfirmedRestore())), [
+      "RestoreAdminBackup"
+    ])
+    assert.deepStrictEqual(names(admin(first.model, AdminBackup.Message.GotStatus({ admin: true }))), [])
   })
 })
 

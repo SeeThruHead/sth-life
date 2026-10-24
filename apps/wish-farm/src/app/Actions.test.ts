@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Predicate } from "effect"
+import * as AdminBackup from "@sth-life/framework/AdminBackupContract.ts"
 import * as Account from "../features/account/contract.ts"
 import * as Plan from "../features/plan/contract.ts"
 import * as Budget from "../features/budget/contract.ts"
@@ -9,7 +10,7 @@ import { Tools } from "./Tools.ts"
 const isAction = (value: unknown): value is { readonly name: string } =>
   Predicate.hasProperty(value, "rpc") && Predicate.hasProperty(value, "tool") && Predicate.hasProperty(value, "name")
 
-const actions = [Account, Plan, Budget]
+const actions = [AdminBackup, Account, Plan, Budget]
   .flatMap((contract) => Object.values(contract).filter(isAction))
   .map((action) => action.name)
   .toSorted()

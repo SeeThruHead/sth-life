@@ -15,6 +15,7 @@ import { PlanRepo } from "../domains/plan/PlanRepo.ts"
 import * as Authentication from "@sth-life/framework/Authentication.ts"
 import { Oidc } from "@sth-life/framework/Oidc.ts"
 import type { OidcConfig } from "@sth-life/framework/Oidc.ts"
+import * as Admins from "@sth-life/framework/Admins.ts"
 import { Outbox } from "@sth-life/framework/Outbox.ts"
 import { OutboxRepo } from "@sth-life/framework/OutboxRepo.ts"
 import { EventLog } from "@sth-life/framework/EventLog.ts"
@@ -61,6 +62,7 @@ export const Live = ServerStores.layer(schema).pipe(
 const Domains = Layer.mergeAll(
   Identity.layerNoDeps,
   Identity.actorResolverNoDeps,
+  Admins.layer.pipe(Layer.provide(Identity.actorResolverNoDeps)),
   Plan.layerNoDeps,
   Budget.layerNoDeps,
   Session.layer

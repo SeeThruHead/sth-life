@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect"
 import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
+import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import * as Form from "@sth-life/framework/Form.ts"
 import { ApiTokenName, ApiTokenNameInput } from "../../../domains/identity/ApiToken.ts"
 import { Look, Mode, Palette, PreferencesPatch } from "../../../domains/identity/Preferences.ts"
@@ -19,7 +20,8 @@ export const Model = Schema.Struct({
   secret: Schema.Option(Schema.String),
   budgetToken: Form.Text,
   budgetReport: Schema.Option(Schema.String),
-  budgetTargets: Schema.Array(Schema.String)
+  budgetTargets: Schema.Array(Schema.String),
+  admin: AdminBackup.State
 })
 export type Model = typeof Model.Type
 
@@ -28,7 +30,8 @@ export const initial: Model = {
   secret: Option.none(),
   ...budgetForm.blank,
   budgetReport: Option.none(),
-  budgetTargets: []
+  budgetTargets: [],
+  admin: AdminBackup.initial
 }
 
 export const Message = defineMessageUnion({
@@ -47,7 +50,8 @@ export const Message = defineMessageUnion({
   PressedConnectBudget: {},
   PressedRefreshBudget: {},
   PressedDisconnectBudget: {},
-  ReceivedBudgetReport: { text: Schema.String, targets: Schema.Array(Schema.String) }
+  ReceivedBudgetReport: { text: Schema.String, targets: Schema.Array(Schema.String) },
+  Admin: { message: AdminBackup.Message }
 })
 export type Message = typeof Message.Type
 
@@ -58,7 +62,8 @@ export const OutMessage = defineMessageUnion({
   LogOut: {},
   ConnectBudget: { token: Schema.String },
   RefreshBudget: {},
-  DisconnectBudget: {}
+  DisconnectBudget: {},
+  Admin: { request: AdminBackup.Request }
 })
 export type OutMessage = typeof OutMessage.Type
 
@@ -128,6 +133,14 @@ export const reportOf = (refreshed: Refreshed): string => {
   return `${pulled}${removed}${skipped}.`
 }
 
+const admin = (model: Model, message: AdminBackup.Message): Return => {
+  const next = AdminBackup.update(model.admin, message)
+  const changed = { ...model, admin: next.state }
+  if (next.request === undefined) return { model: changed }
+
+  return { model: changed, outMessage: OutMessage.Admin({ request: next.request }) }
+}
+
 export const update = (model: Model, message: Message, preferences: Preferences): Return =>
   Message.match<Return>(message, {
     ChoseLook: ({ look }) => patch(model, { appearance: { ...preferences.appearance, look } }),
@@ -147,5 +160,6 @@ export const update = (model: Model, message: Message, preferences: Preferences)
     PressedDisconnectBudget: () => ({ model, outMessage: OutMessage.DisconnectBudget() }),
     ReceivedBudgetReport: ({ text, targets }) => ({
       model: { ...model, budgetReport: Option.some(text), budgetTargets: targets }
-    })
+    }),
+    Admin: (got) => admin(model, got.message)
   })

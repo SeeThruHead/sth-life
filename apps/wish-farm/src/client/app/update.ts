@@ -1,4 +1,5 @@
 import { Option } from "effect"
+import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import type { Update } from "foldkit"
 import * as Command from "foldkit/command"
 import type { OtlpExporter } from "effect/observability"
@@ -47,7 +48,8 @@ const loaded = (model: Model, data: Data): Return => ({
     notice: Option.none(),
     offline: false,
     session: model.session._tag === "Ready" ? { ...model.session, data } : ready(data)
-  }
+  },
+  commands: model.session._tag === "Ready" ? [] : [Commands.CheckAdmin()]
 })
 
 const auth = (model: Model, message: Auth.Message): Return => {
@@ -96,6 +98,13 @@ const reported = (session: Ready, refreshed: Refreshed): Step => ({
   commands: [Commands.LoadAll()]
 })
 
+const adminCommand = (request: AdminBackup.Request) =>
+  AdminBackup.Request.match(request, {
+    BackUp: () => Commands.BackUpNow(),
+    Choose: () => Commands.ChooseAdminBackup(),
+    Restore: ({ file }) => Commands.RestoreAdminBackup({ file })
+  })
+
 const settings = (session: Ready, message: Settings.Message): Step => {
   const next = Settings.update(session.ui.settings, message, session.data.profile.profile.preferences)
   const base: Ready = { ...session, ui: { ...session.ui, settings: next.model } }
@@ -117,7 +126,8 @@ const settings = (session: Ready, message: Settings.Message): Step => {
     LogOut: () => ({ session: base, commands: [Commands.LogOut()] }),
     ConnectBudget: ({ token }) => ({ session: base, commands: [Commands.ConnectBudget({ token })] }),
     RefreshBudget: () => ({ session: base, commands: [Commands.RefreshBudget()] }),
-    DisconnectBudget: () => ({ session: base, commands: [Commands.DisconnectBudget()] })
+    DisconnectBudget: () => ({ session: base, commands: [Commands.DisconnectBudget()] }),
+    Admin: ({ request }) => ({ session: base, commands: [adminCommand(request)] })
   })
 }
 

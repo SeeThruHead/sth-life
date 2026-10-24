@@ -149,6 +149,24 @@ describe("Identity", () => {
     }).pipe(Effect.provide(TestLayer))
   )
 
+  it.effect("tells who a user signs in as, so an admin can be named by login", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const identity = yield* Identity
+      const resolver = yield* ActorResolver
+      const userId = yield* identity.provisionUser({
+        subject: Subject.make("pocket-id|b"),
+        displayName: DisplayName.make("B")
+      })
+
+      assert.deepStrictEqual(yield* resolver.subjectOf(userId), Option.some("pocket-id|b"))
+      assert.deepStrictEqual(
+        yield* resolver.subjectOf(UserId.make("01900000-0000-7000-8000-0000000000ff")),
+        Option.none()
+      )
+    }).pipe(Effect.provide(TestLayer))
+  )
+
   it.effect("issues, lists, resolves and revokes agent tokens", () =>
     Effect.gen(function* () {
       yield* atNow

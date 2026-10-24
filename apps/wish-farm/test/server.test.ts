@@ -8,6 +8,7 @@ import { withPlatform } from "@sth-life/platform/Migrations.ts"
 const migrations = withPlatform(own)
 import { App, version } from "../src/app/Routes.ts"
 import * as Database from "@sth-life/framework/Database.ts"
+import * as Snapshot from "@sth-life/framework/Snapshot.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
 
 const collector = Effect.acquireRelease(
@@ -32,7 +33,11 @@ const collector = Effect.acquireRelease(
 const boot = (endpoint: Option.Option<URL>) =>
   App({ cookie: { secure: false }, clientRoot: Option.none() }).pipe(
     Layer.provideMerge(BunHttpServer.layer({ port: 0 })),
-    Layer.provideMerge(Database.layer({ filename: ":memory:", migrations })),
+    Layer.provideMerge(
+      Snapshot.layer("wish-farm", Effect.void).pipe(
+        Layer.provideMerge(Database.layer({ filename: ":memory:", migrations }))
+      )
+    ),
     Layer.provide([BunCrypto.layer, BunServices.layer, FetchHttpClient.layer]),
     Layer.provide(Observability.layer({ endpoint, serviceName: "wish-farm-test", serviceVersion: version }))
   )

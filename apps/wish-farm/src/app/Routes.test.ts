@@ -1,4 +1,5 @@
 import { BunHttpPlatform, BunServices } from "@effect/platform-bun"
+import type { Snapshots } from "@sth-life/framework/Snapshot.ts"
 import { assert, describe, it } from "@effect/vitest"
 import { Context, Effect, Layer, Option, Queue, Redacted, Ref, Schema, Stream } from "effect"
 import type { Crypto } from "effect"
@@ -55,7 +56,7 @@ const collectorClient = Layer.effect(
 const serverWith = (options: { readonly oidc?: typeof pocketId; readonly collector?: URL } = {}) =>
   Effect.acquireRelease(
     Effect.gen(function* () {
-      const context = yield* Effect.context<SqlClient.SqlClient | Crypto.Crypto | Collector>()
+      const context = yield* Effect.context<SqlClient.SqlClient | Crypto.Crypto | Collector | Snapshots>()
 
       return HttpRouter.toWebHandler(
         RoutesWith({

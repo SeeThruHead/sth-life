@@ -1,6 +1,9 @@
-import { Duration, Effect, Match, Schema } from "effect"
+import { Duration, Effect, Match, Option, Schema } from "effect"
 import { OtlpExporter } from "effect/observability"
 import * as Command from "foldkit/command"
+import * as File from "foldkit/file"
+import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
+import * as SnapshotFormat from "@sth-life/framework/SnapshotFormat.ts"
 import { ApiTokenName } from "../../domains/identity/ApiToken.ts"
 import { PreferencesPatch } from "../../domains/identity/Preferences.ts"
 import { ApiTokenId } from "../../kernel/Ids.ts"
@@ -8,6 +11,7 @@ import { ApiClient, AuthClient } from "../api/ApiClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import { LocalStore } from "../api/LocalStore.ts"
 import * as Auth from "../pages/auth/update.ts"
+import * as Settings from "../pages/settings/update.ts"
 import { Request } from "../pages/setup/requests.ts"
 import { Message } from "./messages.ts"
 
@@ -129,6 +133,62 @@ export const DisconnectBudget = Command.define("DisconnectBudget", {
     Effect.as(Message.BudgetDisconnected()),
     Effect.catch(failed)
   )
+})
+
+const toAdmin = (message: AdminBackup.Message) => Message.GotSettings({ message: Settings.Message.Admin({ message }) })
+
+const adminFailed = (error: unknown) => Effect.succeed(toAdmin(AdminBackup.Message.Failed({ reason: reason(error) })))
+
+const wishFarmDatabase = SnapshotFormat.formatOf("wish-farm")
+
+export const CheckAdmin = Command.define("CheckAdmin", {
+  messages: [Message.GotSettings],
+  execute: Effect.flatMap(ApiClient, (api) => api.AdminStatus({})).pipe(
+    Effect.map(({ admin }) => toAdmin(AdminBackup.Message.GotStatus({ admin }))),
+    Effect.orElseSucceed(() => toAdmin(AdminBackup.Message.GotStatus({ admin: false })))
+  )
+})
+
+export const BackUpNow = Command.define("BackUpNow", {
+  messages: [Message.GotSettings],
+  execute: Effect.flatMap(ApiClient, (api) => api.BackUpNow({})).pipe(
+    Effect.map(({ file }) =>
+      toAdmin(
+        AdminBackup.Message.GotBackup({ href: AdminBackup.hrefOf(file), fileName: AdminBackup.fileName("wish-farm") })
+      )
+    ),
+    Effect.catch(adminFailed)
+  )
+})
+
+export const ChooseAdminBackup = Command.define("ChooseAdminBackup", {
+  messages: [Message.GotSettings],
+  execute: Effect.gen(function* () {
+    const chosen = yield* File.select(["application/json", ".json"])
+    if (Option.isNone(chosen)) return toAdmin(AdminBackup.Message.CancelledRestore())
+    const file = yield* File.readAsText(chosen.value)
+    const contents = yield* wishFarmDatabase.read(file)
+
+    return toAdmin(AdminBackup.Message.GotFile({ file, summary: SnapshotFormat.summaryOf(contents) }))
+  }).pipe(Effect.catch(adminFailed))
+})
+
+const reloadSoon = Effect.forkDetach(
+  Effect.delay(
+    Effect.sync(() => globalThis.location.reload()),
+    "4 seconds"
+  )
+)
+
+export const RestoreAdminBackup = Command.define("RestoreAdminBackup", {
+  args: { file: Schema.String },
+  messages: [Message.GotSettings],
+  execute: ({ file }) =>
+    Effect.flatMap(ApiClient, (api) => api.RestoreBackup({ file })).pipe(
+      Effect.andThen(reloadSoon),
+      Effect.as(toAdmin(AdminBackup.Message.Restored())),
+      Effect.catch(adminFailed)
+    )
 })
 
 const send = (request: Request) =>

@@ -1,10 +1,14 @@
 import { Toolkit } from "effect/ai"
+import { AdminStatus, BackUpNow, RestoreBackup } from "@sth-life/framework/AdminBackupContract.ts"
 import { GetProfile, UpdatePreferences } from "../features/account/contract.ts"
 import * as Plan from "../features/plan/contract.ts"
 import * as Budget from "../features/budget/contract.ts"
 
 export const Tools = Toolkit.make(
   GetProfile.tool,
+  AdminStatus.tool,
+  BackUpNow.tool,
+  RestoreBackup.tool,
   UpdatePreferences.tool,
   Budget.ConnectBudget.tool,
   Budget.DisconnectBudget.tool,
