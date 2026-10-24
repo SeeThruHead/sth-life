@@ -1,6 +1,6 @@
 ---
 id: sl-d4m2
-status: open
+status: in_progress
 deps: [sl-zvnm, sl-o7mc]
 links: []
 created: 2026-10-24T14:05:10Z
@@ -21,3 +21,7 @@ parent: sl-g7kz
 **2026-10-24T14:23:36Z**
 
 Also recognise ATM withdrawals as cash plus a fee (ledger 60.00, bank 63.00/62.50) and fee reimbursements (ATM fee reimbursement, CASHBACK) as their own kind.
+
+**2026-10-24T14:28:04Z**
+
+2026-10-24: pure matcher done (exact within 4 days preferring closest day then same merchant; one entry covering 2-3 charges; cash withdrawal entered without its ATM fee up to $10). On real Oct 14-24 data: 22 matched, 1 split, 11 bank-only, 9 ledger-only, same as the hand check. Still to do: payees learned from answers, fee reimbursements as their own kind, clearing in the ledger (needs sl-zvnm).
