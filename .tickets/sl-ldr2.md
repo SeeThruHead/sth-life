@@ -1,6 +1,6 @@
 ---
 id: sl-ldr2
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-24T14:23:36Z
