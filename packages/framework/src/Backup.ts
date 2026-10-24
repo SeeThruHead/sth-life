@@ -21,7 +21,7 @@ type Reader<A> = { readonly version: number; readonly read: (data: unknown) => E
 export type Format<A> = {
   readonly app: string
   readonly version: number
-  readonly write: (data: A, exportedAt: string) => Effect.Effect<string>
+  readonly write: (data: A, exportedAt: string, options?: { readonly readable?: boolean }) => Effect.Effect<string>
   readonly read: (file: string) => Effect.Effect<A, BackupUnreadable>
   readonly next: <B, I>(schema: Schema.Codec<B, I>, upgrade: (previous: A) => B) => Format<B>
 }
@@ -57,9 +57,11 @@ const formatOf = <A, I>(app: string, schema: Schema.Codec<A, I>, readers: Readon
     return yield* reader.read(envelope.data)
   })
 
-  const write = (data: A, exportedAt: string) =>
+  const write = (data: A, exportedAt: string, options?: { readonly readable?: boolean }) =>
     Schema.encodeEffect(schema)(data).pipe(
-      Effect.map((encoded) => JSON.stringify({ format: name, version, exportedAt, data: encoded })),
+      Effect.map((encoded) =>
+        JSON.stringify({ format: name, version, exportedAt, data: encoded }, null, options?.readable === true ? 2 : 0)
+      ),
       Effect.orDie
     )
 

@@ -36,6 +36,8 @@ describe("backup formats", () => {
         data: { notes: [{ text: "milk", pinned: true }], owner: "shane" }
       })
       assert.deepStrictEqual(yield* third.read(file), { notes: [{ text: "milk", pinned: true }], owner: "shane" })
+      const readable = yield* third.write({ notes: [], owner: "shane" }, "2026-10-24T12:00:00Z", { readable: true })
+      assert.include(readable, '\n  "format": "sth-life/notes"')
     })
   )
 
