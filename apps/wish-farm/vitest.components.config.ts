@@ -6,6 +6,7 @@ import { fullCoverage } from "./vitest.shared.ts"
 
 export default defineConfig({
   plugins: [stylex({ devMode: "full" }), storybookTest({ configDir: ".storybook" })],
+  optimizeDeps: { include: ["effect/ai", "effect/rpc"] },
   test: {
     name: "components",
     browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: "chromium" }] },
