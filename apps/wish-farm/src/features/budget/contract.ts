@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 import * as Action from "@sth-life/framework/Action.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { Cents } from "../../kernel/Money.ts"
 import { BudgetUnavailable } from "../../domains/budget/Budget.ts"
 import { Connection } from "../../domains/budget/Connection.ts"
 
@@ -29,12 +31,22 @@ export const GetBudgetConnection = Action.query("GetBudgetConnection", {
   error: Schema.Never
 })
 
+const Target = Schema.NullOr(Schema.Struct({ amount: Cents, by: Schema.NullOr(Day) }))
+
+export const TargetProposals = Schema.Struct({
+  changes: Schema.Array(Schema.Struct({ categoryId: Schema.String, name: Schema.String, now: Target, want: Target })),
+  missing: Schema.Array(Schema.String),
+  extra: Schema.Array(Schema.String)
+})
+export type TargetProposals = typeof TargetProposals.Type
+
 export const Refreshed = Schema.Struct({
   connected: Schema.Boolean,
   incomes: Schema.Int,
   expenses: Schema.Int,
   removed: Schema.Int,
-  skipped: Schema.Array(Schema.String)
+  skipped: Schema.Array(Schema.String),
+  targets: Schema.optionalKey(TargetProposals)
 })
 export type Refreshed = typeof Refreshed.Type
 

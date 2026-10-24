@@ -22,10 +22,22 @@ export type BudgetTarget = {
   readonly wish: boolean
 }
 
+export type Target = { readonly amount: Cents; readonly by: Day | null }
+
+export type WishGroup = "farm" | "list" | "complete"
+
+export type WishCategory = {
+  readonly categoryId: string
+  readonly name: string
+  readonly group: WishGroup
+  readonly target: Target | null
+}
+
 export type BudgetSnapshot = {
   readonly cash: Cents
   readonly schedules: ReadonlyArray<BudgetSchedule>
   readonly targets: ReadonlyArray<BudgetTarget>
+  readonly wishCategories: ReadonlyArray<WishCategory>
 }
 
 export type Cadence =

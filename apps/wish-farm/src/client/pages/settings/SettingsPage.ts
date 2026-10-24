@@ -201,7 +201,21 @@ const budget = (h: HtmlBuilder<Message>, props: Props): Html =>
     ...Option.match(props.ui.budgetReport, {
       onNone: () => [],
       onSome: (text) => [SettingRow(h, { children: [SettingText(h, { label: "Last refresh", hint: text })] })]
-    })
+    }),
+    ...(props.ui.budgetTargets.length === 0
+      ? []
+      : [
+          SettingRow(h, {
+            stacked: true,
+            children: [
+              SettingText(h, {
+                label: "Wish Farm targets to set in YNAB",
+                hint: "wish-farm doesn't change YNAB yet, so make these there"
+              }),
+              ...props.ui.budgetTargets.map((line) => SettingValue(h, { text: line }))
+            ]
+          })
+        ])
   ])
 
 const account = (h: HtmlBuilder<Message>, props: Props): Html =>

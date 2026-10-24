@@ -7,6 +7,8 @@ import type { UserId } from "../../kernel/Ids.ts"
 import { cents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import type { Cash } from "./Events.ts"
+import { fundingOf } from "./Forecast.ts"
+import type { Funding } from "./Forecast.ts"
 import { ExpenseNotFound } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
 import { IncomeNotFound, LumpSumNotFound } from "./Income.ts"
@@ -32,7 +34,12 @@ export type FromBudget = {
   readonly expenses: ReadonlyArray<LinkedExpense>
 }
 
-export type Synced = { readonly incomes: number; readonly expenses: number; readonly removed: number }
+export type Synced = {
+  readonly incomes: number
+  readonly expenses: number
+  readonly removed: number
+  readonly funding: ReadonlyArray<Funding>
+}
 
 export type NewWish = Omit<Wish, "id" | "priority">
 
@@ -148,12 +155,23 @@ export class Plan extends Context.Service<
           yield* Effect.forEach(goneIncomes, (each) => repo.removeIncome(userId, each.id))
           yield* Effect.forEach(goneExpenses, (each) => repo.removeExpense(userId, each.id))
           const floor = Option.match(current.cash, { onNone: () => cents(0), onSome: (cash) => cash.floor })
-          yield* repo.countCash(userId, { cash: linked.cash, floor, countedOn: today })
+          const cash = { cash: linked.cash, floor, countedOn: today }
+          yield* repo.countCash(userId, cash)
 
           return {
             incomes: incomes.length,
             expenses: expenses.length,
-            removed: goneIncomes.length + goneExpenses.length
+            removed: goneIncomes.length + goneExpenses.length,
+            funding: fundingOf(
+              {
+                ...current,
+                schedule: Option.getOrNull(current.schedule),
+                cash,
+                incomes: [...current.incomes.filter((known) => known.budgetId === undefined), ...incomes],
+                expenses: [...current.expenses.filter((known) => known.budgetId === undefined), ...expenses]
+              },
+              today
+            )
           }
         },
         Effect.orDie,

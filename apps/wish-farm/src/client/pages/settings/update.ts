@@ -7,7 +7,8 @@ import { Look, Mode, Palette, PreferencesPatch } from "../../../domains/identity
 import type { Preferences } from "../../../domains/identity/Preferences.ts"
 import { ApiTokenId } from "../../../kernel/Ids.ts"
 import { BudgetTokenInput } from "../../../domains/budget/Token.ts"
-import type { Refreshed } from "../../../features/budget/contract.ts"
+import type { Refreshed, TargetProposals } from "../../../features/budget/contract.ts"
+import { money, shortDay } from "../../lib/format.ts"
 
 const tokenForm = Form.make({ tokenName: ApiTokenNameInput })
 
@@ -17,7 +18,8 @@ export const Model = Schema.Struct({
   tokenName: Form.Text,
   secret: Schema.Option(Schema.String),
   budgetToken: Form.Text,
-  budgetReport: Schema.Option(Schema.String)
+  budgetReport: Schema.Option(Schema.String),
+  budgetTargets: Schema.Array(Schema.String)
 })
 export type Model = typeof Model.Type
 
@@ -25,7 +27,8 @@ export const initial: Model = {
   ...tokenForm.blank,
   secret: Option.none(),
   ...budgetForm.blank,
-  budgetReport: Option.none()
+  budgetReport: Option.none(),
+  budgetTargets: []
 }
 
 export const Message = defineMessageUnion({
@@ -44,7 +47,7 @@ export const Message = defineMessageUnion({
   PressedConnectBudget: {},
   PressedRefreshBudget: {},
   PressedDisconnectBudget: {},
-  ReceivedBudgetReport: { text: Schema.String }
+  ReceivedBudgetReport: { text: Schema.String, targets: Schema.Array(Schema.String) }
 })
 export type Message = typeof Message.Type
 
@@ -92,6 +95,30 @@ const connectedBudget = (model: Model): Return => {
 
 const plural = (count: number, one: string): string => `${count} ${one}${count === 1 ? "" : "s"}`
 
+type Target = TargetProposals["changes"][number]["now"]
+
+const targetText = (target: NonNullable<Target>): string =>
+  target.by === null ? money(target.amount) : `${money(target.amount)} by ${shortDay(target.by, target.by)}`
+
+const changeLine = (change: TargetProposals["changes"][number]): string => {
+  if (change.want === null)
+    return `${change.name}: clear its target${change.now === null ? "" : ` of ${targetText(change.now)}`}`
+  const now = change.now === null ? "it has none" : `it has ${targetText(change.now)}`
+
+  return `${change.name}: set its target to ${targetText(change.want)} (${now})`
+}
+
+export const targetLinesOf = (refreshed: Refreshed): ReadonlyArray<string> => {
+  if (refreshed.targets === undefined) return []
+  const { changes, missing, extra } = refreshed.targets
+
+  return [
+    ...changes.map(changeLine),
+    ...(missing.length === 0 ? [] : [`No Wish Farm category yet for ${missing.join(", ")}`]),
+    ...(extra.length === 0 ? [] : [`In Wish Farm but not in the plan: ${extra.join(", ")}`])
+  ]
+}
+
 export const reportOf = (refreshed: Refreshed): string => {
   if (!refreshed.connected) return "No budget is connected."
   const pulled = `Pulled ${plural(refreshed.incomes, "income")} and ${plural(refreshed.expenses, "expense")} from YNAB`
@@ -118,5 +145,7 @@ export const update = (model: Model, message: Message, preferences: Preferences)
     PressedConnectBudget: () => connectedBudget(model),
     PressedRefreshBudget: () => ({ model, outMessage: OutMessage.RefreshBudget() }),
     PressedDisconnectBudget: () => ({ model, outMessage: OutMessage.DisconnectBudget() }),
-    ReceivedBudgetReport: ({ text }) => ({ model: { ...model, budgetReport: Option.some(text) } })
+    ReceivedBudgetReport: ({ text, targets }) => ({
+      model: { ...model, budgetReport: Option.some(text), budgetTargets: targets }
+    })
   })

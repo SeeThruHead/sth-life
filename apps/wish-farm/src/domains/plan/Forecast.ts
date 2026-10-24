@@ -1,7 +1,9 @@
 import { Schema } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { ExpenseId, WishId } from "../../kernel/Ids.ts"
+import { addMonths } from "../../kernel/Calendar.ts"
 import { cents } from "../../kernel/Money.ts"
+import type { Cents } from "../../kernel/Money.ts"
 import type { Cash } from "./Events.ts"
 import { ExpenseName } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
@@ -64,4 +66,23 @@ export const forecastView = (planned: Planned, today: Day, until: Day): Forecast
     ledger: result.ledger,
     cash: result.cash
   }
+}
+
+export type Funding = { readonly name: string; readonly cost: Cents | null; readonly fundedOn: Day | null }
+
+const costOf = (wish: Wish, expenses: ReadonlyArray<Expense>): Cents | null => {
+  if (wish.cost._tag === "Fixed") return wish.cost.amount
+  const paysOff = wish.cost.expenseId
+
+  return expenses.find((expense) => expense.id === paysOff)?.balance?.amount ?? null
+}
+
+export const fundingOf = (planned: Planned, today: Day): ReadonlyArray<Funding> => {
+  const view = forecastView(planned, today, addMonths(today, 36))
+
+  return planned.wishes.map((wish) => ({
+    name: wish.name,
+    cost: costOf(wish, planned.expenses),
+    fundedOn: view.funded.find((funded) => funded.wishId === wish.id)?.day ?? null
+  }))
 }

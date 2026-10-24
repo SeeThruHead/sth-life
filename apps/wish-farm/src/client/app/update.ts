@@ -13,6 +13,7 @@ import * as PlanUi from "../pages/plan/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { requestOf } from "../pages/setup/requests.ts"
 import * as Setup from "../pages/setup/update.ts"
+import type { Refreshed } from "../../features/budget/contract.ts"
 import * as Commands from "./commands.ts"
 import { Message } from "./messages.ts"
 import { ready } from "./model.ts"
@@ -84,8 +85,14 @@ const setup = (session: Ready, message: Setup.Message): Step => {
   return { session: base, commands: [Commands.ChangePlan({ request: requestOf(next.outMessage, session.data.plan) })] }
 }
 
-const reported = (session: Ready, text: string): Step => ({
-  session: settings(session, Settings.Message.ReceivedBudgetReport({ text })).session,
+const reported = (session: Ready, refreshed: Refreshed): Step => ({
+  session: settings(
+    session,
+    Settings.Message.ReceivedBudgetReport({
+      text: Settings.reportOf(refreshed),
+      targets: Settings.targetLinesOf(refreshed)
+    })
+  ).session,
   commands: [Commands.LoadAll()]
 })
 
@@ -156,16 +163,17 @@ export const update = (model: Model, message: Message): Return =>
       onReady(model, (session) =>
         reported(
           withData(session, (data) => ({ ...data, budget: connection })),
-          Settings.reportOf(refreshed)
+          refreshed
         )
       ),
-    BudgetRefreshed: ({ refreshed }) => onReady(model, (session) => reported(session, Settings.reportOf(refreshed))),
+    BudgetRefreshed: ({ refreshed }) => onReady(model, (session) => reported(session, refreshed)),
     BudgetDisconnected: () =>
       onReady(model, (session) => ({
         session: settings(
           withData(session, (data) => ({ ...data, budget: null })),
           Settings.Message.ReceivedBudgetReport({
-            text: "Disconnected from YNAB. The plan keeps what it last pulled in."
+            text: "Disconnected from YNAB. The plan keeps what it last pulled in.",
+            targets: []
           })
         ).session
       }))

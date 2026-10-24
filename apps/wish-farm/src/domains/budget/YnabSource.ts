@@ -5,7 +5,7 @@ import type { Category, CategoryGroup, ScheduledTransaction, YnabError } from "@
 import { cents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import { BudgetSource, BudgetUnavailable } from "./Budget.ts"
-import type { BudgetSchedule, BudgetTarget } from "./Snapshot.ts"
+import type { BudgetSchedule, BudgetTarget, WishCategory, WishGroup } from "./Snapshot.ts"
 
 const fromMilliunits = (amount: number): Cents => cents(Math.abs(amount) / 10)
 
@@ -42,6 +42,32 @@ const targetsOf = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<BudgetTa
         wish: isWishGroup(group)
       }))
   )
+
+const wishGroups: ReadonlyMap<string, WishGroup> = new Map([
+  ["Wish Farm", "farm"],
+  ["Wish List", "list"],
+  ["Wishes Funded", "complete"]
+])
+
+const targetOf = (category: Category): WishCategory["target"] => {
+  if (category.goal_target === null) return null
+  if (category.goal_target === 0) return null
+
+  return {
+    amount: fromMilliunits(category.goal_target),
+    by: category.goal_target_month === null ? null : Day.make(category.goal_target_month)
+  }
+}
+
+const wishCategoriesOf = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<WishCategory> =>
+  groups.filter(live).flatMap((group) => {
+    const kind = wishGroups.get(group.name)
+    if (kind === undefined) return []
+
+    return group.categories
+      .filter((category) => !category.hidden && !category.deleted)
+      .map((category) => ({ categoryId: category.id, name: category.name, group: kind, target: targetOf(category) }))
+  })
 
 const scheduleOf =
   (wishCategories: ReadonlySet<string>) =>
@@ -86,7 +112,8 @@ export const YnabSource: Layer.Layer<BudgetSource, never, YnabClient> = Layer.ef
       return {
         cash: cents(month.to_be_budgeted / 10),
         schedules: scheduled.filter((each) => !each.deleted).map(scheduleOf(wishCategories)),
-        targets: targetsOf(groups)
+        targets: targetsOf(groups),
+        wishCategories: wishCategoriesOf(groups)
       }
     })
 

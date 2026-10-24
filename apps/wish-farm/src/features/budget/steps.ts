@@ -3,6 +3,7 @@ import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Budget } from "../../domains/budget/Budget.ts"
 import type { Verified } from "../../domains/budget/Budget.ts"
+import { proposalsFor } from "../../domains/budget/Proposal.ts"
 import { planFrom } from "../../domains/budget/Snapshot.ts"
 import type { BudgetSnapshot, Planned } from "../../domains/budget/Snapshot.ts"
 import { Identity } from "../../domains/identity/Identity.ts"
@@ -66,11 +67,16 @@ export const refreshFromBudget = Effect.fnUntraced(function* (
   const pulled = planFrom(snapshot.value, today)
   const incomes = linked(Schema.decodeUnknownOption(LinkedIncome), pulled.incomes)
   const expenses = linked(Schema.decodeUnknownOption(LinkedExpense), pulled.expenses)
-  const synced = yield* plan.syncFromBudget(
+  const { funding, ...synced } = yield* plan.syncFromBudget(
     userId,
     { cash: pulled.cash, incomes: incomes.kept, expenses: expenses.kept },
     today
   )
 
-  return { connected: true, ...synced, skipped: [...pulled.skipped, ...incomes.skipped, ...expenses.skipped] }
+  return {
+    connected: true,
+    ...synced,
+    skipped: [...pulled.skipped, ...incomes.skipped, ...expenses.skipped],
+    targets: proposalsFor(funding, snapshot.value.wishCategories)
+  }
 })

@@ -4,7 +4,7 @@ import { ExpenseId, WishId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { ExpenseName } from "./Expense.ts"
 import { DayOfMonth } from "./Income.ts"
-import { forecastView } from "./Forecast.ts"
+import { forecastView, fundingOf } from "./Forecast.ts"
 import { Priority, WishName } from "./Wish.ts"
 
 const day = Day.make
@@ -25,6 +25,20 @@ const gym = {
   amounts: loan.amounts,
   startsOn: loan.startsOn
 }
+
+const wish = (
+  index: number,
+  name: string,
+  cost:
+    | { readonly _tag: "Fixed"; readonly amount: ReturnType<typeof dollars> }
+    | { readonly _tag: "PaysOff"; readonly expenseId: ExpenseId }
+) => ({
+  id: WishId.make(`01900000-0000-7000-8000-a0000000000${index}`),
+  name: WishName.make(name),
+  cost,
+  priority: Priority.make(index),
+  after: []
+})
 
 describe("the forecast view", () => {
   it("lists funded wishes with their day, the ones still waiting, and the expenses that end; with no income, every bill to come is held back first", () => {
@@ -71,5 +85,35 @@ describe("the forecast view", () => {
 
     expect(view.ledger).toEqual([])
     expect(view.cash).toBe(0)
+  })
+
+  it("each wish's cost and the day it is funded: a pay-off costs its debt's balance, and has no known cost without one", () => {
+    const funding = fundingOf(
+      {
+        schedule: null,
+        cash: { cash: dollars(20000), floor: dollars(0), countedOn: day("2026-10-23") },
+        lumpSums: [],
+        incomes: [],
+        expenses: [loan, gym],
+        wishes: [
+          wish(1, "Book", { _tag: "Fixed", amount: dollars(20) }),
+          wish(2, "Loan gone", { _tag: "PaysOff", expenseId: loan.id }),
+          wish(3, "Gym gone", { _tag: "PaysOff", expenseId: gym.id }),
+          wish(4, "Lost", { _tag: "PaysOff", expenseId: ExpenseId.make("01900000-0000-7000-8000-e00000000099") }),
+          wish(5, "Car", { _tag: "Fixed", amount: dollars(900000) })
+        ]
+      },
+      day("2026-10-23")
+    )
+
+    expect(funding.map((each) => [each.name, each.cost])).toEqual([
+      ["Book", dollars(20)],
+      ["Loan gone", dollars(150)],
+      ["Gym gone", null],
+      ["Lost", null],
+      ["Car", dollars(900000)]
+    ])
+    expect(funding[0]?.fundedOn).toBe("2026-10-23")
+    expect(funding[4]?.fundedOn).toBeNull()
   })
 })
