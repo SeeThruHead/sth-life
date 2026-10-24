@@ -52,7 +52,8 @@ const styles = stylex.create({
     minWidth: 0,
     overflowY: "auto",
     overscrollBehavior: "contain"
-  }
+  },
+  flush: { paddingBlock: 0, paddingInline: 0, paddingRight: 0, overflowY: "hidden" }
 })
 
 export type NavItem<A> = { readonly value: A; readonly label: string }
@@ -64,6 +65,7 @@ export type DeskShellProps<M, A> = {
   readonly groups: ReadonlyArray<NavGroup<A>>
   readonly active: A
   readonly onChoose: (value: A) => M
+  readonly flush?: boolean
   readonly children: ReadonlyArray<Html>
 }
 
@@ -88,5 +90,5 @@ export const DeskShell = <M, const A extends string>(h: HtmlBuilder<M>, props: D
         ])
       )
     ]),
-    h.main(sx(h, styles.main), props.children)
+    h.main(sx(h, styles.main, props.flush === true && styles.flush), props.children)
   ])

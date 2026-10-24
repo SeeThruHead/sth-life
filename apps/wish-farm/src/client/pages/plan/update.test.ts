@@ -8,7 +8,7 @@ const names = (result: ReturnType<typeof update>) => (result.commands ?? []).map
 
 describe("plan page state", () => {
   it("opens on the detailed timeline with each side scrolling on its own", () => {
-    expect(initial).toEqual({ view: "timeline", selected: Option.none(), locked: false, leading: Option.none() })
+    expect(initial).toEqual({ view: "timeline", selected: Option.none(), together: false })
   })
 
   it("large screens have no overview, the timeline beside it covers it", () => {
@@ -28,22 +28,13 @@ describe("plan page state", () => {
     expect(picked.model.selected).toEqual(Option.some("2027-03-15"))
     expect(names(picked)).toEqual(["RevealDay"])
     expect(closed.model.selected).toEqual(Option.none())
+    expect(update(picked.model, Message.Revealed()).model).toBe(picked.model)
   })
 
-  it("when scrolling is locked, only the side being scrolled by hand moves the other", () => {
-    const leading = update(initial, Message.Led({ pane: "first" })).model
-    const locked = update(leading, Message.ToggledLock()).model
+  it("the lock turns both sides into one scroll and back", () => {
+    const together = update(initial, Message.ToggledTogether()).model
 
-    expect(update(leading, Message.Led({ pane: "first" })).model).toBe(leading)
-    expect(names(update(leading, Message.Scrolled({ pane: "first" })))).toEqual([])
-    expect(names(update(locked, Message.Scrolled({ pane: "first" })))).toEqual(["FollowScroll"])
-    expect(names(update(locked, Message.Scrolled({ pane: "second" })))).toEqual([])
-    expect(update(locked, Message.ToggledLock()).model.locked).toBe(false)
-    expect(names(update(locked, Message.ToggledLock()))).toEqual([])
-    expect(update(leading, Message.ToggledLock()).commands?.map((command) => command.args)).toEqual([{ from: "first" }])
-    const fromSecond = update(update(initial, Message.Led({ pane: "second" })).model, Message.ToggledLock())
-    expect(fromSecond.commands?.map((command) => command.args)).toEqual([{ from: "second" }])
-    expect(update(initial, Message.ToggledLock()).commands?.map((command) => command.args)).toEqual([{ from: "first" }])
-    expect(update(locked, Message.Aligned()).model).toBe(locked)
+    expect(together.together).toBe(true)
+    expect(update(together, Message.ToggledTogether()).model.together).toBe(false)
   })
 })

@@ -57,6 +57,7 @@ const desk = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
     groups: deskGroups,
     active: session.page,
     onChoose: (page: Page) => Message.Navigated({ page }),
+    flush: session.page === "plan",
     children: [current(h, model, session, true)]
   })
 

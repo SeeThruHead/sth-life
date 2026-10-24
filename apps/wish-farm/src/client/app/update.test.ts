@@ -126,8 +126,11 @@ describe("plan", () => {
       Message.GotPlan({ message: PlanUi.Message.SelectedDay({ day: Day.make("2026-10-30") }) })
     )
     assert.deepStrictEqual(names(picked), ["RevealDay"])
-    assert.strictEqual(update(picked.model, Message.GotPlan({ message: PlanUi.Message.Aligned() })).model, picked.model)
-    assert.strictEqual(update(phone, Message.GotPlan({ message: PlanUi.Message.Aligned() })).model, phone)
+    assert.strictEqual(
+      update(picked.model, Message.GotPlan({ message: PlanUi.Message.Revealed() })).model,
+      picked.model
+    )
+    assert.strictEqual(update(phone, Message.GotPlan({ message: PlanUi.Message.Revealed() })).model, phone)
   })
 })
 
@@ -215,7 +218,7 @@ describe("the shell", () => {
       vi.stubGlobal("document", { querySelectorAll: () => [] })
       const revealed = yield* required(picked.commands?.[0]).effect
       vi.unstubAllGlobals()
-      assert.deepStrictEqual(revealed, Message.GotPlan({ message: PlanUi.Message.Aligned() }))
+      assert.deepStrictEqual(revealed, Message.GotPlan({ message: PlanUi.Message.Revealed() }))
     }).pipe(Effect.provide(clients))
   )
 

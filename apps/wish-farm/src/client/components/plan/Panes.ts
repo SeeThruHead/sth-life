@@ -1,5 +1,4 @@
 import * as stylex from "@stylexjs/stylex"
-import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { sx } from "../../theme/sx.ts"
 import { colors } from "../../theme/tokens.stylex.ts"
@@ -14,6 +13,14 @@ const styles = stylex.create({
     borderTopStyle: "solid",
     borderTopColor: colors.line
   },
+  together: {
+    gridAutoRows: "max-content",
+    alignContent: "start",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    scrollbarWidth: "thin",
+    scrollbarColor: `${colors.line} transparent`
+  },
   even: {
     gridTemplateColumns: {
       default: "calc(var(--screen-width, 100vw) / 2) minmax(0, 1fr)",
@@ -26,9 +33,13 @@ const styles = stylex.create({
     minHeight: 0,
     overflowY: "auto",
     overscrollBehavior: "contain",
+    scrollbarWidth: "thin",
+    scrollbarColor: `${colors.line} transparent`,
     paddingInline: "18px",
     paddingBottom: "28px"
   },
+  hiddenBar: { scrollbarWidth: "none", "::-webkit-scrollbar": { display: "none" } },
+  carried: { overflowY: "visible", minHeight: "auto" },
   second: {
     gridColumn: { default: "auto", "@media (horizontal-viewport-segments: 2)": "3" },
     borderLeftWidth: { default: "1px", "@media (horizontal-viewport-segments: 2)": 0 },
@@ -54,40 +65,45 @@ const styles = stylex.create({
   icon: { width: "22px", height: "22px" }
 })
 
-export type PaneProps<M> = {
-  readonly name: string
+export type PaneProps = {
+  readonly name: "first" | "second"
   readonly label: string
-  readonly onScroll: M
-  readonly onLead: M
   readonly children: ReadonlyArray<Html>
 }
 
-const pane = <M>(h: HtmlBuilder<M>, props: PaneProps<M>, second: boolean): Html =>
+const pane = <M>(h: HtmlBuilder<M>, props: PaneProps, together: boolean): Html =>
   h.section(
     [
-      ...sx(h, styles.pane, second && styles.second),
+      ...sx(
+        h,
+        styles.pane,
+        props.name === "first" && styles.hiddenBar,
+        props.name === "second" && styles.second,
+        together && styles.carried
+      ),
       h.AriaLabel(props.label),
       h.DataAttribute("pane", props.name),
-      h.Tabindex(0),
-      h.OnScroll(() => props.onScroll),
-      h.OnWheel(props.onLead),
-      h.OnTouchStart(props.onLead),
-      h.OnPointerDown(() => Option.some(props.onLead))
+      h.Tabindex(0)
     ],
     props.children
   )
 
-export type PanesProps<M> = {
+export type PanesProps = {
   readonly split: "even" | "wide"
-  readonly first: PaneProps<M>
-  readonly second: PaneProps<M>
+  readonly together: boolean
+  readonly first: PaneProps
+  readonly second: PaneProps
 }
 
-export const Panes = <M>(h: HtmlBuilder<M>, props: PanesProps<M>): Html =>
-  h.div(sx(h, styles.panes, props.split === "even" ? styles.even : styles.wide), [
-    pane(h, props.first, false),
-    pane(h, props.second, true)
-  ])
+export const Panes = <M>(h: HtmlBuilder<M>, props: PanesProps): Html =>
+  h.div(
+    [
+      ...sx(h, styles.panes, props.split === "even" ? styles.even : styles.wide, props.together && styles.together),
+      h.DataAttribute("panes", props.together ? "together" : "apart"),
+      ...(props.together ? [h.Tabindex(0), h.Role("region"), h.AriaLabel("Plan")] : [])
+    ],
+    [pane(h, props.first, props.together), pane(h, props.second, props.together)]
+  )
 
 export type ScrollLockProps<M> = { readonly locked: boolean; readonly onToggle: M }
 

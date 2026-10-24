@@ -22,7 +22,7 @@ import type { PlanDay } from "./days.ts"
 import { shown } from "./props.ts"
 import type { MilestoneKind, PageProps } from "./props.ts"
 import { Message, shownView } from "./update.ts"
-import type { Pane, View } from "./update.ts"
+import type { View } from "./update.ts"
 
 export type { PageProps as Props } from "./props.ts"
 
@@ -162,13 +162,7 @@ const phone = (h: H, props: PageProps): ReadonlyArray<Html> => {
   return [Stack(h, { gap: 0, children: calendar(h, props, false) }), ...sheet(h, props)]
 }
 
-const pane = (name: Pane, label: string, children: ReadonlyArray<Html>) => ({
-  name,
-  label,
-  onScroll: Message.Scrolled({ pane: name }),
-  onLead: Message.Led({ pane: name }),
-  children
-})
+const pane = (name: "first" | "second", label: string, children: ReadonlyArray<Html>) => ({ name, label, children })
 
 const calendarShown = (props: PageProps): boolean => shownView(props.ui.view, true) === "calendar"
 
@@ -178,11 +172,13 @@ const twoPanes = (h: H, props: PageProps): Html => {
   return calendarShown(props)
     ? Panes(h, {
         split,
+        together: props.ui.together,
         first: pane("first", "Calendar", calendar(h, props, props.layout === "wide")),
         second: pane("second", "Day by day", timeline(h, props))
       })
     : Panes(h, {
         split,
+        together: props.ui.together,
         first: pane("first", "Day by day", timeline(h, props)),
         second: pane("second", "Milestones", [comingUp(h, props), ...notYet(h, props)])
       })
@@ -192,7 +188,7 @@ const toolbar = (h: H, props: PageProps): Html =>
   Toolbar(h, {
     title: "Plan",
     start: [tabs(h, props, true)],
-    end: [ScrollLock(h, { locked: props.ui.locked, onToggle: Message.ToggledLock() })]
+    end: [ScrollLock(h, { locked: props.ui.together, onToggle: Message.ToggledTogether() })]
   })
 
 const empty = (h: H): Html =>

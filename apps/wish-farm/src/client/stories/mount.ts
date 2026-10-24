@@ -26,7 +26,7 @@ const styles = stylex.create({
   fold: { borderRadius: "28px" },
   tablet: { borderRadius: "24px" },
   scroll: { height: "100%", overflowY: "auto", position: "relative" },
-  wide: { width: "100%", minHeight: "100vh" },
+  wide: { width: "100%", height: "100vh" },
   panel: { padding: "24px", minHeight: "100vh", boxSizing: "border-box" },
   row: { display: "flex", gap: "48px", padding: "32px", alignItems: "flex-start", flexWrap: "wrap" },
   tightRow: { gap: "28px" },
