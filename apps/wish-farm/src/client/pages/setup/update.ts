@@ -19,7 +19,9 @@ import type { PlanView } from "../../../features/plan/contract.ts"
 import { ExpenseId, IncomeId, WishId } from "../../../kernel/Ids.ts"
 import { Cents, MoneyInput } from "../../../kernel/Money.ts"
 
-export const Field = Schema.Literals(["cash", "floor", "name", "amount", "on", "balance", "cost", "deadline"])
+const fields = ["cash", "floor", "name", "amount", "on", "balance", "cost", "deadline"] as const
+
+export const Field = Schema.Literals(fields)
 export type Field = typeof Field.Type
 
 export const Texts = Schema.Struct({

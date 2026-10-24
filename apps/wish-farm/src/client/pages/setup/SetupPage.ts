@@ -114,7 +114,6 @@ const incomeFields = (h: H, props: PageProps, editor: Extract<Editor, { _tag: "I
   Segmented(h, {
     look: props.look,
     label: "How often",
-    wide: true,
     options: [
       { value: "twiceAMonth", label: "Twice a month" },
       { value: "everyOtherWeek", label: "Every 2 weeks" },
@@ -146,7 +145,6 @@ const expenseFields = (h: H, props: PageProps, editor: Extract<Editor, { _tag: "
   Segmented(h, {
     look: props.look,
     label: "How often",
-    wide: true,
     options: [
       { value: "monthly", label: "Monthly" },
       { value: "everyOtherWeek", label: "Every 2 weeks" },
@@ -169,7 +167,6 @@ const wishFields = (h: H, props: PageProps, editor: Extract<Editor, { _tag: "Wis
         Segmented(h, {
           look: props.look,
           label: "What it costs",
-          wide: true,
           options: [
             { value: "", label: "An amount" },
             ...props.debts.map((debt) => ({ value: debt.id, label: `Pay off ${debt.label}` }))
