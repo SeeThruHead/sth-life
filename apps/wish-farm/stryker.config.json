@@ -1,0 +1,23 @@
+{
+  "$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": { "command": "bun --bun vitest run --config vitest.mutation.config.ts --bail 1" },
+  "coverageAnalysis": "off",
+  "tsconfigFile": "no-tsconfig-rewrite.json",
+  "plugins": ["@stryker-mutator/*", "./node_modules/@sth-life/lint/stryker.ts"],
+  "ignorers": ["type-only"],
+  "mutate": [
+    "src/domains/**/*.ts",
+    "src/features/**/*.ts",
+    "src/app/**/*.ts",
+    "src/client/pages/**/update.ts",
+    "src/client/pages/**/props.ts",
+    "src/client/app/update.ts",
+    "!src/**/*.test.ts",
+    "!src/app/server.ts"
+  ],
+  "reporters": ["clear-text", "progress", "json"],
+  "jsonReporter": { "fileName": "reports/mutation/mutation.json" },
+  "tempDirName": ".stryker-tmp",
+  "thresholds": { "high": 100, "low": 100, "break": 100 }
+}

@@ -1,0 +1,98 @@
+import { Duration, Effect, Schema } from "effect"
+import { OtlpExporter } from "effect/observability"
+import * as Command from "foldkit/command"
+import { ApiTokenName } from "../../domains/identity/ApiToken.ts"
+import { PreferencesPatch } from "../../domains/identity/Preferences.ts"
+import { ApiTokenId } from "../../kernel/Ids.ts"
+import { ApiClient, AuthClient } from "../api/ApiClient.ts"
+import { AppVersion } from "../api/AppVersion.ts"
+import { LocalStore } from "../api/LocalStore.ts"
+import * as Auth from "../pages/auth/update.ts"
+import { Message } from "./messages.ts"
+
+const reason = (error: unknown): string => {
+  if (Schema.is(Schema.TaggedStruct("RpcClientError", {}))(error))
+    return "The server can't be reached. Your last change may not be saved."
+  if (Schema.is(Schema.Struct({ message: Schema.String }))(error) && error.message !== "") return error.message
+
+  return "Something went wrong. Try again."
+}
+
+const failed = (error: unknown) => Effect.succeed(Message.Failed({ error: reason(error) }))
+
+const isUnauthenticated = Schema.is(Schema.TaggedStruct("Unauthenticated", {}))
+
+const fromServer = (error: unknown) =>
+  isUnauthenticated(error) ? Message.SignedOut() : Message.Failed({ error: reason(error) })
+
+export const LoadAll = Command.define("LoadAll", {
+  messages: [Message.Loaded, Message.SignedOut, Message.Failed],
+  execute: Effect.gen(function* () {
+    const api = yield* ApiClient
+    const local = yield* LocalStore
+    const profile = yield* api.GetProfile({ withTokens: true })
+    yield* local.use(profile.profile.userId)
+
+    return Message.Loaded({ data: { profile } })
+  }).pipe(Effect.catch((error) => Effect.succeed(fromServer(error))))
+})
+
+export const Authenticate = Command.define("Authenticate", {
+  args: { mode: Auth.Mode, username: Schema.String, password: Schema.String, displayName: Schema.String },
+  messages: [Message.GotAuth, Message.Authenticated],
+  execute: (input) =>
+    Effect.gen(function* () {
+      const auth = yield* AuthClient
+      yield* input.mode === "signup" ? auth.signUp(input) : auth.logIn(input)
+
+      return Message.Authenticated()
+    }).pipe(Effect.catch((error) => Effect.succeed(Message.GotAuth({ message: Auth.Message.Failed({ error }) }))))
+})
+
+export const LogOut = Command.define("LogOut", {
+  messages: [Message.SignedOut],
+  execute: Effect.flatMap(AuthClient, (auth) => auth.logOut).pipe(Effect.as(Message.SignedOut()))
+})
+
+export const SavePreferences = Command.define("SavePreferences", {
+  args: { patch: PreferencesPatch },
+  messages: [Message.PreferencesSaved, Message.Failed],
+  execute: ({ patch }) =>
+    Effect.flatMap(ApiClient, (api) => api.UpdatePreferences(patch)).pipe(
+      Effect.map((preferences) => Message.PreferencesSaved({ preferences })),
+      Effect.catch(failed)
+    )
+})
+
+export const CreateToken = Command.define("CreateToken", {
+  args: { name: ApiTokenName },
+  messages: [Message.TokenCreated, Message.Failed],
+  execute: ({ name }) =>
+    Effect.flatMap(ApiClient, (api) => api.CreateApiToken({ name })).pipe(
+      Effect.map((created) => Message.TokenCreated(created)),
+      Effect.catch(failed)
+    )
+})
+
+export const RevokeToken = Command.define("RevokeToken", {
+  args: { tokenId: ApiTokenId },
+  messages: [Message.TokenRevoked, Message.Failed],
+  execute: ({ tokenId }) =>
+    Effect.flatMap(ApiClient, (api) => api.RevokeApiToken({ tokenId })).pipe(
+      Effect.as(Message.TokenRevoked({ tokenId })),
+      Effect.catch(failed)
+    )
+})
+
+export const FlushTelemetry = Command.define("FlushTelemetry", {
+  messages: [Message.TelemetryFlushed],
+  execute: Effect.flatMap(OtlpExporter.Flusher, (flusher) => flusher.flush).pipe(
+    Effect.timeoutOption(Duration.seconds(2)),
+    Effect.as(Message.TelemetryFlushed())
+  )
+})
+
+export const CheckVersion = Command.define("CheckVersion", {
+  messages: [Message.VersionChecked],
+  execute: Effect.flatMap(AppVersion, (version) => version.reloadIfStale).pipe(Effect.as(Message.VersionChecked()))
+})

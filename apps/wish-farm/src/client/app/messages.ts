@@ -1,0 +1,29 @@
+import { Schema } from "effect"
+import { ApiTokenSummary } from "../../domains/identity/ApiToken.ts"
+import { Preferences } from "../../domains/identity/Preferences.ts"
+import { defineMessageUnion } from "foldkit/message"
+import * as Auth from "../pages/auth/update.ts"
+import * as Settings from "../pages/settings/update.ts"
+import { Data, Page } from "./model.ts"
+
+export const Message = defineMessageUnion({
+  Resized: { width: Schema.Finite },
+  Loaded: { data: Data },
+  SignedOut: {},
+  Authenticated: {},
+  Failed: { error: Schema.String },
+  Hidden: {},
+  Resumed: {},
+  VersionChecked: {},
+  TelemetryFlushed: {},
+  DismissedNotice: {},
+  Navigated: { page: Page },
+  GotAuth: { message: Auth.Message },
+  GotSettings: { message: Settings.Message },
+  ConnectionChanged: { online: Schema.Boolean },
+  DismissedOffline: {},
+  PreferencesSaved: { preferences: Preferences },
+  TokenCreated: { secret: Schema.String, token: ApiTokenSummary },
+  TokenRevoked: { tokenId: Schema.String }
+})
+export type Message = typeof Message.Type

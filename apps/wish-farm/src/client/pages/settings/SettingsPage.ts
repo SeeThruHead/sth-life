@@ -1,0 +1,184 @@
+import { Option } from "effect"
+import type { Html, HtmlBuilder } from "foldkit/html"
+import { defineView } from "foldkit/submodel"
+import { Button } from "../../components/controls/Button.ts"
+import { Segmented } from "../../components/controls/Segmented.ts"
+import { TextControl } from "../../components/controls/TextField.ts"
+import { Card } from "../../components/layout/Card.ts"
+import { Columns } from "../../components/layout/Columns.ts"
+import { PageHeader } from "../../components/layout/PageHeader.ts"
+import { Screen } from "../../components/layout/Screen.ts"
+import { Section } from "../../components/layout/Section.ts"
+import { Stack } from "../../components/layout/Stack.ts"
+import { PaletteGrid, PaletteOption } from "../../components/settings/PalettePicker.ts"
+import { SecretBox } from "../../components/settings/SecretBox.ts"
+import { SettingRow, SettingText, SettingValue } from "../../components/settings/SettingRow.ts"
+import type { ApiTokenSummary } from "../../../domains/identity/ApiToken.ts"
+import type { Preferences } from "../../../domains/identity/Preferences.ts"
+import { looks, palettes } from "../../theme/themes.ts"
+import { Message } from "./update.ts"
+import type { Model } from "./update.ts"
+
+export type Props = {
+  readonly ui: Model
+  readonly preferences: Preferences
+  readonly tokens: ReadonlyArray<ApiTokenSummary>
+  readonly displayName: string
+  readonly username: string | null
+  readonly origin: string
+}
+
+const group = (h: HtmlBuilder<Message>, props: Props, title: string, rows: ReadonlyArray<Html>): Html =>
+  Section(h, {
+    look: props.preferences.appearance.look,
+    title,
+    spaced: true,
+    children: [Card(h, { look: props.preferences.appearance.look, children: rows })]
+  })
+
+const appearance = (h: HtmlBuilder<Message>, props: Props): Html => {
+  const current = props.preferences.appearance
+
+  return group(h, props, "Appearance", [
+    SettingRow(h, {
+      first: true,
+      children: [
+        SettingText(h, { label: "Style" }),
+        Segmented(h, {
+          look: current.look,
+          label: "Style",
+          options: looks.map(([value, label]) => ({ value, label })),
+          selected: current.look,
+          onChoose: (look) => Message.ChoseLook({ look })
+        })
+      ]
+    }),
+    SettingRow(h, {
+      children: [
+        SettingText(h, { label: "Theme" }),
+        Segmented(h, {
+          look: current.look,
+          label: "Theme",
+          options: [
+            { value: "light", label: "Light" },
+            { value: "dark", label: "Dark" }
+          ],
+          selected: current.mode,
+          onChoose: (mode) => Message.ChoseMode({ mode })
+        })
+      ]
+    }),
+    SettingRow(h, {
+      stacked: true,
+      children: [
+        SettingText(h, { label: "Palette" }),
+        PaletteGrid(h, {
+          children: palettes.map(([palette, label]) =>
+            PaletteOption(h, {
+              preview: { ...current, palette },
+              label,
+              selected: current.palette === palette,
+              onChoose: Message.ChosePalette({ palette })
+            })
+          )
+        })
+      ]
+    })
+  ])
+}
+
+const money = (h: HtmlBuilder<Message>, props: Props): Html =>
+  group(h, props, "Money", [
+    SettingRow(h, {
+      first: true,
+      children: [
+        SettingText(h, { label: "Time zone", hint: "Paydays and due dates are read in this zone" }),
+        SettingValue(h, { text: props.preferences.timeZone })
+      ]
+    })
+  ])
+
+const secretLines = (props: Props, secret: string) => [
+  secret,
+  `claude mcp add --transport http wish-farm ${props.origin}/mcp --header "Authorization: Bearer ${secret}"`
+]
+
+const agents = (h: HtmlBuilder<Message>, props: Props): Html =>
+  group(h, props, "Agents", [
+    ...props.tokens.map((token, index) =>
+      SettingRow(h, {
+        first: index === 0,
+        children: [
+          SettingText(h, { label: token.name, hint: "Can read and change your plan over MCP" }),
+          Button(h, { label: "Revoke", onPress: Message.RevokedToken({ id: token.id }), tone: "danger" })
+        ]
+      })
+    ),
+    SettingRow(h, {
+      first: props.tokens.length === 0,
+      stacked: true,
+      children: [
+        SettingText(h, { label: "Connect an agent", hint: "Claude Code, Codex or Claude Desktop" }),
+        ...TextControl(h, {
+          inputLabel: "Token name",
+          field: props.ui.tokenName,
+          placeholder: "Claude Code",
+          onChange: (name) => Message.ChangedTokenName({ name }),
+          onLeave: Message.LeftTokenName(),
+          action: Button(h, { label: "Create token", onPress: Message.CreatedToken() })
+        }),
+        ...Option.match(props.ui.secret, {
+          onNone: () => [],
+          onSome: (secret) => [
+            SecretBox(h, { label: "Copy this now. It won't be shown again.", lines: secretLines(props, secret) }),
+            Button(h, { label: "Done", onPress: Message.DismissedSecret(), tone: "quiet" })
+          ]
+        })
+      ]
+    })
+  ])
+
+const account = (h: HtmlBuilder<Message>, props: Props): Html =>
+  group(h, props, "Account", [
+    SettingRow(h, {
+      first: true,
+      children: [
+        SettingText(h, {
+          label: props.displayName,
+          hint: props.username === null ? "Signed in" : `Signed in as ${props.username}`
+        }),
+        Button(h, { label: "Log out", onPress: Message.PressedLogOut(), tone: "quiet" })
+      ]
+    })
+  ])
+
+export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
+  Screen(h, {
+    children: [
+      PageHeader(h, { look: props.preferences.appearance.look, title: "Settings" }),
+      appearance(h, props),
+      money(h, props),
+      agents(h, props),
+      account(h, props)
+    ]
+  })
+
+export const deskPage = (props: Props, h: HtmlBuilder<Message>): Html =>
+  Stack(h, {
+    gap: 0,
+    children: [
+      PageHeader(h, { look: props.preferences.appearance.look, title: "Settings" }),
+      Columns(h, {
+        template: "repeat(2, minmax(0, 1fr))",
+        gap: 28,
+        children: [
+          Stack(h, { gap: 0, children: [appearance(h, props), agents(h, props)] }),
+          Stack(h, { gap: 0, children: [money(h, props), account(h, props)] })
+        ]
+      })
+    ]
+  })
+
+export const view = defineView<Props, Message>(page)
+
+export const deskView = defineView<Props, Message>(deskPage)

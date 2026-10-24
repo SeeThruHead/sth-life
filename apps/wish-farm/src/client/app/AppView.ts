@@ -1,0 +1,78 @@
+import { Option } from "effect"
+import type { Html, HtmlBuilder } from "foldkit/html"
+import { Centered } from "../components/layout/Centered.ts"
+import { DeskShell } from "../components/layout/DeskShell.ts"
+import { Notice } from "../components/layout/Notice.ts"
+import { PhoneShell } from "../components/layout/PhoneShell.ts"
+import { Themed } from "../components/layout/Themed.ts"
+import * as AuthPage from "../pages/auth/AuthPage.ts"
+import * as PlanPage from "../pages/plan/PlanPage.ts"
+import * as SettingsPage from "../pages/settings/SettingsPage.ts"
+import * as SettingsProps from "../pages/settings/props.ts"
+import { defaultAppearance } from "../theme/themes.ts"
+import { Message } from "./messages.ts"
+import { isWide } from "./model.ts"
+import { deskGroups, phoneTabs } from "./pages.ts"
+import type { Model, Page, Ready } from "./model.ts"
+
+export const title = "Wish Farm"
+
+const settings = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: boolean): Html =>
+  h.submodel({
+    slotId: wide ? "settings-desk" : "settings",
+    view: wide ? SettingsPage.deskView : SettingsPage.view,
+    model: SettingsProps.propsFrom(session.data, session.ui.settings, model.origin),
+    toParentMessage: (message) => Message.GotSettings({ message })
+  })
+
+const current = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: boolean): Html =>
+  session.page === "settings"
+    ? settings(h, model, session, wide)
+    : PlanPage.page({ look: session.data.profile.profile.preferences.appearance.look }, h)
+
+const phone = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
+  PhoneShell(h, {
+    tabs: phoneTabs,
+    active: session.page,
+    onChoose: (page: Page) => Message.Navigated({ page }),
+    children: [current(h, model, session, false)]
+  })
+
+const desk = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
+  DeskShell(h, {
+    brand: title,
+    groups: deskGroups,
+    active: session.page,
+    onChoose: (page: Page) => Message.Navigated({ page }),
+    children: [current(h, model, session, true)]
+  })
+
+const offlineNote = "You're offline. Changes are kept on this device and sent when you're back online."
+
+const notice = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> => [
+  ...(model.offline ? [Notice(h, { text: offlineNote, onDismiss: Message.DismissedOffline() })] : []),
+  ...Option.match(model.notice, {
+    onNone: () => [],
+    onSome: (text) => [Notice(h, { text, onDismiss: Message.DismissedNotice() })]
+  })
+]
+
+export const body = (model: Model, h: HtmlBuilder<Message>): Html => {
+  const session = model.session
+  if (session._tag === "Loading") return Centered(h, { title, children: [] })
+  if (session._tag === "SignedOut")
+    return h.submodel({
+      slotId: "auth",
+      view: AuthPage.view,
+      model: { ui: session.auth, look: defaultAppearance.look, pocketId: model.pocketId },
+      toParentMessage: (message) => Message.GotAuth({ message })
+    })
+
+  return isWide(model) ? desk(h, model, session) : phone(h, model, session)
+}
+
+const appearanceOf = (model: Model) =>
+  model.session._tag === "Ready" ? model.session.data.profile.profile.preferences.appearance : defaultAppearance
+
+export const view = (model: Model, h: HtmlBuilder<Message>): Html =>
+  Themed(h, { appearance: appearanceOf(model), children: [body(model, h), ...notice(h, model)] })

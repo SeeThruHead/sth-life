@@ -1,0 +1,35 @@
+name: wish-farm
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/wish-farm/**"
+      - "packages/**"
+      - "package.json"
+      - "bun.lock"
+      - ".moon/**"
+      - "dagger/**"
+      - "scripts/ci/**"
+      - ".gitea/workflows/wish-farm.yml"
+  pull_request:
+    paths:
+      - "apps/wish-farm/**"
+      - "packages/**"
+      - "package.json"
+      - "bun.lock"
+      - ".moon/**"
+      - "dagger/**"
+      - ".gitea/workflows/wish-farm.yml"
+
+jobs:
+  check:
+    runs-on: homelab
+    env:
+      DAGGER_NO_NAG: "1"
+      DOCKER_HOST: tcp://172.17.0.1:2375
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Dagger
+        run: curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
+      - name: Check wish-farm
+        run: dagger call check --source . --app wish-farm

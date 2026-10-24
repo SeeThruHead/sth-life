@@ -1,0 +1,256 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect, Layer, Option } from "effect"
+import { OtlpExporter } from "effect/observability"
+import { ApiTokenName } from "../../domains/identity/ApiToken.ts"
+import { ApiTokenId } from "../../kernel/Ids.ts"
+import { ApiClient, AuthClient } from "../api/ApiClient.ts"
+import { AppVersion } from "../api/AppVersion.ts"
+import { Phone } from "../../../test/phone.ts"
+import * as Auth from "../pages/auth/update.ts"
+import * as Settings from "../pages/settings/update.ts"
+import * as Sample from "../sample/sample.ts"
+import { Message } from "./messages.ts"
+import { initial } from "./model.ts"
+import type { Model, Ready } from "./model.ts"
+import { init, update } from "./update.ts"
+import type { Return } from "./update.ts"
+
+const required = <A>(value: A | undefined): A => {
+  if (value === undefined) throw new Error("sample fixture is missing")
+
+  return value
+}
+
+const clients = Layer.mergeAll(
+  ApiClient.layer("https://wish-farm.test"),
+  AuthClient.layer("https://wish-farm.test"),
+  AppVersion.layer("https://wish-farm.test"),
+  Phone,
+  OtlpExporter.layerFlusher
+)
+
+const phone = initial(390, "https://wish-farm.test", false)
+const desk = initial(1400, "https://wish-farm.test", false)
+const data = Sample.data()
+
+const loadedOn = (model: Model): Model => update(model, Message.Loaded({ data })).model
+
+const sessionOf = (model: Model): Ready => {
+  if (model.session._tag !== "Ready") throw new Error(`expected Ready, got ${model.session._tag}`)
+
+  return model.session
+}
+
+const names = (result: Return) => (result.commands ?? []).map((command) => command.name)
+
+const run = (model: Model, messages: ReadonlyArray<Message>): Return =>
+  messages.reduce<Return>((state, message) => update(state.model, message), { model })
+
+const settingsMessage = (message: Settings.Message) => Message.GotSettings({ message })
+
+describe("loading", () => {
+  it("starts by loading everything", () => {
+    assert.deepStrictEqual(names(init(phone)), ["LoadAll"])
+  })
+
+  it("opens the plan on a phone and on a desktop", () => {
+    assert.strictEqual(sessionOf(loadedOn(phone)).page, "plan")
+    assert.strictEqual(sessionOf(loadedOn(desk)).page, "plan")
+  })
+
+  it("a reload keeps the page you were on and clears any error", () => {
+    const onSettings = update(loadedOn(phone), Message.Navigated({ page: "settings" })).model
+    const failed = update(onSettings, Message.Failed({ error: "boom" }))
+    assert.deepStrictEqual(names(failed), ["LoadAll"])
+    assert.deepStrictEqual(failed.model.notice, Option.some("boom"))
+
+    const reloaded = update(failed.model, Message.Loaded({ data })).model
+    assert.strictEqual(sessionOf(reloaded).page, "settings")
+    assert.deepStrictEqual(reloaded.notice, Option.none())
+  })
+
+  it("a failure before anything loaded shows a notice without reloading", () => {
+    const failed = update(phone, Message.Failed({ error: "down" }))
+    assert.deepStrictEqual(names(failed), [])
+    assert.deepStrictEqual(failed.model.notice, Option.some("down"))
+    assert.deepStrictEqual(update(failed.model, Message.DismissedNotice()).model.notice, Option.none())
+  })
+})
+
+describe("signing in", () => {
+  it("shows the sign in form when the server says nobody is signed in", () => {
+    const out = update(phone, Message.SignedOut()).model
+    assert.strictEqual(out.session._tag, "SignedOut")
+  })
+
+  it("submits credentials, then loads everything once signed in", () => {
+    const out = update(phone, Message.SignedOut()).model
+    const typed = run(out, [
+      Message.GotAuth({ message: Auth.Message.ChangedUsername({ value: "shane" }) }),
+      Message.GotAuth({ message: Auth.Message.ChangedPassword({ value: "pw" }) })
+    ])
+    const submitted = update(typed.model, Message.GotAuth({ message: Auth.Message.Submitted() }))
+    assert.deepStrictEqual(names(submitted), ["Authenticate"])
+
+    const authenticated = update(submitted.model, Message.Authenticated())
+    assert.strictEqual(authenticated.model.session._tag, "Loading")
+    assert.deepStrictEqual(names(authenticated), ["LoadAll"])
+  })
+
+  it("ignores sign in form messages once signed in", () => {
+    const loaded = loadedOn(phone)
+    const result = update(loaded, Message.GotAuth({ message: Auth.Message.Submitted() }))
+    assert.deepStrictEqual(result.model, loaded)
+  })
+
+  it("logging out from settings sends the LogOut command and shows the sign in form after", () => {
+    const loggingOut = update(loadedOn(phone), settingsMessage(Settings.Message.PressedLogOut()))
+    assert.deepStrictEqual(names(loggingOut), ["LogOut"])
+    assert.strictEqual(update(loggingOut.model, Message.SignedOut()).model.session._tag, "SignedOut")
+  })
+})
+
+describe("settings", () => {
+  it("an appearance change shows at once and is saved", () => {
+    const changed = update(loadedOn(phone), settingsMessage(Settings.Message.ChoseMode({ mode: "dark" })))
+    assert.deepStrictEqual(names(changed), ["SavePreferences"])
+    assert.strictEqual(sessionOf(changed.model).data.profile.profile.preferences.appearance.mode, "dark")
+
+    const saved = update(
+      changed.model,
+      Message.PreferencesSaved({
+        preferences: {
+          ...data.profile.profile.preferences,
+          appearance: { ...data.profile.profile.preferences.appearance, palette: "tide" }
+        }
+      })
+    ).model
+    assert.strictEqual(sessionOf(saved).data.profile.profile.preferences.appearance.palette, "tide")
+  })
+
+  it("a created token appears in the list with its secret, and a revoked one goes away at once", () => {
+    const named = update(loadedOn(phone), settingsMessage(Settings.Message.ChangedTokenName({ name: "Codex" }))).model
+    const creating = update(named, settingsMessage(Settings.Message.CreatedToken()))
+    assert.deepStrictEqual(names(creating), ["CreateToken"])
+
+    const token = {
+      ...required(data.profile.tokens[0]),
+      id: ApiTokenId.make("01900000-0000-7000-8000-d00000000002"),
+      name: ApiTokenName.make("Codex")
+    }
+    const created = update(creating.model, Message.TokenCreated({ secret: "s3cret", token })).model
+    assert.deepStrictEqual(
+      sessionOf(created).data.profile.tokens.map((entry) => entry.name),
+      ["Claude Code", "Codex"]
+    )
+    assert.deepStrictEqual(sessionOf(created).ui.settings.secret, Option.some("s3cret"))
+
+    const revoking = update(created, settingsMessage(Settings.Message.RevokedToken({ id: token.id })))
+    assert.deepStrictEqual(names(revoking), ["RevokeToken"])
+    assert.deepStrictEqual(
+      sessionOf(revoking.model).data.profile.tokens.map((entry) => entry.name),
+      ["Claude Code"]
+    )
+    assert.deepStrictEqual(update(revoking.model, Message.TokenRevoked({ tokenId: token.id })).model, revoking.model)
+  })
+
+  it("messages for a page are ignored before anything is loaded", () => {
+    assert.deepStrictEqual(update(phone, settingsMessage(Settings.Message.PressedLogOut())).model, phone)
+    assert.deepStrictEqual(update(phone, Message.Navigated({ page: "settings" })).model, phone)
+    assert.deepStrictEqual(
+      update(phone, Message.TokenCreated({ secret: "s", token: required(data.profile.tokens[0]) })).model,
+      phone
+    )
+    assert.deepStrictEqual(
+      update(phone, Message.PreferencesSaved({ preferences: data.profile.profile.preferences })).model,
+      phone
+    )
+  })
+})
+
+describe("the shell", () => {
+  it("tracks the window width, the connection and the page lifecycle", () => {
+    const wide = update(phone, Message.Resized({ width: 1400 })).model
+    assert.strictEqual(wide.width, 1400)
+
+    const offline = update(loadedOn(phone), Message.ConnectionChanged({ online: false })).model
+    assert.isTrue(offline.offline)
+    assert.isFalse(update(offline, Message.DismissedOffline()).model.offline)
+    assert.isFalse(update(offline, Message.ConnectionChanged({ online: true })).model.offline)
+
+    assert.deepStrictEqual(names(update(phone, Message.Hidden())), ["FlushTelemetry"])
+    assert.deepStrictEqual(names(update(phone, Message.TelemetryFlushed())), [])
+    assert.deepStrictEqual(names(update(phone, Message.Resumed())), ["CheckVersion"])
+    assert.deepStrictEqual(names(update(loadedOn(phone), Message.Resumed())), ["CheckVersion", "LoadAll"])
+    assert.deepStrictEqual(names(update(phone, Message.VersionChecked())), [])
+  })
+
+  it.effect("the commands it issues can run against the phone's services", () =>
+    Effect.gen(function* () {
+      const flushed = yield* Effect.flatMap(OtlpExporter.Flusher, (flusher) => flusher.flush)
+      assert.isUndefined(flushed)
+    }).pipe(Effect.provide(clients))
+  )
+})
+
+const sent = (result: Return) => (result.commands ?? []).map((command) => ({ name: command.name, args: command.args }))
+
+describe("what each change sends", () => {
+  it("saving an appearance sends exactly the changed appearance", () => {
+    const result = update(loadedOn(phone), settingsMessage(Settings.Message.ChoseMode({ mode: "dark" })))
+
+    assert.deepStrictEqual(sent(result), [
+      {
+        name: "SavePreferences",
+        args: { patch: { appearance: { ...data.profile.profile.preferences.appearance, mode: "dark" } } }
+      }
+    ])
+  })
+
+  it("creating and revoking a token send its name and its id", () => {
+    const named = update(loadedOn(phone), settingsMessage(Settings.Message.ChangedTokenName({ name: " Codex " }))).model
+    const token = required(data.profile.tokens[0])
+
+    assert.deepStrictEqual(sent(update(named, settingsMessage(Settings.Message.CreatedToken()))), [
+      { name: "CreateToken", args: { name: "Codex" } }
+    ])
+    assert.deepStrictEqual(sent(update(named, settingsMessage(Settings.Message.RevokedToken({ id: token.id })))), [
+      { name: "RevokeToken", args: { tokenId: token.id } }
+    ])
+  })
+
+  it("moving between pages and typing in the sign in form send nothing", () => {
+    const signedOut = update(phone, Message.SignedOut()).model
+    const typed = update(signedOut, Message.GotAuth({ message: Auth.Message.ChangedUsername({ value: "shane" }) }))
+
+    assert.deepStrictEqual(sent(update(loadedOn(phone), Message.Navigated({ page: "settings" }))), [])
+    assert.deepStrictEqual(sent(typed), [])
+    assert.strictEqual(typed.model.session._tag === "SignedOut" ? typed.model.session.auth.username.value : "", "shane")
+  })
+
+  it("submitting the sign in form marks it busy while the credentials are sent", () => {
+    const signedOut = update(phone, Message.SignedOut()).model
+    const filled = run(signedOut, [
+      Message.GotAuth({ message: Auth.Message.ChangedUsername({ value: "shane" }) }),
+      Message.GotAuth({ message: Auth.Message.ChangedPassword({ value: "pw" }) })
+    ]).model
+    const submitted = update(filled, Message.GotAuth({ message: Auth.Message.Submitted() }))
+
+    assert.isTrue(submitted.model.session._tag === "SignedOut" && submitted.model.session.auth.busy)
+    assert.deepStrictEqual(sent(submitted), [
+      {
+        name: "Authenticate",
+        args: { _tag: "Submit", mode: "login", username: "shane", password: "pw", displayName: "" }
+      }
+    ])
+  })
+
+  it("loading clears the offline note, and finished background work leaves the model as it was", () => {
+    const offline = update(loadedOn(phone), Message.ConnectionChanged({ online: false })).model
+    const reloaded = update(offline, Message.Loaded({ data })).model
+
+    assert.isFalse(reloaded.offline)
+    assert.strictEqual(update(reloaded, Message.TelemetryFlushed()).model, reloaded)
+    assert.strictEqual(update(reloaded, Message.VersionChecked()).model, reloaded)
+  })
+})

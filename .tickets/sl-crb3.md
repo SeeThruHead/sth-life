@@ -1,6 +1,6 @@
 ---
 id: sl-crb3
-status: open
+status: closed
 deps: []
 links: [sl-gcpg]
 created: 2026-10-23T23:42:19Z
