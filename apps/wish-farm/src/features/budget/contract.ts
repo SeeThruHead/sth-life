@@ -1,6 +1,9 @@
 import { Schema } from "effect"
 import * as Action from "@sth-life/framework/Action.ts"
-import { BudgetUnavailable, Connection } from "../../domains/budget/Budget.ts"
+import { BudgetUnavailable } from "../../domains/budget/Budget.ts"
+import { Connection } from "../../domains/budget/Connection.ts"
+
+export { Connection }
 
 const Source = Schema.optionalKey(Schema.Literal("ynab"))
 

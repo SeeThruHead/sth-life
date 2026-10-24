@@ -12,6 +12,7 @@ import { Section } from "../../components/layout/Section.ts"
 import { Stack } from "../../components/layout/Stack.ts"
 import { PaletteGrid, PaletteOption } from "../../components/settings/PalettePicker.ts"
 import { SecretBox } from "../../components/settings/SecretBox.ts"
+import type { Connection } from "../../../features/budget/contract.ts"
 import { SettingRow, SettingText, SettingValue } from "../../components/settings/SettingRow.ts"
 import type { ApiTokenSummary } from "../../../domains/identity/ApiToken.ts"
 import type { Preferences } from "../../../domains/identity/Preferences.ts"
@@ -26,6 +27,7 @@ export type Props = {
   readonly displayName: string
   readonly username: string | null
   readonly origin: string
+  readonly budget: Connection | null
 }
 
 const group = (h: HtmlBuilder<Message>, props: Props, title: string, rows: ReadonlyArray<Html>): Html =>
@@ -138,6 +140,56 @@ const agents = (h: HtmlBuilder<Message>, props: Props): Html =>
     })
   ])
 
+const connectedOn = (connection: Connection): string => `Connected ${connection.connectedAt.slice(0, 10)}`
+
+const budgetRows = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> =>
+  props.budget === null
+    ? [
+        SettingRow(h, {
+          first: true,
+          stacked: true,
+          children: [
+            SettingText(h, {
+              label: "Connect YNAB",
+              hint: "Your targets and scheduled transactions become this plan's income and expenses"
+            }),
+            ...TextControl(h, {
+              inputLabel: "YNAB token",
+              field: props.ui.budgetToken,
+              placeholder: "Personal access token",
+              type: "password",
+              onChange: (token) => Message.ChangedBudgetToken({ token }),
+              onLeave: Message.LeftBudgetToken(),
+              action: Button(h, { label: "Connect", onPress: Message.PressedConnectBudget() })
+            })
+          ]
+        })
+      ]
+    : [
+        SettingRow(h, {
+          first: true,
+          children: [
+            SettingText(h, { label: `YNAB: ${props.budget.planName}`, hint: connectedOn(props.budget) }),
+            Button(h, { label: "Refresh", onPress: Message.PressedRefreshBudget() })
+          ]
+        }),
+        SettingRow(h, {
+          children: [
+            SettingText(h, { label: "Disconnect", hint: "The plan keeps what it last pulled in" }),
+            Button(h, { label: "Disconnect", onPress: Message.PressedDisconnectBudget(), tone: "quiet" })
+          ]
+        })
+      ]
+
+const budget = (h: HtmlBuilder<Message>, props: Props): Html =>
+  group(h, props, "Budget", [
+    ...budgetRows(h, props),
+    ...Option.match(props.ui.budgetReport, {
+      onNone: () => [],
+      onSome: (text) => [SettingRow(h, { children: [SettingText(h, { label: "Last refresh", hint: text })] })]
+    })
+  ])
+
 const account = (h: HtmlBuilder<Message>, props: Props): Html =>
   group(h, props, "Account", [
     SettingRow(h, {
@@ -158,6 +210,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
       PageHeader(h, { look: props.preferences.appearance.look, title: "Settings" }),
       appearance(h, props),
       money(h, props),
+      budget(h, props),
       agents(h, props),
       account(h, props)
     ]
@@ -173,7 +226,7 @@ export const deskPage = (props: Props, h: HtmlBuilder<Message>): Html =>
         gap: 28,
         children: [
           Stack(h, { gap: 0, children: [appearance(h, props), agents(h, props)] }),
-          Stack(h, { gap: 0, children: [money(h, props), account(h, props)] })
+          Stack(h, { gap: 0, children: [money(h, props), budget(h, props), account(h, props)] })
         ]
       })
     ]

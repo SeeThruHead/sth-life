@@ -113,6 +113,38 @@ describe("signing in", () => {
   })
 })
 
+describe("budget", () => {
+  it("connect, refresh and disconnect go to the server; each result updates the connection, says what happened and reloads the plan", () => {
+    const loaded = loadedOn(phone)
+    const typed = update(loaded, settingsMessage(Settings.Message.ChangedBudgetToken({ token: "ynab-1" }))).model
+    const connecting = update(typed, settingsMessage(Settings.Message.PressedConnectBudget()))
+    const refreshing = update(loaded, settingsMessage(Settings.Message.PressedRefreshBudget()))
+    const disconnecting = update(loaded, settingsMessage(Settings.Message.PressedDisconnectBudget()))
+    const refreshed = { connected: true, incomes: 2, expenses: 3, removed: 0, skipped: [] }
+    const connection = { source: "ynab" as const, planName: "PAYEE", connectedAt: "2026-10-24T16:00:00.000Z" }
+
+    assert.deepStrictEqual(
+      [names(connecting), names(refreshing), names(disconnecting)],
+      [["ConnectBudget"], ["RefreshBudget"], ["DisconnectBudget"]]
+    )
+    const connected = update(loaded, Message.BudgetConnected({ connection, refreshed }))
+    assert.deepStrictEqual(names(connected), ["LoadAll"])
+    assert.deepStrictEqual(sessionOf(connected.model).data.budget, connection)
+    assert.deepStrictEqual(
+      sessionOf(connected.model).ui.settings.budgetReport,
+      Option.some("Pulled 2 incomes and 3 expenses from YNAB.")
+    )
+    assert.deepStrictEqual(names(update(connected.model, Message.BudgetRefreshed({ refreshed }))), ["LoadAll"])
+    const gone = update(connected.model, Message.BudgetDisconnected())
+    assert.isNull(sessionOf(gone.model).data.budget)
+    assert.deepStrictEqual(names(gone), [])
+    assert.deepStrictEqual(
+      sessionOf(gone.model).ui.settings.budgetReport,
+      Option.some("Disconnected from YNAB. The plan keeps what it last pulled in.")
+    )
+  })
+})
+
 describe("plan", () => {
   it("the plan page keeps its view and month while the app runs", () => {
     const calendar = update(

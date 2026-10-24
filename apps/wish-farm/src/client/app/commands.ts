@@ -32,9 +32,12 @@ export const LoadAll = Command.define("LoadAll", {
     const local = yield* LocalStore
     const profile = yield* api.GetProfile({ withTokens: true })
     yield* local.use(profile.profile.userId)
-    const [plan, forecast] = yield* Effect.all([api.GetPlan({}), api.GetForecast({})], { concurrency: 2 })
+    const [plan, forecast, budget] = yield* Effect.all(
+      [api.GetPlan({}), api.GetForecast({}), api.GetBudgetConnection({})],
+      { concurrency: 3 }
+    )
 
-    return Message.Loaded({ data: { profile, plan, forecast } })
+    return Message.Loaded({ data: { profile, plan, forecast, budget } })
   }).pipe(Effect.catch((error) => Effect.succeed(fromServer(error))))
 })
 
@@ -96,4 +99,33 @@ export const FlushTelemetry = Command.define("FlushTelemetry", {
 export const CheckVersion = Command.define("CheckVersion", {
   messages: [Message.VersionChecked],
   execute: Effect.flatMap(AppVersion, (version) => version.reloadIfStale).pipe(Effect.as(Message.VersionChecked()))
+})
+
+export const ConnectBudget = Command.define("ConnectBudget", {
+  args: { token: Schema.String },
+  messages: [Message.BudgetConnected, Message.Failed],
+  execute: ({ token }) =>
+    Effect.gen(function* () {
+      const api = yield* ApiClient
+      const connection = yield* api.ConnectBudget({ token })
+      const refreshed = yield* api.RefreshFromBudget({})
+
+      return Message.BudgetConnected({ connection, refreshed })
+    }).pipe(Effect.catch(failed))
+})
+
+export const RefreshBudget = Command.define("RefreshBudget", {
+  messages: [Message.BudgetRefreshed, Message.Failed],
+  execute: Effect.flatMap(ApiClient, (api) => api.RefreshFromBudget({})).pipe(
+    Effect.map((refreshed) => Message.BudgetRefreshed({ refreshed })),
+    Effect.catch(failed)
+  )
+})
+
+export const DisconnectBudget = Command.define("DisconnectBudget", {
+  messages: [Message.BudgetDisconnected, Message.Failed],
+  execute: Effect.flatMap(ApiClient, (api) => api.DisconnectBudget({})).pipe(
+    Effect.as(Message.BudgetDisconnected()),
+    Effect.catch(failed)
+  )
 })

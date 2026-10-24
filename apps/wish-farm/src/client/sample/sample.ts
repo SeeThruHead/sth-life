@@ -35,6 +35,7 @@ export const data = (
 ): Data => ({
   plan: planned,
   forecast: forecastView(planned, planned.today, Day.make("2029-10-23")),
+  budget: null,
   profile: {
     profile: {
       userId: UserId.make(uuid("e", 1)),

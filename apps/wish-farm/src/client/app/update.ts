@@ -74,6 +74,11 @@ const plan = (model: Model, message: PlanUi.Message): Return => {
   return { model: { ...model, session: { ...session, ui: { ...session.ui, plan: next.model } } }, commands }
 }
 
+const reported = (session: Ready, text: string): Step => ({
+  session: settings(session, Settings.Message.ReceivedBudgetReport({ text })).session,
+  commands: [Commands.LoadAll()]
+})
+
 const settings = (session: Ready, message: Settings.Message): Step => {
   const next = Settings.update(session.ui.settings, message, session.data.profile.profile.preferences)
   const base: Ready = { ...session, ui: { ...session.ui, settings: next.model } }
@@ -92,7 +97,10 @@ const settings = (session: Ready, message: Settings.Message): Step => {
       })),
       commands: [Commands.RevokeToken({ tokenId: id })]
     }),
-    LogOut: () => ({ session: base, commands: [Commands.LogOut()] })
+    LogOut: () => ({ session: base, commands: [Commands.LogOut()] }),
+    ConnectBudget: ({ token }) => ({ session: base, commands: [Commands.ConnectBudget({ token })] }),
+    RefreshBudget: () => ({ session: base, commands: [Commands.RefreshBudget()] }),
+    DisconnectBudget: () => ({ session: base, commands: [Commands.DisconnectBudget()] })
   })
 }
 
@@ -131,7 +139,24 @@ export const update = (model: Model, message: Message): Return =>
 
         return settings(withToken, Settings.Message.ReceivedSecret({ secret }))
       }),
-    TokenRevoked: () => ({ model })
+    TokenRevoked: () => ({ model }),
+    BudgetConnected: ({ connection, refreshed }) =>
+      onReady(model, (session) =>
+        reported(
+          withData(session, (data) => ({ ...data, budget: connection })),
+          Settings.reportOf(refreshed)
+        )
+      ),
+    BudgetRefreshed: ({ refreshed }) => onReady(model, (session) => reported(session, Settings.reportOf(refreshed))),
+    BudgetDisconnected: () =>
+      onReady(model, (session) => ({
+        session: settings(
+          withData(session, (data) => ({ ...data, budget: null })),
+          Settings.Message.ReceivedBudgetReport({
+            text: "Disconnected from YNAB. The plan keeps what it last pulled in."
+          })
+        ).session
+      }))
   })
 
 export const init = (model: Model): Return => ({ model, commands: [Commands.LoadAll()] })

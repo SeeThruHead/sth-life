@@ -6,6 +6,7 @@ import * as Auth from "../pages/auth/update.ts"
 import * as PlanUi from "../pages/plan/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { Data, Page } from "./model.ts"
+import { Connection, Refreshed } from "../../features/budget/contract.ts"
 
 export const Message = defineMessageUnion({
   Resized: { width: Schema.Finite },
@@ -26,6 +27,9 @@ export const Message = defineMessageUnion({
   DismissedOffline: {},
   PreferencesSaved: { preferences: Preferences },
   TokenCreated: { secret: Schema.String, token: ApiTokenSummary },
-  TokenRevoked: { tokenId: Schema.String }
+  TokenRevoked: { tokenId: Schema.String },
+  BudgetConnected: { connection: Connection, refreshed: Refreshed },
+  BudgetRefreshed: { refreshed: Refreshed },
+  BudgetDisconnected: {}
 })
 export type Message = typeof Message.Type

@@ -1,4 +1,5 @@
 import { Option, Schema } from "effect"
+import { Connection } from "../../features/budget/contract.ts"
 import { ProfileView } from "../../features/account/contract.ts"
 import { ForecastView, PlanView } from "../../features/plan/contract.ts"
 import * as Auth from "../pages/auth/update.ts"
@@ -10,7 +11,12 @@ export const wideAt = 960
 export const Page = Schema.Literals(["plan", "settings"])
 export type Page = typeof Page.Type
 
-export const Data = Schema.Struct({ profile: ProfileView, plan: PlanView, forecast: ForecastView })
+export const Data = Schema.Struct({
+  profile: ProfileView,
+  plan: PlanView,
+  forecast: ForecastView,
+  budget: Schema.NullOr(Connection)
+})
 export type Data = typeof Data.Type
 
 export const Ui = Schema.Struct({ plan: PlanUi.Model, settings: Settings.Model })

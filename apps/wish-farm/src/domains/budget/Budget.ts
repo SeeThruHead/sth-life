@@ -1,6 +1,7 @@
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import type { UserId } from "../../kernel/Ids.ts"
 import { BudgetRepo } from "./BudgetRepo.ts"
+import type { Connection } from "./Connection.ts"
 import type { BudgetSnapshot } from "./Snapshot.ts"
 import { Vault } from "./Vault.ts"
 
@@ -23,13 +24,6 @@ export class BudgetSource extends Context.Service<
     snapshot(token: string, planId: string): Effect.Effect<BudgetSnapshot, BudgetUnavailable>
   }
 >()("wish-farm/domains/budget/BudgetSource") {}
-
-export const Connection = Schema.Struct({
-  source: Schema.Literal("ynab"),
-  planName: Schema.String,
-  connectedAt: Schema.String
-})
-export type Connection = typeof Connection.Type
 
 const stamp = (plan: BudgetPlan): string => plan.lastModified ?? ""
 

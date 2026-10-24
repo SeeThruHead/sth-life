@@ -6,13 +6,27 @@ import { ApiTokenName, ApiTokenNameInput } from "../../../domains/identity/ApiTo
 import { Look, Mode, Palette, PreferencesPatch } from "../../../domains/identity/Preferences.ts"
 import type { Preferences } from "../../../domains/identity/Preferences.ts"
 import { ApiTokenId } from "../../../kernel/Ids.ts"
+import { BudgetTokenInput } from "../../../domains/budget/Token.ts"
+import type { Refreshed } from "../../../features/budget/contract.ts"
 
 const tokenForm = Form.make({ tokenName: ApiTokenNameInput })
 
-export const Model = Schema.Struct({ tokenName: Form.Text, secret: Schema.Option(Schema.String) })
+const budgetForm = Form.make({ budgetToken: BudgetTokenInput })
+
+export const Model = Schema.Struct({
+  tokenName: Form.Text,
+  secret: Schema.Option(Schema.String),
+  budgetToken: Form.Text,
+  budgetReport: Schema.Option(Schema.String)
+})
 export type Model = typeof Model.Type
 
-export const initial: Model = { ...tokenForm.blank, secret: Option.none() }
+export const initial: Model = {
+  ...tokenForm.blank,
+  secret: Option.none(),
+  ...budgetForm.blank,
+  budgetReport: Option.none()
+}
 
 export const Message = defineMessageUnion({
   ChoseLook: { look: Look },
@@ -24,7 +38,13 @@ export const Message = defineMessageUnion({
   RevokedToken: { id: ApiTokenId },
   DismissedSecret: {},
   ReceivedSecret: { secret: Schema.String },
-  PressedLogOut: {}
+  PressedLogOut: {},
+  ChangedBudgetToken: { token: Schema.String },
+  LeftBudgetToken: {},
+  PressedConnectBudget: {},
+  PressedRefreshBudget: {},
+  PressedDisconnectBudget: {},
+  ReceivedBudgetReport: { text: Schema.String }
 })
 export type Message = typeof Message.Type
 
@@ -32,7 +52,10 @@ export const OutMessage = defineMessageUnion({
   UpdatePreferences: { patch: PreferencesPatch },
   CreateToken: { name: ApiTokenName },
   RevokeToken: { id: ApiTokenId },
-  LogOut: {}
+  LogOut: {},
+  ConnectBudget: { token: Schema.String },
+  RefreshBudget: {},
+  DisconnectBudget: {}
 })
 export type OutMessage = typeof OutMessage.Type
 
@@ -55,6 +78,29 @@ const createdToken = (model: Model): Return => {
   })
 }
 
+const connectedBudget = (model: Model): Return => {
+  const checked = budgetForm.submit(model)
+
+  return Option.match(checked.values, {
+    onNone: () => ({ model: checked.draft }),
+    onSome: ({ budgetToken }) => ({
+      model: { ...model, ...budgetForm.blank },
+      outMessage: OutMessage.ConnectBudget({ token: budgetToken })
+    })
+  })
+}
+
+const plural = (count: number, one: string): string => `${count} ${one}${count === 1 ? "" : "s"}`
+
+export const reportOf = (refreshed: Refreshed): string => {
+  if (!refreshed.connected) return "No budget is connected."
+  const pulled = `Pulled ${plural(refreshed.incomes, "income")} and ${plural(refreshed.expenses, "expense")} from YNAB`
+  const removed = refreshed.removed === 0 ? "" : `, removed ${refreshed.removed} that are gone`
+  const skipped = refreshed.skipped.length === 0 ? "" : `, and skipped ${refreshed.skipped.join(", ")}`
+
+  return `${pulled}${removed}${skipped}.`
+}
+
 export const update = (model: Model, message: Message, preferences: Preferences): Return =>
   Message.match<Return>(message, {
     ChoseLook: ({ look }) => patch(model, { appearance: { ...preferences.appearance, look } }),
@@ -66,5 +112,11 @@ export const update = (model: Model, message: Message, preferences: Preferences)
     RevokedToken: ({ id }) => ({ model, outMessage: OutMessage.RevokeToken({ id }) }),
     DismissedSecret: () => ({ model: { ...model, secret: Option.none() } }),
     ReceivedSecret: ({ secret }) => ({ model: { ...model, secret: Option.some(secret) } }),
-    PressedLogOut: () => ({ model, outMessage: OutMessage.LogOut() })
+    PressedLogOut: () => ({ model, outMessage: OutMessage.LogOut() }),
+    ChangedBudgetToken: ({ token }) => ({ model: budgetForm.edit(model, "budgetToken", token) }),
+    LeftBudgetToken: () => ({ model: budgetForm.leave(model, "budgetToken") }),
+    PressedConnectBudget: () => connectedBudget(model),
+    PressedRefreshBudget: () => ({ model, outMessage: OutMessage.RefreshBudget() }),
+    PressedDisconnectBudget: () => ({ model, outMessage: OutMessage.DisconnectBudget() }),
+    ReceivedBudgetReport: ({ text }) => ({ model: { ...model, budgetReport: Option.some(text) } })
   })
