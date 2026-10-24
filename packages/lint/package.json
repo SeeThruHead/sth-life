@@ -9,7 +9,13 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },
+  "dependencies": {
+    "@stryker-mutator/api": "10.1.1"
+  },
   "devDependencies": {
+    "@babel/parser": "8.0.7",
+    "@babel/traverse": "8.0.7",
+    "@babel/types": "8.0.6",
     "@effect/tsgo": "0.53.4",
     "@effect/vitest": "4.0.5",
     "@types/bun": "1.4.3",
