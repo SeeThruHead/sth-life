@@ -335,6 +335,8 @@ describe("habits", () => {
   })
 })
 
+const inSettings = (model: Model, message: Settings.Message) => update(model, Message.GotSettings({ message }))
+
 describe("settings", () => {
   it("checks notifications once the first load lands, and sends the browser's answers to the server", () => {
     const first = update(phone, Message.Loaded({ data }))
@@ -386,6 +388,17 @@ describe("settings", () => {
     assert.deepStrictEqual(names(revoked), ["RevokeToken"])
     assert.lengthOf(sessionOf(revoked.model).data.profile.tokens, 0)
     assert.strictEqual(update(revoked.model, Message.TokenRevoked({ tokenId: token.id })).model, revoked.model)
+  })
+
+  it("exporting, choosing a backup and restoring it each ask for the right work, and a restore reloads everything", () => {
+    const loaded = loadedOn(phone)
+    const summary = { categories: 1, habits: 2, entries: 3, boards: 1 }
+    const confirming = inSettings(loaded, Settings.Message.GotBackup({ file: "{}", summary })).model
+
+    assert.deepStrictEqual(names(inSettings(loaded, Settings.Message.PressedExport())), ["ExportBackup"])
+    assert.deepStrictEqual(names(inSettings(loaded, Settings.Message.PressedRestore())), ["ChooseBackup"])
+    assert.deepStrictEqual(names(inSettings(confirming, Settings.Message.ConfirmedRestore())), ["RestoreBackup"])
+    assert.deepStrictEqual(names(inSettings(loaded, Settings.Message.Restored({ summary }))), ["LoadAll"])
   })
 
   it("logging out asks the server to end the session", () => {

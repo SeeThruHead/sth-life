@@ -2,6 +2,7 @@ import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineView } from "foldkit/submodel"
 import { Button } from "@sth-life/framework/client/components/controls/Button.ts"
+import { DownloadLink } from "@sth-life/framework/client/components/controls/DownloadLink.ts"
 import { Segmented } from "@sth-life/framework/client/components/controls/Segmented.ts"
 import { Stepper } from "../../components/controls/Stepper.ts"
 import { TextControl } from "@sth-life/framework/client/components/controls/TextField.ts"
@@ -26,7 +27,7 @@ import type { PushState } from "../../api/BrowserPush.ts"
 import { slotLabels } from "../../lib/wording.ts"
 import { looks, palettes } from "@sth-life/framework/client/theme/themes.ts"
 import { Message } from "./update.ts"
-import type { Model } from "./update.ts"
+import type { BackupState, BackupSummary, Model } from "./update.ts"
 
 export type Props = {
   readonly ui: Model
@@ -264,6 +265,65 @@ const agents = (h: HtmlBuilder<Message>, props: Props): Html =>
     })
   ])
 
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
+
+const summaryText = (summary: BackupSummary): string =>
+  [
+    plural(summary.habits, "habit", "habits"),
+    plural(summary.categories, "category", "categories"),
+    plural(summary.entries, "tap, undo or slip", "taps, undos and slips"),
+    plural(summary.boards, "dashboard", "dashboards")
+  ].join(", ")
+
+const exportControl = (h: HtmlBuilder<Message>, backup: BackupState): Html => {
+  if (backup._tag === "Ready")
+    return DownloadLink(h, { label: "Save file", href: backup.href, fileName: backup.fileName })
+  if (backup._tag === "Preparing") return SettingValue(h, { text: "Preparing…" })
+
+  return Button(h, { label: "Export", onPress: Message.PressedExport(), tone: "quiet" })
+}
+
+const restoreHints: { readonly [tag in BackupState["_tag"]]?: string } = {
+  Checking: "Reading the file…",
+  Restoring: "Restoring…"
+}
+
+const restoreHint = (backup: BackupState): string => {
+  if (backup._tag === "Confirming") return `This backup has ${summaryText(backup.summary)}. Restore it?`
+  if (backup._tag === "Restored") return `Restored ${summaryText(backup.summary)}.`
+  if (backup._tag === "Failed") return backup.reason
+
+  return restoreHints[backup._tag] ?? "Only into an account with no habits yet"
+}
+
+const restoreControls = (h: HtmlBuilder<Message>, backup: BackupState): ReadonlyArray<Html> => {
+  if (backup._tag === "Confirming")
+    return [
+      Button(h, { label: "Restore", onPress: Message.ConfirmedRestore() }),
+      Button(h, { label: "Cancel", onPress: Message.CancelledRestore(), tone: "quiet" })
+    ]
+  if (backup._tag === "Checking" || backup._tag === "Restoring") return []
+
+  return [Button(h, { label: "Choose file", onPress: Message.PressedRestore(), tone: "quiet" })]
+}
+
+const backups = (h: HtmlBuilder<Message>, props: Props): Html =>
+  group(h, props, "Backup", [
+    SettingRow(h, {
+      first: true,
+      children: [
+        SettingText(h, { label: "Export", hint: "Everything in habits, as one file you can restore later" }),
+        exportControl(h, props.ui.backup)
+      ]
+    }),
+    SettingRow(h, {
+      children: [
+        SettingText(h, { label: "Restore", hint: restoreHint(props.ui.backup) }),
+        SettingControls(h, { children: restoreControls(h, props.ui.backup) })
+      ]
+    })
+  ])
+
 const account = (h: HtmlBuilder<Message>, props: Props): Html =>
   group(h, props, "Account", [
     SettingRow(h, {
@@ -288,6 +348,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
       notifications(h, props),
       reminders(h, props),
       agents(h, props),
+      backups(h, props),
       account(h, props)
     ]
   })
@@ -301,7 +362,7 @@ export const deskPage = (props: Props, h: HtmlBuilder<Message>): Html =>
         template: "repeat(2, minmax(0, 1fr))",
         gap: 28,
         children: [
-          Stack(h, { gap: 0, children: [appearance(h, props), agents(h, props)] }),
+          Stack(h, { gap: 0, children: [appearance(h, props), agents(h, props), backups(h, props)] }),
           Stack(h, {
             gap: 0,
             children: [day(h, props), away(h, props), notifications(h, props), reminders(h, props), account(h, props)]

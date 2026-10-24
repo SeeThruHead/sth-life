@@ -1,6 +1,7 @@
 import { DateTime, Duration, Effect, Option, Schema } from "effect"
 import { OtlpExporter } from "effect/observability"
 import * as Command from "foldkit/command"
+import * as File from "foldkit/file"
 import { CategoryFields } from "../../domains/catalogue/Category.ts"
 import { HabitConfig, HabitPatch } from "../../domains/catalogue/Habit.ts"
 import { Board } from "../../domains/dashboards/Board.ts"
@@ -15,6 +16,8 @@ import { BrowserPush } from "../api/BrowserPush.ts"
 import { LocalLog } from "../api/LocalLog.ts"
 import { LocalStore } from "../api/LocalStore.ts"
 import type { ProfileView } from "../../features/account/contract.ts"
+import { habitsBackup } from "../../features/backup/format.ts"
+import type { HabitsBackup } from "../../features/backup/format.ts"
 import * as BoardSteps from "../../features/dashboards/steps.ts"
 import * as HabitSteps from "../../features/habits/steps.ts"
 import * as LogSteps from "../../features/log/steps.ts"
@@ -185,6 +188,55 @@ export const RevokeToken = Command.define("RevokeToken", {
     Effect.flatMap(ApiClient, (api) => api.RevokeApiToken({ tokenId })).pipe(
       Effect.as(Message.TokenRevoked({ tokenId })),
       Effect.catch(failed)
+    )
+})
+
+const toSettings = (message: Settings.Message) => Message.GotSettings({ message })
+
+const backupFailed = (error: unknown) =>
+  Effect.succeed(toSettings(Settings.Message.BackupFailed({ reason: reason(error) })))
+
+export const ExportBackup = Command.define("ExportBackup", {
+  messages: [Message.GotSettings],
+  execute: Effect.flatMap(ApiClient, (api) => api.ExportData({})).pipe(
+    Effect.map(({ file }) =>
+      toSettings(
+        Settings.Message.GotExport({
+          href: `data:application/json;charset=utf-8,${encodeURIComponent(file)}`,
+          fileName: "habits-backup.json"
+        })
+      )
+    ),
+    Effect.catch(backupFailed)
+  )
+})
+
+const summaryOf = (data: HabitsBackup) => ({
+  categories: data.categories.length,
+  habits: data.habits.length,
+  entries: data.entries.length,
+  boards: data.boards.length
+})
+
+export const ChooseBackup = Command.define("ChooseBackup", {
+  messages: [Message.GotSettings],
+  execute: Effect.gen(function* () {
+    const chosen = yield* File.select(["application/json", ".json"])
+    if (Option.isNone(chosen)) return toSettings(Settings.Message.CancelledRestore())
+    const file = yield* File.readAsText(chosen.value)
+    const data = yield* habitsBackup.read(file)
+
+    return toSettings(Settings.Message.GotBackup({ file, summary: summaryOf(data) }))
+  }).pipe(Effect.catch(backupFailed))
+})
+
+export const RestoreBackup = Command.define("RestoreBackup", {
+  args: { file: Schema.String },
+  messages: [Message.GotSettings],
+  execute: ({ file }) =>
+    Effect.flatMap(ApiClient, (api) => api.ImportData({ file })).pipe(
+      Effect.map((summary) => toSettings(Settings.Message.Restored({ summary }))),
+      Effect.catch(backupFailed)
     )
 })
 

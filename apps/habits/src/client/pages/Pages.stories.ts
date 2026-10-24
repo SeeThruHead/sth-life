@@ -79,6 +79,38 @@ export const Settings: StoryObj = {
   render: (_args, { globals }: Context) => Programs.settings(appearanceOf(globals), "phone")
 }
 
+export const SettingsBackupReady: StoryObj = {
+  name: "Settings, backup ready to save",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(appearanceOf(globals), "phone", {
+      _tag: "Ready",
+      href: "data:application/json;charset=utf-8,%7B%7D",
+      fileName: "habits-backup.json"
+    }),
+  play: async ({ canvasElement }) => {
+    const link = await within(canvasElement).findByRole("link", { name: "Save file" })
+    await expect(link.getAttribute("download")).toBe("habits-backup.json")
+  }
+}
+
+export const SettingsRestoreConfirm: StoryObj = {
+  name: "Settings, confirming a restore",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(appearanceOf(globals), "phone", {
+      _tag: "Confirming",
+      file: "{}",
+      summary: { categories: 5, habits: 14, entries: 1203, boards: 2 }
+    }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText(
+      "This backup has 14 habits, 5 categories, 1203 taps, undos and slips, 2 dashboards. Restore it?"
+    )
+    await userEvent.click(canvas.getByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Choose file" })).toBeTruthy())
+  }
+}
+
 export const SignIn: StoryObj = {
   name: "Sign in",
   render: (_args, { globals }: Context) => Programs.auth(appearanceOf(globals), "login", null)

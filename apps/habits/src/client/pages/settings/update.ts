@@ -19,12 +19,33 @@ import { ApiTokenId } from "../../../kernel/Ids.ts"
 
 const tokenForm = Form.make({ tokenName: ApiTokenNameInput })
 
+export const BackupSummary = Schema.Struct({
+  categories: Schema.Int,
+  habits: Schema.Int,
+  entries: Schema.Int,
+  boards: Schema.Int
+})
+export type BackupSummary = typeof BackupSummary.Type
+
+export const BackupState = Schema.Union([
+  Schema.TaggedStruct("Idle", {}),
+  Schema.TaggedStruct("Preparing", {}),
+  Schema.TaggedStruct("Ready", { href: Schema.String, fileName: Schema.String }),
+  Schema.TaggedStruct("Checking", {}),
+  Schema.TaggedStruct("Confirming", { file: Schema.String, summary: BackupSummary }),
+  Schema.TaggedStruct("Restoring", {}),
+  Schema.TaggedStruct("Restored", { summary: BackupSummary }),
+  Schema.TaggedStruct("Failed", { reason: Schema.String })
+])
+export type BackupState = typeof BackupState.Type
+
 export const Model = Schema.Struct({
   tokenName: Form.Text,
   secret: Schema.Option(Schema.String),
   push: PushState,
   pushKey: Schema.NullOr(Schema.String),
-  pushNote: Schema.Option(Schema.String)
+  pushNote: Schema.Option(Schema.String),
+  backup: BackupState
 })
 export type Model = typeof Model.Type
 
@@ -33,7 +54,8 @@ export const initial: Model = {
   secret: Option.none(),
   push: "checking",
   pushKey: null,
-  pushNote: Option.none()
+  pushNote: Option.none(),
+  backup: { _tag: "Idle" }
 }
 
 export const Message = defineMessageUnion({
@@ -57,7 +79,15 @@ export const Message = defineMessageUnion({
   PressedTestPush: {},
   GotPushCheck: { state: PushState, key: Schema.String },
   GotPushState: { state: PushState, note: Schema.Option(Schema.String) },
-  GotPushNote: { note: Schema.String }
+  GotPushNote: { note: Schema.String },
+  PressedExport: {},
+  GotExport: { href: Schema.String, fileName: Schema.String },
+  PressedRestore: {},
+  GotBackup: { file: Schema.String, summary: BackupSummary },
+  ConfirmedRestore: {},
+  CancelledRestore: {},
+  Restored: { summary: BackupSummary },
+  BackupFailed: { reason: Schema.String }
 })
 export type Message = typeof Message.Type
 
@@ -68,7 +98,10 @@ export const OutMessage = defineMessageUnion({
   LogOut: {},
   EnablePush: { key: Schema.String },
   DisablePush: {},
-  SendTestPush: {}
+  SendTestPush: {},
+  ExportBackup: {},
+  ChooseBackup: {},
+  RestoreBackup: { file: Schema.String }
 })
 export type OutMessage = typeof OutMessage.Type
 
@@ -107,6 +140,16 @@ const enablePush = (model: Model): Return =>
         outMessage: OutMessage.EnablePush({ key: model.pushKey })
       }
 
+const backupIs = (model: Model, backup: BackupState): Model => ({ ...model, backup })
+
+const confirmed = (model: Model): Return =>
+  model.backup._tag === "Confirming"
+    ? {
+        model: backupIs(model, { _tag: "Restoring" }),
+        outMessage: OutMessage.RestoreBackup({ file: model.backup.file })
+      }
+    : { model }
+
 export const update = (model: Model, message: Message, preferences: Preferences): Return =>
   Message.match<Return>(message, {
     ChoseLook: ({ look }) => patch(model, { appearance: { ...preferences.appearance, look } }),
@@ -143,5 +186,13 @@ export const update = (model: Model, message: Message, preferences: Preferences)
     }),
     GotPushCheck: ({ state, key }) => ({ model: { ...model, push: state, pushKey: key } }),
     GotPushState: ({ state, note }) => ({ model: { ...model, push: state, pushNote: note } }),
-    GotPushNote: ({ note }) => ({ model: { ...model, pushNote: Option.some(note) } })
+    GotPushNote: ({ note }) => ({ model: { ...model, pushNote: Option.some(note) } }),
+    PressedExport: () => ({ model: backupIs(model, { _tag: "Preparing" }), outMessage: OutMessage.ExportBackup() }),
+    GotExport: ({ href, fileName }) => ({ model: backupIs(model, { _tag: "Ready", href, fileName }) }),
+    PressedRestore: () => ({ model: backupIs(model, { _tag: "Checking" }), outMessage: OutMessage.ChooseBackup() }),
+    GotBackup: ({ file, summary }) => ({ model: backupIs(model, { _tag: "Confirming", file, summary }) }),
+    ConfirmedRestore: () => confirmed(model),
+    CancelledRestore: () => ({ model: backupIs(model, { _tag: "Idle" }) }),
+    Restored: ({ summary }) => ({ model: backupIs(model, { _tag: "Restored", summary }) }),
+    BackupFailed: ({ reason }) => ({ model: backupIs(model, { _tag: "Failed", reason }) })
   })

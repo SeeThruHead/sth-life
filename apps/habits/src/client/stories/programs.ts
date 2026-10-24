@@ -81,13 +81,17 @@ export const habits = (
     id(appearance, `habits-${frame}`)
   )
 
-export const settings = (appearance: Appearance, frame: "phone" | "wide") => {
+export const settings = (
+  appearance: Appearance,
+  frame: "phone" | "wide",
+  backup: SettingsUpdate.BackupState = { _tag: "Idle" }
+) => {
   const data = Sample.data(appearance)
 
   return mount<SettingsUpdate.Model, SettingsUpdate.Message>(
     {
       Model: SettingsUpdate.Model,
-      model: SettingsUpdate.initial,
+      model: { ...SettingsUpdate.initial, backup },
       update: (model, message) => ({
         model: SettingsUpdate.update(model, message, data.profile.profile.preferences).model
       }),
@@ -99,7 +103,7 @@ export const settings = (appearance: Appearance, frame: "phone" | "wide") => {
     },
     appearance,
     frame === "phone" ? "phone" : "panel",
-    id(appearance, `settings-${frame}`)
+    id(appearance, `settings-${frame}-${backup._tag}`)
   )
 }
 

@@ -134,6 +134,11 @@ const today = (session: Ready, message: Today.Message): Step => {
   })
 }
 
+const thenReload = (step: Step): Step => ({
+  session: step.session,
+  commands: [...(step.commands ?? []), Commands.LoadAll()]
+})
+
 const withCommands = (step: Step, commands: Update.Commands<Message>): Step => ({
   session: step.session,
   commands: [...commands, ...(step.commands ?? [])]
@@ -200,7 +205,10 @@ const settings = (session: Ready, message: Settings.Message): Step => {
     LogOut: () => ({ session: base, commands: [Commands.LogOut()] }),
     EnablePush: ({ key }) => ({ session: base, commands: [Commands.EnablePush({ key })] }),
     DisablePush: () => ({ session: base, commands: [Commands.DisablePush()] }),
-    SendTestPush: () => ({ session: base, commands: [Commands.SendTestPush()] })
+    SendTestPush: () => ({ session: base, commands: [Commands.SendTestPush()] }),
+    ExportBackup: () => ({ session: base, commands: [Commands.ExportBackup()] }),
+    ChooseBackup: () => ({ session: base, commands: [Commands.ChooseBackup()] }),
+    RestoreBackup: ({ file }) => ({ session: base, commands: [Commands.RestoreBackup({ file })] })
   })
 }
 
@@ -268,7 +276,10 @@ export const update = (model: Model, message: Message): Return =>
         session: { ...session, ui: { ...session.ui, progress: Progress.update(session.ui.progress, child).model } }
       })),
     GotHabits: ({ message: child }) => onReady(model, (session) => habits(session, child)),
-    GotSettings: ({ message: child }) => onReady(model, (session) => settings(session, child)),
+    GotSettings: ({ message: child }) =>
+      onReady(model, (session) =>
+        child._tag === "Restored" ? thenReload(settings(session, child)) : settings(session, child)
+      ),
     GotDashboard: ({ message: child }) => onReady(model, (session) => dashboard(session, child)),
     StoreChanged: ({ catalogue, counts, boards }) => stored(model, { catalogue, counts, boards }),
     ConnectionChanged: ({ online }) => ({ model: { ...model, offline: !online } }),

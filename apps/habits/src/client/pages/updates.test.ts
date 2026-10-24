@@ -230,6 +230,53 @@ const patchFor = (message: Settings.Message) =>
 const settingsAfter = (model: Settings.Model, message: Settings.Message) =>
   Settings.update(model, message, defaultPreferences)
 
+describe("backups in settings", () => {
+  const summary = { categories: 1, habits: 2, entries: 3, boards: 1 }
+
+  it("export asks for the file and then offers it to save", () => {
+    const pressed = settingsAfter(Settings.initial, Settings.Message.PressedExport())
+    const ready = settingsAfter(
+      pressed.model,
+      Settings.Message.GotExport({ href: "data:x", fileName: "habits-backup.json" })
+    )
+
+    expect(pressed.model.backup).toEqual({ _tag: "Preparing" })
+    expect(pressed.outMessage).toEqual(Settings.OutMessage.ExportBackup())
+    expect(ready.model.backup).toEqual({ _tag: "Ready", href: "data:x", fileName: "habits-backup.json" })
+  })
+
+  it("restore reads a chosen file, shows what's in it, and only restores once confirmed", () => {
+    const choosing = settingsAfter(Settings.initial, Settings.Message.PressedRestore())
+    const confirming = settingsAfter(choosing.model, Settings.Message.GotBackup({ file: "{}", summary }))
+    const restoring = settingsAfter(confirming.model, Settings.Message.ConfirmedRestore())
+    const restored = settingsAfter(restoring.model, Settings.Message.Restored({ summary }))
+
+    expect(choosing).toEqual({
+      model: { ...Settings.initial, backup: { _tag: "Checking" } },
+      outMessage: Settings.OutMessage.ChooseBackup()
+    })
+    expect(confirming.model.backup).toEqual({ _tag: "Confirming", file: "{}", summary })
+    expect(restoring).toEqual({
+      model: { ...Settings.initial, backup: { _tag: "Restoring" } },
+      outMessage: Settings.OutMessage.RestoreBackup({ file: "{}" })
+    })
+    expect(restored.model.backup).toEqual({ _tag: "Restored", summary })
+  })
+
+  it("cancelling, a failure, or confirming with nothing to restore leave nothing restored", () => {
+    const confirming = settingsAfter(Settings.initial, Settings.Message.GotBackup({ file: "{}", summary })).model
+
+    expect(settingsAfter(confirming, Settings.Message.CancelledRestore()).model.backup).toEqual({ _tag: "Idle" })
+    expect(
+      settingsAfter(confirming, Settings.Message.BackupFailed({ reason: "That file isn't a backup" })).model.backup
+    ).toEqual({
+      _tag: "Failed",
+      reason: "That file isn't a backup"
+    })
+    expect(settingsAfter(Settings.initial, Settings.Message.ConfirmedRestore())).toEqual({ model: Settings.initial })
+  })
+})
+
 describe("preferences and progress", () => {
   it("expands categories independently and switches chart range", () => {
     const second = required(categories[1]).id
