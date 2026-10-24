@@ -77,6 +77,7 @@ export const Message = defineMessageUnion({
   ToggledDeadline: {},
   Saved: {},
   Removed: {},
+  Dropped: {},
   Cancelled: {},
   MovedWish: { id: WishId, by: Schema.Int }
 })
@@ -102,7 +103,7 @@ export const OutMessage = defineMessageUnion({
   },
   RemoveExpense: { id: ExpenseId },
   SaveWish: { id: Schema.NullOr(WishId), name: WishName, cost: WishCost, deadline: Schema.NullOr(Day) },
-  CloseWish: { id: WishId },
+  CloseWish: { id: WishId, outcome: Schema.Literals(["bought", "dropped"]) },
   ReorderWishes: { order: Schema.Array(WishId) }
 })
 export type OutMessage = typeof OutMessage.Type
@@ -325,13 +326,19 @@ const removalOf = (editor: Editor): Option.Option<OutMessage> => {
     return Option.map(Option.fromNullishOr(editor.id), (id) => OutMessage.RemoveIncome({ id }))
   if (editor._tag === "Expense")
     return Option.map(Option.fromNullishOr(editor.id), (id) => OutMessage.RemoveExpense({ id }))
-  if (editor._tag === "Wish") return Option.map(Option.fromNullishOr(editor.id), (id) => OutMessage.CloseWish({ id }))
+  if (editor._tag === "Wish")
+    return Option.map(Option.fromNullishOr(editor.id), (id) => OutMessage.CloseWish({ id, outcome: "bought" }))
 
   return Option.none()
 }
 
-const removed = (model: Model): Return =>
-  Option.match(Option.flatMap(model.editor, removalOf), {
+const droppedOf = (editor: Editor): Option.Option<OutMessage> =>
+  editor._tag === "Wish"
+    ? Option.map(Option.fromNullishOr(editor.id), (id) => OutMessage.CloseWish({ id, outcome: "dropped" }))
+    : Option.none()
+
+const removed = (model: Model, of: (editor: Editor) => Option.Option<OutMessage>): Return =>
+  Option.match(Option.flatMap(model.editor, of), {
     onNone: () => ({ model: closed }),
     onSome: (outMessage) => ({ model: closed, outMessage })
   })
@@ -371,7 +378,8 @@ export const update = (model: Model, message: Message, context: Context): Return
     ToggledDeadline: () =>
       change(model, (editor) => (editor._tag === "Wish" ? { ...editor, hasDeadline: !editor.hasDeadline } : editor)),
     Saved: () => saved(model, context),
-    Removed: () => removed(model),
+    Removed: () => removed(model, removalOf),
+    Dropped: () => removed(model, droppedOf),
     Cancelled: () => ({ model: closed }),
     MovedWish: ({ id, by }) => moved(context, id, by)
   })

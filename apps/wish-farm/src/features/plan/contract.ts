@@ -186,12 +186,13 @@ export const AddWish = Action.command("AddWish", {
 })
 
 export const ChangeWish = Action.command("ChangeWish", {
-  description: `Change a wish's name, cost, deadline or the wishes it waits for. Only the fields given change. ${cents}`,
+  description: `Change a wish's name, cost, deadline or the wishes it waits for. Only the fields given change; clearDeadline takes its deadline away. ${cents}`,
   input: {
     wishId: WishId,
     name: Schema.optionalKey(WishName),
     cost: Schema.optionalKey(WishCost),
     deadline: Schema.optionalKey(Day),
+    clearDeadline: Schema.optionalKey(Schema.Boolean),
     after: Schema.optionalKey(Schema.Array(WishId))
   },
   success: Wish,

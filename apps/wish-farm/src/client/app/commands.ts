@@ -150,7 +150,7 @@ const send = (request: Request) =>
       RemoveExpense: ({ _tag, ...input }) => api.RemoveExpense(input),
       AddWish: ({ _tag, ...input }) => api.AddWish(input),
       ChangeWish: ({ _tag, ...input }) => api.ChangeWish(input),
-      CloseWish: ({ wishId }) => api.CloseWish({ wishId, outcome: "bought" }),
+      CloseWish: ({ _tag, ...input }) => api.CloseWish(input),
       ReorderWishes: ({ _tag, ...input }) => api.ReorderWishes(input)
     })
   )

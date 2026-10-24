@@ -216,6 +216,9 @@ const editorPanel = (h: H, props: PageProps, editor: Editor): Html =>
               Button(h, { label: "Cancel", onPress: Message.Cancelled(), tone: "quiet" }),
               ...(removable(editor)
                 ? [Button(h, { label: removeLabel(editor), onPress: Message.Removed(), tone: "danger" })]
+                : []),
+              ...(removable(editor) && editor._tag === "Wish"
+                ? [Button(h, { label: "Drop it", onPress: Message.Dropped(), tone: "quiet" })]
                 : [])
             ]
           })

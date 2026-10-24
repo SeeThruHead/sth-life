@@ -1,4 +1,4 @@
-import { Array as Arr, Context, Effect, Layer, Option } from "effect"
+import { Array as Arr, Context, Effect, Layer, Option, Struct } from "effect"
 import type { Crypto } from "effect"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
@@ -36,7 +36,7 @@ export type Synced = { readonly incomes: number; readonly expenses: number; read
 
 export type NewWish = Omit<Wish, "id" | "priority">
 
-export type WishChange = Partial<Omit<Wish, "id" | "priority">>
+export type WishChange = Partial<Omit<Wish, "id" | "priority">> & { readonly clearDeadline?: boolean }
 
 const refuseSecondPayoff = (wishes: ReadonlyArray<Wish>, cost: Wish["cost"], except: WishId | undefined) =>
   payoffTaken(wishes, cost, except) && cost._tag === "PaysOff"
@@ -291,7 +291,9 @@ export class Plan extends Context.Service<
       }, Effect.provideContext(context))
 
       const changeWish = Effect.fn("Plan.changeWish")(function* (userId: UserId, id: WishId, change: WishChange) {
-        const wish = { ...(yield* wishOf(userId, id)), ...change }
+        const { clearDeadline, ...fields } = change
+        const merged = { ...(yield* wishOf(userId, id)), ...fields }
+        const wish = clearDeadline === true ? Struct.omit(merged, ["deadline"]) : merged
         yield* refuseSecondPayoff((yield* saved(userId)).wishes, wish.cost, wish.id)
         yield* repo.saveWish(userId, wish).pipe(Effect.orDie)
 

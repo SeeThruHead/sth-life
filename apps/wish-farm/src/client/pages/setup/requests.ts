@@ -45,9 +45,10 @@ export const Request = Schema.Union([
     wishId: WishId,
     name: WishName,
     cost: WishCost,
-    deadline: Schema.optionalKey(Day)
+    deadline: Schema.optionalKey(Day),
+    clearDeadline: Schema.optionalKey(Schema.Boolean)
   }),
-  Schema.TaggedStruct("CloseWish", { wishId: WishId }),
+  Schema.TaggedStruct("CloseWish", { wishId: WishId, outcome: Schema.Literals(["bought", "dropped"]) }),
   Schema.TaggedStruct("ReorderWishes", { order: Schema.Array(WishId) })
 ])
 export type Request = typeof Request.Type
@@ -109,7 +110,13 @@ export const requestOf = (change: OutMessage, plan: PlanView): Request =>
     SaveWish: ({ id, name, cost, deadline }) =>
       id === null
         ? { _tag: "AddWish", name, cost, ...deadlineOf(deadline) }
-        : { _tag: "ChangeWish", wishId: id, name, cost, ...deadlineOf(deadline) },
-    CloseWish: ({ id }) => ({ _tag: "CloseWish", wishId: id }),
+        : {
+            _tag: "ChangeWish",
+            wishId: id,
+            name,
+            cost,
+            ...(deadline === null ? { clearDeadline: true } : { deadline })
+          },
+    CloseWish: ({ id, outcome }) => ({ _tag: "CloseWish", wishId: id, outcome }),
     ReorderWishes: ({ order }) => ({ _tag: "ReorderWishes", order })
   })
