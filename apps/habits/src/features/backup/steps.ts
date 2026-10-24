@@ -4,6 +4,7 @@ import { BackupUnreadable } from "@sth-life/framework/Backup.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Catalogue } from "../../domains/catalogue/Catalogue.ts"
 import { Category } from "../../domains/catalogue/Category.ts"
+import { Group } from "../../domains/catalogue/Group.ts"
 import { Habit } from "../../domains/catalogue/Habit.ts"
 import { Board } from "../../domains/dashboards/Board.ts"
 import { Dashboards } from "../../domains/dashboards/Dashboards.ts"
@@ -43,7 +44,8 @@ export const exportData = Effect.fnUntraced(function* (input: Action.Input<typeo
       archivedAt
     })),
     entries: entries.map(({ entry, recordedAt }) => ({ ...entry, recordedAt })),
-    boards: boards.map(({ board, createdAt, updatedAt }) => ({ ...board, createdAt, updatedAt }))
+    boards: boards.map(({ board, createdAt, updatedAt }) => ({ ...board, createdAt, updatedAt })),
+    groups: saved.groups.map(({ group, createdAt, removedAt }) => ({ ...group, createdAt, removedAt }))
   }
 
   return {
@@ -71,6 +73,9 @@ const domainOf = Effect.fnUntraced(function* (data: HabitsBackup) {
           createdAt,
           archivedAt
         }))
+      ),
+      groups: yield* Effect.forEach(data.groups, ({ createdAt, removedAt, ...group }) =>
+        Effect.map(fit(Group, group), (decoded) => ({ group: decoded, createdAt, removedAt }))
       )
     },
     entries: yield* Effect.forEach(data.entries, ({ recordedAt, ...entry }) =>

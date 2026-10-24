@@ -6,7 +6,7 @@ import type { CategoryLane, Props } from "./ProgressPage.ts"
 import type { Model } from "./update.ts"
 
 export const lanes = (data: Data): ReadonlyArray<CategoryLane> => {
-  const progress = progressFor(data.counts)
+  const progress = progressFor(data.counts, data.catalogue)
   const habits = activeDoHabits(data.catalogue.habits)
 
   return data.catalogue.categories.flatMap((category) => {

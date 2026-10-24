@@ -15,7 +15,7 @@ const stepGoal = (habits: ReadonlyArray<Habit>) =>
   habits.find((habit) => habit.measure === "health")?.target ?? defaultStepGoal
 
 export const dashboardData = (data: Loaded): Data => {
-  const progress = progressFor(data.counts)
+  const progress = progressFor(data.counts, data.catalogue)
   const today = data.counts.today
   const habits = data.catalogue.habits.filter((habit) => !habit.archived)
   const steps = habits.find((habit) => habit.measure === "health" && habit.kind === "do")

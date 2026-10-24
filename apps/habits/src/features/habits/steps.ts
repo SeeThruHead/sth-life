@@ -4,7 +4,16 @@ import { withDefaults } from "../../domains/catalogue/Habit.ts"
 import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Today } from "@sth-life/kernel/Today.ts"
-import type { ArchiveHabit, CreateCategory, CreateHabit, ListHabits, UpdateCategory, UpdateHabit } from "./contract.ts"
+import type {
+  ArchiveHabit,
+  CreateCategory,
+  CreateHabit,
+  ListHabits,
+  RemoveGroup,
+  SaveGroup,
+  UpdateCategory,
+  UpdateHabit
+} from "./contract.ts"
 
 export const createCategory = Effect.fnUntraced(function* (input: Action.Input<typeof CreateCategory>) {
   const actor = yield* Actor
@@ -63,6 +72,22 @@ export const listHabits = Effect.fnUntraced(function* (input: Action.Input<typeo
 
   const categories = yield* catalogue.listCategories(actor.userId)
   const habits = yield* catalogue.listHabits(actor.userId, { includeArchived: input.includeArchived ?? false })
+  const groups = yield* catalogue.listGroups(actor.userId)
 
-  return { categories, habits }
+  return { categories, habits, groups }
+})
+
+export const saveGroup = Effect.fnUntraced(function* ({ groupId, ...fields }: Action.Input<typeof SaveGroup>) {
+  const actor = yield* Actor
+  const catalogue = yield* Catalogue
+  const days = yield* Today
+
+  return yield* catalogue.saveGroup(actor.userId, groupId, fields, yield* days.of(actor.userId))
+})
+
+export const removeGroup = Effect.fnUntraced(function* (input: Action.Input<typeof RemoveGroup>) {
+  const actor = yield* Actor
+  const catalogue = yield* Catalogue
+
+  yield* catalogue.removeGroup(actor.userId, input.groupId)
 })

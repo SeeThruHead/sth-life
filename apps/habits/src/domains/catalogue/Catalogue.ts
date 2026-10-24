@@ -1,12 +1,14 @@
 import { Context, DateTime, Effect, Layer, Option } from "effect"
 import type { Crypto } from "effect"
-import { AuditId, CategoryId, HabitId } from "../../kernel/Ids.ts"
+import { AuditId, CategoryId, GroupId, HabitId } from "../../kernel/Ids.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { CatalogueRepo } from "./CatalogueRepo.ts"
 import type { CatalogueBackup } from "./CatalogueRepo.ts"
 import { CategoryNotFound } from "./Category.ts"
+import { GroupNotFound, HabitInAnotherGroup, clashes } from "./Group.ts"
+import type { Group, GroupFields } from "./Group.ts"
 import { HabitNotFound, applyPatch, covering } from "./Habit.ts"
 import type { Category, CategoryFields } from "./Category.ts"
 import type { Change } from "./Change.ts"
@@ -24,6 +26,14 @@ export class Catalogue extends Context.Service<
     requireHabit(userId: UserId, habitId: HabitId): Effect.Effect<Habit, HabitNotFound>
     listHabits(userId: UserId, options: { readonly includeArchived: boolean }): Effect.Effect<ReadonlyArray<Habit>>
     coverDay(userId: UserId, habit: Habit, day: Day): Effect.Effect<void>
+    saveGroup(
+      userId: UserId,
+      id: GroupId | undefined,
+      fields: GroupFields,
+      today: Day
+    ): Effect.Effect<Group, GroupNotFound | HabitNotFound | HabitInAnotherGroup>
+    removeGroup(userId: UserId, id: GroupId): Effect.Effect<void, GroupNotFound>
+    listGroups(userId: UserId): Effect.Effect<ReadonlyArray<Group>>
     backup(userId: UserId): Effect.Effect<CatalogueBackup>
     restore(userId: UserId, backup: CatalogueBackup): Effect.Effect<void>
   }
@@ -135,6 +145,46 @@ export class Catalogue extends Context.Service<
         yield* audit(userId, habit.id, { _tag: "HabitUpdated", habit: covered.value })
       })
 
+      const listGroups = Effect.fn("Catalogue.listGroups")(function* (userId: UserId) {
+        return yield* repo.listGroups(userId)
+      }, Effect.orDie)
+
+      const requireGroup = Effect.fnUntraced(function* (userId: UserId, id: GroupId) {
+        const found = (yield* listGroups(userId)).find((group) => group.id === id)
+        if (found === undefined) return yield* new GroupNotFound({ groupId: id })
+
+        return found
+      })
+
+      const saveGroup = Effect.fn("Catalogue.saveGroup")(function* (
+        userId: UserId,
+        id: GroupId | undefined,
+        fields: GroupFields,
+        today: Day
+      ) {
+        const existing = id === undefined ? undefined : yield* requireGroup(userId, id)
+        yield* Effect.forEach(fields.habitIds, (habitId) => requireHabit(userId, habitId), { discard: true })
+        const group: Group = {
+          id: existing?.id ?? (yield* newId(GroupId)),
+          ...fields,
+          startsOn: existing?.startsOn ?? today
+        }
+        const [clash] = clashes(yield* listGroups(userId), group)
+        if (clash !== undefined) return yield* new HabitInAnotherGroup(clash)
+        const now = yield* DateTime.now
+
+        yield* repo.saveGroup(userId, group, now).pipe(Effect.orDie)
+
+        return group
+      }, Effect.provideContext(context))
+
+      const removeGroup = Effect.fn("Catalogue.removeGroup")(function* (userId: UserId, id: GroupId) {
+        yield* requireGroup(userId, id)
+        const now = yield* DateTime.now
+
+        yield* repo.removeGroup(userId, id, now).pipe(Effect.orDie)
+      })
+
       const backup = Effect.fn("Catalogue.backup")(function* (userId: UserId) {
         return yield* repo.backup(userId)
       }, Effect.orDie)
@@ -152,9 +202,21 @@ export class Catalogue extends Context.Service<
             ),
           { discard: true }
         )
+        yield* Effect.forEach(
+          saved.groups,
+          (each) =>
+            Effect.andThen(
+              repo.saveGroup(userId, each.group, each.createdAt),
+              each.removedAt === null ? Effect.void : repo.removeGroup(userId, each.group.id, each.removedAt)
+            ),
+          { discard: true }
+        )
       }, Effect.orDie)
 
       return Catalogue.of({
+        saveGroup,
+        removeGroup,
+        listGroups,
         backup,
         restore,
         createCategory,

@@ -11,7 +11,7 @@ import LiveStoreWorker from "./livestore.worker.ts?worker"
 
 const schema: LiveStoreSchema = liveSchema
 
-const tables = ["catalogue_categories", "catalogue_habits", "tracking_entries", "dashboards_boards"]
+const tables = ["catalogue_categories", "catalogue_habits", "catalogue_groups", "tracking_entries", "dashboards_boards"]
 
 const everything = tables.map((table) =>
   queryDb({ query: `SELECT * FROM ${table}`, schema: Schema.Array(Schema.Unknown) }, { label: table })

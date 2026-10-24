@@ -4,6 +4,7 @@ import { Identity } from "../../domains/identity/Identity.ts"
 import { isDueBy } from "../../domains/identity/ReminderTimes.ts"
 import { Notifications } from "../../domains/notifications/Notifications.ts"
 import * as History from "../../domains/progress/History.ts"
+import { spaced } from "../../domains/progress/Rules.ts"
 import type { Rules } from "../../domains/progress/Rules.ts"
 import * as Score from "../../domains/progress/Score.ts"
 import * as Summary from "../../domains/progress/Summary.ts"
@@ -43,7 +44,10 @@ export const getProgress = Handler.make(
     const identity = yield* Identity
     const tracking = yield* Tracking
 
-    const all = yield* catalogue.listHabits(actor.userId, { includeArchived: false })
+    const all = spaced(
+      yield* catalogue.listHabits(actor.userId, { includeArchived: false }),
+      yield* catalogue.listGroups(actor.userId)
+    )
     const habits = all.filter((habit) => input.habitId === undefined || habit.id === input.habitId)
     const today = yield* identity.today(actor.userId)
     const from = earliest(
@@ -72,7 +76,10 @@ export const sendReminder = Handler.make(
     const first = yield* notifications.markReminderSent(actor.userId, input.slot, day)
     if (input.onlyOnce === true && !first) return notSent
 
-    const habits = yield* catalogue.listHabits(actor.userId, { includeArchived: false })
+    const habits = spaced(
+      yield* catalogue.listHabits(actor.userId, { includeArchived: false }),
+      yield* catalogue.listGroups(actor.userId)
+    )
     const from = earliest(
       addDays(day, -(Score.recentDays - 1)),
       habits.map((habit) => habit.trackedSince)

@@ -1,7 +1,7 @@
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { Button } from "@sth-life/framework/client/components/controls/Button.ts"
 import { Chips } from "../../../components/controls/Chips.ts"
-import { Field, FieldError, FieldLine } from "@sth-life/framework/client/components/controls/Field.ts"
+import { Field, FieldError, FieldLine, FieldNote } from "@sth-life/framework/client/components/controls/Field.ts"
 import { Segmented } from "@sth-life/framework/client/components/controls/Segmented.ts"
 import { Stepper } from "../../../components/controls/Stepper.ts"
 import { Swatches } from "../../../components/controls/Swatches.ts"
@@ -23,6 +23,7 @@ export type HabitEditorProps<M> = {
   readonly look: Look
   readonly draft: Draft
   readonly categories: ReadonlyArray<Category>
+  readonly scheduledWith: string | null
   readonly toMessage: (message: Message) => M
   readonly onSave: M
   readonly onCancel: M
@@ -99,6 +100,7 @@ const measureFields = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): Readon
             onMore: toMessage(Message.SteppedRest({ by: 1 }))
           })
         }),
+        ...(props.scheduledWith === null ? [] : [FieldNote(h, { text: props.scheduledWith })]),
         ...(habit.perWeek === 7
           ? []
           : [

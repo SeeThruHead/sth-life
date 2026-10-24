@@ -1,6 +1,7 @@
 import { addDays, daysBetween, weekStart } from "@sth-life/kernel/Day.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
-import type { Rules } from "./Rules.ts"
+import type { HabitId } from "../../kernel/Ids.ts"
+import type { Member, Rules, Spacing } from "./Rules.ts"
 
 type Offsets = ReadonlyArray<number>
 
@@ -28,13 +29,13 @@ const mix = (hash: number) => {
 const seed = (text: string) =>
   mix(Array.from(text).reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 0x01000193), 0x811c9dc5))
 
-const firstOpen = (rules: Rules, start: Day, last: Day | null): number => {
+const firstOpen = (rules: Member, start: Day, last: Day | null): number => {
   const sinceTracked = Math.max(0, daysBetween(start, rules.trackedSince))
 
   return last === null ? sinceTracked : Math.max(sinceTracked, daysBetween(start, addDays(last, rules.restDays + 1)))
 }
 
-const pickWeek = (rules: Rules, start: Day, last: Day | null): ReadonlyArray<Day> => {
+const pickWeek = (rules: Member, start: Day, last: Day | null): ReadonlyArray<Day> => {
   const gap = rules.restDays + 1
   const from = firstOpen(rules, start, last)
   const options = spreads(Math.min(rules.perWeek, fits(from, gap)), gap, from)
@@ -46,7 +47,7 @@ const pickWeek = (rules: Rules, start: Day, last: Day | null): ReadonlyArray<Day
 }
 
 const extend =
-  (rules: Rules) =>
+  (rules: Member) =>
   (chain: Chain, start: Day): Chain => {
     const days = pickWeek(rules, start, chain.last)
 
@@ -56,12 +57,127 @@ const extend =
     }
   }
 
-export const weeks = (rules: Rules, through: Day): ReadonlyMap<Day, ReadonlyArray<Day>> => {
-  const first = weekStart(rules.trackedSince)
+const startsBetween = (first: Day, through: Day): ReadonlyArray<Day> => {
   const count = Math.max(0, Math.floor(daysBetween(first, weekStart(through)) / weekLength) + 1)
-  const starts = Array.from({ length: count }, (_, index) => addDays(first, index * weekLength))
 
-  return starts.reduce(extend(rules), { last: null, weeks: new Map() }).weeks
+  return Array.from({ length: count }, (_, index) => addDays(first, index * weekLength))
 }
+
+const alone = (rules: Member, through: Day): ReadonlyMap<Day, ReadonlyArray<Day>> =>
+  startsBetween(weekStart(rules.trackedSince), through).reduce(extend(rules), { last: null, weeks: new Map() }).weeks
+
+type Planned = { readonly id: HabitId; readonly start: Day; readonly days: ReadonlyArray<Day> }
+
+type Joint = {
+  readonly lasts: ReadonlyMap<HabitId, Day>
+  readonly last: Day | null
+  readonly planned: ReadonlyArray<Planned>
+}
+
+type Option = { readonly offsets: Offsets; readonly labels: ReadonlyArray<number> }
+
+const countsUpTo = (caps: ReadonlyArray<number>, total: number): ReadonlyArray<ReadonlyArray<number>> => {
+  const [cap, ...rest] = caps
+  if (cap === undefined) return total === 0 ? [[]] : []
+
+  return Array.from({ length: Math.min(cap, total) + 1 }, (_, taken) => taken).flatMap((taken) =>
+    countsUpTo(rest, total - taken).map((others) => [taken, ...others])
+  )
+}
+
+const arrangements = (counts: ReadonlyArray<number>): ReadonlyArray<ReadonlyArray<number>> => {
+  if (counts.every((count) => count === 0)) return [[]]
+
+  return counts.flatMap((count, member) =>
+    count === 0 ? [] : arrangements(counts.with(member, count - 1)).map((rest) => [member, ...rest])
+  )
+}
+
+const daysOf = (start: Day, option: Option, member: number): ReadonlyArray<Day> =>
+  option.offsets.filter((_, index) => option.labels[index] === member).map((offset) => addDays(start, offset))
+
+const spacedFrom = (days: ReadonlyArray<Day>, last: Day | undefined, gap: number): boolean =>
+  days.reduce(
+    (state, day) => ({
+      ok: state.ok && (state.previous === null || daysBetween(state.previous, day) >= gap),
+      previous: day
+    }),
+    { ok: true, previous: last ?? null }
+  ).ok
+
+const fitsMember = (member: Member, days: ReadonlyArray<Day>, last: Day | undefined): boolean =>
+  days.every((day) => day >= member.trackedSince) && spacedFrom(days, last, member.restDays + 1)
+
+const optionsFor = (spacing: Spacing, start: Day, chain: Joint, total: number): ReadonlyArray<Option> => {
+  const gap = spacing.restDays + 1
+  const from = chain.last === null ? 0 : Math.max(0, daysBetween(start, addDays(chain.last, gap)))
+  const caps = spacing.members.map((member) => member.perWeek)
+
+  return countsUpTo(caps, total).flatMap((counts) =>
+    spreads(total, gap, from).flatMap((offsets) =>
+      arrangements(counts)
+        .map((labels) => ({ offsets, labels }))
+        .filter((option) =>
+          spacing.members.every((member, index) =>
+            fitsMember(member, daysOf(start, option, index), chain.lasts.get(member.id))
+          )
+        )
+    )
+  )
+}
+
+const pickJoint = (spacing: Spacing, start: Day, chain: Joint): ReadonlyArray<Option> => {
+  const most = spacing.members.reduce((sum, member) => sum + member.perWeek, 0)
+  const options = Array.from({ length: most + 1 }, (_, fewer) => most - fewer).reduce<ReadonlyArray<Option>>(
+    (chosen, total) => (chosen.length > 0 ? chosen : optionsFor(spacing, start, chain, total)),
+    []
+  )
+  const pick = seed(`${spacing.id}|${start}`) % options.length
+
+  return options.filter((_, index) => index === pick)
+}
+
+const latest = (days: ReadonlyArray<Day>): Day | null =>
+  days.reduce<Day | null>((late, day) => (late === null || day > late ? day : late), null)
+
+const extendJoint =
+  (spacing: Spacing) =>
+  (chain: Joint, start: Day): Joint => {
+    const picked = pickJoint(spacing, start, chain).flatMap((option) =>
+      spacing.members.map((member, index) => ({ id: member.id, start, days: daysOf(start, option, index) }))
+    )
+    const newest = picked.flatMap(({ id, days }) => days.slice(-1).map((day) => [id, day] as const))
+
+    return {
+      lasts: new Map([...chain.lasts, ...newest]),
+      last: latest([...(chain.last === null ? [] : [chain.last]), ...newest.map(([, day]) => day)]),
+      planned: [...chain.planned, ...picked]
+    }
+  }
+
+const together = (spacing: Spacing, through: Day): ReadonlyMap<HabitId, ReadonlyMap<Day, ReadonlyArray<Day>>> => {
+  const begins = weekStart(spacing.startsOn)
+  const before = spacing.members.map((member) => {
+    const own = [...alone(member, through)].filter(([start]) => start < begins)
+
+    return { member, own, last: latest(own.flatMap(([, days]) => days)) }
+  })
+  const opened: Joint = {
+    lasts: new Map(before.flatMap(({ member, last }) => (last === null ? [] : [[member.id, last] as const]))),
+    last: latest(before.flatMap(({ last }) => (last === null ? [] : [last]))),
+    planned: before.flatMap(({ member, own }) => own.map(([start, days]) => ({ id: member.id, start, days })))
+  }
+  const { planned } = startsBetween(begins, through).reduce(extendJoint(spacing), opened)
+
+  return new Map(
+    spacing.members.map((member) => [
+      member.id,
+      new Map(planned.filter((each) => each.id === member.id).map((each) => [each.start, each.days] as const))
+    ])
+  )
+}
+
+export const weeks = (rules: Rules, through: Day): ReadonlyMap<Day, ReadonlyArray<Day>> =>
+  (rules.spacing === undefined ? undefined : together(rules.spacing, through).get(rules.id)) ?? alone(rules, through)
 
 export const assigned = (rules: Rules, start: Day): ReadonlyArray<Day> => weeks(rules, start).get(start) ?? []

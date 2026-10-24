@@ -44,7 +44,7 @@ const data: Data = { categories: sample.catalogue.categories, habits: sample.cat
 
 const loaded = (shape: Data) => ({
   ...sample,
-  catalogue: { categories: shape.categories, habits: shape.habits },
+  catalogue: { categories: shape.categories, habits: shape.habits, groups: [] },
   counts: shape.counts
 })
 

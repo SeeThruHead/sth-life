@@ -38,7 +38,7 @@ const noteFor = (habit: Habit, progress: HabitProgress): string => {
 export const boundsOf = (data: Data): Bounds => ({ today: data.counts.today, from: data.counts.from })
 
 export const rows = (data: Data, day: Day = data.counts.today): ReadonlyArray<Row> => {
-  const progress = progressFor({ ...data.counts, today: day })
+  const progress = progressFor({ ...data.counts, today: day }, data.catalogue)
 
   return data.catalogue.habits
     .filter((habit) => !habit.archived)

@@ -2,10 +2,15 @@ import { Schema } from "effect"
 import { Category, CategoryName, CategoryNotFound } from "../../domains/catalogue/Category.ts"
 import { Habit, HabitKind, HabitName, HabitNotFound, HabitOptions, HabitPatch } from "../../domains/catalogue/Habit.ts"
 import { Hue } from "../../domains/catalogue/Hue.ts"
+import { Group, GroupFields, GroupNotFound, HabitInAnotherGroup } from "../../domains/catalogue/Group.ts"
 import * as Action from "@sth-life/framework/Action.ts"
-import { CategoryId, HabitId } from "../../kernel/Ids.ts"
+import { CategoryId, GroupId, HabitId } from "../../kernel/Ids.ts"
 
-export const Catalogue = Schema.Struct({ categories: Schema.Array(Category), habits: Schema.Array(Habit) })
+export const Catalogue = Schema.Struct({
+  categories: Schema.Array(Category),
+  habits: Schema.Array(Habit),
+  groups: Schema.Array(Group)
+})
 export type Catalogue = typeof Catalogue.Type
 
 export const CreateCategory = Action.command("CreateCategory", {
@@ -45,8 +50,24 @@ export const ArchiveHabit = Action.command("ArchiveHabit", {
 })
 
 export const ListHabits = Action.query("ListHabits", {
-  description: "List categories and habits. Archived habits are left out unless includeArchived is true.",
+  description:
+    "List categories, habits and the groups that schedule habits together. Archived habits are left out unless includeArchived is true.",
   input: { includeArchived: Schema.optionalKey(Schema.Boolean) },
   success: Catalogue,
   error: Schema.Never
+})
+
+export const SaveGroup = Action.command("SaveGroup", {
+  description:
+    "Schedule habits together. Each habit keeps its own schedule (perWeek, restDays); the group adds that no two of its habits land on the same day, with at least restDays (0 to 3) days between any two of them, also across weeks. A habit belongs to at most one group. Give groupId to change a group (name, habits, restDays); leave it out to make one. The spacing applies from the week the group was made, so earlier weeks keep their plan.",
+  input: { groupId: Schema.optionalKey(GroupId), ...GroupFields.fields },
+  success: Group,
+  error: Schema.Union([GroupNotFound, HabitNotFound, HabitInAnotherGroup])
+})
+
+export const RemoveGroup = Action.command("RemoveGroup", {
+  description: "Stop scheduling a group's habits together. Each keeps its own schedule.",
+  input: { groupId: GroupId },
+  success: Schema.Void,
+  error: GroupNotFound
 })

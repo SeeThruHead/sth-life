@@ -2,11 +2,13 @@ import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Stores } from "@sth-life/framework/Stores.ts"
 import { LiveError, commit, read, storeOf } from "@sth-life/framework/Live.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { CategoryId, HabitId } from "../../kernel/Ids.ts"
+import { CategoryId, GroupId, HabitId } from "../../kernel/Ids.ts"
 import type { AuditId, UserId } from "../../kernel/Ids.ts"
 import { Category, CategoryName } from "./Category.ts"
 import type { Change } from "./Change.ts"
 import { events } from "./Events.ts"
+import { GroupMembers, GroupName } from "./Group.ts"
+import type { Group } from "./Group.ts"
 import type { Habit } from "./Habit.ts"
 import {
   changes,
@@ -70,7 +72,33 @@ export const toHabit = (row: typeof HabitRow.Type): Habit => ({
   archived: row.archived_at !== null
 })
 
+export const GroupRow = Schema.Struct({
+  id: GroupId,
+  name: GroupName,
+  habit_ids: Schema.fromJsonString(GroupMembers),
+  rest_days: RestDays,
+  starts_on: Day
+})
+
+const toGroup = (row: typeof GroupRow.Type): Group => ({
+  id: row.id,
+  name: row.name,
+  habitIds: row.habit_ids,
+  restDays: row.rest_days,
+  startsOn: row.starts_on
+})
+
 const iso = DateTime.formatIso
+
+const Groups = Schema.Array(GroupRow)
+
+const BackupGroups = Schema.Array(
+  Schema.Struct({
+    ...GroupRow.fields,
+    created_at: Schema.DateTimeUtcFromString,
+    removed_at: Schema.NullOr(Schema.DateTimeUtcFromString)
+  })
+)
 
 const Categories = Schema.Array(CategoryRow)
 
@@ -98,6 +126,11 @@ export type CatalogueBackup = {
     readonly createdAt: DateTime.Utc
     readonly archivedAt: DateTime.Utc | null
   }>
+  readonly groups: ReadonlyArray<{
+    readonly group: Group
+    readonly createdAt: DateTime.Utc
+    readonly removedAt: DateTime.Utc | null
+  }>
 }
 
 const BackupCategories = Schema.Array(
@@ -124,6 +157,9 @@ export class CatalogueRepo extends Context.Service<
     archiveHabit(userId: UserId, id: HabitId, now: DateTime.Utc): Effect.Effect<void, CatalogueRepoError>
     findHabit(userId: UserId, id: HabitId): Effect.Effect<Option.Option<Habit>, CatalogueRepoError>
     listHabits(userId: UserId, includeArchived: boolean): Effect.Effect<ReadonlyArray<Habit>, CatalogueRepoError>
+    saveGroup(userId: UserId, group: Group, now: DateTime.Utc): Effect.Effect<void, CatalogueRepoError>
+    removeGroup(userId: UserId, id: GroupId, now: DateTime.Utc): Effect.Effect<void, CatalogueRepoError>
+    listGroups(userId: UserId): Effect.Effect<ReadonlyArray<Group>, CatalogueRepoError>
     backup(userId: UserId): Effect.Effect<CatalogueBackup, CatalogueRepoError>
     insertAudit(entry: {
       readonly id: AuditId
@@ -224,6 +260,42 @@ export class CatalogueRepo extends Context.Service<
         Effect.provideContext(context)
       )
 
+      const saveGroup = Effect.fn("CatalogueRepo.saveGroup")(
+        function* (userId: UserId, group: Group, now: DateTime.Utc) {
+          const store = yield* storeOf(userId)
+
+          yield* commit(store, events.groupSaved({ group, savedAt: iso(now) }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const removeGroup = Effect.fn("CatalogueRepo.removeGroup")(
+        function* (userId: UserId, id: GroupId, now: DateTime.Utc) {
+          const store = yield* storeOf(userId)
+
+          yield* commit(store, events.groupRemoved({ groupId: id, removedAt: iso(now) }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const listGroups = Effect.fn("CatalogueRepo.listGroups")(
+        function* (userId: UserId) {
+          const store = yield* storeOf(userId)
+          const rows = yield* read(
+            store,
+            "SELECT id, name, habit_ids, rest_days, starts_on FROM catalogue_groups WHERE removed_at IS NULL ORDER BY created_at, rowid",
+            {},
+            Groups
+          )
+
+          return rows.map(toGroup)
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
       const backup = Effect.fn("CatalogueRepo.backup")(
         function* (userId: UserId) {
           const store = yield* storeOf(userId)
@@ -239,6 +311,12 @@ export class CatalogueRepo extends Context.Service<
             {},
             BackupHabits
           )
+          const groups = yield* read(
+            store,
+            "SELECT id, name, habit_ids, rest_days, starts_on, created_at, removed_at FROM catalogue_groups ORDER BY created_at, rowid",
+            {},
+            BackupGroups
+          )
 
           return {
             categories: categories.map(({ created_at, ...category }) => ({ category, createdAt: created_at })),
@@ -246,7 +324,8 @@ export class CatalogueRepo extends Context.Service<
               habit: toHabit({ ...row, archived_at: row.archived_at === null ? null : iso(row.archived_at) }),
               createdAt: row.created_at,
               archivedAt: row.archived_at
-            }))
+            })),
+            groups: groups.map((row) => ({ group: toGroup(row), createdAt: row.created_at, removedAt: row.removed_at }))
           }
         },
         repoError,
@@ -273,6 +352,9 @@ export class CatalogueRepo extends Context.Service<
         archiveHabit,
         findHabit,
         listHabits,
+        saveGroup,
+        removeGroup,
+        listGroups,
         backup,
         insertAudit
       })

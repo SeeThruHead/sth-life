@@ -5,6 +5,8 @@ import { exportData, importData } from "../features/backup/handlers.ts"
 import { createBoard, deleteBoard, listBoards, saveBoard } from "../features/dashboards/handlers.ts"
 import {
   archiveHabit,
+  removeGroup,
+  saveGroup,
   createCategory,
   createHabit,
   listHabits,
@@ -28,6 +30,8 @@ export const RpcHandlers = Api.toLayer({
   CreateHabit: createHabit.run,
   UpdateHabit: updateHabit.run,
   ArchiveHabit: archiveHabit.run,
+  SaveGroup: saveGroup.run,
+  RemoveGroup: removeGroup.run,
   ListHabits: listHabits.run,
   LogHabit: logHabit.run,
   UndoEntry: undoEntry.run,
@@ -60,6 +64,8 @@ export const ToolHandlers = Tools.toLayer(
     CreateHabit: Transport.tool(createHabit),
     UpdateHabit: Transport.tool(updateHabit),
     ArchiveHabit: Transport.tool(archiveHabit),
+    SaveGroup: Transport.tool(saveGroup),
+    RemoveGroup: Transport.tool(removeGroup),
     ListHabits: Transport.tool(listHabits),
     LogHabit: Transport.tool(logHabit),
     UndoEntry: Transport.tool(undoEntry),

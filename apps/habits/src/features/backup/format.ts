@@ -61,6 +61,21 @@ export const HabitsBackupV1 = Schema.Struct({
   boards: Schema.Array(BoardV1)
 })
 
-export type HabitsBackup = typeof HabitsBackupV1.Type
+const GroupV2 = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  habitIds: Schema.Array(Schema.String),
+  restDays: Schema.Int,
+  startsOn: Schema.String,
+  createdAt: Instant,
+  removedAt: Schema.NullOr(Instant)
+})
 
-export const habitsBackup = Backup.format("habits", HabitsBackupV1)
+export const HabitsBackupV2 = Schema.Struct({ ...HabitsBackupV1.fields, groups: Schema.Array(GroupV2) })
+
+export type HabitsBackup = typeof HabitsBackupV2.Type
+
+export const habitsBackup = Backup.format("habits", HabitsBackupV1).next(HabitsBackupV2, (v1) => ({
+  ...v1,
+  groups: []
+}))

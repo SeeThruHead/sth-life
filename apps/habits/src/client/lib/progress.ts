@@ -1,7 +1,8 @@
 import type { Day } from "@sth-life/kernel/Day.ts"
 import * as History from "../../domains/progress/History.ts"
 import type { HabitDay } from "../../domains/progress/History.ts"
-import type { Rules } from "../../domains/progress/Rules.ts"
+import { spaced } from "../../domains/progress/Rules.ts"
+import type { GroupShape, Rules } from "../../domains/progress/Rules.ts"
 import * as Score from "../../domains/progress/Score.ts"
 import * as Summary from "../../domains/progress/Summary.ts"
 import * as Week from "../../domains/progress/Week.ts"
@@ -61,8 +62,11 @@ export const fullDays = Score.fullDays
 
 export const scoreText = (score: number | null): string => (score === null ? "–" : String(score))
 
-export const progressFor = (counts: Counts): ((rules: Rules) => HabitProgress) => {
-  const history = historyOf(counts)
+export type Scheduling = { readonly habits: ReadonlyArray<Rules>; readonly groups: ReadonlyArray<GroupShape> }
 
-  return (rules) => of(rules, history)
+export const progressFor = (counts: Counts, scheduling: Scheduling): ((rules: Rules) => HabitProgress) => {
+  const history = historyOf(counts)
+  const withGroups = new Map(spaced(scheduling.habits, scheduling.groups).map((habit) => [habit.id, habit]))
+
+  return (rules) => of(withGroups.get(rules.id) ?? rules, history)
 }

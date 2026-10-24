@@ -190,7 +190,7 @@ export const data = (
       }
     ]
   },
-  catalogue: { categories, habits },
+  catalogue: { categories, habits, groups: [] },
   counts: { today, from, to: today, counts: countsOf(todayCounts) },
   boards
 })
@@ -200,6 +200,6 @@ export const allDone = (appearance: Appearance) =>
 
 export const empty = (appearance: Appearance): Data => ({
   ...data(appearance),
-  catalogue: { categories: [], habits: [] },
+  catalogue: { categories: [], habits: [], groups: [] },
   counts: { today, from, to: today, counts: [] }
 })

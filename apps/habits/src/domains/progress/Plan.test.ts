@@ -5,6 +5,8 @@ import type { Day } from "@sth-life/kernel/Day.ts"
 import { HabitId } from "../../kernel/Ids.ts"
 import { daily, today } from "./fixtures.testing.ts"
 import * as Plan from "./Plan.ts"
+import { spaced } from "./Rules.ts"
+import type { Rules } from "./Rules.ts"
 
 const Int = (minimum: number, maximum: number) =>
   Arbitrary.schema(Schema.Int.check(Schema.isBetween({ minimum, maximum })))
@@ -12,6 +14,9 @@ const Int = (minimum: number, maximum: number) =>
 const sunday = weekStart(today)
 
 const gaps = (days: ReadonlyArray<Day>) => days.slice(1).map((day, index) => daysBetween(days[index] ?? day, day))
+
+const weeksAhead = (rules: Rules, from: Day, count: number) =>
+  Array.from({ length: count }, (_, week) => Plan.assigned(rules, addDays(from, week * 7)))
 
 describe("Plan", () => {
   it("a daily habit is on every day of the week", () => {
@@ -92,4 +97,79 @@ describe("Plan", () => {
       )
     }
   )
+
+  describe("a group", () => {
+    const gymId = HabitId.make("01900000-0000-7000-8000-a00000000002")
+    const pelotonId = HabitId.make("01900000-0000-7000-8000-a00000000003")
+    const startsOn = addDays(sunday, -56)
+    const gym: Rules = { ...daily, id: gymId, perWeek: 1, trackedSince: addDays(sunday, -120) }
+    const spinbike: Rules = { ...daily, id: pelotonId, perWeek: 1, trackedSince: addDays(sunday, -120) }
+    const group = { id: "workouts", habitIds: [gymId, pelotonId], restDays: 1, startsOn }
+
+    it("keeps its habits off the same day with a rest day between, across weeks too, each still once a week", () => {
+      const [gymRules, pelotonRules] = spaced([gym, spinbike], [group])
+      const gymDays = weeksAhead(gymRules ?? gym, weekStart(startsOn), 20)
+      const pelotonDays = weeksAhead(pelotonRules ?? spinbike, weekStart(startsOn), 20)
+      const all = [...gymDays.flat(), ...pelotonDays.flat()].toSorted()
+
+      assert.isTrue(gymDays.every((days) => days.length === 1))
+      assert.isTrue(pelotonDays.every((days) => days.length === 1))
+      assert.isTrue(gaps(all).every((gap) => gap >= 2))
+    })
+
+    it("plans its habits together from their very first week when they start with the group", () => {
+      const fresh = [
+        { ...gym, trackedSince: sunday },
+        { ...spinbike, trackedSince: sunday }
+      ]
+      const [first, second] = spaced(fresh, [{ ...group, startsOn: sunday }])
+      const days = [...Plan.assigned(first ?? gym, sunday), ...Plan.assigned(second ?? spinbike, sunday)].toSorted()
+
+      assert.lengthOf(days, 2)
+      assert.isTrue(gaps(days).every((gap) => gap >= 2))
+    })
+
+    it("leaves the weeks before it started as each habit had them", () => {
+      const [gymRules] = spaced([gym, spinbike], [group])
+      const earlier = addDays(weekStart(startsOn), -14)
+
+      assert.deepStrictEqual(Plan.assigned(gymRules ?? gym, earlier), Plan.assigned(gym, earlier))
+    })
+
+    it("fits as many sessions as the spacing allows when not all of them fit", () => {
+      const busy = [
+        { ...gym, perWeek: 4 },
+        { ...spinbike, perWeek: 4 }
+      ]
+      const [first, second] = spaced(busy, [group])
+      const week = addDays(weekStart(startsOn), 21)
+      const days = [...Plan.assigned(first ?? gym, week), ...Plan.assigned(second ?? spinbike, week)].toSorted()
+
+      assert.isAtLeast(days.length, 3)
+      assert.isAtMost(days.length, 4)
+      assert.isTrue(gaps(days).every((gap) => gap >= 2))
+    })
+
+    it("respects each habit's own rest days and the day it started being tracked", () => {
+      const late = { ...spinbike, perWeek: 2, restDays: 2, trackedSince: addDays(sunday, 2) }
+      const [, lateRules] = spaced([gym, late], [{ ...group, restDays: 0 }])
+      const days = Plan.assigned(lateRules ?? late, sunday)
+
+      assert.isTrue(days.every((day) => day >= late.trackedSince))
+      assert.isTrue(gaps(days).every((gap) => gap >= 3))
+    })
+
+    it("changes nothing for a habit outside every group, or a group left with one habit to schedule", () => {
+      const avoided = { ...spinbike, id: HabitId.make("01900000-0000-7000-8000-a00000000004"), kind: "avoid" as const }
+
+      const [, , avoidedRules] = spaced(
+        [gym, spinbike, avoided],
+        [{ ...group, habitIds: [gymId, pelotonId, avoided.id] }]
+      )
+      assert.deepStrictEqual(Plan.assigned(avoidedRules ?? avoided, sunday), Plan.assigned(avoided, sunday))
+      assert.deepStrictEqual(spaced([gym], [group]), [gym])
+      assert.deepStrictEqual(spaced([gym, avoided], [group]), [gym, avoided])
+      assert.deepStrictEqual(spaced([{ ...daily }], []), [daily])
+    })
+  })
 })

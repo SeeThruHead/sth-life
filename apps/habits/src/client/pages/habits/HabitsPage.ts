@@ -1,4 +1,5 @@
 import { Option } from "effect"
+import type { Catalogue } from "../../../features/habits/contract.ts"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineView } from "foldkit/submodel"
 import { Button } from "@sth-life/framework/client/components/controls/Button.ts"
@@ -23,7 +24,7 @@ import { CategoryEditor } from "./editor/CategoryEditor.ts"
 import { HabitEditor } from "./editor/HabitEditor.ts"
 import type { Draft } from "./editor/draft.ts"
 import { slotLabels } from "../../lib/wording.ts"
-import { summary } from "./habit.ts"
+import { scheduledWith, summary } from "./habit.ts"
 import { Message } from "./update.ts"
 import type { Model } from "./update.ts"
 
@@ -32,6 +33,7 @@ export type Props = {
   readonly look: Look
   readonly categories: ReadonlyArray<Category>
   readonly habits: ReadonlyArray<Habit>
+  readonly groups: Catalogue["groups"]
   readonly rates: ReadonlyMap<string, number | null>
 }
 
@@ -40,6 +42,7 @@ const editor = (h: HtmlBuilder<Message>, props: Props, draft: Draft): Html =>
     look: props.look,
     draft,
     categories: props.categories,
+    scheduledWith: draft.habitId === null ? null : scheduledWith(draft.habitId, props),
     toMessage: (message) => Message.GotEditor({ message }),
     onSave: Message.Saved(),
     onCancel: Message.Cancelled(),

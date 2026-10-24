@@ -8,7 +8,8 @@ const styles = stylex.create({
   label: { fontSize: "13px", fontWeight: 700, color: colors.inkSoft },
   line: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" },
   text: { fontSize: "15px" },
-  error: { fontSize: "14px", fontWeight: 650, color: colors.clay, margin: "0 0 14px" }
+  error: { fontSize: "14px", fontWeight: 650, color: colors.clay, margin: "0 0 14px" },
+  note: { fontSize: "14px", color: colors.inkSoft, margin: 0 }
 })
 
 export type FieldProps = { readonly label?: string; readonly children: ReadonlyArray<Html> }
@@ -26,3 +27,6 @@ export const FieldLine = <M>(h: HtmlBuilder<M>, props: FieldLineProps): Html =>
 
 export const FieldError = <M>(h: HtmlBuilder<M>, props: { readonly text: string }): Html =>
   h.p([...sx(h, styles.error), h.Role("alert")], [props.text])
+
+export const FieldNote = <M>(h: HtmlBuilder<M>, props: { readonly text: string }): Html =>
+  h.p(sx(h, styles.note), [props.text])

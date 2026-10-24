@@ -2,9 +2,10 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { freshStore, rows } from "../../../test/live.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { CategoryId, HabitId } from "../../kernel/Ids.ts"
+import { CategoryId, GroupId, HabitId } from "../../kernel/Ids.ts"
 import { CategoryName } from "./Category.ts"
 import { events } from "./Events.ts"
+import { GroupName } from "./Group.ts"
 import { HabitName, PerWeek, RestDays, Target, Unit, Weight, withDefaults } from "./Habit.ts"
 
 const categoryId = CategoryId.make("01900000-0000-7000-8000-0000000000c1")
@@ -87,5 +88,52 @@ describe("catalogue events", () => {
         }
       ])
     }).pipe(Effect.scoped)
+  )
+
+  it.effect(
+    "a group is saved, saved again in place keeping when it was made, removed once, and saving brings it back",
+    () =>
+      Effect.gen(function* () {
+        const store = yield* freshStore
+        const otherId = HabitId.make("01900000-0000-7000-8000-0000000000a2")
+        const group = {
+          id: GroupId.make("01900000-0000-7000-8000-0000000000f1"),
+          name: GroupName.make("Workouts"),
+          habitIds: [habitId, otherId],
+          restDays: RestDays.make(1),
+          startsOn: Day.make("2026-10-24")
+        }
+
+        store.commit(
+          events.groupSaved({ group, savedAt: createdAt }),
+          events.groupSaved({
+            group: { ...group, name: GroupName.make("Training") },
+            savedAt: "2026-10-25T00:00:00.000Z"
+          })
+        )
+        const saved = rows(store, "SELECT * FROM catalogue_groups")
+        store.commit(
+          events.groupRemoved({ groupId: group.id, removedAt: "2026-10-26T00:00:00.000Z" }),
+          events.groupRemoved({ groupId: group.id, removedAt: "2026-10-27T00:00:00.000Z" })
+        )
+        const removed = rows(store, "SELECT removed_at FROM catalogue_groups")
+        store.commit(events.groupSaved({ group, savedAt: "2026-10-28T00:00:00.000Z" }))
+
+        assert.deepStrictEqual(saved, [
+          {
+            id: group.id,
+            name: "Training",
+            habit_ids: JSON.stringify([habitId, otherId]),
+            rest_days: 1,
+            starts_on: "2026-10-24",
+            created_at: createdAt,
+            removed_at: null
+          }
+        ])
+        assert.deepStrictEqual(removed, [{ removed_at: "2026-10-26T00:00:00.000Z" }])
+        assert.deepStrictEqual(rows(store, "SELECT name, removed_at FROM catalogue_groups"), [
+          { name: "Workouts", removed_at: null }
+        ])
+      }).pipe(Effect.scoped)
   )
 })

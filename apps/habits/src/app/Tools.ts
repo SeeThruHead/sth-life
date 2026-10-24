@@ -5,6 +5,8 @@ import { ExportData, ImportData } from "../features/backup/contract.ts"
 import { CreateBoard, DeleteBoard, ListBoards, SaveBoard } from "../features/dashboards/contract.ts"
 import {
   ArchiveHabit,
+  RemoveGroup,
+  SaveGroup,
   CreateCategory,
   CreateHabit,
   ListHabits,
@@ -23,6 +25,8 @@ export const Tools = Toolkit.make(
   CreateHabit.tool,
   UpdateHabit.tool,
   ArchiveHabit.tool,
+  SaveGroup.tool,
+  RemoveGroup.tool,
   ListHabits.tool,
   LogHabit.tool,
   UndoEntry.tool,

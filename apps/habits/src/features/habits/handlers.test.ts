@@ -1,11 +1,22 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
-import { asActor, at, atNow, signedIn, TestServices } from "../../../test/support.ts"
+import { asActor, at, atNow, givenCategory, givenHabit, signedIn, TestServices } from "../../../test/support.ts"
 import { CategoryName } from "../../domains/catalogue/Category.ts"
 import { HabitName, PerWeek, Target, Unit } from "../../domains/catalogue/Habit.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { CategoryId } from "../../kernel/Ids.ts"
-import { archiveHabit, createCategory, createHabit, listHabits, updateCategory, updateHabit } from "./handlers.ts"
+import { CategoryId, GroupId } from "../../kernel/Ids.ts"
+import { GroupName } from "../../domains/catalogue/Group.ts"
+import { RestDays } from "../../domains/catalogue/Habit.ts"
+import {
+  archiveHabit,
+  createCategory,
+  createHabit,
+  listHabits,
+  removeGroup,
+  saveGroup,
+  updateCategory,
+  updateHabit
+} from "./handlers.ts"
 
 describe("habit handlers", () => {
   it.effect("create a habit with sensible defaults and the category's colour", () =>
@@ -163,6 +174,59 @@ describe("habit handlers", () => {
       assert.lengthOf(before.habits, 1)
       assert.lengthOf(after.habits, 0)
       assert.isTrue(everything.habits[0]?.archived)
+    }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect(
+    "groups schedule habits together: made, renamed in place keeping the week they started, listed, removed",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const actor = yield* signedIn
+        const run = asActor(actor)
+        const fitness = yield* givenCategory(actor.userId)
+        const gym = yield* givenHabit(actor.userId, fitness, "Gym", { perWeek: PerWeek.make(1) })
+        const spinbike = yield* givenHabit(actor.userId, fitness, "Fitness", { perWeek: PerWeek.make(1) })
+        const fields = { name: GroupName.make("Workouts"), habitIds: [gym.id, spinbike.id], restDays: RestDays.make(1) }
+
+        const made = yield* saveGroup.run(fields).pipe(run)
+        yield* at("2026-11-02T16:00:00Z")
+        const renamed = yield* saveGroup
+          .run({ ...fields, groupId: made.id, name: GroupName.make("Training") })
+          .pipe(run)
+        const listed = yield* listHabits.run({}).pipe(run)
+        yield* removeGroup.run({ groupId: made.id }).pipe(run)
+        const after = yield* listHabits.run({}).pipe(run)
+
+        assert.deepStrictEqual(renamed, { ...made, name: GroupName.make("Training") })
+        assert.deepStrictEqual(listed.groups, [renamed])
+        assert.deepStrictEqual(after.groups, [])
+      }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("refuses a group it can't find, a habit it can't find, and a habit already in another group", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const actor = yield* signedIn
+      const run = asActor(actor)
+      const fitness = yield* givenCategory(actor.userId)
+      const gym = yield* givenHabit(actor.userId, fitness, "Gym")
+      const spinbike = yield* givenHabit(actor.userId, fitness, "Fitness")
+      const yoga = yield* givenHabit(actor.userId, fitness, "Yoga")
+      const missing = GroupId.make("01900000-0000-7000-8000-0000000000f9")
+      const fields = { name: GroupName.make("Workouts"), habitIds: [gym.id, spinbike.id], restDays: RestDays.make(0) }
+      yield* saveGroup.run(fields).pipe(run)
+      yield* archiveHabit.run({ habitId: yoga.id }).pipe(run)
+
+      const unknownGroup = yield* saveGroup.run({ ...fields, groupId: missing }).pipe(run, Effect.flip)
+      const unknownHabit = yield* saveGroup.run({ ...fields, habitIds: [gym.id, yoga.id] }).pipe(run, Effect.flip)
+      const taken = yield* saveGroup.run({ ...fields, name: GroupName.make("Again") }).pipe(run, Effect.flip)
+      const removeMissing = yield* removeGroup.run({ groupId: missing }).pipe(run, Effect.flip)
+
+      assert.deepStrictEqual(
+        [unknownGroup._tag, unknownHabit._tag, taken._tag, removeMissing._tag],
+        ["GroupNotFound", "HabitNotFound", "HabitInAnotherGroup", "GroupNotFound"]
+      )
     }).pipe(Effect.provide(TestServices))
   )
 })

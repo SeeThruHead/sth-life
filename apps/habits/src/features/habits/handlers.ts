@@ -1,5 +1,14 @@
 import * as Handler from "@sth-life/framework/Handler.ts"
-import { ArchiveHabit, CreateCategory, CreateHabit, ListHabits, UpdateCategory, UpdateHabit } from "./contract.ts"
+import {
+  ArchiveHabit,
+  CreateCategory,
+  CreateHabit,
+  ListHabits,
+  RemoveGroup,
+  SaveGroup,
+  UpdateCategory,
+  UpdateHabit
+} from "./contract.ts"
 import * as Steps from "./steps.ts"
 
 export const createCategory = Handler.make(CreateCategory, Steps.createCategory)
@@ -13,3 +22,7 @@ export const updateHabit = Handler.make(UpdateHabit, Steps.updateHabit)
 export const archiveHabit = Handler.make(ArchiveHabit, Steps.archiveHabit)
 
 export const listHabits = Handler.make(ListHabits, Steps.listHabits)
+
+export const saveGroup = Handler.make(SaveGroup, Steps.saveGroup)
+
+export const removeGroup = Handler.make(RemoveGroup, Steps.removeGroup)

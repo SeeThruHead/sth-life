@@ -1,7 +1,8 @@
 import { Events, State } from "@livestore/livestore"
 import { Schema } from "effect"
-import { HabitId } from "../../kernel/Ids.ts"
+import { GroupId, HabitId } from "../../kernel/Ids.ts"
 import { Category } from "./Category.ts"
+import { Group } from "./Group.ts"
 import { Habit, HabitPatch } from "./Habit.ts"
 import type { Habit as HabitValue } from "./Habit.ts"
 
@@ -39,6 +40,18 @@ export const tables = {
       created_at: text(),
       archived_at: text({ nullable: true })
     }
+  }),
+  groups: State.SQLite.table({
+    name: "catalogue_groups",
+    columns: {
+      id: text({ primaryKey: true }),
+      name: text(),
+      habit_ids: text(),
+      rest_days: integer(),
+      starts_on: text(),
+      created_at: text(),
+      removed_at: text({ nullable: true })
+    }
   })
 }
 
@@ -59,6 +72,14 @@ export const events = {
   habitArchived: Events.synced({
     name: "v1.HabitArchived",
     schema: Schema.Struct({ habitId: HabitId, archivedAt: Schema.String })
+  }),
+  groupSaved: Events.synced({
+    name: "v1.GroupSaved",
+    schema: Schema.Struct({ group: Group, savedAt: Schema.String })
+  }),
+  groupRemoved: Events.synced({
+    name: "v1.GroupRemoved",
+    schema: Schema.Struct({ groupId: GroupId, removedAt: Schema.String })
   })
 }
 
@@ -114,5 +135,19 @@ export const materializers = State.SQLite.materializers(events, {
     return isEmpty(columns) ? [] : tables.habits.update(columns).where({ id: habitId })
   },
   "v1.HabitArchived": ({ habitId, archivedAt }) =>
-    tables.habits.update({ archived_at: archivedAt }).where({ id: habitId, archived_at: null })
+    tables.habits.update({ archived_at: archivedAt }).where({ id: habitId, archived_at: null }),
+  "v1.GroupSaved": ({ group, savedAt }) => {
+    const fields = {
+      name: group.name,
+      habit_ids: JSON.stringify(group.habitIds),
+      rest_days: group.restDays,
+      starts_on: group.startsOn
+    }
+
+    return tables.groups
+      .insert({ id: group.id, ...fields, created_at: savedAt })
+      .onConflict("id", "update", { ...fields, removed_at: null })
+  },
+  "v1.GroupRemoved": ({ groupId, removedAt }) =>
+    tables.groups.update({ removed_at: removedAt }).where({ id: groupId, removed_at: null })
 })

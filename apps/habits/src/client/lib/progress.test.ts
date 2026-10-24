@@ -57,10 +57,22 @@ describe("progress for the client", () => {
     assert.strictEqual(Progress.scoreText(75), "75")
   })
 
-  it("progressFor reads the counts once and answers for any habit", () => {
-    const progress = Progress.progressFor(counts([[0, 1]]))
+  it("progressFor reads the counts once and answers for any habit, scheduling grouped habits together", () => {
+    const progress = Progress.progressFor(counts([[0, 1]]), { habits: [vitamins], groups: [] })
+    const other = HabitId.make("01900000-0000-7000-8000-a00000000009")
+    const pair = [
+      { ...vitamins, perWeek: 1, trackedSince: ago(30) },
+      { ...vitamins, id: other, perWeek: 1, trackedSince: ago(30) }
+    ]
+    const grouped = Progress.progressFor(counts([]), {
+      habits: pair,
+      groups: [{ id: "pair", habitIds: [id, other], restDays: 1, startsOn: ago(30) }]
+    })
+    const asked = [grouped(pair[0] ?? vitamins).asked, grouped(pair[1] ?? vitamins).asked]
 
     assert.isTrue(progress(vitamins).done)
+    assert.isFalse(asked.every(Boolean))
+    assert.isFalse(progress({ ...vitamins, id: other }).done)
     assert.strictEqual(Progress.recentDays, 28)
   })
 })
