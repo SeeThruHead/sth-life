@@ -19,3 +19,7 @@ Shane 2026-10-24: separate from Export my data. Open: only the owner (first acco
 **2026-10-24T17:02:47Z**
 
 2026-10-24 Shane: what he means is a router-style backup: 'Back up now' saves one big versioned JSON file of the whole app (all users, password hashes, tokens, everyone's data), and 'Restore' loads it later. Not a raw SQLite copy. Only an admin may do it; how the admin is decided is open (proposal: a Pocket ID group in the token's groups claim, e.g. sth-life-admins).
+
+**2026-10-24T17:03:48Z**
+
+2026-10-24 Shane decided: the admin is named in each app's deploy config (no Pocket ID groups). Use the Pocket ID subject, not the app's user id: the subject is the same in every app and survives a restore, the internal id does not. Env e.g. ADMIN_SUBJECT (platform config, read once at start). Admin section in Settings shows Back up now / Restore only to that subject. Restore on an empty install: admin signs in (account is provisioned), Settings offers Restore, which replaces every user including the just-made one.
