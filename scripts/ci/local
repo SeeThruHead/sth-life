@@ -37,6 +37,13 @@ mkdir -p "$DOCKER_CONFIG" && chmod 700 "$DOCKER_CONFIG"
 if ./scripts/ci/image-exists | grep -q "already in the registry"; then
   exit 0
 fi
-dagger call check --source . --app "$app"
+cache_token="${HOME}/.config/moon/cache-token"
+if [ -s "$cache_token" ]; then
+  export MOON_CACHE_TOKEN
+  MOON_CACHE_TOKEN="$(tr -d '[:space:]' < "$cache_token")"
+  dagger call check --source . --app "$app" --moon-cache-token env:MOON_CACHE_TOKEN
+else
+  dagger call check --source . --app "$app"
+fi
 ./scripts/ci/publish
 echo "Published. Push $GITHUB_SHA and CI will skip straight to deploy."

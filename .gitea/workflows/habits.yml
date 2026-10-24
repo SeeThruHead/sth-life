@@ -44,7 +44,9 @@ jobs:
           echo '{"gc":{"reservedSpace":"20GB","maxUsedSpace":"60GB","minFreeSpace":"100GB"}}' > ~/.config/dagger/engine.json
       - name: Check habits
         if: steps.image.outputs.exists != 'true'
-        run: dagger call check --source . --app habits
+        env:
+          MOON_CACHE_TOKEN: ${{ secrets.MOON_CACHE_TOKEN }}
+        run: dagger call check --source . --app habits --moon-cache-token env:MOON_CACHE_TOKEN
       - name: Publish
         if: github.event_name == 'push' && steps.image.outputs.exists != 'true'
         env:

@@ -34,4 +34,6 @@ jobs:
           mkdir -p ~/.config/dagger
           echo '{"gc":{"reservedSpace":"20GB","maxUsedSpace":"60GB","minFreeSpace":"100GB"}}' > ~/.config/dagger/engine.json
       - name: Check budget
-        run: dagger call check --source . --app budget
+        env:
+          MOON_CACHE_TOKEN: ${{ secrets.MOON_CACHE_TOKEN }}
+        run: dagger call check --source . --app budget --moon-cache-token env:MOON_CACHE_TOKEN
