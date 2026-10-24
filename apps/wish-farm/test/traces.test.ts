@@ -9,6 +9,7 @@ import { createApiToken, getProfile, revokeApiToken, updatePreferences } from ".
 import { logIn, logOut, oidcLogin, signUp } from "../src/features/account/sessions.ts"
 import * as Plan from "../src/features/plan/handlers.ts"
 import * as Budget from "../src/features/budget/handlers.ts"
+import { refreshEveryone } from "../src/features/budget/daily.ts"
 import { WishName } from "../src/domains/plan/Wish.ts"
 import { ExpenseName } from "../src/domains/plan/Expense.ts"
 import { DayOfMonth, IncomeName } from "../src/domains/plan/Income.ts"
@@ -317,23 +318,45 @@ describe("traces", () => {
 
       assert.deepStrictEqual(
         yield* traceOf(Budget.refreshFromBudget.run({}).pipe(run)),
-        under("RefreshFromBudget", [
-          "Budget.snapshot",
-          "Budget.snapshot > BudgetRepo.connection",
-          "Budget.snapshot > BudgetRepo.connection > sqlite",
-          "Budget.snapshot > Vault.open",
-          ...inTransaction([
-            ...findingToday,
-            "Plan.syncFromBudget",
-            ...readingPlan("Plan.syncFromBudget > "),
-            "Plan.syncFromBudget > PlanRepo.saveIncome",
-            "Plan.syncFromBudget > PlanRepo.saveExpense",
-            "Plan.syncFromBudget > PlanRepo.saveExpense",
-            "Plan.syncFromBudget > PlanRepo.countCash"
-          ]),
-          ...Array.from({ length: 4 }, () => "LiveStore.commit")
+        under("RefreshFromBudget", refreshing())
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
+  it.effect("the daily refresh finds who has a budget connected, then refreshes each of them as that person", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
+
+      assert.deepStrictEqual(
+        yield* traceOf(refreshEveryone),
+        under("DailyBudgetRefresh", [
+          "Budget.connectedUsers",
+          "Budget.connectedUsers > BudgetRepo.connectedUsers",
+          "Budget.connectedUsers > BudgetRepo.connectedUsers > sqlite",
+          ...under("RefreshFromBudget", refreshing())
         ])
       )
     }).pipe(Effect.provide(Traced))
   )
 })
+
+function refreshing(): ReadonlyArray<string> {
+  return [
+    "Budget.snapshot",
+    "Budget.snapshot > BudgetRepo.connection",
+    "Budget.snapshot > BudgetRepo.connection > sqlite",
+    "Budget.snapshot > Vault.open",
+    ...inTransaction([
+      ...findingToday,
+      "Plan.syncFromBudget",
+      ...readingPlan("Plan.syncFromBudget > "),
+      "Plan.syncFromBudget > PlanRepo.saveIncome",
+      "Plan.syncFromBudget > PlanRepo.saveExpense",
+      "Plan.syncFromBudget > PlanRepo.saveExpense",
+      "Plan.syncFromBudget > PlanRepo.countCash"
+    ]),
+    ...Array.from({ length: 4 }, () => "LiveStore.commit")
+  ]
+}

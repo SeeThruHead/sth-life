@@ -30,6 +30,7 @@ import { RpcHandlers, ToolHandlers } from "./Handlers.ts"
 import * as OidcRoutes from "./OidcRoutes.ts"
 import * as TelemetryRoutes from "./TelemetryRoutes.ts"
 import { Tools } from "./Tools.ts"
+import { dailyRefresh } from "../features/budget/daily.ts"
 
 export const version = "0.1.0"
 
@@ -111,5 +112,6 @@ export const RoutesWith = (options: Options) => Endpoints(options).pipe(Layer.pr
 export const App = (options: Options) =>
   Layer.mergeAll(
     HttpRouter.serve(Layer.mergeAll(Endpoints(options), HttpTracing.untracedRequests), { disableLogger: true }),
-    Outbox.worker
+    Outbox.worker,
+    dailyRefresh
   ).pipe(Layer.provide(Services), Layer.provide(BudgetSources), Layer.provide(HttpTracing.layer))

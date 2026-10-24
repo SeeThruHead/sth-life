@@ -49,6 +49,7 @@ export class Budget extends Context.Service<
     disconnect(userId: UserId): Effect.Effect<void>
     connection(userId: UserId): Effect.Effect<Option.Option<Connection>>
     snapshot(userId: UserId): Effect.Effect<Option.Option<BudgetSnapshot>, BudgetUnavailable>
+    readonly connectedUsers: Effect.Effect<ReadonlyArray<UserId>>
   }
 >()("wish-farm/domains/budget/Budget") {
   static readonly layerNoDeps: Layer.Layer<Budget, never, BudgetRepo | BudgetSource | Vault> = Layer.effect(
@@ -100,7 +101,9 @@ export class Budget extends Context.Service<
         return Option.some(yield* source.snapshot(token, stored.value.planId))
       })
 
-      return Budget.of({ verify, remember, disconnect, connection, snapshot })
+      const connectedUsers = repo.connectedUsers.pipe(Effect.orDie, Effect.withSpan("Budget.connectedUsers"))
+
+      return Budget.of({ verify, remember, disconnect, connection, snapshot, connectedUsers })
     })
   )
 }

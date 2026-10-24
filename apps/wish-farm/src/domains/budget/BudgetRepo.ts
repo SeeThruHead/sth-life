@@ -33,6 +33,7 @@ export class BudgetRepo extends Context.Service<
     connection(userId: UserId): Effect.Effect<Option.Option<StoredConnection>, BudgetRepoError>
     connect(userId: UserId, connection: StoredConnection): Effect.Effect<void, BudgetRepoError>
     disconnect(userId: UserId): Effect.Effect<void, BudgetRepoError>
+    readonly connectedUsers: Effect.Effect<ReadonlyArray<UserId>, BudgetRepoError>
   }
 >()("wish-farm/domains/budget/BudgetRepo") {
   static readonly layer: Layer.Layer<BudgetRepo, never, SqlClient.SqlClient> = Layer.effect(
@@ -75,7 +76,19 @@ export class BudgetRepo extends Context.Service<
         yield* sql`DELETE FROM budget_connections WHERE user_id = ${userId}`.pipe(repoError)
       })
 
-      return BudgetRepo.of({ connection, connect, disconnect })
+      const listUsers = SqlSchema.findAll({
+        Request: Schema.Void,
+        Result: Schema.Struct({ user_id: UserId }),
+        execute: () => sql`SELECT user_id FROM budget_connections ORDER BY connected_at`
+      })
+
+      const connectedUsers = listUsers(undefined).pipe(
+        Effect.map((rows) => rows.map((row) => row.user_id)),
+        repoError,
+        Effect.withSpan("BudgetRepo.connectedUsers")
+      )
+
+      return BudgetRepo.of({ connection, connect, disconnect, connectedUsers })
     })
   )
 }
