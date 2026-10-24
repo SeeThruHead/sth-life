@@ -17,6 +17,9 @@ const styles = stylex.create({
   date: { fontSize: "13px", fontWeight: 650, color: colors.inkSoft, textAlign: "right", paddingTop: "2px" },
   rail: { position: "relative", display: "flex", justifyContent: "center", alignSelf: "stretch" },
   line: { position: "absolute", top: "-8px", bottom: "-8px", width: "2px", backgroundColor: colors.line },
+  lineFromDot: { top: "10px" },
+  lineToDot: { bottom: "auto", height: "18px" },
+  lineAlone: { display: "none" },
   dot: {
     position: "relative",
     marginTop: "4px",
@@ -49,6 +52,8 @@ export const Timeline = <M>(h: HtmlBuilder<M>, props: TimelineProps): Html =>
 
 export type TimelineItemProps = {
   readonly day: string
+  readonly first: boolean
+  readonly last: boolean
   readonly date: string
   readonly tone: Tone
   readonly title: string
@@ -62,7 +67,19 @@ export const TimelineItem = <M>(h: HtmlBuilder<M>, props: TimelineItemProps): Ht
       h.span(sx(h, styles.date), [props.date]),
       h.span(
         [...sx(h, styles.rail), h.AriaHidden(true)],
-        [h.span(sx(h, styles.line), []), h.span(sx(h, styles.dot, toneStyle[props.tone]), [])]
+        [
+          h.span(
+            sx(
+              h,
+              styles.line,
+              props.first && styles.lineFromDot,
+              props.last && styles.lineToDot,
+              props.first && props.last && styles.lineAlone
+            ),
+            []
+          ),
+          h.span(sx(h, styles.dot, toneStyle[props.tone]), [])
+        ]
       ),
       h.div(
         [],

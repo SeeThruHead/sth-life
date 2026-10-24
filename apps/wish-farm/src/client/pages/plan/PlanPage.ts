@@ -36,16 +36,19 @@ const tones: { readonly [kind in MilestoneKind]: Tone } = {
   missed: "warning"
 }
 
-const comingUp = (h: H, props: PageProps): Html =>
+const comingUp = (h: H, props: PageProps, spaced = false): Html =>
   Section(h, {
     look: props.look,
     title: "Coming up",
+    spaced,
     children: [
       Timeline(h, {
         label: "Coming up",
-        children: props.milestones.map((milestone) =>
+        children: props.milestones.map((milestone, index) =>
           TimelineItem(h, {
             day: milestone.day,
+            first: index === 0,
+            last: index === props.milestones.length - 1,
             date: shortDay(milestone.day, props.today),
             tone: tones[milestone.kind],
             title: milestone.title,
@@ -180,7 +183,7 @@ const twoPanes = (h: H, props: PageProps): Html => {
         split,
         together: props.ui.together,
         first: pane("first", "Day by day", timeline(h, props)),
-        second: pane("second", "Milestones", [comingUp(h, props), ...notYet(h, props)])
+        second: pane("second", "Milestones", [comingUp(h, props, true), ...notYet(h, props)])
       })
 }
 
