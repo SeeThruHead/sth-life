@@ -6,18 +6,18 @@ import * as App from "./App.ts"
 import { freePort } from "./App.testing.ts"
 import * as Runner from "./Runner.ts"
 
+const setting = (name: string, fallback: string) =>
+  Effect.map(Config.String(name).pipe(Config.withDefault(fallback)), HttpServerResponse.text).pipe(Effect.orDie)
+
 const greeter = <E = never>(name: string, before: Layer.Layer<never, E> = Layer.empty) =>
   App.make({
     name,
     version: "1.0.0",
     migrations: {},
     layer: HttpRouter.serve(
-      HttpRouter.add(
-        "GET",
-        "/greeting",
-        Effect.map(Config.String("GREETING").pipe(Config.withDefault("hello")), HttpServerResponse.text).pipe(
-          Effect.orDie
-        )
+      Layer.mergeAll(
+        HttpRouter.add("GET", "/greeting", setting("GREETING", "hello")),
+        HttpRouter.add("GET", "/admins", setting("SUITE_ADMINS", "none"))
       ),
       { disableLogger: true }
     ).pipe(Layer.provide(before))
@@ -69,6 +69,7 @@ describe("the runner", () => {
         expect(yield* fetchWhenUp(english, "/greeting")).toBe("hello")
         expect(yield* fetchWhenUp(french, "/greeting")).toBe("bonjour")
         expect(yield* fetchWhenUp(welsh, "/greeting")).toBe("shwmae")
+        expect(yield* fetchWhenUp(english, "/admins")).toBe("none")
         expect(yield* fs.exists(`${root}/english/english.db`)).toBe(true)
         expect(yield* fs.exists(`${root}/french/french.db`)).toBe(true)
       })
@@ -105,7 +106,7 @@ describe("the runner", () => {
     expect(Runner.enabled(entries, []).map((entry) => entry.name)).toEqual(["one", "two"])
   })
 
-  it.live("from the environment, reads which apps to run, the data folder and the collector", () =>
+  it.live("from the environment, reads which apps to run, the data folder, the collector and the suite's admins", () =>
     withServices(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
@@ -114,11 +115,16 @@ describe("the runner", () => {
         const two = yield* freePort
         yield* Effect.forkScoped(
           Runner.fromEnvironment([Runner.app(greeter("one"), one), Runner.app(greeter("two"), two)]).pipe(
-            Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ APPS: " two ,", DATA_DIR: root })))
+            Effect.provide(
+              ConfigProvider.layer(
+                ConfigProvider.fromUnknown({ APPS: " two ,", DATA_DIR: root, ADMINS: "pocket-id:f00d" })
+              )
+            )
           )
         )
 
         expect(yield* fetchWhenUp(two, "/greeting")).toBe("hello")
+        expect(yield* fetchWhenUp(two, "/admins")).toBe("pocket-id:f00d")
         expect(yield* fs.exists(`${root}/two`)).toBe(true)
         expect(yield* fs.exists(`${root}/one`)).toBe(false)
       })

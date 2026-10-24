@@ -18,7 +18,8 @@ const Cookie = Layer.succeed(Authentication.SessionCookie)(Authentication.Sessio
 const Resolver = Layer.succeed(Authentication.ActorResolver)(
   Authentication.ActorResolver.of({
     fromSession: (token) => Effect.succeed(token === "good-session" ? Option.some(shane) : Option.none()),
-    fromApiToken: (token) => Effect.succeed(token === "good-token" ? Option.some(agent) : Option.none())
+    fromApiToken: (token) => Effect.succeed(token === "good-token" ? Option.some(agent) : Option.none()),
+    subjectOf: () => Effect.succeedNone
   })
 )
 

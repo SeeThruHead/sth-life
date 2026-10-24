@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { BunServices } from "@effect/platform-bun"
-import { ConfigProvider, Deferred, Effect, Exit, FileSystem, Layer, Option } from "effect"
+import { ConfigProvider, Deferred, Effect, Exit, FileSystem, Layer, Option, Ref } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import { SqlClient } from "effect/sql"
 import * as App from "./App.ts"
@@ -40,7 +40,7 @@ describe("an app under the platform", () => {
 
       const count = yield* fetchWhileRunning(
         (address) =>
-          App.layer(notes(address), { port: 0, folder, collector: Option.none() }).pipe(
+          App.layer(notes(address), { port: 0, folder, collector: Option.none(), restart: Effect.void }).pipe(
             Layer.provide(BusLog.layer(`${folder}/bus.db`))
           ),
         "/count"
@@ -58,10 +58,10 @@ describe("an app under the platform", () => {
       const port = yield* freePort
       const environment = ConfigProvider.layer(ConfigProvider.fromUnknown({ PORT: String(port), DATA_DIR: folder }))
 
-      const count = yield* fetchWhileRunning(
-        (address) => App.alone(notes(address)).pipe(Layer.provide(environment)),
-        "/count"
-      )
+      const address = yield* Deferred.make<string>()
+      yield* Effect.forkScoped(App.serve(notes(address)).pipe(Effect.provide(environment)))
+      const base = yield* Deferred.await(address)
+      const count = yield* HttpClient.get(`${base}/count`).pipe(Effect.flatMap((response) => response.text))
 
       expect(count).toBe("0")
     }).pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
@@ -89,7 +89,7 @@ describe("an app under the platform", () => {
 
       yield* Effect.forkScoped(
         Layer.launch(
-          App.layer(probe, { port: 0, folder, collector: Option.none() }).pipe(
+          App.layer(probe, { port: 0, folder, collector: Option.none(), restart: Effect.void }).pipe(
             Layer.provide(BusLog.layer(`${folder}/bus.db`))
           )
         )
@@ -98,5 +98,26 @@ describe("an app under the platform", () => {
       expect(yield* Deferred.await(seen)).toBe("refused")
       expect(yield* fs.readFileString(`${folder}/mine.txt`)).toBe("mine")
     }).pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
+  )
+
+  it.live("an app that asks to restart is stopped and started again", () =>
+    Effect.gen(function* () {
+      const starts = yield* Ref.make(0)
+      const again = yield* Deferred.make<number>()
+      yield* Effect.forkScoped(
+        App.restarting(
+          Effect.fnUntraced(function* (restart) {
+            const count = yield* Ref.updateAndGet(starts, (n) => n + 1)
+            if (count === 1) yield* restart
+            if (count === 2) yield* Deferred.succeed(again, count)
+
+            return yield* Effect.never
+          }),
+          "10 millis"
+        )
+      )
+
+      expect(yield* Deferred.await(again)).toBe(2)
+    }).pipe(Effect.scoped)
   )
 })

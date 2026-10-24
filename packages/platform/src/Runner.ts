@@ -13,6 +13,7 @@ type Placement = {
   readonly folder: string
   readonly collector: Option.Option<URL>
   readonly config: ConfigProvider.ConfigProvider
+  readonly restart: Effect.Effect<void>
 }
 
 export type Entry = {
@@ -41,6 +42,7 @@ export type Settings = {
   readonly collector: Option.Option<URL>
   readonly restartAfter: Duration.Input
   readonly restartAtMost: Duration.Input
+  readonly admins?: string
 }
 
 export const envFile = "app.env"
@@ -66,9 +68,13 @@ const started = Effect.fnUntraced(function* (entry: Entry, settings: Settings) {
   const fs = yield* FileSystem.FileSystem
   const folder = `${settings.root}/${entry.name}`
   yield* fs.makeDirectory(folder, { recursive: true })
-  const config = yield* configOf(folder, entry.defaults)
+  const shared = settings.admins === undefined ? {} : { SUITE_ADMINS: settings.admins }
+  const config = yield* configOf(folder, { ...entry.defaults, ...shared })
 
-  return yield* entry.launch({ port: entry.port, folder, collector: settings.collector, config })
+  return yield* App.restarting(
+    (restart) => entry.launch({ port: entry.port, folder, collector: settings.collector, config, restart }),
+    settings.restartAfter
+  )
 })
 
 const supervised = (entry: Entry, settings: Settings) =>
@@ -104,7 +110,8 @@ export const SettingsConfig = Config.all({
     )
   ),
   root: Config.String("DATA_DIR").pipe(Config.withDefault("/data")),
-  collector: Config.option(Config.URL("OTEL_EXPORTER_OTLP_ENDPOINT"))
+  collector: Config.option(Config.URL("OTEL_EXPORTER_OTLP_ENDPOINT")),
+  admins: Config.String("ADMINS").pipe(Config.withDefault(""))
 })
 
 export const fromEnvironment = Effect.fnUntraced(function* (entries: ReadonlyArray<Entry>) {
@@ -113,6 +120,7 @@ export const fromEnvironment = Effect.fnUntraced(function* (entries: ReadonlyArr
   return yield* run(enabled(entries, config.apps), {
     root: config.root,
     collector: config.collector,
+    admins: config.admins,
     restartAfter: "1 second",
     restartAtMost: "1 minute"
   })

@@ -1,5 +1,6 @@
 import { BunHttpServer, BunServices } from "@effect/platform-bun"
-import { Config, Effect, FileSystem, Layer, Option } from "effect"
+import { Config, Deferred, Effect, FileSystem, Layer, Option } from "effect"
+import type { Duration } from "effect"
 import { FetchHttpClient } from "effect/http"
 import type { Bus } from "@sth-life/framework/Bus.ts"
 import { BusRepo } from "@sth-life/framework/BusRepo.ts"
@@ -7,6 +8,7 @@ import * as Database from "@sth-life/framework/Database.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
 import { Publisher } from "@sth-life/framework/Publisher.ts"
 import { relay } from "@sth-life/framework/Relay.ts"
+import * as Snapshot from "@sth-life/framework/Snapshot.ts"
 import * as BusLog from "./BusLog.ts"
 import { limitedTo } from "./Files.ts"
 import { withPlatform } from "./Migrations.ts"
@@ -15,6 +17,7 @@ export type Settings = {
   readonly port: number
   readonly folder: string
   readonly collector: Option.Option<URL>
+  readonly restart: Effect.Effect<void>
 }
 
 const ClientDir = Config.option(Config.String("CLIENT_DIR"))
@@ -37,9 +40,12 @@ const services = (name: string, migrations: Database.Migrations, settings: Setti
   })
   const bus = Layer.provideMerge(Publisher.layer, BusRepo.layer).pipe(Layer.provide([database, BunServices.layer]))
 
+  const snapshots = Snapshot.layer(name, settings.restart).pipe(Layer.provide(database))
+
   return Layer.mergeAll(
     database,
     bus,
+    snapshots,
     BunHttpServer.layer({ port: settings.port }),
     BunServices.layer,
     FetchHttpClient.layer,
@@ -78,11 +84,23 @@ export const SettingsConfig = Config.all({
   collector: Config.option(Config.URL("OTEL_EXPORTER_OTLP_ENDPOINT"))
 })
 
-export const alone = <E>(definition: Definition<E>) =>
-  Layer.unwrap(
-    Effect.gen(function* () {
-      const settings = yield* SettingsConfig
+export const restarting = <E, R>(
+  launch: (restart: Effect.Effect<void>) => Effect.Effect<never, E, R>,
+  after: Duration.Input = "1 second"
+): Effect.Effect<never, E, R> =>
+  Effect.gen(function* () {
+    const requested = yield* Deferred.make<void>()
+    const restart = Effect.asVoid(Effect.forkDetach(Effect.delay(Deferred.succeed(requested, undefined), after)))
 
-      return layer(definition, settings).pipe(Layer.provide(BusLog.layer(`${settings.folder}/bus.db`)))
-    })
+    return yield* Effect.raceFirst(launch(restart), Deferred.await(requested))
+  }).pipe(Effect.forever)
+
+export const serve = Effect.fnUntraced(function* <E>(definition: Definition<E>) {
+  const settings = yield* SettingsConfig
+
+  return yield* restarting((restart) =>
+    Layer.launch(
+      layer(definition, { ...settings, restart }).pipe(Layer.provide(BusLog.layer(`${settings.folder}/bus.db`)))
+    )
   )
+})
