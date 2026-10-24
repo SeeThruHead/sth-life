@@ -38,7 +38,10 @@ jobs:
         run: ./scripts/ci/image-exists
       - name: Install Dagger
         if: steps.image.outputs.exists != 'true'
-        run: curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
+        run: |
+          curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
+          mkdir -p ~/.config/dagger
+          echo '{"gc":{"reservedSpace":"20GB","maxUsedSpace":"60GB","minFreeSpace":"100GB"}}' > ~/.config/dagger/engine.json
       - name: Check wish-farm
         if: steps.image.outputs.exists != 'true'
         run: dagger call check --source . --app wish-farm

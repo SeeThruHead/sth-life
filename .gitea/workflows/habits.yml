@@ -29,12 +29,24 @@ jobs:
       DOCKER_HOST: tcp://172.17.0.1:2375
     steps:
       - uses: actions/checkout@v4
+      - name: Already built elsewhere?
+        id: image
+        if: github.event_name == 'push'
+        env:
+          IMAGE: gitea.sthloc.vip/sth/habits
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: ./scripts/ci/image-exists
       - name: Install Dagger
-        run: curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
+        if: steps.image.outputs.exists != 'true'
+        run: |
+          curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
+          mkdir -p ~/.config/dagger
+          echo '{"gc":{"reservedSpace":"20GB","maxUsedSpace":"60GB","minFreeSpace":"100GB"}}' > ~/.config/dagger/engine.json
       - name: Check habits
+        if: steps.image.outputs.exists != 'true'
         run: dagger call check --source . --app habits
       - name: Publish
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && steps.image.outputs.exists != 'true'
         env:
           APP: habits
           IMAGE: gitea.sthloc.vip/sth/habits
