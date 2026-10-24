@@ -36,6 +36,7 @@ Input and output are platform services. An app asks for services; the runner dec
 - **Files**: a `FileSystem` that refuses any path outside the app's folder and its client files (`CLIENT_DIR`), and makes temporary files in the app's folder.
 - **Outbound HTTP**: an `HttpClient` that traces every call with the app's name.
 - **Configuration** read only from the app's own env file, plus crypto, the clock and the trace exporter (one per process; every span carries the app's name).
+- **Notifications** (decided, not built yet): the platform gives each app a `Notifier`; the app calls `notify(person, { title, body, link, actions })` and never handles push keys or delivery. A person is their OIDC identity. Each app is its own origin, so a phone's push subscription belongs to one app: the platform keeps each app's subscriptions in that app's folder and sends with one shared set of push keys, and a notification arrives under that app's icon and opens that app. Habits' push code (subscriptions, sending) moves here; asking the browser for permission stays a client piece every app uses, and what to notify about (habit reminders, a Bank Feed summary) stays in the app.
 - **The event bus** (below).
 
 App code then never knows it runs on Bun or SQLite, and tests provide in-memory versions of the same services.

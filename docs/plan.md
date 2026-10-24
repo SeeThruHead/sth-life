@@ -1,6 +1,6 @@
 # sth-life plan
 
-The life apps (habits, wish-farm, budget, meals, projects) live in one Moon monorepo and share suite-specific tooling and infrastructure. Each app is useful on its own; they run together and talk through the platform. This records what is decided and what is open.
+The life apps (habits, wish-farm, bank-feed, budget, meals, projects) live in one Moon monorepo and share suite-specific tooling and infrastructure. Each app is useful on its own; they run together and talk through the platform. This records what is decided and what is open.
 
 Read [Suite architecture](architecture.md) for how the apps run and talk to each other, and [Engineering philosophy](engineering-philosophy.md) for the framework, generators and enforcement direction. Both describe the target; not all of it is built.
 
@@ -19,6 +19,9 @@ Read [Suite architecture](architecture.md) for how the apps run and talk to each
 - **Meals** is MealOps ported onto LiveStore, keeping its React UI and its event storm.
 - **Effect Workflow and Cluster** stay out until a cross-app flow needs durable, long-running steps.
 - **CI**: shared Dagger validation with independently cached per-app checks, using the same package scripts and Moon tasks as local development. Apply the Effect compiler and linter patches explicitly when installation skips lifecycle scripts.
+- **Bank Feed** is its own app: it pulls transactions from the bank through pluggable sources (Wealthsimple first, through its web app; a CSV folder; Plaid if its free trial covers Wealthsimple) and checks them every day against the ledger you enter by hand (YNAB now, budget later). Matches it finds are marked cleared (never un-cleared, never touching reconciled ones). It looks for typos rather than amount thresholds: same account, same merchant, a day or two apart, and an amount that differs by a changed, swapped, misplaced or dropped digit, or by a small change of up to a couple of dollars; it asks you "did you mean $39.50?" and anything else is flagged. It runs on its own, reports through a daily notification and a review list, and answers over MCP. It has its own YNAB token.
+- **The ledger knows nothing about banks.** Neither YNAB's file or direct import and matching nor any CSV import in budget is used: budget offers only a plain integration API (create a transaction with an external id so retries never duplicate it, change it, mark it cleared or reconciled, list changes since a point), and Bank Feed is the tool that uses it.
+- **Wish Farm refreshes from YNAB every day** by itself and takes cash from YNAB's balances, so the plan never drifts from what happened.
 - **Habits and wish-farm are in production**, each still built and deployed by its own workflow (`.gitea/workflows/<app>.yml`) into its own homelab stack until the suite deploy replaces them.
 
 ## Open
