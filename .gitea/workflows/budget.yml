@@ -20,6 +20,10 @@ on:
       - "dagger/**"
       - ".gitea/workflows/budget.yml"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: homelab
