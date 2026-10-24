@@ -1,9 +1,11 @@
-import { Schema } from "effect"
+import { Array as Arr, Option, Schema } from "effect"
+import { constant } from "effect/Function"
 import { Day, addDays, daysBetween } from "@sth-life/kernel/Day.ts"
 import { ExpenseId, WishId } from "../../kernel/Ids.ts"
+import { cents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import { dueDates } from "./Expense.ts"
-import type { Expense } from "./Expense.ts"
+import type { Due, Expense } from "./Expense.ts"
 import { paydays } from "./Income.ts"
 import type { LumpSum, PaySchedule } from "./Income.ts"
 import type { Wish } from "./Wish.ts"
@@ -60,6 +62,7 @@ type Calendar = {
   readonly income: ReadonlyMap<Day, ReadonlyArray<Earning>>
   readonly charges: ReadonlyMap<Day, ReadonlyArray<Charge>>
   readonly totals: ReadonlyArray<number>
+  readonly billsAhead: ReadonlyArray<number>
   readonly today: Day
 }
 
@@ -72,6 +75,24 @@ const groupBy = <A>(items: ReadonlyArray<readonly [Day, A]>): ReadonlyMap<Day, R
 const daysFrom = (from: Day, to: Day): ReadonlyArray<Day> =>
   Array.from({ length: daysBetween(from, to) + 1 }, (_, index) => addDays(from, index))
 
+const upToBalance = (expense: Expense, dues: ReadonlyArray<Due>): ReadonlyArray<Due> => {
+  const balance = expense.balance
+  if (balance === undefined) return dues
+
+  return dues
+    .filter((due) => due.day > balance.asOf)
+    .reduce<{ readonly left: number; readonly kept: ReadonlyArray<Due> }>(
+      (acc, due) => {
+        const amount = Math.min(due.amount, acc.left)
+
+        return amount <= 0
+          ? acc
+          : { left: acc.left - amount, kept: [...acc.kept, { day: due.day, amount: cents(amount) }] }
+      },
+      { left: balance.amount, kept: [] }
+    ).kept
+}
+
 const calendarOf = (input: PlanInput): Calendar => {
   const pay = input.schedule === undefined ? [] : paydays(input.schedule, input.today, input.until)
   const lumps = input.lumpSums.filter((lump) => lump.day >= input.today && lump.day <= input.until)
@@ -81,16 +102,22 @@ const calendarOf = (input: PlanInput): Calendar => {
   ])
   const charges = groupBy<Charge>(
     input.expenses.flatMap((expense) =>
-      dueDates(expense, input.today, input.until).map((due) => [due.day, { expense, amount: due.amount }] as const)
+      upToBalance(expense, dueDates(expense, input.today, input.until)).map(
+        (due) => [due.day, { expense, amount: due.amount }] as const
+      )
     )
   )
-  const totals = daysFrom(input.today, input.until).map(
-    (day) =>
-      (income.get(day) ?? []).reduce((sum, earning) => sum + earning.amount, 0) -
-      (charges.get(day) ?? []).reduce((sum, due) => sum + due.amount, 0)
-  )
+  const flows = daysFrom(input.today, input.until).map((day) => ({
+    earned: (income.get(day) ?? []).reduce((sum, earning) => sum + earning.amount, 0),
+    owed: (charges.get(day) ?? []).reduce((sum, due) => sum + due.amount, 0)
+  }))
+  const totals = flows.map((flow) => flow.earned - flow.owed)
+  const billsAhead = flows.reduceRight<{ readonly ahead: ReadonlyArray<number>; readonly carry: number }>(
+    (acc, flow) => ({ ahead: [acc.carry, ...acc.ahead], carry: flow.earned > 0 ? 0 : flow.owed + acc.carry }),
+    { ahead: [], carry: 0 }
+  ).ahead
 
-  return { income, charges, totals, today: input.today }
+  return { income, charges, totals, billsAhead, today: input.today }
 }
 
 const netBetween = (calendar: Calendar, after: Day, through: Day): number =>
@@ -123,8 +150,7 @@ const charge =
   (state: State, due: Charge): State => {
     if (!owing(due.expense, day, state)) return state
     const balance = state.balances.get(due.expense.id)
-    const amount = balance === undefined ? due.amount : Math.min(due.amount, balance)
-    if (amount <= 0) return state
+    const amount = due.amount
     const left = balance === undefined ? undefined : balance - amount
     const paid = withMovement(
       {
@@ -177,7 +203,8 @@ const allowance = (
   input: PlanInput,
   calendar: Calendar
 ) => {
-  const spendable = Math.max(0, state.cash - input.floor)
+  const ahead = Option.getOrElse(Arr.get(calendar.billsAhead, daysBetween(calendar.today, day)), constant(0))
+  const spendable = Math.max(0, state.cash - input.floor - ahead)
   const dueSoon = wish.deadline !== undefined && wish.deadline >= day
 
   return dueSoon ? spendable : Math.max(0, spendable - reserve(wishes, state, day, calendar, wish))

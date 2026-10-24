@@ -159,6 +159,21 @@ describe("the plan, worked through", () => {
     expect(result.ended.get(untracked.id)).toBe("2026-10-23")
   })
 
+  it("money for bills due before the next pay is kept back, so saving never overdraws", () => {
+    const rent = bill(1, "Rent", 1140, { cadence: { _tag: "Monthly", day: DayOfMonth.make(1) } })
+    const result = plan(
+      input({
+        cash: dollars(0),
+        floor: dollars(100),
+        expenses: [rent],
+        wishes: [wish(1, "Savings", 11000, { deadline: day("2026-12-31") })]
+      })
+    )
+
+    expect(result.ledger.every((entry) => entry.cash >= dollars(100))).toBe(true)
+    expect(fundedOn(result, id("a", 1))).toBe("2026-11-29")
+  })
+
   it("a lump sum lands on its day", () => {
     const result = plan(
       input({

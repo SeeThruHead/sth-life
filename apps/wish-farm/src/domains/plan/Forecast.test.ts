@@ -27,7 +27,7 @@ const gym = {
 }
 
 describe("the forecast view", () => {
-  it("lists funded wishes with their day, the ones still waiting, and the expenses that end; money set aside stays set aside even when later bills overdraw", () => {
+  it("lists funded wishes with their day, the ones still waiting, and the expenses that end; with no income, every bill to come is held back first", () => {
     const small = {
       id: WishId.make("01900000-0000-7000-8000-a00000000001"),
       name: WishName.make("Book"),
@@ -58,7 +58,7 @@ describe("the forecast view", () => {
     expect(view.funded).toEqual([{ wishId: small.id, name: small.name, day: day("2026-10-23") }])
     expect(view.waiting).toEqual([{ wishId: big.id, name: big.name }])
     expect(view.ended).toEqual([{ expenseId: loan.id, name: loan.name, day: day("2026-12-01") }])
-    expect(view.cash).toBe(-45000)
+    expect(view.cash).toBe(0)
   })
 
   it("with nothing saved, nothing happens", () => {
