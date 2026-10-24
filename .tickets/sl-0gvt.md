@@ -1,7 +1,7 @@
 ---
 id: sl-0gvt
 status: open
-deps: [sl-hkqj]
+deps: [sl-hkqj, sl-hj45]
 links: []
 created: 2026-10-24T14:44:51Z
 type: task
