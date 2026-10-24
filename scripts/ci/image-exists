@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Does the registry already hold IMAGE:GITHUB_SHA? If so, write image.txt the
+# way publish would and report exists=true, so the workflow can skip the
+# check and build and go straight to deploying what was built elsewhere.
+set -euo pipefail
+: "${IMAGE:?}" "${REGISTRY_TOKEN:?}" "${GITHUB_SHA:?}"
+registry="${IMAGE%%/*}"
+repo="${IMAGE#*/}"
+accept='application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.index.v1+json'
+headers="$(curl -sS -o /dev/null -D - -u "sth:$REGISTRY_TOKEN" -H "Accept: $accept" \
+  "https://$registry/v2/$repo/manifests/$GITHUB_SHA" || true)"
+status="$(printf '%s' "$headers" | head -1 | awk '{print $2}')"
+digest="$(printf '%s' "$headers" | tr -d '\r' | awk 'tolower($1)=="docker-content-digest:"{print $2}')"
+out="${GITHUB_OUTPUT:-/dev/stdout}"
+if [ "$status" = "200" ] && [ -n "$digest" ]; then
+  echo "$IMAGE:$GITHUB_SHA@$digest" > image.txt
+  echo "Image for $GITHUB_SHA already in the registry: $(cat image.txt)"
+  echo "exists=true" >> "$out"
+else
+  echo "No image for $GITHUB_SHA in the registry (HTTP ${status:-none}); building."
+  echo "exists=false" >> "$out"
+fi

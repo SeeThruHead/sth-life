@@ -29,12 +29,21 @@ jobs:
       DOCKER_HOST: tcp://172.17.0.1:2375
     steps:
       - uses: actions/checkout@v4
+      - name: Already built elsewhere?
+        id: image
+        if: github.event_name == 'push'
+        env:
+          IMAGE: gitea.sthloc.vip/sth/wish-farm
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: ./scripts/ci/image-exists
       - name: Install Dagger
+        if: steps.image.outputs.exists != 'true'
         run: curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
       - name: Check wish-farm
+        if: steps.image.outputs.exists != 'true'
         run: dagger call check --source . --app wish-farm
       - name: Publish
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && steps.image.outputs.exists != 'true'
         env:
           APP: wish-farm
           IMAGE: gitea.sthloc.vip/sth/wish-farm

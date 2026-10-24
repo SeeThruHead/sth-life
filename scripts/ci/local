@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Run an app's CI here instead of on the Gitea runner: the same Dagger check,
+# then the same publish, tagged with the commit you are about to push. When
+# that commit lands, CI finds the image already in the registry and only
+# deploys. Needs a committed tree (the tag is the commit), a container
+# runtime (OrbStack), and a Gitea token with package write scope in
+# ~/.config/sth-life/registry-token. Docker's login goes to a private config
+# dir next to it rather than the macOS keychain, which refuses writes from
+# non-interactive sessions; the daemon address is taken from the current
+# Docker context first, since that lives in the config being swapped out.
+# The config starts with an empty auths entry: a config with any auths uses
+# the file store, one without is pointed at the keychain helper.
+set -euo pipefail
+app="${1:?usage: scripts/ci/local <app>}"
+cd "$(git rev-parse --show-toplevel)"
+if [ -n "$(git status --porcelain)" ]; then
+  echo "Commit first: the image is tagged with HEAD, so HEAD must be what you built." >&2
+  exit 1
+fi
+token_file="${HOME}/.config/sth-life/registry-token"
+if [ ! -s "$token_file" ]; then
+  echo "Put a Gitea token with write:package scope in $token_file (mode 600)." >&2
+  exit 1
+fi
+export GITHUB_SHA
+GITHUB_SHA="$(git rev-parse HEAD)"
+export APP="$app"
+export IMAGE="gitea.sthloc.vip/sth/$app"
+export REGISTRY_TOKEN
+REGISTRY_TOKEN="$(tr -d '[:space:]' < "$token_file")"
+export DAGGER_NO_NAG=1
+export DOCKER_HOST
+DOCKER_HOST="${DOCKER_HOST:-$(docker context inspect --format '{{(index .Endpoints "docker").Host}}')}"
+export DOCKER_CONFIG="${HOME}/.config/sth-life/docker"
+mkdir -p "$DOCKER_CONFIG" && chmod 700 "$DOCKER_CONFIG"
+[ -s "$DOCKER_CONFIG/config.json" ] || printf '{"auths":{"gitea.sthloc.vip":{}}}\n' > "$DOCKER_CONFIG/config.json"
+if ./scripts/ci/image-exists | grep -q "already in the registry"; then
+  exit 0
+fi
+dagger call check --source . --app "$app"
+./scripts/ci/publish
+echo "Published. Push $GITHUB_SHA and CI will skip straight to deploy."
