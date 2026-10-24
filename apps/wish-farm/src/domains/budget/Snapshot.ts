@@ -69,6 +69,12 @@ const planned = (schedule: BudgetSchedule, name: string): ReadonlyArray<Planned>
   return cadence === null ? [] : [{ budgetId: schedule.id, name, cadence, amount: schedule.amount }]
 }
 
+const sharesCategory = (schedule: BudgetSchedule, outflows: ReadonlyArray<BudgetSchedule>): boolean =>
+  outflows.filter((other) => other.categoryId === schedule.categoryId).length > 1
+
+const nameOf = (schedule: BudgetSchedule, outflows: ReadonlyArray<BudgetSchedule>): string =>
+  (sharesCategory(schedule, outflows) ? schedule.payee : schedule.categoryName).trim()
+
 const rollup = (amount: number): ReadonlyArray<Planned> =>
   amount > 0
     ? [
@@ -92,7 +98,7 @@ export const planFrom = (snapshot: BudgetSnapshot, today: Day): PlanFromBudget =
       : [
           {
             budgetId: `target:${target.categoryId}`,
-            name: target.name,
+            name: target.name.trim(),
             cadence: { _tag: "Once" as const, day: target.once.day },
             amount: target.once.amount
           }
@@ -102,9 +108,11 @@ export const planFrom = (snapshot: BudgetSnapshot, today: Day): PlanFromBudget =
 
   return {
     cash: snapshot.cash,
-    incomes: schedules.filter((schedule) => schedule.inflow).flatMap((schedule) => planned(schedule, schedule.payee)),
+    incomes: schedules
+      .filter((schedule) => schedule.inflow)
+      .flatMap((schedule) => planned(schedule, schedule.payee.trim())),
     expenses: [
-      ...outflows.flatMap((schedule) => planned(schedule, schedule.categoryName)),
+      ...outflows.flatMap((schedule) => planned(schedule, nameOf(schedule, outflows))),
       ...onceTargets,
       ...rollup(Math.round(monthly))
     ],
