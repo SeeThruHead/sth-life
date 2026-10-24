@@ -2,11 +2,11 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { freshStore, rows } from "../../../test/live.ts"
-import { ExpenseId, LumpSumId, WishId } from "../../kernel/Ids.ts"
+import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { events } from "./Events.ts"
 import { ExpenseName } from "./Expense.ts"
-import { DayOfMonth, LumpSumName } from "./Income.ts"
+import { DayOfMonth, IncomeName, LumpSumName } from "./Income.ts"
 import { Priority, WishName } from "./Wish.ts"
 
 const day = Day.make
@@ -86,6 +86,45 @@ describe("plan events", () => {
 
       store.commit(events.expenseRemoved({ id: expenseId }))
       assert.lengthOf(rows(store, "SELECT id FROM plan_expenses"), 0)
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("income is saved in place and removed, and clearing the older pay schedule leaves cash alone", () =>
+    Effect.gen(function* () {
+      const store = yield* freshStore
+      const gig = {
+        id: IncomeId.make("01900000-0000-7000-8000-b00000000001"),
+        name: IncomeName.make("Gig"),
+        cadence: { _tag: "Monthly" as const, day: DayOfMonth.make(9) },
+        landing: "onTheDay" as const,
+        amounts: [{ from: day("2026-01-01"), amount: dollars(192.34) }] as const,
+        startsOn: day("2026-01-01")
+      }
+      const employer = {
+        ...gig,
+        id: IncomeId.make("01900000-0000-7000-8000-b00000000002"),
+        name: IncomeName.make("Employer")
+      }
+
+      store.commit(
+        events.payScheduleSet({
+          schedule: {
+            cadence: { _tag: "SemiMonthly" },
+            landing: "dayBefore",
+            amounts: [{ from: day("2026-01-01"), net: dollars(6800) }]
+          }
+        }),
+        events.cashCounted({ cash: dollars(250), floor: dollars(500), countedOn: day("2026-10-24") }),
+        events.incomeSaved({ income: gig }),
+        events.incomeSaved({ income: { ...gig, endsOn: day("2027-12-31") } }),
+        events.incomeSaved({ income: employer }),
+        events.incomeRemoved({ id: employer.id }),
+        events.payScheduleCleared({})
+      )
+
+      assert.deepStrictEqual(rows(store, "SELECT key FROM plan_settings ORDER BY key"), [{ key: "cash" }])
+      assert.deepStrictEqual(rows(store, "SELECT id, closed_on FROM plan_incomes"), [{ id: gig.id, closed_on: null }])
+      assert.include(String(rows(store, "SELECT data FROM plan_incomes")[0]?.["data"]), '"endsOn":"2027-12-31"')
     }).pipe(Effect.scoped)
   )
 })

@@ -3,7 +3,7 @@ import { Day, addDays, daysBetween } from "@sth-life/kernel/Day.ts"
 import { inMonthOn, monthsFrom } from "../../kernel/Calendar.ts"
 import { ExpenseId } from "../../kernel/Ids.ts"
 import { Cents } from "../../kernel/Money.ts"
-import { DayOfMonth } from "./Income.ts"
+import { DayOfMonth, Month } from "./Income.ts"
 
 export const ExpenseName = Schema.String.check(
   Schema.isTrimmed({ message: "Remove the spaces at the start and end" }),
@@ -14,8 +14,6 @@ export type ExpenseName = typeof ExpenseName.Type
 
 export const ExpenseKind = Schema.Literals(["bill", "debt", "fun"])
 export type ExpenseKind = typeof ExpenseKind.Type
-
-export const Month = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 12 }))
 
 export const ExpenseCadence = Schema.Union([
   Schema.TaggedStruct("Monthly", { day: DayOfMonth }),

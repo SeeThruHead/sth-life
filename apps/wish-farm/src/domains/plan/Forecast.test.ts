@@ -48,6 +48,7 @@ describe("the forecast view", () => {
         schedule: null,
         cash: { cash: dollars(500), floor: dollars(0), countedOn: day("2026-10-23") },
         lumpSums: [],
+        incomes: [],
         expenses: [loan, gym],
         wishes: [small, big]
       },
@@ -63,7 +64,7 @@ describe("the forecast view", () => {
 
   it("with nothing saved, nothing happens", () => {
     const view = forecastView(
-      { schedule: null, cash: null, lumpSums: [], expenses: [], wishes: [] },
+      { schedule: null, cash: null, lumpSums: [], incomes: [], expenses: [], wishes: [] },
       day("2026-10-23"),
       day("2026-12-31")
     )

@@ -50,7 +50,7 @@ const endings = (forecast: ForecastView): ReadonlyArray<Milestone> =>
 const windfalls = (forecast: ForecastView): ReadonlyArray<Milestone> =>
   forecast.ledger.flatMap((entry) =>
     entry.movements.flatMap((movement) =>
-      movement._tag === "Income" && movement.label !== "Pay"
+      movement._tag === "Income" && movement.once
         ? [{ day: entry.day, kind: "windfall" as const, title: movement.label, detail: money(movement.amount) }]
         : []
     )
@@ -71,7 +71,7 @@ export const milestones = (plan: PlanView, forecast: ForecastView): ReadonlyArra
 export const propsFrom = (plan: PlanView, forecast: ForecastView, look: Look): Props => ({
   look,
   today: forecast.today,
-  started: plan.schedule !== null || plan.wishes.length > 0 || plan.expenses.length > 0,
+  started: [plan.incomes, plan.wishes, plan.expenses].some((list) => list.length > 0) || plan.schedule !== null,
   milestones: milestones(plan, forecast),
   waiting: forecast.waiting.map((wish) => wish.name)
 })

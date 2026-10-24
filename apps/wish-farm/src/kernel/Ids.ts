@@ -11,3 +11,6 @@ export type WishId = typeof WishId.Type
 
 export const LumpSumId = Uuid7.pipe(Schema.brand("LumpSumId"))
 export type LumpSumId = typeof LumpSumId.Type
+
+export const IncomeId = Uuid7.pipe(Schema.brand("IncomeId"))
+export type IncomeId = typeof IncomeId.Type

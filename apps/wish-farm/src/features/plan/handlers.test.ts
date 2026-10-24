@@ -4,7 +4,7 @@ import { Day } from "@sth-life/kernel/Day.ts"
 import { asActor, at, signedIn, TestServices } from "../../../test/support.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { ExpenseName } from "../../domains/plan/Expense.ts"
-import { DayOfMonth, LumpSumName } from "../../domains/plan/Income.ts"
+import { DayOfMonth, IncomeName, LumpSumName } from "../../domains/plan/Income.ts"
 import { WishName } from "../../domains/plan/Wish.ts"
 import * as Plan from "./handlers.ts"
 
@@ -105,6 +105,34 @@ describe("plan actions", () => {
           endsOn: day("2027-07-31")
         })
         .pipe(run)
+      const gig = yield* Plan.addIncome
+        .run({
+          name: IncomeName.make("Gig"),
+          cadence: { _tag: "Monthly", day: DayOfMonth.make(9) },
+          amount: dollars(192.34)
+        })
+        .pipe(run)
+      const pay = yield* Plan.addIncome
+        .run({
+          name: IncomeName.make("Employer"),
+          cadence: { _tag: "SemiMonthly" },
+          landing: "dayBefore",
+          amount: dollars(7312.73),
+          startsOn: day("2026-10-16"),
+          endsOn: day("2027-12-31"),
+          replacesPaySchedule: true
+        })
+        .pipe(run)
+      const raisedPay = yield* Plan.changeIncome
+        .run({ incomeId: pay.id, name: pay.name, cadence: pay.cadence, landing: "dayBefore", amount: dollars(7500) })
+        .pipe(run)
+      yield* Plan.removeIncome.run({ incomeId: gig.id }).pipe(run)
+      assert.deepStrictEqual(
+        [gig.landing, gig.startsOn, pay.endsOn, raisedPay.amounts.map((each) => each.amount)],
+        ["onTheDay", "2026-10-23", "2027-12-31", [dollars(7312.73), dollars(7500)]]
+      )
+      const after = yield* Plan.getPlan.run({}).pipe(run)
+      assert.deepStrictEqual([after.incomes.map((each) => each.name), after.schedule], [["Employer"], null])
       const renamed = yield* Plan.changeExpense
         .run({
           expenseId: gym.id,

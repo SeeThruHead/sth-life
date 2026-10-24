@@ -2,14 +2,14 @@ import { Array as Arr, Context, Effect, Layer } from "effect"
 import type { Crypto } from "effect"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
-import { ExpenseId, LumpSumId, WishId } from "../../kernel/Ids.ts"
+import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import type { Cash } from "./Events.ts"
 import { ExpenseNotFound } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
-import { LumpSumNotFound } from "./Income.ts"
-import type { LumpSum, PaySchedule } from "./Income.ts"
+import { IncomeNotFound, LumpSumNotFound } from "./Income.ts"
+import type { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { PlanRepo } from "./PlanRepo.ts"
 import type { Saved } from "./PlanRepo.ts"
 import { Priority, WishNotFound } from "./Wish.ts"
@@ -18,6 +18,10 @@ import type { Wish } from "./Wish.ts"
 export type NewExpense = Omit<Expense, "id">
 
 export type ExpenseDetails = Omit<Expense, "id" | "amounts" | "startsOn">
+
+export type NewIncome = Omit<Income, "id">
+
+export type IncomeDetails = Omit<Income, "id" | "amounts" | "startsOn">
 
 export type NewWish = Omit<Wish, "id" | "priority">
 
@@ -28,6 +32,16 @@ export class Plan extends Context.Service<
   {
     saved(userId: UserId): Effect.Effect<Saved>
     setSchedule(userId: UserId, schedule: PaySchedule): Effect.Effect<PaySchedule>
+    clearSchedule(userId: UserId): Effect.Effect<void>
+    addIncome(userId: UserId, income: NewIncome): Effect.Effect<Income>
+    changeIncome(
+      userId: UserId,
+      id: IncomeId,
+      details: IncomeDetails,
+      amount: Cents,
+      from: Day
+    ): Effect.Effect<Income, IncomeNotFound>
+    removeIncome(userId: UserId, id: IncomeId): Effect.Effect<void, IncomeNotFound>
     countCash(userId: UserId, cash: Cash): Effect.Effect<Cash>
     addLumpSum(userId: UserId, lumpSum: Omit<LumpSum, "id">): Effect.Effect<LumpSum>
     removeLumpSum(userId: UserId, id: LumpSumId): Effect.Effect<void, LumpSumNotFound>
@@ -76,6 +90,53 @@ export class Plan extends Context.Service<
 
         return schedule
       }, Effect.orDie)
+
+      const clearSchedule = Effect.fn("Plan.clearSchedule")(function* (userId: UserId) {
+        yield* repo.clearSchedule(userId)
+      }, Effect.orDie)
+
+      const addIncome = Effect.fn("Plan.addIncome")(
+        function* (userId: UserId, fields: NewIncome) {
+          const income: Income = { id: yield* newId(IncomeId), ...fields }
+          yield* repo.saveIncome(userId, income)
+
+          return income
+        },
+        Effect.orDie,
+        Effect.provideContext(context)
+      )
+
+      const incomeOf = Effect.fnUntraced(function* (userId: UserId, id: IncomeId) {
+        const found = (yield* saved(userId)).incomes.find((income) => income.id === id)
+        if (found === undefined) return yield* new IncomeNotFound({ incomeId: id })
+
+        return found
+      })
+
+      const changeIncome = Effect.fn("Plan.changeIncome")(function* (
+        userId: UserId,
+        id: IncomeId,
+        details: IncomeDetails,
+        amount: Cents,
+        from: Day
+      ) {
+        const income = yield* incomeOf(userId, id)
+        const earlier = income.amounts.filter((each) => each.from < from)
+        const changed: Income = {
+          id: income.id,
+          startsOn: income.startsOn,
+          amounts: Arr.append(earlier, { from, amount }),
+          ...details
+        }
+        yield* repo.saveIncome(userId, changed).pipe(Effect.orDie)
+
+        return changed
+      })
+
+      const removeIncome = Effect.fn("Plan.removeIncome")(function* (userId: UserId, id: IncomeId) {
+        const removed = yield* repo.removeIncome(userId, id).pipe(Effect.orDie)
+        if (!removed) return yield* new IncomeNotFound({ incomeId: id })
+      })
 
       const countCash = Effect.fn("Plan.countCash")(function* (userId: UserId, cash: Cash) {
         yield* repo.countCash(userId, cash)
@@ -197,6 +258,10 @@ export class Plan extends Context.Service<
       return Plan.of({
         saved,
         setSchedule,
+        clearSchedule,
+        addIncome,
+        changeIncome,
+        removeIncome,
         countCash,
         addLumpSum,
         removeLumpSum,

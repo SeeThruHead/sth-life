@@ -1,12 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as fc from "fast-check"
 import { Day, addDays } from "@sth-life/kernel/Day.ts"
-import { ExpenseId, LumpSumId, WishId } from "../../kernel/Ids.ts"
+import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
 import { cents, dollars } from "../../kernel/Money.ts"
 import { ExpenseName } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
-import { DayOfMonth, LumpSumName } from "./Income.ts"
-import type { LumpSum, PaySchedule } from "./Income.ts"
+import { DayOfMonth, IncomeName, LumpSumName } from "./Income.ts"
+import type { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { forecast as plan } from "./Timeline.ts"
 import type { Forecast, Movement, PlanInput } from "./Timeline.ts"
 import { Priority, WishName } from "./Wish.ts"
@@ -56,6 +56,7 @@ const input = (overrides: Partial<PlanInput>): PlanInput => ({
   floor: dollars(0),
   schedule: pay(5000),
   lumpSums: [],
+  incomes: [],
   expenses: [],
   wishes: [],
   ...overrides
@@ -184,6 +185,32 @@ describe("the plan, worked through", () => {
     )
 
     expect(fundedOn(result, id("a", 1))).toBe("2027-03-15")
+  })
+
+  it("every income in the list pays in on its days, named, and says whether it comes once", () => {
+    const gig: Income = {
+      id: IncomeId.make("01900000-0000-7000-8000-b00000000001"),
+      name: IncomeName.make("Gig"),
+      cadence: { _tag: "Monthly", day: DayOfMonth.make(9) },
+      landing: "onTheDay",
+      amounts: [{ from: day("2026-01-01"), amount: dollars(192.34) }],
+      startsOn: day("2026-01-01")
+    }
+    const refund: Income = {
+      ...gig,
+      id: IncomeId.make("01900000-0000-7000-8000-b00000000002"),
+      name: IncomeName.make("Tax refund"),
+      cadence: { _tag: "Once", day: day("2026-12-15") },
+      amounts: [{ from: day("2026-01-01"), amount: dollars(8432) }]
+    }
+    const result = plan(input({ schedule: undefined, incomes: [gig, refund], until: day("2026-12-31") }))
+    const earned = movements(result).filter(({ movement }) => movement._tag === "Income")
+
+    expect(earned.map(({ day: on, movement }) => [on, movement])).toEqual([
+      ["2026-11-09", { _tag: "Income", label: "Gig", amount: dollars(192.34), once: false }],
+      ["2026-12-09", { _tag: "Income", label: "Gig", amount: dollars(192.34), once: false }],
+      ["2026-12-15", { _tag: "Income", label: "Tax refund", amount: dollars(8432), once: true }]
+    ])
   })
 })
 

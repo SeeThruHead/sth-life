@@ -14,7 +14,7 @@ const order: ReadonlyArray<EventKind> = ["pay", "windfall", "bill", "save", "fun
 
 const eventOf = (movement: Movement, payoffs: ReadonlySet<string>): ReadonlyArray<DayEvent> => {
   if (movement._tag === "Income")
-    return [{ kind: movement.label === "Pay" ? "pay" : "windfall", label: movement.label, amount: movement.amount }]
+    return [{ kind: movement.once ? "windfall" : "pay", label: movement.label, amount: movement.amount }]
   if (movement._tag === "Paid") return [{ kind: "bill", label: movement.label, amount: movement.amount }]
   if (movement._tag === "Saved" && !movement.funded)
     return movement.amount === 0 ? [] : [{ kind: "save", label: movement.label, amount: movement.amount }]

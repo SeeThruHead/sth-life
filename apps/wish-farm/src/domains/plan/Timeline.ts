@@ -6,8 +6,8 @@ import { cents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import { dueDates } from "./Expense.ts"
 import type { Due, Expense } from "./Expense.ts"
-import { paydays } from "./Income.ts"
-import type { LumpSum, PaySchedule } from "./Income.ts"
+import { incomeDays, paydays } from "./Income.ts"
+import type { Income, LumpSum, PaySchedule } from "./Income.ts"
 import type { Wish } from "./Wish.ts"
 
 export type PlanInput = {
@@ -17,12 +17,13 @@ export type PlanInput = {
   readonly floor: Cents
   readonly schedule: PaySchedule | undefined
   readonly lumpSums: ReadonlyArray<LumpSum>
+  readonly incomes: ReadonlyArray<Income>
   readonly expenses: ReadonlyArray<Expense>
   readonly wishes: ReadonlyArray<Wish>
 }
 
 export const Movement = Schema.Union([
-  Schema.TaggedStruct("Income", { label: Schema.String, amount: Schema.Int }),
+  Schema.TaggedStruct("Income", { label: Schema.String, amount: Schema.Int, once: Schema.Boolean }),
   Schema.TaggedStruct("Paid", { expenseId: ExpenseId, label: Schema.String, amount: Schema.Int }),
   Schema.TaggedStruct("Saved", { wishId: WishId, label: Schema.String, amount: Schema.Int, funded: Schema.Boolean }),
   Schema.TaggedStruct("Returned", { wishId: WishId, label: Schema.String, amount: Schema.Int }),
@@ -56,7 +57,7 @@ type State = {
 
 type Charge = { readonly expense: Expense; readonly amount: number }
 
-type Earning = { readonly label: string; readonly amount: number }
+type Earning = { readonly label: string; readonly amount: number; readonly once: boolean }
 
 type Calendar = {
   readonly income: ReadonlyMap<Day, ReadonlyArray<Earning>>
@@ -97,8 +98,14 @@ const calendarOf = (input: PlanInput): Calendar => {
   const pay = input.schedule === undefined ? [] : paydays(input.schedule, input.today, input.until)
   const lumps = input.lumpSums.filter((lump) => lump.day >= input.today && lump.day <= input.until)
   const income = groupBy<Earning>([
-    ...pay.map((payday) => [payday.day, { label: "Pay", amount: payday.amount }] as const),
-    ...lumps.map((lump) => [lump.day, { label: lump.name, amount: lump.amount }] as const)
+    ...pay.map((payday) => [payday.day, { label: "Pay", amount: payday.amount, once: false }] as const),
+    ...lumps.map((lump) => [lump.day, { label: lump.name, amount: lump.amount, once: true }] as const),
+    ...input.incomes.flatMap((entry) =>
+      incomeDays(entry, input.today, input.until).map(
+        (payday) =>
+          [payday.day, { label: entry.name, amount: payday.amount, once: entry.cadence._tag === "Once" }] as const
+      )
+    )
   ])
   const charges = groupBy<Charge>(
     input.expenses.flatMap((expense) =>

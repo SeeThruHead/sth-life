@@ -3,10 +3,10 @@ import { LiveError, commit, read, storeOf } from "@sth-life/framework/Live.ts"
 import type { Event } from "@sth-life/framework/Live.ts"
 import { Stores } from "@sth-life/framework/Stores.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import type { ExpenseId, LumpSumId, UserId, WishId } from "../../kernel/Ids.ts"
+import type { ExpenseId, IncomeId, LumpSumId, UserId, WishId } from "../../kernel/Ids.ts"
 import { Cash, events } from "./Events.ts"
 import { Expense } from "./Expense.ts"
-import { LumpSum, PaySchedule } from "./Income.ts"
+import { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { Wish } from "./Wish.ts"
 
 export class PlanRepoError extends Schema.TaggedError<PlanRepoError, { readonly brand: unique symbol }>()(
@@ -20,6 +20,7 @@ export type Saved = {
   readonly schedule: Option.Option<PaySchedule>
   readonly cash: Option.Option<Cash>
   readonly lumpSums: ReadonlyArray<LumpSum>
+  readonly incomes: ReadonlyArray<Income>
   readonly expenses: ReadonlyArray<Expense>
   readonly wishes: ReadonlyArray<Wish>
 }
@@ -42,6 +43,9 @@ export class PlanRepo extends Context.Service<
   {
     saved(userId: UserId): Effect.Effect<Saved, PlanRepoError>
     setSchedule(userId: UserId, schedule: PaySchedule): Effect.Effect<void, PlanRepoError>
+    clearSchedule(userId: UserId): Effect.Effect<void, PlanRepoError>
+    saveIncome(userId: UserId, income: Income): Effect.Effect<void, PlanRepoError>
+    removeIncome(userId: UserId, id: IncomeId): Effect.Effect<boolean, PlanRepoError>
     countCash(userId: UserId, cash: Cash): Effect.Effect<void, PlanRepoError>
     addLumpSum(userId: UserId, lumpSum: LumpSum): Effect.Effect<void, PlanRepoError>
     removeLumpSum(userId: UserId, id: LumpSumId): Effect.Effect<boolean, PlanRepoError>
@@ -76,6 +80,7 @@ export class PlanRepo extends Context.Service<
             schedule: first(yield* setting("schedule", PaySchedule)),
             cash: first(yield* setting("cash", Cash)),
             lumpSums: (yield* open("plan_lump_sums", LumpSum)).map((row) => row.data),
+            incomes: (yield* open("plan_incomes", Income)).map((row) => row.data),
             expenses: (yield* open("plan_expenses", Expense)).map((row) => row.data),
             wishes: (yield* open("plan_wishes", Wish))
               .map((row) => row.data)
@@ -89,6 +94,33 @@ export class PlanRepo extends Context.Service<
       const setSchedule = Effect.fn("PlanRepo.setSchedule")(
         function* (userId: UserId, schedule: PaySchedule) {
           yield* committed(userId, events.payScheduleSet({ schedule }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const clearSchedule = Effect.fn("PlanRepo.clearSchedule")(
+        function* (userId: UserId) {
+          yield* committed(userId, events.payScheduleCleared({}))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const saveIncome = Effect.fn("PlanRepo.saveIncome")(
+        function* (userId: UserId, income: Income) {
+          yield* committed(userId, events.incomeSaved({ income }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const removeIncome = Effect.fn("PlanRepo.removeIncome")(
+        function* (userId: UserId, id: IncomeId) {
+          if (!(yield* exists(userId, "plan_incomes", id))) return false
+          yield* committed(userId, events.incomeRemoved({ id }))
+
+          return true
         },
         repoError,
         Effect.provideContext(context)
@@ -162,6 +194,9 @@ export class PlanRepo extends Context.Service<
       return PlanRepo.of({
         saved,
         setSchedule,
+        clearSchedule,
+        saveIncome,
+        removeIncome,
         countCash,
         addLumpSum,
         removeLumpSum,

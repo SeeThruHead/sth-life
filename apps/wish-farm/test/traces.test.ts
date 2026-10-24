@@ -10,7 +10,7 @@ import { logIn, logOut, oidcLogin, signUp } from "../src/features/account/sessio
 import * as Plan from "../src/features/plan/handlers.ts"
 import { WishName } from "../src/domains/plan/Wish.ts"
 import { ExpenseName } from "../src/domains/plan/Expense.ts"
-import { DayOfMonth } from "../src/domains/plan/Income.ts"
+import { DayOfMonth, IncomeName } from "../src/domains/plan/Income.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { dollars } from "../src/kernel/Money.ts"
 import { asActor, atNow, credentials, TestServices } from "./support.ts"
@@ -50,7 +50,7 @@ const findingToday = [
 const readingPlan = (prefix: string) => [
   `${prefix}Plan.saved`,
   `${prefix}Plan.saved > PlanRepo.saved`,
-  ...Array.from({ length: 5 }, () => `${prefix}Plan.saved > PlanRepo.saved > LiveStore.query`)
+  ...Array.from({ length: 6 }, () => `${prefix}Plan.saved > PlanRepo.saved > LiveStore.query`)
 ]
 
 const inTransaction = (steps: ReadonlyArray<string>) => under("sql.transaction", steps)
@@ -249,6 +249,24 @@ describe("traces", () => {
             ])
           ),
           "AddWish > LiveStore.commit"
+        ]
+      )
+      assert.deepStrictEqual(
+        yield* traceOf(
+          Plan.addIncome
+            .run({
+              name: IncomeName.make("Gig"),
+              cadence: { _tag: "Monthly", day: DayOfMonth.make(9) },
+              amount: dollars(192.34)
+            })
+            .pipe(run)
+        ),
+        [
+          ...under(
+            "AddIncome",
+            inTransaction([...findingToday, "Plan.addIncome", "Plan.addIncome > PlanRepo.saveIncome"])
+          ),
+          "AddIncome > LiveStore.commit"
         ]
       )
       const gym = yield* Plan.addExpense

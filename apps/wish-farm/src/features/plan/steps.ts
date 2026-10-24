@@ -9,7 +9,10 @@ import type {
   AddExpense,
   AddLumpSum,
   AddWish,
+  AddIncome,
   ChangeExpense,
+  ChangeIncome,
+  RemoveIncome,
   ChangeExpenseAmount,
   ChangeWish,
   CloseWish,
@@ -38,6 +41,7 @@ export const getPlan = Effect.fnUntraced(function* () {
     schedule: Option.getOrNull(saved.schedule),
     cash: Option.getOrNull(saved.cash),
     lumpSums: saved.lumpSums,
+    incomes: saved.incomes,
     expenses: saved.expenses,
     wishes: saved.wishes
   }
@@ -53,6 +57,37 @@ export const getForecast = Effect.fnUntraced(function* (input: Action.Input<type
     today,
     until
   )
+})
+
+export const addIncome = Effect.fnUntraced(function* (input: Action.Input<typeof AddIncome>) {
+  const { userId, today, plan } = yield* caller
+  const startsOn = input.startsOn ?? today
+  if (input.replacesPaySchedule === true) yield* plan.clearSchedule(userId)
+
+  return yield* plan.addIncome(userId, {
+    name: input.name,
+    cadence: input.cadence,
+    landing: input.landing ?? "onTheDay",
+    amounts: [{ from: startsOn, amount: input.amount }],
+    startsOn,
+    ...(input.endsOn === undefined ? {} : { endsOn: input.endsOn })
+  })
+})
+
+export const changeIncome = Effect.fnUntraced(function* ({
+  incomeId,
+  amount,
+  ...details
+}: Action.Input<typeof ChangeIncome>) {
+  const { userId, today, plan } = yield* caller
+
+  return yield* plan.changeIncome(userId, incomeId, details, amount, today)
+})
+
+export const removeIncome = Effect.fnUntraced(function* (input: Action.Input<typeof RemoveIncome>) {
+  const { userId, plan } = yield* caller
+
+  return yield* plan.removeIncome(userId, input.incomeId)
 })
 
 export const setPaySchedule = Effect.fnUntraced(function* (input: Action.Input<typeof SetPaySchedule>) {

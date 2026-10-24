@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { ExpenseId, LumpSumId, WishId } from "../../kernel/Ids.ts"
+import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
 import { Cents } from "../../kernel/Money.ts"
 import { Cash } from "../../domains/plan/Events.ts"
 import {
@@ -12,7 +12,17 @@ import {
   ExpenseName,
   ExpenseNotFound
 } from "../../domains/plan/Expense.ts"
-import { LumpSum, LumpSumName, LumpSumNotFound, PaySchedule } from "../../domains/plan/Income.ts"
+import {
+  Income,
+  IncomeCadence,
+  IncomeName,
+  IncomeNotFound,
+  LumpSum,
+  LumpSumName,
+  LumpSumNotFound,
+  PayLanding,
+  PaySchedule
+} from "../../domains/plan/Income.ts"
 import { ForecastView } from "../../domains/plan/Forecast.ts"
 import { Wish, WishCost, WishName, WishNotFound } from "../../domains/plan/Wish.ts"
 
@@ -23,6 +33,7 @@ export const PlanView = Schema.Struct({
   schedule: Schema.NullOr(PaySchedule),
   cash: Schema.NullOr(Cash),
   lumpSums: Schema.Array(LumpSum),
+  incomes: Schema.Array(Income),
   expenses: Schema.Array(Expense),
   wishes: Schema.Array(Wish)
 })
@@ -31,7 +42,7 @@ export type PlanView = typeof PlanView.Type
 export { ForecastView }
 
 export const GetPlan = Action.query("GetPlan", {
-  description: `The whole plan: pay schedule, cash on hand and floor, lump sums, expenses and wishes in priority order, and today's date. ${cents}`,
+  description: `The whole plan: income (and the older pay schedule and lump sums, if any), cash on hand and floor, expenses and wishes in priority order, and today's date. ${cents}`,
   input: { withClosed: Schema.optionalKey(Schema.Boolean) },
   success: PlanView,
   error: Schema.Never
@@ -49,6 +60,42 @@ export const SetPaySchedule = Action.command("SetPaySchedule", {
   input: PaySchedule.fields,
   success: PaySchedule,
   error: Schema.Never
+})
+
+export const AddIncome = Action.command("AddIncome", {
+  description: `Add money that comes in: pay, a side income, a refund or a bonus. Cadence is SemiMonthly (15th and last day), Biweekly from a date, Monthly on a day, Yearly on a month and day, or Once on a date. landing dayBefore lands it the day before (or the business day before a weekend date); onTheDay lands it on the day (a weekend date still moves to the business day before). startsOn defaults to today. Set replacesPaySchedule when this is the pay that the older single pay schedule described, to drop that schedule in the same step. ${cents}`,
+  input: {
+    name: IncomeName,
+    cadence: IncomeCadence,
+    landing: Schema.optionalKey(PayLanding),
+    amount: Cents,
+    startsOn: Schema.optionalKey(Day),
+    endsOn: Schema.optionalKey(Day),
+    replacesPaySchedule: Schema.optionalKey(Schema.Boolean)
+  },
+  success: Income,
+  error: Schema.Never
+})
+
+export const ChangeIncome = Action.command("ChangeIncome", {
+  description: `Change an income in place: its name, cadence, landing, end date, and its amount from today on (earlier amounts are kept). Leave out endsOn to clear it. ${cents}`,
+  input: {
+    incomeId: IncomeId,
+    name: IncomeName,
+    cadence: IncomeCadence,
+    landing: PayLanding,
+    amount: Cents,
+    endsOn: Schema.optionalKey(Day)
+  },
+  success: Income,
+  error: IncomeNotFound
+})
+
+export const RemoveIncome = Action.command("RemoveIncome", {
+  description: "Remove an income from the plan.",
+  input: { incomeId: IncomeId },
+  success: Schema.Void,
+  error: IncomeNotFound
 })
 
 export const CountCash = Action.command("CountCash", {

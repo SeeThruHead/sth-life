@@ -21,6 +21,7 @@ const emptyPlanned: PlanView = {
   schedule: null,
   cash: null,
   lumpSums: [],
+  incomes: [],
   expenses: [],
   wishes: []
 }
@@ -115,6 +116,7 @@ export const plan: PlanView = {
       day: Day.make("2027-04-15")
     }
   ],
+  incomes: [],
   expenses: [
     monthly(1, "Rent", "bill", 1140, 1),
     monthly(2, "Gym", "bill", 329, 15, { endsOn: Day.make("2027-07-15") }),

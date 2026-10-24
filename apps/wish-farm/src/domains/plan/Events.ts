@@ -1,10 +1,10 @@
 import { Events, State } from "@livestore/livestore"
 import { Schema } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { ExpenseId, LumpSumId, WishId } from "../../kernel/Ids.ts"
+import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
 import { Cents } from "../../kernel/Money.ts"
 import { Expense } from "./Expense.ts"
-import { LumpSum, PaySchedule } from "./Income.ts"
+import { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { Wish } from "./Wish.ts"
 
 const { text } = State.SQLite
@@ -21,6 +21,7 @@ export const tables = {
     columns: { key: text({ primaryKey: true }), data: text() }
   }),
   lumpSums: record("plan_lump_sums"),
+  incomes: record("plan_incomes"),
   expenses: record("plan_expenses"),
   wishes: record("plan_wishes")
 }
@@ -36,6 +37,9 @@ export const events = {
   expenseSaved: Events.synced({ name: "v1.ExpenseSaved", schema: Schema.Struct({ expense: Expense }) }),
   expenseRemoved: Events.synced({ name: "v1.ExpenseRemoved", schema: Schema.Struct({ id: ExpenseId }) }),
   wishSaved: Events.synced({ name: "v1.WishSaved", schema: Schema.Struct({ wish: Wish }) }),
+  payScheduleCleared: Events.synced({ name: "v1.PayScheduleCleared", schema: Schema.Struct({}) }),
+  incomeSaved: Events.synced({ name: "v1.IncomeSaved", schema: Schema.Struct({ income: Income }) }),
+  incomeRemoved: Events.synced({ name: "v1.IncomeRemoved", schema: Schema.Struct({ id: IncomeId }) }),
   wishClosed: Events.synced({
     name: "v1.WishClosed",
     schema: Schema.Struct({ id: WishId, on: Day, outcome: Schema.Literals(["bought", "dropped"]) })
@@ -45,6 +49,7 @@ export const events = {
 const scheduleJson = Schema.encodeSync(Schema.fromJsonString(PaySchedule))
 const cashJson = Schema.encodeSync(Schema.fromJsonString(Cash))
 const lumpSumJson = Schema.encodeSync(Schema.fromJsonString(LumpSum))
+const incomeJson = Schema.encodeSync(Schema.fromJsonString(Income))
 const expenseJson = Schema.encodeSync(Schema.fromJsonString(Expense))
 const wishJson = Schema.encodeSync(Schema.fromJsonString(Wish))
 
@@ -61,5 +66,9 @@ export const materializers = State.SQLite.materializers(events, {
   "v1.ExpenseRemoved": ({ id }) => tables.expenses.delete().where({ id }),
   "v1.WishSaved": ({ wish }) =>
     tables.wishes.insert({ id: wish.id, data: wishJson(wish), closed_on: null }).onConflict("id", "replace"),
+  "v1.PayScheduleCleared": () => tables.settings.delete().where({ key: "schedule" }),
+  "v1.IncomeSaved": ({ income }) =>
+    tables.incomes.insert({ id: income.id, data: incomeJson(income), closed_on: null }).onConflict("id", "replace"),
+  "v1.IncomeRemoved": ({ id }) => tables.incomes.delete().where({ id }),
   "v1.WishClosed": ({ id, on }) => tables.wishes.update({ closed_on: on }).where({ id })
 })

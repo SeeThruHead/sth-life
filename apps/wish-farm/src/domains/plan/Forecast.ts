@@ -5,7 +5,7 @@ import { cents } from "../../kernel/Money.ts"
 import type { Cash } from "./Events.ts"
 import { ExpenseName } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
-import type { LumpSum, PaySchedule } from "./Income.ts"
+import type { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { LedgerDay, forecast } from "./Timeline.ts"
 import { WishName } from "./Wish.ts"
 import type { Wish } from "./Wish.ts"
@@ -26,6 +26,7 @@ export type Planned = {
   readonly schedule: PaySchedule | null
   readonly cash: Cash | null
   readonly lumpSums: ReadonlyArray<LumpSum>
+  readonly incomes: ReadonlyArray<Income>
   readonly expenses: ReadonlyArray<Expense>
   readonly wishes: ReadonlyArray<Wish>
 }
@@ -38,6 +39,7 @@ export const forecastView = (planned: Planned, today: Day, until: Day): Forecast
     floor: planned.cash?.floor ?? cents(0),
     schedule: planned.schedule ?? undefined,
     lumpSums: planned.lumpSums,
+    incomes: planned.incomes,
     expenses: planned.expenses,
     wishes: planned.wishes
   })
