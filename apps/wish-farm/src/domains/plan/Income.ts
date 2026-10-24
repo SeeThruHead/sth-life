@@ -48,6 +48,8 @@ export const IncomeName = Schema.String.check(
 ).pipe(Schema.brand("IncomeName"))
 export type IncomeName = typeof IncomeName.Type
 
+export const IncomeNameInput = Schema.Trim.pipe(Schema.decodeTo(IncomeName))
+
 export const IncomeCadence = Schema.Union([
   Schema.TaggedStruct("SemiMonthly", {}),
   Schema.TaggedStruct("Biweekly", { from: Day }),

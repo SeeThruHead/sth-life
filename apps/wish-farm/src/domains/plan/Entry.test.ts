@@ -4,6 +4,9 @@ import * as Form from "@sth-life/framework/Form.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { DayInput, choiceOf, dateOf, expenseOf, incomeCadenceOf } from "./Entry.ts"
+import { ExpenseNameInput } from "./Expense.ts"
+import { IncomeNameInput } from "./Income.ts"
+import { WishNameInput } from "./Wish.ts"
 
 const day = Day.make
 const today = day("2026-10-24")
@@ -56,5 +59,11 @@ describe("what a person picks for an income or expense", () => {
       amount: dollars(83.33)
     })
     expect(expenseOf("once", on, dollars(400))).toEqual({ cadence: { _tag: "Once", day: on }, amount: dollars(400) })
+  })
+
+  it("names typed by a person are trimmed and checked", () => {
+    expect(Schema.decodeOption(IncomeNameInput)(" Gig ")).toEqual(Option.some("Gig"))
+    expect(Form.messages(ExpenseNameInput, "  ")).toEqual(["Name the expense"])
+    expect(Form.messages(WishNameInput, "")).toEqual(["Name the wish"])
   })
 })

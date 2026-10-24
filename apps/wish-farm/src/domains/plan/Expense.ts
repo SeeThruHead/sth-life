@@ -12,6 +12,8 @@ export const ExpenseName = Schema.String.check(
 ).pipe(Schema.brand("ExpenseName"))
 export type ExpenseName = typeof ExpenseName.Type
 
+export const ExpenseNameInput = Schema.Trim.pipe(Schema.decodeTo(ExpenseName))
+
 export const ExpenseKind = Schema.Literals(["bill", "debt", "fun"])
 export type ExpenseKind = typeof ExpenseKind.Type
 

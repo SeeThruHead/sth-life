@@ -10,6 +10,8 @@ export const WishName = Schema.String.check(
 ).pipe(Schema.brand("WishName"))
 export type WishName = typeof WishName.Type
 
+export const WishNameInput = Schema.Trim.pipe(Schema.decodeTo(WishName))
+
 export const WishCost = Schema.Union([
   Schema.TaggedStruct("Fixed", { amount: Cents }),
   Schema.TaggedStruct("PaysOff", { expenseId: ExpenseId })
