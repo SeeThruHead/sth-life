@@ -1,6 +1,6 @@
 ---
 id: sl-nnsj
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-24T03:24:31Z
