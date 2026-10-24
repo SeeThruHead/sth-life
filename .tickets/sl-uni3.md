@@ -23,3 +23,7 @@ Shane 2026-10-24: separate from Export my data. Open: only the owner (first acco
 **2026-10-24T17:03:48Z**
 
 2026-10-24 Shane decided: the admin is named in each app's deploy config (no Pocket ID groups). Use the Pocket ID subject, not the app's user id: the subject is the same in every app and survives a restore, the internal id does not. Env e.g. ADMIN_SUBJECT (platform config, read once at start). Admin section in Settings shows Back up now / Restore only to that subject. Restore on an empty install: admin signs in (account is provisioned), Settings offers Restore, which replaces every user including the just-made one.
+
+**2026-10-24T17:19:45Z**
+
+2026-10-24 Shane: identity is per app (no shared user registry, Pocket ID is the SSO); admin named per app in its deploy config. Named by login (Pocket ID subject or username), see docs/plan.md.
