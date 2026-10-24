@@ -11,3 +11,9 @@ parent: sl-g7kz
 ---
 # Matching: same account, same amount, date within a few days, payee learned from earlier answers (bank TIM HORTONS #1234 = your Tim Hortons); a match clears the ledger entry
 
+
+## Notes
+
+**2026-10-24T14:22:12Z**
+
+2026-10-24 trial on Oct 14-24 Bank Cash paste: one ledger entry can equal several bank charges (Amazon 150.00 = 42.50 + 79.99 + 27.51), so matching needs a combination rule; small recurring charges (Opencode, ChatGPT, PayPal) are the usual forgotten entries. Parser prototype: ~/tmp/investigations/bank-feed/paste.py (plain-text paste: Today/Yesterday/'October 22, 2026' headers, amount line, balance line, Pending marker, entries without a type line).
