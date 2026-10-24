@@ -36,6 +36,8 @@ tasks:
     command: bun run check
     deps: ["^:check"]
     inputs: ["**/*", "@group(upstream)"]
+    options:
+      mutex: browser
   typecheck:
     command: bun run typecheck
     inputs: ["**/*", "@group(upstream)"]
@@ -85,6 +87,8 @@ tasks:
       - src/app/Api.ts
       - .storybook/**/*
       - vitest.components.config.ts
+    options:
+      mutex: browser
   e2e:
     command: bun run test:e2e
     inputs:
@@ -97,6 +101,8 @@ tasks:
       - vite.config.ts
       - index.html
       - public/**/*
+    options:
+      mutex: browser
   build:
     command: bun run build:client
     outputs:
