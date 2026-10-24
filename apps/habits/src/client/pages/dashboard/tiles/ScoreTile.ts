@@ -4,7 +4,7 @@ import { BigNumber, Stat, StatRow } from "../../../components/data/Stat.ts"
 import { TileHeader } from "../../../components/dashboard/Tile.ts"
 import { lastDays } from "@sth-life/kernel/Series.ts"
 import * as Progress from "../../../lib/progress.ts"
-import { colors } from "../../../theme/tokens.stylex.ts"
+import { colors } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 import {
   days,
   hasPrevious,

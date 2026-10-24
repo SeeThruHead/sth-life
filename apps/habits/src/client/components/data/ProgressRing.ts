@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex"
 import type { Html, HtmlBuilder } from "foldkit/html"
-import { sx, sxv } from "../../theme/sx.ts"
-import { colors, shape } from "../../theme/tokens.stylex.ts"
+import { sx, sxv } from "@sth-life/framework/client/theme/sx.ts"
+import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
 const styles = stylex.create({
   ring: { position: "relative", width: "var(--size)", height: "var(--size)", flexShrink: 0 },

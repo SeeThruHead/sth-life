@@ -16,7 +16,7 @@ import * as SetupPage from "../pages/setup/SetupPage.ts"
 import * as SetupProps from "../pages/setup/props.ts"
 import * as SetupUpdate from "../pages/setup/update.ts"
 import * as Sample from "../sample/sample.ts"
-import type { Appearance } from "../theme/themes.ts"
+import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
 import { mount, pageWidth } from "./mount.ts"
 import type { Device } from "./mount.ts"
 

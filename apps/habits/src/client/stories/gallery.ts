@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineMessageUnion } from "foldkit/message"
-import type { Appearance } from "../theme/themes.ts"
+import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
 import { mount } from "./mount.ts"
 
 export const Message = defineMessageUnion({ Pressed: { what: Schema.String } })

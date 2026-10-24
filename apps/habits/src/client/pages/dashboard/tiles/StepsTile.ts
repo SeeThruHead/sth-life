@@ -3,7 +3,7 @@ import { BarChart } from "../../../components/data/Charts.ts"
 import { Detail } from "../../../components/data/Item.ts"
 import { Stat, StatRow } from "../../../components/data/Stat.ts"
 import { TileHeader } from "../../../components/dashboard/Tile.ts"
-import { colors } from "../../../theme/tokens.stylex.ts"
+import { colors } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 import type { View } from "../data.ts"
 
 export const StepsTile = <M>(h: HtmlBuilder<M>, view: View): ReadonlyArray<Html> => {

@@ -20,7 +20,7 @@ import * as TodayPage from "../pages/today/TodayPage.ts"
 import * as TodayProps from "../pages/today/props.ts"
 import * as TodayUpdate from "../pages/today/update.ts"
 import * as Sample from "../sample/sample.ts"
-import type { Appearance } from "../theme/themes.ts"
+import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
 import { mount } from "./mount.ts"
 import type { Frame } from "./mount.ts"
 

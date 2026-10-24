@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex"
 import type { Html, HtmlBuilder } from "foldkit/html"
-import { sx } from "../../theme/sx.ts"
-import { colors, shape } from "../../theme/tokens.stylex.ts"
+import { sx } from "@sth-life/framework/client/theme/sx.ts"
+import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
 const styles = stylex.create({
   stepper: { display: "inline-flex", alignItems: "center", gap: "4px", flexShrink: 0 },

@@ -2,10 +2,10 @@ import * as stylex from "@stylexjs/stylex"
 import { Effect, Stream } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import type { MountAction } from "foldkit/mount"
-import { sx } from "../../theme/sx.ts"
-import { appearanceThemes } from "../../theme/themes.ts"
-import type { Appearance } from "../../theme/themes.ts"
-import { colors, shape } from "../../theme/tokens.stylex.ts"
+import { sx } from "@sth-life/framework/client/theme/sx.ts"
+import { appearanceThemes } from "@sth-life/framework/client/theme/themes.ts"
+import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
+import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
 const styles = stylex.create({
   root: {

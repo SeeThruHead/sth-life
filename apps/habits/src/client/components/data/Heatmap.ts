@@ -3,9 +3,9 @@ import type { Html, HtmlBuilder } from "foldkit/html"
 import { chunk, lastDays } from "@sth-life/kernel/Series.ts"
 import { weeklyScores } from "../../lib/progress.ts"
 import { isWeekly, visibleDays } from "../../lib/series.ts"
-import { sx, sxv } from "../../theme/sx.ts"
-import type { Look } from "../../theme/themes.ts"
-import { colors } from "../../theme/tokens.stylex.ts"
+import { sx, sxv } from "@sth-life/framework/client/theme/sx.ts"
+import type { Look } from "@sth-life/framework/client/theme/themes.ts"
+import { colors } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
 const styles = stylex.create({
   lane: { display: "flex", gap: "5px", height: "16px", alignItems: "center" },

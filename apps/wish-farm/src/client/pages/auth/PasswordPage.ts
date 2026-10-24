@@ -7,7 +7,7 @@ import { Segmented } from "../../components/controls/Segmented.ts"
 import { TextField } from "../../components/controls/TextField.ts"
 import { Centered } from "../../components/layout/Centered.ts"
 import { Form } from "../../components/layout/Form.ts"
-import type { Look } from "../../theme/themes.ts"
+import type { Look } from "@sth-life/framework/client/theme/themes.ts"
 import { Message } from "./update.ts"
 import type { Model } from "./update.ts"
 

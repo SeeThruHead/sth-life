@@ -7,8 +7,8 @@ import { TextField } from "../../../components/controls/TextField.ts"
 import { PageHeader } from "../../../components/layout/PageHeader.ts"
 import { Stack } from "../../../components/layout/Stack.ts"
 import type { Hue } from "../../../../domains/catalogue/Hue.ts"
-import { hueVar, hues } from "../../../theme/themes.ts"
-import type { Look } from "../../../theme/themes.ts"
+import { hueVar, hues } from "../../../theme/hues.ts"
+import type { Look } from "@sth-life/framework/client/theme/themes.ts"
 
 export type CategoryEditorProps<M> = {
   readonly look: Look

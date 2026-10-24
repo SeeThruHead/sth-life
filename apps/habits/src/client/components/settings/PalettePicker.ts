@@ -1,9 +1,9 @@
 import * as stylex from "@stylexjs/stylex"
 import type { Html, HtmlBuilder } from "foldkit/html"
-import { sx } from "../../theme/sx.ts"
-import { appearanceThemes } from "../../theme/themes.ts"
-import type { Appearance } from "../../theme/themes.ts"
-import { colors } from "../../theme/tokens.stylex.ts"
+import { sx } from "@sth-life/framework/client/theme/sx.ts"
+import { appearanceThemes } from "@sth-life/framework/client/theme/themes.ts"
+import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
+import { colors } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
 const styles = stylex.create({
   grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(92px, 1fr))", gap: "10px" },

@@ -1,5 +1,5 @@
-import type { Appearance } from "../theme/themes.ts"
-import { defaultAppearance } from "../theme/themes.ts"
+import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
+import { defaultAppearance } from "@sth-life/framework/client/theme/themes.ts"
 
 export type Globals = Partial<Appearance>
 

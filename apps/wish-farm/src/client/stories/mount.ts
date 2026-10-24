@@ -4,7 +4,7 @@ import { Runtime } from "foldkit"
 import type { Update } from "foldkit"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { Themed } from "../components/layout/Themed.ts"
-import type { Appearance } from "../theme/themes.ts"
+import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
 import { chromes, inBrowser } from "./chrome.ts"
 import type { Chrome } from "./chrome.ts"
 

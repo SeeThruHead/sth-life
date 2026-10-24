@@ -2,7 +2,7 @@ import type { Html, HtmlBuilder } from "foldkit/html"
 import { Detail, Item, Label, List, Value } from "../../../components/data/Item.ts"
 import { Pips } from "../../../components/data/Meter.ts"
 import { TileHeader } from "../../../components/dashboard/Tile.ts"
-import { hueVar } from "../../../theme/themes.ts"
+import { hueVar } from "../../../theme/hues.ts"
 import { doHabits } from "../data.ts"
 import type { View } from "../data.ts"
 

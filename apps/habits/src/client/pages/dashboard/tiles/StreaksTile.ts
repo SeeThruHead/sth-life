@@ -2,7 +2,7 @@ import type { Html, HtmlBuilder } from "foldkit/html"
 import { Detail, Dot, Item, Label, List, Value } from "../../../components/data/Item.ts"
 import { Meter } from "../../../components/data/Meter.ts"
 import { TileHeader } from "../../../components/dashboard/Tile.ts"
-import { hueVar } from "../../../theme/themes.ts"
+import { hueVar } from "../../../theme/hues.ts"
 import type { View } from "../data.ts"
 
 export const StreaksTile = <M>(h: HtmlBuilder<M>, view: View): ReadonlyArray<Html> => {

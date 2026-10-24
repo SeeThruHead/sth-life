@@ -5,7 +5,7 @@
   "domains/dashboards/Board.ts": 3,
   "domains/identity/Account.ts": 3,
   "domains/identity/ApiToken.ts": 3,
-  "domains/identity/Preferences.ts": 4,
+  "domains/identity/Preferences.ts": 3,
   "domains/tracking/DayCount.ts": 2,
   "domains/tracking/Entry.ts": 1
 }

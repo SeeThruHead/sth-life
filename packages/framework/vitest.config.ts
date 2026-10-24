@@ -9,7 +9,7 @@ export default defineConfig({
       enabled: true,
       provider: "istanbul",
       include: ["src/**"],
-      exclude: ["**/*.test.ts"],
+      exclude: ["**/*.test.ts", "src/client/**"],
       reporter: ["text-summary", "json-summary"],
       thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 }
     }

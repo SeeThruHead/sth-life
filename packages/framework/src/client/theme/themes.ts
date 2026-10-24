@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex"
-import { Appearance, Look, Mode, Palette, defaultAppearance } from "../../domains/identity/Preferences.ts"
+import { Appearance, Look, Mode, Palette, defaultAppearance } from "../../Appearance.ts"
 import { colors, shape } from "./tokens.stylex.ts"
 
 export { Appearance, Look, Mode, Palette, defaultAppearance }

@@ -1,7 +1,7 @@
 import * as stylex from "@stylexjs/stylex"
 import type { Html, HtmlBuilder } from "foldkit/html"
-import { sx } from "../../theme/sx.ts"
-import { colors } from "../../theme/tokens.stylex.ts"
+import { sx } from "@sth-life/framework/client/theme/sx.ts"
+import { colors } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
 export type Tone = "wish" | "celebrate" | "ends" | "money" | "warning"
 

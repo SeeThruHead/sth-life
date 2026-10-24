@@ -4,7 +4,7 @@ import { Detail, Dot, Item, ItemBlock, Label, List, Value } from "../../../compo
 import { TileHeader } from "../../../components/dashboard/Tile.ts"
 import { chunk, lastDays } from "@sth-life/kernel/Series.ts"
 import { visibleDays } from "../../../lib/series.ts"
-import { hueVar } from "../../../theme/themes.ts"
+import { hueVar } from "../../../theme/hues.ts"
 import type { View } from "../data.ts"
 
 export const SlipsTile = <M>(h: HtmlBuilder<M>, view: View): ReadonlyArray<Html> => {

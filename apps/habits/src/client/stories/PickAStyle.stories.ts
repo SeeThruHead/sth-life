@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/html-vite"
-import { looks, palettes } from "../theme/themes.ts"
+import { looks, palettes } from "@sth-life/framework/client/theme/themes.ts"
 import { appearanceOf } from "./globals.ts"
 import type { Globals } from "./globals.ts"
 import { labelled, row } from "./mount.ts"

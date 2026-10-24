@@ -1,6 +1,6 @@
 import * as stylex from "@stylexjs/stylex"
 import type { Html, HtmlBuilder } from "foldkit/html"
-import { sxv } from "../../theme/sx.ts"
+import { sxv } from "@sth-life/framework/client/theme/sx.ts"
 
 const styles = stylex.create({ narrow: { maxWidth: "var(--width)", marginInline: "auto" } })
 

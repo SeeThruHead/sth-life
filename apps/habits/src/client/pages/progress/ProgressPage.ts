@@ -17,9 +17,10 @@ import type { CategoryId, HabitId } from "../../../kernel/Ids.ts"
 import { Message } from "./update.ts"
 import type { Model } from "./update.ts"
 import { isWeekly, visibleDays } from "../../lib/series.ts"
-import { hueVar } from "../../theme/themes.ts"
-import type { Hue, Look } from "../../theme/themes.ts"
-import { colors } from "../../theme/tokens.stylex.ts"
+import { hueVar } from "../../theme/hues.ts"
+import type { Look } from "@sth-life/framework/client/theme/themes.ts"
+import type { Hue } from "../../theme/hues.ts"
+import { colors } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
 export type HabitLane = {
   readonly id: HabitId

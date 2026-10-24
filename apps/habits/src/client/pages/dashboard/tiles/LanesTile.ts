@@ -1,8 +1,8 @@
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { LaneAxisRow, LaneRow } from "../../../components/data/LaneRow.ts"
 import { TileHeader } from "../../../components/dashboard/Tile.ts"
-import { hueVar } from "../../../theme/themes.ts"
-import { colors } from "../../../theme/tokens.stylex.ts"
+import { hueVar } from "../../../theme/hues.ts"
+import { colors } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 import { categoryValues, days, laneOf, overall, percentText, scoreOf } from "../data.ts"
 import type { View } from "../data.ts"
 

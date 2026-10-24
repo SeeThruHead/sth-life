@@ -1,8 +1,8 @@
 import * as stylex from "@stylexjs/stylex"
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
-import { sx } from "../../theme/sx.ts"
-import { colors, shape } from "../../theme/tokens.stylex.ts"
+import { sx } from "@sth-life/framework/client/theme/sx.ts"
+import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
 const styles = stylex.create({
   swipe: { touchAction: "pan-y", minHeight: "100%" },

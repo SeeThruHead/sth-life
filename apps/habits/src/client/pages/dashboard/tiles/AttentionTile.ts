@@ -1,7 +1,7 @@
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { Detail, Dot, Item, ItemBlock, Label, List, Value } from "../../../components/data/Item.ts"
 import { TileHeader } from "../../../components/dashboard/Tile.ts"
-import { hueVar } from "../../../theme/themes.ts"
+import { hueVar } from "../../../theme/hues.ts"
 import { doHabits, previousScore, scoreOf, settledFor, signed, trackedIn } from "../data.ts"
 import type { DashHabit, View } from "../data.ts"
 

@@ -6,7 +6,7 @@ import * as Progress from "../../lib/progress.ts"
 import type { DayScore } from "../../lib/progress.ts"
 import type { Weeks } from "../../lib/range.ts"
 import { visibleDays } from "../../lib/series.ts"
-import type { Look } from "../../theme/themes.ts"
+import type { Look } from "@sth-life/framework/client/theme/themes.ts"
 
 export type DashHabit = {
   readonly id: HabitId
