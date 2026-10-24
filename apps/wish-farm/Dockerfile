@@ -18,6 +18,8 @@ COPY packages/kernel/package.json packages/kernel/
 COPY packages/kernel/src packages/kernel/src
 COPY packages/framework/package.json packages/framework/
 COPY packages/framework/src packages/framework/src
+COPY packages/ynab/package.json packages/ynab/
+COPY packages/ynab/src packages/ynab/src
 COPY apps/wish-farm/package.json apps/wish-farm/
 COPY apps/wish-farm/src apps/wish-farm/src
 COPY --from=build /repo/apps/wish-farm/dist/client apps/wish-farm/dist/client
