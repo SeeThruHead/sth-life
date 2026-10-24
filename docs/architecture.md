@@ -1,6 +1,6 @@
 # Suite architecture
 
-How the life apps run together and talk to each other. Decided 2026-10-24. The runner, platform services and event bus are built; production still runs habits and wish-farm in their own containers until the one-image deploy (see "Getting there").
+How the life apps run together and talk to each other. Decided 2026-10-24. The runner, platform services and event bus are built; production runs habits and wish-farm together in the `life` container.
 
 There are two frameworks, with different jobs:
 
@@ -93,4 +93,4 @@ Nothing is lost and nothing is handled twice. An event the bus never confirmed i
 1. Done: each app is an app definition (`apps/<app>/src/app/Definition.ts`), and its `server.ts` runs it alone.
 2. Done: the runner and the platform services; `apps/suite` runs habits on 3001 and wish-farm on 3002 in one process.
 3. Done: the event bus. No app publishes anything yet; the first published events come with the first cross-app feature.
-4. Next: one image and one homelab stack (`life`): one container, a Traefik router per app, `/home/sth/docker-apps/life/data/<app>/` for each app's data, its settings as prefixed variables in the stack. Move each app's data folder, start it, check both apps, remove the two old stacks.
+4. Done (2026-10-24): one image and one homelab stack (`life`): one container, a Traefik router per app, each app's data in `/home/sth/docker-apps/life/data/<app>/` and its settings as prefixed variables in the stack. The habits and wish-farm stacks are retired.
