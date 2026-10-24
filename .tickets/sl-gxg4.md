@@ -1,6 +1,6 @@
 ---
 id: sl-gxg4
-status: open
+status: in_progress
 deps: [sl-momp]
 links: []
 created: 2026-10-24T15:45:46Z

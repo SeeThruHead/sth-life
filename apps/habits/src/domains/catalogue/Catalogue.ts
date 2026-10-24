@@ -5,6 +5,7 @@ import type { UserId } from "../../kernel/Ids.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { CatalogueRepo } from "./CatalogueRepo.ts"
+import type { CatalogueBackup } from "./CatalogueRepo.ts"
 import { CategoryNotFound } from "./Category.ts"
 import { HabitNotFound, applyPatch, covering } from "./Habit.ts"
 import type { Category, CategoryFields } from "./Category.ts"
@@ -23,6 +24,8 @@ export class Catalogue extends Context.Service<
     requireHabit(userId: UserId, habitId: HabitId): Effect.Effect<Habit, HabitNotFound>
     listHabits(userId: UserId, options: { readonly includeArchived: boolean }): Effect.Effect<ReadonlyArray<Habit>>
     coverDay(userId: UserId, habit: Habit, day: Day): Effect.Effect<void>
+    backup(userId: UserId): Effect.Effect<CatalogueBackup>
+    restore(userId: UserId, backup: CatalogueBackup): Effect.Effect<void>
   }
 >()("habits/domains/catalogue/Catalogue") {
   static readonly layerNoDeps: Layer.Layer<Catalogue, never, CatalogueRepo | Crypto.Crypto> = Layer.effect(
@@ -132,7 +135,28 @@ export class Catalogue extends Context.Service<
         yield* audit(userId, habit.id, { _tag: "HabitUpdated", habit: covered.value })
       })
 
+      const backup = Effect.fn("Catalogue.backup")(function* (userId: UserId) {
+        return yield* repo.backup(userId)
+      }, Effect.orDie)
+
+      const restore = Effect.fn("Catalogue.restore")(function* (userId: UserId, saved: CatalogueBackup) {
+        yield* Effect.forEach(saved.categories, (each) => repo.insertCategory(userId, each.category, each.createdAt), {
+          discard: true
+        })
+        yield* Effect.forEach(
+          saved.habits,
+          (each) =>
+            Effect.andThen(
+              repo.insertHabit(userId, { ...each.habit, archived: false }, each.createdAt),
+              each.archivedAt === null ? Effect.void : repo.archiveHabit(userId, each.habit.id, each.archivedAt)
+            ),
+          { discard: true }
+        )
+      }, Effect.orDie)
+
       return Catalogue.of({
+        backup,
+        restore,
         createCategory,
         updateCategory,
         listCategories,

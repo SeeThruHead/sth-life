@@ -39,6 +39,10 @@ export const toEntry = (row: typeof EntryRow.Type) =>
 
 const Rows = Schema.Array(EntryRow)
 
+const BackupRows = Schema.Array(Schema.Struct({ ...EntryRow.fields, recorded_at: Schema.DateTimeUtcFromString }))
+
+export type Recorded = { readonly entry: Entry; readonly recordedAt: DateTime.Utc }
+
 const Counts = Schema.Array(Schema.Struct({ habit_id: HabitId, for_day: Day, count: Count }))
 
 const Total = Schema.Tuple([Schema.Struct({ count: Count })])
@@ -71,6 +75,7 @@ export class TrackingRepo extends Context.Service<
     ): Effect.Effect<Option.Option<Entry>, TrackingRepoError>
     dayCounts(userId: UserId, from: DayValue, to: DayValue): Effect.Effect<ReadonlyArray<DayCount>, TrackingRepoError>
     countOn(userId: UserId, habitId: HabitId, day: DayValue): Effect.Effect<number, TrackingRepoError>
+    allEntries(userId: UserId): Effect.Effect<ReadonlyArray<Recorded>, TrackingRepoError>
   }
 >()("habits/domains/tracking/TrackingRepo") {
   static readonly layer: Layer.Layer<TrackingRepo, never, Stores> = Layer.effect(
@@ -154,7 +159,20 @@ export class TrackingRepo extends Context.Service<
         Effect.provideContext(context)
       )
 
-      return TrackingRepo.of({ insertEntry, findEntry, entriesFor, latestActive, dayCounts, countOn })
+      const allEntries = Effect.fn("TrackingRepo.allEntries")(
+        function* (userId: UserId) {
+          const store = yield* storeOf(userId)
+          const found = yield* read(store, "SELECT * FROM tracking_entries ORDER BY recorded_at, rowid", {}, BackupRows)
+
+          return yield* Effect.forEach(found, (row) =>
+            Effect.map(toEntry(row), (entry) => ({ entry, recordedAt: row.recorded_at }))
+          )
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      return TrackingRepo.of({ insertEntry, findEntry, entriesFor, latestActive, dayCounts, countOn, allEntries })
     })
   )
 }

@@ -4,6 +4,7 @@ import { BoardId } from "../../kernel/Ids.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { DashboardsRepo } from "./DashboardsRepo.ts"
+import type { SavedBoard } from "./DashboardsRepo.ts"
 import { BoardNotFound, defaultLayouts } from "./Board.ts"
 import type { Board, BoardLayout } from "./Board.ts"
 
@@ -15,6 +16,8 @@ export class Dashboards extends Context.Service<
     create(userId: UserId, layout: BoardLayout): Effect.Effect<Board>
     save(userId: UserId, board: Board): Effect.Effect<Board, BoardNotFound>
     remove(userId: UserId, id: BoardId): Effect.Effect<void, BoardNotFound>
+    backup(userId: UserId): Effect.Effect<ReadonlyArray<SavedBoard>>
+    restore(userId: UserId, boards: ReadonlyArray<SavedBoard>): Effect.Effect<void>
   }
 >()("habits/domains/dashboards/Dashboards") {
   static readonly layerNoDeps: Layer.Layer<Dashboards, never, DashboardsRepo | Crypto.Crypto> = Layer.effect(
@@ -60,7 +63,17 @@ export class Dashboards extends Context.Service<
         if (!found) return yield* new BoardNotFound({ boardId: id })
       })
 
-      return Dashboards.of({ list, seedDefaults, create, save, remove })
+      const backup = Effect.fn("Dashboards.backup")(function* (userId: UserId) {
+        return yield* repo.backup(userId)
+      }, Effect.orDie)
+
+      const restore = Effect.fn("Dashboards.restore")(function* (userId: UserId, boards: ReadonlyArray<SavedBoard>) {
+        const existing = yield* repo.list(userId)
+        yield* Effect.forEach(existing, (board) => repo.remove(userId, board.id), { discard: true })
+        yield* Effect.forEach(boards, (saved) => repo.restore(userId, saved), { discard: true })
+      }, Effect.orDie)
+
+      return Dashboards.of({ list, seedDefaults, create, save, remove, backup, restore })
     })
   )
 

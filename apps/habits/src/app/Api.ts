@@ -1,5 +1,6 @@
 import { RpcGroup } from "effect/rpc"
 import { CreateApiToken, GetProfile, RevokeApiToken, UpdatePreferences } from "../features/account/contract.ts"
+import { ExportData, ImportData } from "../features/backup/contract.ts"
 import { CreateBoard, DeleteBoard, ListBoards, SaveBoard } from "../features/dashboards/contract.ts"
 import {
   ArchiveHabit,
@@ -38,5 +39,7 @@ export const Api = RpcGroup.make(
   DisablePush.rpc,
   SendTestNotification.rpc,
   SendReminder.rpc,
-  SyncEntries.rpc
+  SyncEntries.rpc,
+  ExportData.rpc,
+  ImportData.rpc
 )

@@ -91,6 +91,27 @@ const habitsWhere = (userId: UserId, where: string, bind: { readonly [key: strin
     read(store, `SELECT * FROM catalogue_habits WHERE 1 = 1 ${where} ORDER BY created_at, rowid`, bind, Habits)
   ).pipe(Effect.map((rows) => rows.map(toHabit)))
 
+export type CatalogueBackup = {
+  readonly categories: ReadonlyArray<{ readonly category: Category; readonly createdAt: DateTime.Utc }>
+  readonly habits: ReadonlyArray<{
+    readonly habit: Habit
+    readonly createdAt: DateTime.Utc
+    readonly archivedAt: DateTime.Utc | null
+  }>
+}
+
+const BackupCategories = Schema.Array(
+  Schema.Struct({ ...CategoryRow.fields, created_at: Schema.DateTimeUtcFromString })
+)
+
+const BackupHabits = Schema.Array(
+  Schema.Struct({
+    ...HabitRow.fields,
+    created_at: Schema.DateTimeUtcFromString,
+    archived_at: Schema.NullOr(Schema.DateTimeUtcFromString)
+  })
+)
+
 export class CatalogueRepo extends Context.Service<
   CatalogueRepo,
   {
@@ -103,6 +124,7 @@ export class CatalogueRepo extends Context.Service<
     archiveHabit(userId: UserId, id: HabitId, now: DateTime.Utc): Effect.Effect<void, CatalogueRepoError>
     findHabit(userId: UserId, id: HabitId): Effect.Effect<Option.Option<Habit>, CatalogueRepoError>
     listHabits(userId: UserId, includeArchived: boolean): Effect.Effect<ReadonlyArray<Habit>, CatalogueRepoError>
+    backup(userId: UserId): Effect.Effect<CatalogueBackup, CatalogueRepoError>
     insertAudit(entry: {
       readonly id: AuditId
       readonly userId: UserId
@@ -202,6 +224,35 @@ export class CatalogueRepo extends Context.Service<
         Effect.provideContext(context)
       )
 
+      const backup = Effect.fn("CatalogueRepo.backup")(
+        function* (userId: UserId) {
+          const store = yield* storeOf(userId)
+          const categories = yield* read(
+            store,
+            "SELECT id, name, hue, created_at FROM catalogue_categories ORDER BY created_at, rowid",
+            {},
+            BackupCategories
+          )
+          const habits = yield* read(
+            store,
+            "SELECT * FROM catalogue_habits ORDER BY created_at, rowid",
+            {},
+            BackupHabits
+          )
+
+          return {
+            categories: categories.map(({ created_at, ...category }) => ({ category, createdAt: created_at })),
+            habits: habits.map((row) => ({
+              habit: toHabit({ ...row, archived_at: row.archived_at === null ? null : iso(row.archived_at) }),
+              createdAt: row.created_at,
+              archivedAt: row.archived_at
+            }))
+          }
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
       const insertAudit = Effect.fn("CatalogueRepo.insertAudit")(function* (_entry: {
         readonly id: AuditId
         readonly userId: UserId
@@ -222,6 +273,7 @@ export class CatalogueRepo extends Context.Service<
         archiveHabit,
         findHabit,
         listHabits,
+        backup,
         insertAudit
       })
     })

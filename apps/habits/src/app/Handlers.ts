@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 import { createApiToken, getProfile, revokeApiToken, updatePreferences } from "../features/account/handlers.ts"
+import { exportData, importData } from "../features/backup/handlers.ts"
 import { createBoard, deleteBoard, listBoards, saveBoard } from "../features/dashboards/handlers.ts"
 import {
   archiveHabit,
@@ -41,7 +42,9 @@ export const RpcHandlers = Api.toLayer({
   DisablePush: disablePush.run,
   SendTestNotification: sendTestNotification.run,
   SendReminder: sendReminder.run,
-  SyncEntries: syncEntries.run
+  SyncEntries: syncEntries.run,
+  ExportData: exportData.run,
+  ImportData: importData.run
 })
 
 export const ToolHandlers = Tools.toLayer(
@@ -64,6 +67,8 @@ export const ToolHandlers = Tools.toLayer(
     SaveBoard: Transport.tool(saveBoard),
     DeleteBoard: Transport.tool(deleteBoard),
     SendTestNotification: Transport.tool(sendTestNotification),
-    SendReminder: Transport.tool(sendReminder)
+    SendReminder: Transport.tool(sendReminder),
+    ExportData: Transport.tool(exportData),
+    ImportData: Transport.tool(importData)
   })
 )

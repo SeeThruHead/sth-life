@@ -2,6 +2,7 @@ import { Context, DateTime, Effect, Layer, Option } from "effect"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import type { DeviceId, EntryId, HabitId, UserId } from "../../kernel/Ids.ts"
 import { TrackingRepo } from "./TrackingRepo.ts"
+import type { Recorded } from "./TrackingRepo.ts"
 import { DayFull, EntryNotFound, FutureDay, NotUndoable, NothingToUndo } from "./Entry.ts"
 import type { DayCount } from "./DayCount.ts"
 import type { Entry } from "./Entry.ts"
@@ -53,6 +54,8 @@ export class Tracking extends Context.Service<
     undoLast(userId: UserId, input: UndoLast): Effect.Effect<Entry, NothingToUndo>
     dayCounts(userId: UserId, range: { readonly from: Day; readonly to: Day }): Effect.Effect<ReadonlyArray<DayCount>>
     history(userId: UserId, habitId: HabitId): Effect.Effect<ReadonlyArray<Entry>>
+    backup(userId: UserId): Effect.Effect<ReadonlyArray<Recorded>>
+    restore(userId: UserId, entries: ReadonlyArray<Recorded>): Effect.Effect<void>
   }
 >()("habits/domains/tracking/Tracking") {
   static readonly layerNoDeps = Layer.effect(
@@ -120,7 +123,17 @@ export class Tracking extends Context.Service<
         return yield* repo.entriesFor(userId, habitId)
       }, Effect.orDie)
 
-      return Tracking.of({ recordDone, retract, undoLast, dayCounts, history })
+      const backup = Effect.fn("Tracking.backup")(function* (userId: UserId) {
+        return yield* repo.allEntries(userId)
+      }, Effect.orDie)
+
+      const restore = Effect.fn("Tracking.restore")(function* (userId: UserId, entries: ReadonlyArray<Recorded>) {
+        yield* Effect.forEach(entries, (each) => repo.insertEntry(userId, each.entry, each.recordedAt, null), {
+          discard: true
+        })
+      }, Effect.orDie)
+
+      return Tracking.of({ recordDone, retract, undoLast, dayCounts, history, backup, restore })
     })
   )
 

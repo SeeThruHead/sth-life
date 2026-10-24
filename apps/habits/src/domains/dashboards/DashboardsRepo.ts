@@ -19,10 +19,24 @@ const Boards = Schema.Array(Schema.Struct({ id: BoardId, name: BoardName, tiles:
 
 const Found = Schema.Array(Schema.Struct({ id: Schema.String }))
 
+const BackupBoards = Schema.Array(
+  Schema.Struct({
+    id: BoardId,
+    name: BoardName,
+    tiles: TilesJson,
+    created_at: Schema.DateTimeUtcFromString,
+    updated_at: Schema.DateTimeUtcFromString
+  })
+)
+
+export type SavedBoard = { readonly board: Board; readonly createdAt: DateTime.Utc; readonly updatedAt: DateTime.Utc }
+
 export class DashboardsRepo extends Context.Service<
   DashboardsRepo,
   {
     list(userId: UserId): Effect.Effect<ReadonlyArray<Board>, DashboardsRepoError>
+    backup(userId: UserId): Effect.Effect<ReadonlyArray<SavedBoard>, DashboardsRepoError>
+    restore(userId: UserId, saved: SavedBoard): Effect.Effect<void, DashboardsRepoError>
     insert(userId: UserId, board: Board, now: DateTime.Utc): Effect.Effect<void, DashboardsRepoError>
     update(userId: UserId, board: Board, now: DateTime.Utc): Effect.Effect<boolean, DashboardsRepoError>
     remove(userId: UserId, id: BoardId): Effect.Effect<boolean, DashboardsRepoError>
@@ -49,6 +63,41 @@ export class DashboardsRepo extends Context.Service<
             {},
             Boards
           )
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const backup = Effect.fn("DashboardsRepo.backup")(
+        function* (userId: UserId) {
+          const store = yield* storeOf(userId)
+          const found = yield* read(
+            store,
+            "SELECT id, name, tiles, created_at, updated_at FROM dashboards_boards ORDER BY position, rowid",
+            {},
+            BackupBoards
+          )
+
+          return found.map(({ created_at, updated_at, ...board }) => ({
+            board,
+            createdAt: created_at,
+            updatedAt: updated_at
+          }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const restore = Effect.fn("DashboardsRepo.restore")(
+        function* (userId: UserId, saved: SavedBoard) {
+          const store = yield* storeOf(userId)
+          const createdAt = DateTime.formatIso(saved.createdAt)
+          const updatedAt = DateTime.formatIso(saved.updatedAt)
+
+          yield* commit(store, events.boardCreated({ board: saved.board, at: createdAt }))
+          yield* updatedAt === createdAt
+            ? Effect.void
+            : commit(store, events.boardSaved({ board: saved.board, at: updatedAt }))
         },
         repoError,
         Effect.provideContext(context)
@@ -90,7 +139,7 @@ export class DashboardsRepo extends Context.Service<
         Effect.provideContext(context)
       )
 
-      return DashboardsRepo.of({ list, insert, update, remove })
+      return DashboardsRepo.of({ list, insert, update, remove, backup, restore })
     })
   )
 }

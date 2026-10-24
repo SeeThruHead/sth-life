@@ -1,5 +1,6 @@
 import { Toolkit } from "effect/ai"
 import { GetProfile, UpdatePreferences } from "../features/account/contract.ts"
+import { ExportData, ImportData } from "../features/backup/contract.ts"
 import { CreateBoard, DeleteBoard, ListBoards, SaveBoard } from "../features/dashboards/contract.ts"
 import {
   ArchiveHabit,
@@ -32,5 +33,7 @@ export const Tools = Toolkit.make(
   SaveBoard.tool,
   DeleteBoard.tool,
   SendTestNotification.tool,
-  SendReminder.tool
+  SendReminder.tool,
+  ExportData.tool,
+  ImportData.tool
 )
