@@ -157,6 +157,10 @@ describe("going back to an earlier day", () => {
     assert.strictEqual(swiped(initial, 240, 300), "2026-10-24")
     assert.strictEqual(swiped(initial, 300, 100), "2026-10-24")
     assert.strictEqual(dayAfter(initial, Message.LiftedPage({ x: 900, y: 300 })), "2026-10-24")
-    assert.isTrue(Option.isNone(step(step(initial, Message.TouchedPage({ x: 1, y: 1 })).model, Message.LiftedPage({ x: 1, y: 1 })).model.swipe))
+    assert.isTrue(
+      Option.isNone(
+        step(step(initial, Message.TouchedPage({ x: 1, y: 1 })).model, Message.LiftedPage({ x: 1, y: 1 })).model.swipe
+      )
+    )
   })
 })

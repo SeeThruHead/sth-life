@@ -320,8 +320,7 @@ const keyOutcomes: { readonly [key: string]: Today.OutMessage | undefined } = {
   Escape: undefined
 }
 
-const todayStep = (model: Today.Model, message: Today.Message) =>
-  Today.update(model, message, { today, from: today })
+const todayStep = (model: Today.Model, message: Today.Message) => Today.update(model, message, { today, from: today })
 
 describe("today gestures", () => {
   const id = habit.id

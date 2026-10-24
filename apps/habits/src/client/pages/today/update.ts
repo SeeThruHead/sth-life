@@ -22,7 +22,11 @@ type Press = typeof Press.Type
 const Point = Schema.Struct({ x: Schema.Finite, y: Schema.Finite })
 type Point = typeof Point.Type
 
-export const Model = Schema.Struct({ press: Schema.Option(Press), day: Schema.Option(Day), swipe: Schema.Option(Point) })
+export const Model = Schema.Struct({
+  press: Schema.Option(Press),
+  day: Schema.Option(Day),
+  swipe: Schema.Option(Point)
+})
 export type Model = typeof Model.Type
 
 export type Bounds = { readonly today: Day; readonly from: Day }
