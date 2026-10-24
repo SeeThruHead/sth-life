@@ -8,9 +8,10 @@ export class SthLifeCi {
   /**
    * Run one app's full check (typecheck, lint, format, tests) inside the monorepo.
    * With a moon cache token, tasks already run for the same inputs are served from the shared cache.
+   * moonCache is moon's cache mode: read-write (default), write (run everything, refresh the cache; the nightly job), read, off.
    */
   @func()
-  async check(source: Directory, app: string, moonCacheToken?: Secret): Promise<string> {
+  async check(source: Directory, app: string, moonCacheToken?: Secret, moonCache = "read-write"): Promise<string> {
     const base = dag
       .container()
       .from("oven/bun:1.4.2")
@@ -18,6 +19,9 @@ export class SthLifeCi {
         exclude: ["**/node_modules", "**/.data*", "**/.env*", "**/dist", "**/coverage", "dagger/sdk", ".moon/cache"]
       })
       .withWorkdir("/repo")
+      .withEnvVariable("CI", "true")
+      .withEnvVariable("MOON_TOOLCHAIN_FORCE_GLOBALS", "true")
+      .withEnvVariable("MOON_CACHE", moonCache)
       .withExec([
         "sh",
         "-c",
