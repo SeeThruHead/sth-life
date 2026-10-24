@@ -87,6 +87,21 @@ export const AddExpense = Action.command("AddExpense", {
   error: Schema.Never
 })
 
+export const ChangeExpense = Action.command("ChangeExpense", {
+  description:
+    "Change an expense's name, kind, cadence, end date and debt balance in place, keeping its id so wishes that pay it off still point at it. Leave out endsOn or balance to clear them. Amounts change with ChangeExpenseAmount.",
+  input: {
+    expenseId: ExpenseId,
+    name: ExpenseName,
+    kind: ExpenseKind,
+    cadence: ExpenseCadence,
+    endsOn: Schema.optionalKey(Day),
+    balance: Schema.optionalKey(Balance)
+  },
+  success: Expense,
+  error: ExpenseNotFound
+})
+
 export const ChangeExpenseAmount = Action.command("ChangeExpenseAmount", {
   description: `Change what an expense costs from a date on; earlier charges keep the old amount. ${cents}`,
   input: { expenseId: ExpenseId, amount: Cents, from: Day },

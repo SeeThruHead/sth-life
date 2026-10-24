@@ -17,6 +17,8 @@ import type { Wish } from "./Wish.ts"
 
 export type NewExpense = Omit<Expense, "id">
 
+export type ExpenseDetails = Omit<Expense, "id" | "amounts" | "startsOn">
+
 export type NewWish = Omit<Wish, "id" | "priority">
 
 export type WishChange = Partial<Omit<Wish, "id" | "priority">>
@@ -30,6 +32,7 @@ export class Plan extends Context.Service<
     addLumpSum(userId: UserId, lumpSum: Omit<LumpSum, "id">): Effect.Effect<LumpSum>
     removeLumpSum(userId: UserId, id: LumpSumId): Effect.Effect<void, LumpSumNotFound>
     addExpense(userId: UserId, expense: NewExpense): Effect.Effect<Expense>
+    changeExpense(userId: UserId, id: ExpenseId, details: ExpenseDetails): Effect.Effect<Expense, ExpenseNotFound>
     changeExpenseAmount(
       userId: UserId,
       id: ExpenseId,
@@ -113,6 +116,21 @@ export class Plan extends Context.Service<
         return expense
       })
 
+      const changeExpense = Effect.fn("Plan.changeExpense")(function* (
+        userId: UserId,
+        id: ExpenseId,
+        details: ExpenseDetails
+      ) {
+        const expense = yield* expenseOf(userId, id)
+
+        return yield* replaceExpense(userId, {
+          id: expense.id,
+          amounts: expense.amounts,
+          startsOn: expense.startsOn,
+          ...details
+        })
+      })
+
       const changeExpenseAmount = Effect.fn("Plan.changeExpenseAmount")(function* (
         userId: UserId,
         id: ExpenseId,
@@ -183,6 +201,7 @@ export class Plan extends Context.Service<
         addLumpSum,
         removeLumpSum,
         addExpense,
+        changeExpense,
         changeExpenseAmount,
         endExpense,
         removeExpense,

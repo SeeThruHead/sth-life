@@ -9,6 +9,9 @@ import { createApiToken, getProfile, revokeApiToken, updatePreferences } from ".
 import { logIn, logOut, oidcLogin, signUp } from "../src/features/account/sessions.ts"
 import * as Plan from "../src/features/plan/handlers.ts"
 import { WishName } from "../src/domains/plan/Wish.ts"
+import { ExpenseName } from "../src/domains/plan/Expense.ts"
+import { DayOfMonth } from "../src/domains/plan/Income.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { dollars } from "../src/kernel/Money.ts"
 import { asActor, atNow, credentials, TestServices } from "./support.ts"
 
@@ -246,6 +249,38 @@ describe("traces", () => {
             ])
           ),
           "AddWish > LiveStore.commit"
+        ]
+      )
+      const gym = yield* Plan.addExpense
+        .run({
+          name: ExpenseName.make("Gym"),
+          kind: "bill",
+          cadence: { _tag: "Monthly", day: DayOfMonth.make(15) },
+          amount: dollars(329)
+        })
+        .pipe(run)
+      assert.deepStrictEqual(
+        yield* traceOf(
+          Plan.changeExpense
+            .run({
+              expenseId: gym.id,
+              name: ExpenseName.make("Gym"),
+              kind: "bill",
+              cadence: { _tag: "Biweekly", from: Day.make("2026-10-30") }
+            })
+            .pipe(run)
+        ),
+        [
+          ...under(
+            "ChangeExpense",
+            inTransaction([
+              ...findingToday,
+              "Plan.changeExpense",
+              ...readingPlan("Plan.changeExpense > "),
+              "Plan.changeExpense > PlanRepo.saveExpense"
+            ])
+          ),
+          "ChangeExpense > LiveStore.commit"
         ]
       )
       assert.deepStrictEqual(

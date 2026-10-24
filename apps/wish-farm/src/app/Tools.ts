@@ -12,6 +12,7 @@ export const Tools = Toolkit.make(
   Plan.AddLumpSum.tool,
   Plan.RemoveLumpSum.tool,
   Plan.AddExpense.tool,
+  Plan.ChangeExpense.tool,
   Plan.ChangeExpenseAmount.tool,
   Plan.EndExpense.tool,
   Plan.RemoveExpense.tool,

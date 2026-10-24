@@ -105,6 +105,19 @@ describe("plan actions", () => {
           endsOn: day("2027-07-31")
         })
         .pipe(run)
+      const renamed = yield* Plan.changeExpense
+        .run({
+          expenseId: gym.id,
+          name: ExpenseName.make("Climbing gym"),
+          kind: "bill",
+          cadence: { _tag: "Biweekly", from: day("2026-10-30") },
+          endsOn: day("2027-07-31")
+        })
+        .pipe(run)
+      assert.deepStrictEqual(
+        [renamed.name, renamed.cadence._tag, renamed.endsOn],
+        ["Climbing gym", "Biweekly", "2027-07-31"]
+      )
       const raised = yield* Plan.changeExpenseAmount
         .run({ expenseId: gym.id, amount: dollars(340), from: day("2027-01-01") })
         .pipe(run)

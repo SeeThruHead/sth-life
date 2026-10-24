@@ -9,6 +9,7 @@ import type {
   AddExpense,
   AddLumpSum,
   AddWish,
+  ChangeExpense,
   ChangeExpenseAmount,
   ChangeWish,
   CloseWish,
@@ -91,6 +92,15 @@ export const addExpense = Effect.fnUntraced(function* (input: Action.Input<typeo
     ...(input.endsOn === undefined ? {} : { endsOn: input.endsOn }),
     ...(input.balance === undefined ? {} : { balance: input.balance })
   })
+})
+
+export const changeExpense = Effect.fnUntraced(function* ({
+  expenseId,
+  ...details
+}: Action.Input<typeof ChangeExpense>) {
+  const { userId, plan } = yield* caller
+
+  return yield* plan.changeExpense(userId, expenseId, details)
 })
 
 export const changeExpenseAmount = Effect.fnUntraced(function* (input: Action.Input<typeof ChangeExpenseAmount>) {
