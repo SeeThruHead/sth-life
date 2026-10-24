@@ -2,10 +2,10 @@ import type { IsOfflineError } from "@livestore/common"
 import { Effect, Layer, Stream, Tracer } from "effect"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import type { RpcClientError } from "effect/rpc"
-import type { Unauthenticated } from "@sth-life/framework/Auth.ts"
-import { backend, offline } from "@sth-life/framework/SyncBackend.ts"
-import { Sync } from "@sth-life/framework/SyncProtocol.ts"
-import type { SyncRejected } from "@sth-life/framework/SyncProtocol.ts"
+import type { Unauthenticated } from "../../Auth.ts"
+import { backend, offline } from "../../SyncBackend.ts"
+import { Sync } from "../../SyncProtocol.ts"
+import type { SyncRejected } from "../../SyncProtocol.ts"
 
 type Failure = RpcClientError.RpcClientError | Unauthenticated | SyncRejected
 

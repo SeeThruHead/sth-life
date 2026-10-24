@@ -6,12 +6,12 @@ import { Effect, Layer, Schema, Stream } from "effect"
 import { Runtime } from "foldkit"
 import * as Subscription from "foldkit/subscription"
 import { ApiClient, AuthClient } from "./api/ApiClient.ts"
-import { AppVersion } from "./api/AppVersion.ts"
+import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import { LocalStore } from "./api/LocalStore.ts"
 import * as BrowserStore from "./api/LocalStore.browser.ts"
 import { UserId } from "../kernel/Ids.ts"
 import { BrowserCrypto } from "@effect/platform-browser"
-import * as Telemetry from "./api/Telemetry.ts"
+import * as Telemetry from "@sth-life/framework/client/api/Telemetry.ts"
 import { title, view } from "./app/AppView.ts"
 import { Message } from "./app/messages.ts"
 import { Model, initial } from "./app/model.ts"
@@ -96,7 +96,7 @@ Runtime.run(
       AppVersion.layer(origin),
       Phone,
       BrowserCrypto.layer,
-      Telemetry.layer(origin)
+      Telemetry.layer(origin, "wish-farm-web")
     )
   })
 )
