@@ -1,6 +1,12 @@
 const domainFile = /^domains\/([^/]+)\/([^/.]+)\.ts$/
 
-const extraServices = new Set(["identity/Passwords", "identity/Secrets", "notifications/WebPush"])
+const extraServices = new Set([
+  "identity/Passwords",
+  "identity/Secrets",
+  "notifications/WebPush",
+  "budget/Vault",
+  "budget/YnabSource"
+])
 
 const isServiceName = (domain: string, name: string): boolean => {
   if (name.endsWith("Repo")) return true

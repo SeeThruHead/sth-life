@@ -1,0 +1,105 @@
+import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
+import type { UserId } from "../../kernel/Ids.ts"
+import { BudgetRepo } from "./BudgetRepo.ts"
+import type { BudgetSnapshot } from "./Snapshot.ts"
+import { Vault } from "./Vault.ts"
+
+export type BudgetPlan = { readonly id: string; readonly name: string; readonly lastModified: string | null }
+
+export class BudgetUnavailable extends Schema.TaggedError<BudgetUnavailable, { readonly brand: unique symbol }>()(
+  "BudgetUnavailable",
+  { reason: Schema.String }
+) {
+  override get message() {
+    return `The budget can't be reached: ${this.reason}`
+  }
+}
+
+export class BudgetSource extends Context.Service<
+  BudgetSource,
+  {
+    readonly kind: "ynab"
+    plans(token: string): Effect.Effect<ReadonlyArray<BudgetPlan>, BudgetUnavailable>
+    snapshot(token: string, planId: string): Effect.Effect<BudgetSnapshot, BudgetUnavailable>
+  }
+>()("wish-farm/domains/budget/BudgetSource") {}
+
+export const Connection = Schema.Struct({
+  source: Schema.Literal("ynab"),
+  planName: Schema.String,
+  connectedAt: Schema.String
+})
+export type Connection = typeof Connection.Type
+
+const stamp = (plan: BudgetPlan): string => plan.lastModified ?? ""
+
+const latest = (plans: ReadonlyArray<BudgetPlan>): Option.Option<BudgetPlan> =>
+  Option.fromNullishOr(
+    plans
+      .map((plan) => ({ plan, at: stamp(plan) }))
+      .toSorted((a, b) => b.at.localeCompare(a.at))
+      .map((each) => each.plan)[0]
+  )
+
+export class Budget extends Context.Service<
+  Budget,
+  {
+    connect(userId: UserId, token: string): Effect.Effect<Connection, BudgetUnavailable>
+    disconnect(userId: UserId): Effect.Effect<void>
+    connection(userId: UserId): Effect.Effect<Option.Option<Connection>>
+    snapshot(userId: UserId): Effect.Effect<Option.Option<BudgetSnapshot>, BudgetUnavailable>
+  }
+>()("wish-farm/domains/budget/Budget") {
+  static readonly layerNoDeps: Layer.Layer<Budget, never, BudgetRepo | BudgetSource | Vault> = Layer.effect(
+    Budget,
+    Effect.gen(function* () {
+      const repo = yield* BudgetRepo
+      const source = yield* BudgetSource
+      const vault = yield* Vault
+
+      const connect = Effect.fn("Budget.connect")(function* (userId: UserId, token: string) {
+        const plan = yield* Effect.fromOption(latest(yield* source.plans(token))).pipe(
+          Effect.mapError(() => new BudgetUnavailable({ reason: "that account has no budgets" }))
+        )
+        const connectedAt = DateTime.formatIso(yield* DateTime.now)
+        yield* repo
+          .connect(userId, {
+            source: source.kind,
+            planId: plan.id,
+            planName: plan.name,
+            sealedToken: yield* vault.seal(token),
+            connectedAt
+          })
+          .pipe(Effect.orDie)
+
+        return { source: source.kind, planName: plan.name, connectedAt }
+      })
+
+      const disconnect = Effect.fn("Budget.disconnect")(function* (userId: UserId) {
+        yield* repo.disconnect(userId)
+      }, Effect.orDie)
+
+      const connection = Effect.fn("Budget.connection")(function* (userId: UserId) {
+        const stored = yield* repo.connection(userId)
+
+        return Option.map(stored, (found) => ({
+          source: found.source,
+          planName: found.planName,
+          connectedAt: found.connectedAt
+        }))
+      }, Effect.orDie)
+
+      const snapshot = Effect.fn("Budget.snapshot")(function* (userId: UserId) {
+        const stored = yield* repo.connection(userId).pipe(Effect.orDie)
+        if (Option.isNone(stored)) return Option.none()
+        const token = yield* vault
+          .open(stored.value.sealedToken)
+          .pipe(Effect.mapError((error) => new BudgetUnavailable({ reason: error.message })))
+
+        return Option.some(yield* source.snapshot(token, stored.value.planId))
+      })
+
+      return Budget.of({ connect, disconnect, connection, snapshot })
+    })
+  )
+}

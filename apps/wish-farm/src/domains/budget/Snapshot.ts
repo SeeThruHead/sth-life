@@ -1,0 +1,115 @@
+import type { Day } from "@sth-life/kernel/Day.ts"
+import { cents } from "../../kernel/Money.ts"
+import type { Cents } from "../../kernel/Money.ts"
+
+export type BudgetSchedule = {
+  readonly id: string
+  readonly payee: string
+  readonly amount: Cents
+  readonly inflow: boolean
+  readonly frequency: string
+  readonly next: Day
+  readonly categoryId: string | null
+  readonly categoryName: string
+  readonly wish: boolean
+}
+
+export type BudgetTarget = {
+  readonly categoryId: string
+  readonly name: string
+  readonly monthly: Cents
+  readonly once: { readonly day: Day; readonly amount: Cents } | null
+  readonly wish: boolean
+}
+
+export type BudgetSnapshot = {
+  readonly cash: Cents
+  readonly schedules: ReadonlyArray<BudgetSchedule>
+  readonly targets: ReadonlyArray<BudgetTarget>
+}
+
+export type Cadence =
+  | { readonly _tag: "SemiMonthly" }
+  | { readonly _tag: "Biweekly"; readonly from: Day }
+  | { readonly _tag: "Monthly"; readonly day: number }
+  | { readonly _tag: "Yearly"; readonly month: number; readonly day: number }
+  | { readonly _tag: "Once"; readonly day: Day }
+
+export type Planned = {
+  readonly budgetId: string
+  readonly name: string
+  readonly cadence: Cadence
+  readonly amount: Cents
+}
+
+export type PlanFromBudget = {
+  readonly cash: Cents
+  readonly incomes: ReadonlyArray<Planned>
+  readonly expenses: ReadonlyArray<Planned>
+  readonly skipped: ReadonlyArray<string>
+}
+
+const dayOf = (day: Day): number => Number(day.slice(8, 10))
+
+const monthOf = (day: Day): number => Number(day.slice(5, 7))
+
+const cadenceOf = (schedule: BudgetSchedule): Cadence | null => {
+  if (schedule.frequency === "twiceAMonth") return { _tag: "SemiMonthly" }
+  if (schedule.frequency === "everyOtherWeek") return { _tag: "Biweekly", from: schedule.next }
+  if (schedule.frequency === "monthly") return { _tag: "Monthly", day: dayOf(schedule.next) }
+  if (schedule.frequency === "yearly")
+    return { _tag: "Yearly", month: monthOf(schedule.next), day: dayOf(schedule.next) }
+
+  return schedule.frequency === "never" ? { _tag: "Once", day: schedule.next } : null
+}
+
+const planned = (schedule: BudgetSchedule, name: string): ReadonlyArray<Planned> => {
+  const cadence = cadenceOf(schedule)
+
+  return cadence === null ? [] : [{ budgetId: schedule.id, name, cadence, amount: schedule.amount }]
+}
+
+const rollup = (amount: number): ReadonlyArray<Planned> =>
+  amount > 0
+    ? [
+        {
+          budgetId: "targets",
+          name: "Other budget targets",
+          cadence: { _tag: "Monthly", day: 1 },
+          amount: cents(amount)
+        }
+      ]
+    : []
+
+export const planFrom = (snapshot: BudgetSnapshot, today: Day): PlanFromBudget => {
+  const schedules = snapshot.schedules.filter((schedule) => !schedule.wish)
+  const outflows = schedules.filter((schedule) => !schedule.inflow)
+  const scheduled = new Set(outflows.flatMap((schedule) => (schedule.categoryId === null ? [] : [schedule.categoryId])))
+  const unscheduled = snapshot.targets.filter((target) => !target.wish && !scheduled.has(target.categoryId))
+  const onceTargets = unscheduled.flatMap((target) =>
+    target.once === null || target.once.day < today
+      ? []
+      : [
+          {
+            budgetId: `target:${target.categoryId}`,
+            name: target.name,
+            cadence: { _tag: "Once" as const, day: target.once.day },
+            amount: target.once.amount
+          }
+        ]
+  )
+  const monthly = unscheduled.reduce((sum, target) => sum + target.monthly, 0)
+
+  return {
+    cash: snapshot.cash,
+    incomes: schedules.filter((schedule) => schedule.inflow).flatMap((schedule) => planned(schedule, schedule.payee)),
+    expenses: [
+      ...outflows.flatMap((schedule) => planned(schedule, schedule.categoryName)),
+      ...onceTargets,
+      ...rollup(Math.round(monthly))
+    ],
+    skipped: schedules
+      .filter((schedule) => cadenceOf(schedule) === null)
+      .map((schedule) => `${schedule.payee} (${schedule.frequency})`)
+  }
+}

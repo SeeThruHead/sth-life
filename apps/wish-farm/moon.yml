@@ -13,6 +13,8 @@ fileGroups:
     - /packages/kernel/src/**/*
     - /packages/framework/package.json
     - /packages/framework/src/**/*
+    - /packages/ynab/package.json
+    - /packages/ynab/src/**/*
   pure:
     - src/kernel/**/*
     - src/client/lib/**/*
@@ -25,6 +27,10 @@ fileGroups:
     - "!src/domains/identity/Secrets*.ts"
     - "!src/domains/plan/Plan.ts"
     - "!src/domains/plan/Plan.test.ts"
+    - "!src/domains/budget/Budget.ts"
+    - "!src/domains/budget/Budget.test.ts"
+    - "!src/domains/budget/Vault*.ts"
+    - "!src/domains/budget/YnabSource*.ts"
 tasks:
   check:
     command: bun run check
