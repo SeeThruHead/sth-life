@@ -17,3 +17,7 @@ parent: sl-g7kz
 **2026-10-24T14:22:12Z**
 
 2026-10-24 trial on Oct 14-24 Bank Cash paste: one ledger entry can equal several bank charges (Amazon 150.00 = 42.50 + 79.99 + 27.51), so matching needs a combination rule; small recurring charges (Opencode, ChatGPT, PayPal) are the usual forgotten entries. Parser prototype: ~/tmp/investigations/bank-feed/paste.py (plain-text paste: Today/Yesterday/'October 22, 2026' headers, amount line, balance line, Pending marker, entries without a type line).
+
+**2026-10-24T14:23:36Z**
+
+Also recognise ATM withdrawals as cash plus a fee (ledger 60.00, bank 63.00/62.50) and fee reimbursements (ATM fee reimbursement, CASHBACK) as their own kind.

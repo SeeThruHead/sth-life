@@ -13,6 +13,24 @@
         "typescript": "7.0.2",
       },
     },
+    "apps/bank-feed": {
+      "name": "bank-feed",
+      "dependencies": {
+        "@sth-life/kernel": "workspace:*",
+        "effect": "4.0.5",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.0.5",
+        "@sth-life/lint": "workspace:*",
+        "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.0.5",
+        "oxfmt": "0.73.0",
+        "oxlint": "1.88.0",
+        "oxlint-tsgolint": "7.0.2004",
+        "typescript": "7.0.2",
+        "vitest": "5.0.5",
+      },
+    },
     "apps/budget": {
       "name": "budget",
       "dependencies": {
@@ -1067,6 +1085,8 @@
     "axe-core": ["axe-core@4.14.0", "", {}, "sha512-9WTZxEjsZ7b13TH8JPmbV2z8CHbl80/2hm3XPEG4JgNdQLK81IBRXmSxHfMAOkSqQeRxT/0dwNDz2GOm3zzpcQ=="],
 
     "balanced-match": ["balanced-match@4.0.4", "", {}, "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA=="],
+
+    "bank-feed": ["bank-feed@workspace:apps/bank-feed"],
 
     "baseline-browser-mapping": ["baseline-browser-mapping@2.11.30", "", { "bin": { "baseline-browser-mapping": "dist/cli.cjs" } }, "sha512-YJs6Pz17RMNv8HoyKREtCY38E3BV1nPkWVmIb+XN1uHC1Vqt3KZCH/uJH9ZKRoiKb/icZ6tvehyee6RZNbFfRA=="],
 

@@ -1,7 +1,7 @@
 ---
 id: sl-d3je
 status: open
-deps: []
+deps: [sl-2jbn]
 links: []
 created: 2026-10-24T14:05:10Z
 type: task

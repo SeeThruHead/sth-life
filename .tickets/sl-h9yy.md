@@ -1,6 +1,6 @@
 ---
 id: sl-h9yy
-status: open
+status: closed
 deps: [sl-o7mc]
 links: []
 created: 2026-10-24T14:05:10Z
@@ -29,3 +29,7 @@ parent: sl-g7kz
 **2026-10-24T14:22:29Z**
 
 2026-10-24 Shane: the paste parser must survive small layout changes. Anchor on what can't change: money amounts (sign, $, digits, currency), dates (Today/Yesterday/month-day-year headers, or a date on the line); the name is the nearest preceding line that isn't an amount, date, status (Pending), account label or known transaction type; skip everything else. Validate with the running balance: each row's balance minus its amount equals the next older row's balance; a break means a row was misread, so show it instead of guessing. Fixtures: real pastes with deliberately shuffled or extra lines.
+
+**2026-10-24T14:23:36Z**
+
+2026-10-24: scope is now the activity-page paste only; monthly statements have their own ticket (sl-ldr2) since Wealthsimple does give a CSV there.

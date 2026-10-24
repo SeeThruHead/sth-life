@@ -1,0 +1,32 @@
+{
+  "name": "bank-feed",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "bun run test:pure",
+    "check": "bun run typecheck && bun run lint && bun run format:check && bun run test",
+    "test:pure": "bun --bun vitest run --config vitest.pure.config.ts"
+  },
+  "dependencies": {
+    "@sth-life/kernel": "workspace:*",
+    "effect": "4.0.5"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.0.5",
+    "@sth-life/lint": "workspace:*",
+    "@types/bun": "1.4.3",
+    "@vitest/coverage-istanbul": "5.0.5",
+    "oxfmt": "0.73.0",
+    "oxlint": "1.88.0",
+    "oxlint-tsgolint": "7.0.2004",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  }
+}

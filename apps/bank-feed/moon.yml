@@ -1,0 +1,23 @@
+$schema: https://moonrepo.dev/schemas/project.json
+fileGroups:
+  upstream:
+    - /package.json
+    - /packages/lint/package.json
+    - /packages/lint/*.ts
+    - /packages/lint/oxlintrc.json
+    - /packages/kernel/package.json
+    - /packages/kernel/src/**/*
+tasks:
+  check:
+    command: bun run check
+    deps: ["^:check"]
+    inputs: ["**/*", "@group(upstream)"]
+  typecheck:
+    command: bun run typecheck
+    inputs: ["**/*", "@group(upstream)"]
+  lint:
+    command: bun run lint
+    inputs: ["**/*", "@group(upstream)"]
+  test-pure:
+    command: bun run test:pure
+    inputs: ["src/**/*", "vitest.pure.config.ts", "package.json", "@group(upstream)"]
