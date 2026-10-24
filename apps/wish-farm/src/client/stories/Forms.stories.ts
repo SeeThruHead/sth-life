@@ -3,9 +3,9 @@ import * as Form from "@sth-life/framework/Form.ts"
 import { ApiTokenNameInput } from "../../domains/identity/ApiToken.ts"
 import { TextField } from "@sth-life/framework/client/components/controls/TextField.ts"
 import { Stack } from "@sth-life/framework/client/components/layout/Stack.ts"
-import { appearanceOf } from "./globals.ts"
-import type { Globals } from "./globals.ts"
-import { gallery, press } from "./gallery.ts"
+import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
+import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
+import { gallery, press } from "@sth-life/framework/client/stories/gallery.ts"
 
 const meta: Meta = { title: "Forms", parameters: { layout: "fullscreen" } }
 

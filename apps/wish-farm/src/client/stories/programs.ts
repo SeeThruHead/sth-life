@@ -17,8 +17,8 @@ import * as SetupProps from "../pages/setup/props.ts"
 import * as SetupUpdate from "../pages/setup/update.ts"
 import * as Sample from "../sample/sample.ts"
 import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
-import { mount, pageWidth } from "./mount.ts"
-import type { Device } from "./mount.ts"
+import { mount, pageWidth } from "@sth-life/framework/client/stories/mount.ts"
+import type { Device } from "@sth-life/framework/client/stories/mount.ts"
 
 const id = (appearance: Appearance, name: string) =>
   `${name}-${appearance.look}-${appearance.palette}-${appearance.mode}`

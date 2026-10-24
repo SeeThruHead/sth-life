@@ -21,8 +21,8 @@ import * as TodayProps from "../pages/today/props.ts"
 import * as TodayUpdate from "../pages/today/update.ts"
 import * as Sample from "../sample/sample.ts"
 import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
-import { mount } from "./mount.ts"
-import type { Frame } from "./mount.ts"
+import { mount } from "@sth-life/framework/client/stories/mount.ts"
+import type { Frame } from "@sth-life/framework/client/stories/mount.ts"
 
 const id = (appearance: Appearance, name: string) =>
   `${name}-${appearance.look}-${appearance.palette}-${appearance.mode}`

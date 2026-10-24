@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/html-vite"
 import { looks, palettes } from "@sth-life/framework/client/theme/themes.ts"
-import { appearanceOf } from "./globals.ts"
-import type { Globals } from "./globals.ts"
-import { labelled, row } from "./mount.ts"
+import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
+import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
+import { labelled, row } from "@sth-life/framework/client/stories/mount.ts"
 import * as Programs from "./programs.ts"
 
 const meta: Meta = { title: "Pick a style", parameters: { layout: "fullscreen" } }
