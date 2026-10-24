@@ -40,6 +40,28 @@ const probe = Handler.make(
   })
 )
 
+const Prepared = Action.command("Prepared", {
+  description: "Fetches a name outside the transaction, then writes it inside one.",
+  input: { name: Schema.String, fail: Schema.Boolean },
+  success: Schema.String,
+  error: ProbeFailed
+})
+
+const prepared = Handler.prepared(
+  Prepared,
+  Effect.fnUntraced(function* (input) {
+    if (input.fail) return yield* new ProbeFailed()
+
+    return `${input.name}!`
+  }),
+  Effect.fnUntraced(function* (_input, fetched: string) {
+    const sql = yield* SqlClient.SqlClient
+    yield* sql`INSERT INTO probe_notes (name) VALUES (${fetched})`.pipe(Effect.orDie)
+
+    return fetched
+  })
+)
+
 class Delivered extends Context.Service<Delivered, Ref.Ref<ReadonlyArray<string>>>()("test/Delivered") {
   static readonly layer = Layer.effect(Delivered, Ref.make<ReadonlyArray<string>>([]))
 }
@@ -144,6 +166,28 @@ describe("Handler.make", () => {
       const exit = yield* Handler.transaction(sql`SELECT * FROM probe_notes`).pipe(Effect.exit)
 
       assert.isTrue(Exit.hasDies(exit))
+    }).pipe(Effect.provide(TestLayer))
+  )
+})
+
+describe("Handler.prepared", () => {
+  it.effect("runs the prepare step before the transaction and hands its result to the body", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const result = yield* asSomeone(prepared.run({ name: "Budget", fail: false }))
+
+      assert.strictEqual(result, "Budget!")
+      assert.strictEqual(yield* count("probe_notes"), 1)
+    }).pipe(Effect.provide(TestLayer))
+  )
+
+  it.effect("a failed prepare step writes nothing and is the action's error", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const error = yield* asSomeone(prepared.run({ name: "Budget", fail: true })).pipe(Effect.flip)
+
+      assert.strictEqual(error._tag, "ProbeFailed")
+      assert.strictEqual(yield* count("probe_notes"), 0)
     }).pipe(Effect.provide(TestLayer))
   )
 })

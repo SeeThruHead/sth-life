@@ -19,15 +19,17 @@ export const transaction = Effect.fnUntraced(function* <A, E, R>(effect: Effect.
   return yield* sql.withTransaction(effect).pipe(Effect.catchIf(SqlError.isSqlError, (error) => Effect.die(error)))
 })
 
-export const make = <A extends Action.Definition, R>(
+export const prepared = <A extends Action.Definition, P, R1, R2>(
   action: A,
-  body: (input: Action.Input<A>) => Effect.Effect<Action.Success<A>, Action.Failure<A>, R>
-): Handler<A, R> => ({
+  prepare: (input: Action.Input<A>) => Effect.Effect<P, Action.Failure<A>, R1>,
+  body: (input: Action.Input<A>, prepared: P) => Effect.Effect<Action.Success<A>, Action.Failure<A>, R2>
+): Handler<A, R1 | R2> => ({
   action,
   run: Effect.fn(action.name)(
     function* (input: Action.Input<A>) {
       const outbox = yield* Outbox
-      const result = yield* afterSuccess(transaction(body(input)))
+      const ready = yield* prepare(input)
+      const result = yield* afterSuccess(transaction(body(input, ready)))
 
       yield* action.kind === "command" ? outbox.wake : Effect.void
 
@@ -43,3 +45,13 @@ export const make = <A extends Action.Definition, R>(
       )
   )
 })
+
+export const make = <A extends Action.Definition, R>(
+  action: A,
+  body: (input: Action.Input<A>) => Effect.Effect<Action.Success<A>, Action.Failure<A>, R>
+): Handler<A, R> =>
+  prepared(
+    action,
+    () => Effect.void,
+    (input) => body(input)
+  )
