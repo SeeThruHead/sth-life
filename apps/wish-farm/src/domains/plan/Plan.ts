@@ -15,7 +15,7 @@ import { mergeExpense, mergeIncome } from "./Linked.ts"
 import type { LinkedExpense, LinkedIncome } from "./Linked.ts"
 import { PlanRepo } from "./PlanRepo.ts"
 import type { Saved } from "./PlanRepo.ts"
-import { Priority, WishNotFound } from "./Wish.ts"
+import { PayoffTaken, Priority, WishNotFound, payoffTaken } from "./Wish.ts"
 import type { Wish } from "./Wish.ts"
 
 export type NewExpense = Omit<Expense, "id">
@@ -37,6 +37,11 @@ export type Synced = { readonly incomes: number; readonly expenses: number; read
 export type NewWish = Omit<Wish, "id" | "priority">
 
 export type WishChange = Partial<Omit<Wish, "id" | "priority">>
+
+const refuseSecondPayoff = (wishes: ReadonlyArray<Wish>, cost: Wish["cost"], except: WishId | undefined) =>
+  payoffTaken(wishes, cost, except) && cost._tag === "PaysOff"
+    ? Effect.fail(new PayoffTaken({ expenseId: cost.expenseId }))
+    : Effect.void
 
 export class Plan extends Context.Service<
   Plan,
@@ -67,8 +72,8 @@ export class Plan extends Context.Service<
     ): Effect.Effect<Expense, ExpenseNotFound>
     endExpense(userId: UserId, id: ExpenseId, on: Day): Effect.Effect<Expense, ExpenseNotFound>
     removeExpense(userId: UserId, id: ExpenseId): Effect.Effect<void, ExpenseNotFound>
-    addWish(userId: UserId, wish: NewWish): Effect.Effect<Wish>
-    changeWish(userId: UserId, id: WishId, change: WishChange): Effect.Effect<Wish, WishNotFound>
+    addWish(userId: UserId, wish: NewWish): Effect.Effect<Wish, PayoffTaken>
+    changeWish(userId: UserId, id: WishId, change: WishChange): Effect.Effect<Wish, WishNotFound | PayoffTaken>
     reorderWishes(userId: UserId, order: ReadonlyArray<WishId>): Effect.Effect<ReadonlyArray<Wish>>
     closeWish(userId: UserId, id: WishId, on: Day, outcome: "bought" | "dropped"): Effect.Effect<void, WishNotFound>
   }
@@ -275,21 +280,19 @@ export class Plan extends Context.Service<
         if (!removed) return yield* new ExpenseNotFound({ expenseId: id })
       })
 
-      const addWish = Effect.fn("Plan.addWish")(
-        function* (userId: UserId, fields: NewWish) {
-          const wishes = (yield* saved(userId)).wishes
-          const last = Math.max(0, ...wishes.map((wish) => wish.priority))
-          const wish: Wish = { id: yield* newId(WishId), priority: Priority.make(last + 1), ...fields }
-          yield* repo.saveWish(userId, wish)
+      const addWish = Effect.fn("Plan.addWish")(function* (userId: UserId, fields: NewWish) {
+        const wishes = (yield* saved(userId)).wishes
+        yield* refuseSecondPayoff(wishes, fields.cost, undefined)
+        const last = Math.max(0, ...wishes.map((wish) => wish.priority))
+        const wish: Wish = { id: yield* newId(WishId), priority: Priority.make(last + 1), ...fields }
+        yield* repo.saveWish(userId, wish).pipe(Effect.orDie)
 
-          return wish
-        },
-        Effect.orDie,
-        Effect.provideContext(context)
-      )
+        return wish
+      }, Effect.provideContext(context))
 
       const changeWish = Effect.fn("Plan.changeWish")(function* (userId: UserId, id: WishId, change: WishChange) {
         const wish = { ...(yield* wishOf(userId, id)), ...change }
+        yield* refuseSecondPayoff((yield* saved(userId)).wishes, wish.cost, wish.id)
         yield* repo.saveWish(userId, wish).pipe(Effect.orDie)
 
         return wish

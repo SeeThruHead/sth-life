@@ -1,6 +1,6 @@
 ---
 id: sl-v4az
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-24T04:22:33Z

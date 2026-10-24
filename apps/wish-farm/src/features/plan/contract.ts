@@ -24,7 +24,7 @@ import {
   PaySchedule
 } from "../../domains/plan/Income.ts"
 import { ForecastView } from "../../domains/plan/Forecast.ts"
-import { Wish, WishCost, WishName, WishNotFound } from "../../domains/plan/Wish.ts"
+import { PayoffTaken, Wish, WishCost, WishName, WishNotFound } from "../../domains/plan/Wish.ts"
 
 const cents = "Amounts are whole cents: $1,140.00 is 114000."
 
@@ -182,7 +182,7 @@ export const AddWish = Action.command("AddWish", {
     after: Schema.optionalKey(Schema.Array(WishId))
   },
   success: Wish,
-  error: Schema.Never
+  error: PayoffTaken
 })
 
 export const ChangeWish = Action.command("ChangeWish", {
@@ -195,7 +195,7 @@ export const ChangeWish = Action.command("ChangeWish", {
     after: Schema.optionalKey(Schema.Array(WishId))
   },
   success: Wish,
-  error: WishNotFound
+  error: Schema.Union([WishNotFound, PayoffTaken])
 })
 
 export const ReorderWishes = Action.command("ReorderWishes", {

@@ -37,3 +37,24 @@ export class WishNotFound extends Schema.TaggedError<WishNotFound, { readonly br
     return "That wish isn't on the list"
   }
 }
+
+const paysOff = (wish: Wish, expenseId: ExpenseId, except: WishId | undefined): boolean => {
+  if (wish.id === except) return false
+  if (wish.cost._tag !== "PaysOff") return false
+
+  return wish.cost.expenseId === expenseId
+}
+
+export const payoffTaken = (wishes: ReadonlyArray<Wish>, cost: WishCost, except?: WishId): boolean => {
+  if (cost._tag !== "PaysOff") return false
+
+  return wishes.some((wish) => paysOff(wish, cost.expenseId, except))
+}
+
+export class PayoffTaken extends Schema.TaggedError<PayoffTaken, { readonly brand: unique symbol }>()("PayoffTaken", {
+  expenseId: ExpenseId
+}) {
+  override get message() {
+    return "Another wish already pays off that debt"
+  }
+}
