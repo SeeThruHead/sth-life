@@ -1,6 +1,6 @@
 ---
 id: sl-4t4y
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-24T13:18:29Z

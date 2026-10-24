@@ -1,0 +1,8 @@
+[
+  "2026101801_framework_outbox",
+  "2026102020_framework_events",
+  "2026102021_framework_backend",
+  "2026102401_identity_users",
+  "2026102501_budget_connections",
+  "2026102601_framework_bus"
+]

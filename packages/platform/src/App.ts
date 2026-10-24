@@ -4,12 +4,12 @@ import { FetchHttpClient } from "effect/http"
 import type { Bus } from "@sth-life/framework/Bus.ts"
 import { BusRepo } from "@sth-life/framework/BusRepo.ts"
 import * as Database from "@sth-life/framework/Database.ts"
-import { busMigrations } from "@sth-life/framework/migrations.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
 import { Publisher } from "@sth-life/framework/Publisher.ts"
 import { relay } from "@sth-life/framework/Relay.ts"
 import * as BusLog from "./BusLog.ts"
 import { limitedTo } from "./Files.ts"
+import { withPlatform } from "./Migrations.ts"
 
 export type Settings = {
   readonly port: number
@@ -33,7 +33,7 @@ const files = (folder: string) =>
 const services = (name: string, migrations: Database.Migrations, settings: Settings) => {
   const database = Database.layer({
     filename: `${settings.folder}/${name}.db`,
-    migrations: { ...busMigrations, ...migrations }
+    migrations: withPlatform(migrations)
   })
   const bus = Layer.provideMerge(Publisher.layer, BusRepo.layer).pipe(Layer.provide([database, BunServices.layer]))
 
