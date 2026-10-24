@@ -45,6 +45,7 @@ const comingUp = (h: H, props: PageProps): Html =>
         label: "Coming up",
         children: props.milestones.map((milestone) =>
           TimelineItem(h, {
+            day: milestone.day,
             date: shortDay(milestone.day, props.today),
             tone: tones[milestone.kind],
             title: milestone.title,
@@ -177,20 +178,20 @@ const twoPanes = (h: H, props: PageProps): Html => {
   return calendarShown(props)
     ? Panes(h, {
         split,
-        first: pane("calendar", "Calendar", calendar(h, props, props.layout === "wide")),
-        second: pane("timeline", "Day by day", timeline(h, props))
+        first: pane("first", "Calendar", calendar(h, props, props.layout === "wide")),
+        second: pane("second", "Day by day", timeline(h, props))
       })
     : Panes(h, {
         split,
-        first: pane("timeline", "Day by day", timeline(h, props)),
-        second: pane("calendar", "Milestones", [comingUp(h, props), ...notYet(h, props)])
+        first: pane("first", "Day by day", timeline(h, props)),
+        second: pane("second", "Milestones", [comingUp(h, props), ...notYet(h, props)])
       })
 }
 
 const toolbar = (h: H, props: PageProps): Html =>
   Toolbar(h, {
     start: [tabs(h, props, true)],
-    end: calendarShown(props) ? [ScrollLock(h, { locked: props.ui.locked, onToggle: Message.ToggledLock() })] : []
+    end: [ScrollLock(h, { locked: props.ui.locked, onToggle: Message.ToggledLock() })]
   })
 
 const empty = (h: H): Html =>

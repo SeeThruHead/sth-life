@@ -12,6 +12,7 @@ const styles = stylex.create({
     borderRightColor: colors.line,
     paddingBlock: "26px",
     paddingInline: "16px",
+    paddingLeft: "max(16px, env(safe-area-inset-left))",
     display: "flex",
     flexDirection: "column",
     gap: "22px",
@@ -47,6 +48,7 @@ const styles = stylex.create({
   main: {
     paddingBlock: "28px 48px",
     paddingInline: "36px",
+    paddingRight: "max(36px, env(safe-area-inset-right))",
     minWidth: 0,
     overflowY: "auto",
     overscrollBehavior: "contain"

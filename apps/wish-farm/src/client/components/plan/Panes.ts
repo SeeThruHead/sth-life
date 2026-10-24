@@ -39,22 +39,19 @@ const styles = stylex.create({
     appearance: "none",
     display: "inline-flex",
     alignItems: "center",
-    gap: "6px",
-    height: "34px",
-    paddingInline: "12px",
-    borderWidth: "1px",
-    borderStyle: "solid",
-    borderColor: colors.line,
+    justifyContent: "center",
+    width: "40px",
+    height: "40px",
+    padding: 0,
+    borderWidth: 0,
     borderRadius: "999px",
-    backgroundColor: colors.surface,
-    color: colors.ink,
-    fontFamily: "inherit",
-    fontSize: "13px",
-    fontWeight: 650,
-    cursor: "pointer"
+    backgroundColor: "transparent",
+    color: colors.inkSoft,
+    cursor: "pointer",
+    ":hover": { backgroundColor: colors.empty }
   },
-  locked: { backgroundColor: colors.accent, borderColor: colors.accent, color: colors.surface },
-  icon: { width: "16px", height: "16px" }
+  locked: { color: colors.accent },
+  icon: { width: "22px", height: "22px" }
 })
 
 export type PaneProps<M> = {
@@ -102,6 +99,7 @@ export const ScrollLock = <M>(h: HtmlBuilder<M>, props: ScrollLockProps<M>): Htm
     [
       ...sx(h, styles.lock, props.locked && styles.locked),
       h.Type("button"),
+      h.AriaLabel("Scroll together"),
       h.AriaPressed(props.locked ? "true" : "false"),
       h.OnClick(props.onToggle)
     ],
@@ -112,11 +110,10 @@ export const ScrollLock = <M>(h: HtmlBuilder<M>, props: ScrollLockProps<M>): Htm
           h.ViewBox("0 0 24 24"),
           h.Fill("none"),
           h.Stroke("currentColor"),
-          h.StrokeWidth("2"),
+          h.StrokeWidth(props.locked ? "2.4" : "2"),
           h.AriaHidden(true)
         ],
         [h.path([h.D(props.locked ? closed : open)], [])]
-      ),
-      "Scroll together"
+      )
     ]
   )

@@ -48,6 +48,7 @@ export const Timeline = <M>(h: HtmlBuilder<M>, props: TimelineProps): Html =>
   h.ol([...sx(h, styles.list), h.AriaLabel(props.label)], props.children)
 
 export type TimelineItemProps = {
+  readonly day: string
   readonly date: string
   readonly tone: Tone
   readonly title: string
@@ -55,17 +56,20 @@ export type TimelineItemProps = {
 }
 
 export const TimelineItem = <M>(h: HtmlBuilder<M>, props: TimelineItemProps): Html =>
-  h.li(sx(h, styles.item), [
-    h.span(sx(h, styles.date), [props.date]),
-    h.span(
-      [...sx(h, styles.rail), h.AriaHidden(true)],
-      [h.span(sx(h, styles.line), []), h.span(sx(h, styles.dot, toneStyle[props.tone]), [])]
-    ),
-    h.div(
-      [],
-      [
-        h.div(sx(h, styles.title), [props.tone === "celebrate" ? `🎉 ${props.title}` : props.title]),
-        h.div(sx(h, styles.detail), [props.detail])
-      ]
-    )
-  ])
+  h.li(
+    [...sx(h, styles.item), h.DataAttribute("day", props.day)],
+    [
+      h.span(sx(h, styles.date), [props.date]),
+      h.span(
+        [...sx(h, styles.rail), h.AriaHidden(true)],
+        [h.span(sx(h, styles.line), []), h.span(sx(h, styles.dot, toneStyle[props.tone]), [])]
+      ),
+      h.div(
+        [],
+        [
+          h.div(sx(h, styles.title), [props.tone === "celebrate" ? `🎉 ${props.title}` : props.title]),
+          h.div(sx(h, styles.detail), [props.detail])
+        ]
+      )
+    ]
+  )

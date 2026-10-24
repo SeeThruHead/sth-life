@@ -2,10 +2,10 @@ import { Option, Schema } from "effect"
 import { defineMessageUnion } from "foldkit/message"
 import { Day } from "@sth-life/kernel/Day.ts"
 
-export const Pane = Schema.Literals(["calendar", "timeline"])
+export const Pane = Schema.Literals(["first", "second"])
 export type Pane = typeof Pane.Type
 
-export const View = Schema.Literals(["overview", ...Pane.literals])
+export const View = Schema.Literals(["overview", "timeline", "calendar"])
 export type View = typeof View.Type
 
 export const Model = Schema.Struct({

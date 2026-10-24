@@ -19,20 +19,19 @@ const topDay = (root: HTMLElement): Option.Option<string> =>
     (node) => node.getBoundingClientRect().bottom > root.getBoundingClientRect().top + edge
   ).pipe(Option.map(dayOf))
 
-const scrollToDay = (root: HTMLElement, day: string, behavior: ScrollBehavior): void =>
+const offsetOf = (root: HTMLElement, day: string): number =>
   Option.match(
     Arr.findFirst(days(root), (node) => dayOf(node) >= day),
     {
-      onNone: () => undefined,
-      onSome: (target) =>
-        root.scrollTo({
-          top: root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - edge,
-          behavior
-        })
+      onNone: () => root.scrollHeight,
+      onSome: (target) => root.scrollTop + target.getBoundingClientRect().top - root.getBoundingClientRect().top - edge
     }
   )
 
-const other = (pane: Pane): Pane => (pane === "calendar" ? "timeline" : "calendar")
+const scrollToDay = (root: HTMLElement, day: string, behavior: ScrollBehavior): void =>
+  root.scrollTo({ top: offsetOf(root, day), behavior })
+
+const other = (pane: Pane): Pane => (pane === "first" ? "second" : "first")
 
 const follow = (from: Pane): void =>
   Option.match(Option.all([paneElement(from), paneElement(other(from))]), {
@@ -45,7 +44,7 @@ const follow = (from: Pane): void =>
   })
 
 const reveal = (day: Day): void =>
-  Option.match(paneElement("timeline"), {
+  Option.match(paneElement("second"), {
     onNone: () => undefined,
     onSome: (timeline) => scrollToDay(timeline, day, "smooth")
   })

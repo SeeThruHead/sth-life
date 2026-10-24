@@ -14,7 +14,7 @@ import * as SettingsProps from "../pages/settings/props.ts"
 import * as SettingsUpdate from "../pages/settings/update.ts"
 import * as Sample from "../sample/sample.ts"
 import type { Appearance } from "../theme/themes.ts"
-import { devices, mount } from "./mount.ts"
+import { mount, pageWidth } from "./mount.ts"
 import type { Device } from "./mount.ts"
 
 const id = (appearance: Appearance, name: string) =>
@@ -29,7 +29,7 @@ export const plan = (appearance: Appearance, device: Device = "iphone", planned 
       model: ui,
       update: PlanUi.update,
       view: (state, h) =>
-        PlanPage.page(PlanProps.pagePropsFrom(planned, forecast, appearance.look, state, devices[device][0]), h)
+        PlanPage.page(PlanProps.pagePropsFrom(planned, forecast, appearance.look, state, pageWidth(device)), h)
     },
     appearance,
     device,

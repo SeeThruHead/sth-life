@@ -31,13 +31,13 @@ describe("plan page state", () => {
   })
 
   it("when scrolling is locked, only the side being scrolled by hand moves the other", () => {
-    const leading = update(initial, Message.Led({ pane: "calendar" })).model
+    const leading = update(initial, Message.Led({ pane: "first" })).model
     const locked = update(leading, Message.ToggledLock()).model
 
-    expect(update(leading, Message.Led({ pane: "calendar" })).model).toBe(leading)
-    expect(names(update(leading, Message.Scrolled({ pane: "calendar" })))).toEqual([])
-    expect(names(update(locked, Message.Scrolled({ pane: "calendar" })))).toEqual(["FollowScroll"])
-    expect(names(update(locked, Message.Scrolled({ pane: "timeline" })))).toEqual([])
+    expect(update(leading, Message.Led({ pane: "first" })).model).toBe(leading)
+    expect(names(update(leading, Message.Scrolled({ pane: "first" })))).toEqual([])
+    expect(names(update(locked, Message.Scrolled({ pane: "first" })))).toEqual(["FollowScroll"])
+    expect(names(update(locked, Message.Scrolled({ pane: "second" })))).toEqual([])
     expect(update(locked, Message.ToggledLock()).model.locked).toBe(false)
     expect(update(locked, Message.Aligned()).model).toBe(locked)
   })

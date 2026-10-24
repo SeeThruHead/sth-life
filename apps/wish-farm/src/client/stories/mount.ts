@@ -5,6 +5,8 @@ import type { Update } from "foldkit"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { Themed } from "../components/layout/Themed.ts"
 import type { Appearance } from "../theme/themes.ts"
+import { chromes, inBrowser } from "./chrome.ts"
+import type { Chrome } from "./chrome.ts"
 
 export type Program<Model, Message> = {
   readonly Model: Schema.Codec<Model, unknown>
@@ -53,7 +55,7 @@ const element = (tag: string, className: string | undefined, style = ""): HTMLEl
 export const devices: { readonly [device in Device]: readonly [number, number] } = {
   iphone: [390, 844],
   "duo-closed": [466, 678],
-  "duo-open": [890, 626],
+  "duo-open": [951, 669],
   "galaxy-closed": [412, 960],
   "galaxy-open": [750, 832],
   tablet: [1376, 1032]
@@ -66,6 +68,11 @@ const sizes: { readonly [frame in Frame]?: readonly [number, number] } = {
 }
 
 const room = 80
+
+const chromeOf = (frame: Frame): Chrome | undefined =>
+  frame === "duo-closed" || frame === "duo-open" ? chromes[frame] : undefined
+
+export const pageWidth = (device: Device): number => chromeOf(device)?.page[0] ?? devices[device][0]
 
 const fit = (frame: Frame, width: number, height: number): number =>
   frame === "small-phone" ? 0.62 : Math.min(1, (window.innerWidth - room) / width, (window.innerHeight - room) / height)
@@ -97,6 +104,7 @@ export const mount = <Model, Message extends { readonly _tag: string }>(
 ): HTMLElement => {
   const root = element("div", stylex.props(...frameStyles(frame)).className, sizeOf(frame))
   const scroller = element("div", stylex.props(frame === "wide" ? styles.wide : styles.scroll).className)
+  const chrome = chromeOf(frame)
   const container = element("div", undefined, "height: 100%")
   container.setAttribute("id", `${id}-${appearance.look}-${appearance.palette}-${appearance.mode}`)
   scroller.append(container)
@@ -107,7 +115,11 @@ export const mount = <Model, Message extends { readonly _tag: string }>(
       Model: program.Model,
       init: () => ({ model: program.model }),
       update: program.update,
-      view: (model: Model, h: HtmlBuilder<Message>) => Themed(h, { appearance, children: [program.view(model, h)] }),
+      view: (model: Model, h: HtmlBuilder<Message>) => {
+        const page = program.view(model, h)
+
+        return Themed(h, { appearance, children: [chrome === undefined ? page : inBrowser(h, chrome, page)] })
+      },
       container
     })
   )

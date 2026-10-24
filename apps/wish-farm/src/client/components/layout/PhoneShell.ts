@@ -11,7 +11,9 @@ const styles = stylex.create({
     overscrollBehavior: "contain",
     WebkitOverflowScrolling: "touch",
     position: "relative",
-    paddingTop: "env(safe-area-inset-top)"
+    paddingTop: "env(safe-area-inset-top)",
+    paddingLeft: "env(safe-area-inset-left)",
+    paddingRight: "env(safe-area-inset-right)"
   },
   tabs: {
     display: "flex",
@@ -19,7 +21,9 @@ const styles = stylex.create({
     borderTopStyle: "solid",
     borderTopColor: colors.line,
     backgroundColor: colors.surface,
-    paddingBottom: "max(18px, env(safe-area-inset-bottom))"
+    paddingBottom: "max(18px, env(safe-area-inset-bottom))",
+    paddingLeft: "env(safe-area-inset-left)",
+    paddingRight: "env(safe-area-inset-right)"
   },
   tab: {
     flex: 1,
