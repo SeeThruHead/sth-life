@@ -1,6 +1,6 @@
 {
-  "name": "habits",
-  "short_name": "habits",
+  "name": "Habits",
+  "short_name": "Habits",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#F7F3EC",
