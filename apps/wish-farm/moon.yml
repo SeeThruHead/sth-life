@@ -62,6 +62,7 @@ tasks:
       - lint/**/*
       - tools/**/*
       - .oxlintrc.json
+      - Dockerfile
       - vitest.logic.config.ts
   test-server:
     command: bun run test:server
