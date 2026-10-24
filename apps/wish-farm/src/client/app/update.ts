@@ -11,6 +11,8 @@ import type { Crypto } from "effect"
 import * as Auth from "../pages/auth/update.ts"
 import * as PlanUi from "../pages/plan/update.ts"
 import * as Settings from "../pages/settings/update.ts"
+import { requestOf } from "../pages/setup/requests.ts"
+import * as Setup from "../pages/setup/update.ts"
 import * as Commands from "./commands.ts"
 import { Message } from "./messages.ts"
 import { ready } from "./model.ts"
@@ -74,6 +76,14 @@ const plan = (model: Model, message: PlanUi.Message): Return => {
   return { model: { ...model, session: { ...session, ui: { ...session.ui, plan: next.model } } }, commands }
 }
 
+const setup = (session: Ready, message: Setup.Message): Step => {
+  const next = Setup.update(session.ui.setup, message, { plan: session.data.plan, today: session.data.plan.today })
+  const base: Ready = { ...session, ui: { ...session.ui, setup: next.model } }
+  if (next.outMessage === undefined) return { session: base }
+
+  return { session: base, commands: [Commands.ChangePlan({ request: requestOf(next.outMessage, session.data.plan) })] }
+}
+
 const reported = (session: Ready, text: string): Step => ({
   session: settings(session, Settings.Message.ReceivedBudgetReport({ text })).session,
   commands: [Commands.LoadAll()]
@@ -125,7 +135,9 @@ export const update = (model: Model, message: Message): Return =>
     Navigated: ({ page }) => onReady(model, (session) => ({ session: { ...session, page } })),
     GotAuth: ({ message: child }) => auth(model, child),
     GotPlan: ({ message: child }) => plan(model, child),
+    GotSetup: ({ message: child }) => onReady(model, (session) => setup(session, child)),
     GotSettings: ({ message: child }) => onReady(model, (session) => settings(session, child)),
+    PlanChanged: () => ({ model, commands: [Commands.LoadAll()] }),
     ConnectionChanged: ({ online }) => ({ model: { ...model, offline: !online } }),
     DismissedOffline: () => ({ model: { ...model, offline: false } }),
     PreferencesSaved: ({ preferences }) =>

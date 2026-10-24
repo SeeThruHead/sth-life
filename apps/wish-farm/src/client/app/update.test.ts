@@ -11,6 +11,7 @@ import * as Auth from "../pages/auth/update.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import * as PlanUi from "../pages/plan/update.ts"
 import * as Settings from "../pages/settings/update.ts"
+import * as Setup from "../pages/setup/update.ts"
 import * as Sample from "../sample/sample.ts"
 import { Message } from "./messages.ts"
 import { initial } from "./model.ts"
@@ -50,6 +51,8 @@ const run = (model: Model, messages: ReadonlyArray<Message>): Return =>
   messages.reduce<Return>((state, message) => update(state.model, message), { model })
 
 const settingsMessage = (message: Settings.Message) => Message.GotSettings({ message })
+
+const setupMessage = (message: Setup.Message) => Message.GotSetup({ message })
 
 describe("loading", () => {
   it("starts by loading everything", () => {
@@ -286,6 +289,18 @@ describe("what each change sends", () => {
     assert.deepStrictEqual(sent(update(named, settingsMessage(Settings.Message.RevokedToken({ id: token.id })))), [
       { name: "RevokeToken", args: { tokenId: token.id } }
     ])
+  })
+
+  it("the setup page edits in place, sends a saved change to the server, and reloads the plan after", () => {
+    const opened = update(loadedOn(phone), setupMessage(Setup.Message.OpenedCash())).model
+    const typed = update(opened, setupMessage(Setup.Message.Edited({ field: "cash", value: "2500" })))
+
+    assert.deepStrictEqual(sent(typed), [])
+    assert.isTrue(Option.isSome(sessionOf(typed.model).ui.setup.editor))
+    assert.deepStrictEqual(sent(update(typed.model, setupMessage(Setup.Message.Saved()))), [
+      { name: "ChangePlan", args: { request: { _tag: "CountCash", cash: 250000, floor: data.plan.cash?.floor ?? 0 } } }
+    ])
+    assert.deepStrictEqual(names(update(typed.model, Message.PlanChanged())), ["LoadAll"])
   })
 
   it("moving between pages and typing in the sign in form send nothing", () => {

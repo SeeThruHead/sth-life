@@ -12,6 +12,9 @@ import * as PlanUi from "../pages/plan/update.ts"
 import * as SettingsPage from "../pages/settings/SettingsPage.ts"
 import * as SettingsProps from "../pages/settings/props.ts"
 import * as SettingsUpdate from "../pages/settings/update.ts"
+import * as SetupPage from "../pages/setup/SetupPage.ts"
+import * as SetupProps from "../pages/setup/props.ts"
+import * as SetupUpdate from "../pages/setup/update.ts"
 import * as Sample from "../sample/sample.ts"
 import type { Appearance } from "../theme/themes.ts"
 import { mount, pageWidth } from "./mount.ts"
@@ -59,6 +62,21 @@ export const settings = (
     appearance,
     frame === "phone" ? "phone" : "panel",
     id(appearance, `settings-${frame}`)
+  )
+
+export const setup = (appearance: Appearance, planned = Sample.plan, name = "setup") =>
+  mount<SetupUpdate.Model, SetupUpdate.Message>(
+    {
+      Model: SetupUpdate.Model,
+      model: SetupUpdate.initial,
+      update: (model, message) => ({
+        model: SetupUpdate.update(model, message, { plan: planned, today: planned.today }).model
+      }),
+      view: (state, h) => SetupPage.page({ ...SetupProps.propsFrom(planned, state), look: appearance.look }, h)
+    },
+    appearance,
+    "phone",
+    id(appearance, name)
   )
 
 export const auth = (appearance: Appearance, mode: AuthUpdate.Mode, error: string | null, pocketId = false) =>

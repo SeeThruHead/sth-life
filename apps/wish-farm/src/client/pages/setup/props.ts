@@ -3,18 +3,24 @@ import type { Day } from "@sth-life/kernel/Day.ts"
 import type { IncomeCadence } from "../../../domains/plan/Income.ts"
 import type { Wish } from "../../../domains/plan/Wish.ts"
 import type { PlanView } from "../../../features/plan/contract.ts"
+import type { ExpenseId, IncomeId, WishId } from "../../../kernel/Ids.ts"
 import { money, shortDay } from "../../lib/format.ts"
 import type { Editor, Model } from "./update.ts"
 
-export type Row = { readonly id: string; readonly label: string; readonly detail: string; readonly linked: boolean }
+export type Row<Id extends string> = {
+  readonly id: Id
+  readonly label: string
+  readonly detail: string
+  readonly linked: boolean
+}
 
-export type Debt = { readonly id: string; readonly label: string }
+export type Debt = { readonly id: ExpenseId; readonly label: string }
 
 export type Props = {
   readonly cash: string
-  readonly incomes: ReadonlyArray<Row>
-  readonly expenses: ReadonlyArray<Row>
-  readonly wishes: ReadonlyArray<Row>
+  readonly incomes: ReadonlyArray<Row<IncomeId>>
+  readonly expenses: ReadonlyArray<Row<ExpenseId>>
+  readonly wishes: ReadonlyArray<Row<WishId>>
   readonly debts: ReadonlyArray<Debt>
   readonly editor: Option.Option<Editor>
 }

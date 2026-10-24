@@ -1,4 +1,4 @@
-import { Duration, Effect, Schema } from "effect"
+import { Duration, Effect, Match, Schema } from "effect"
 import { OtlpExporter } from "effect/observability"
 import * as Command from "foldkit/command"
 import { ApiTokenName } from "../../domains/identity/ApiToken.ts"
@@ -8,6 +8,7 @@ import { ApiClient, AuthClient } from "../api/ApiClient.ts"
 import { AppVersion } from "../api/AppVersion.ts"
 import { LocalStore } from "../api/LocalStore.ts"
 import * as Auth from "../pages/auth/update.ts"
+import { Request } from "../pages/setup/requests.ts"
 import { Message } from "./messages.ts"
 
 const reason = (error: unknown): string => {
@@ -128,4 +129,34 @@ export const DisconnectBudget = Command.define("DisconnectBudget", {
     Effect.as(Message.BudgetDisconnected()),
     Effect.catch(failed)
   )
+})
+
+const send = (request: Request) =>
+  Effect.flatMap(ApiClient, (api) =>
+    Match.valueTags(request, {
+      CountCash: ({ _tag, ...input }) => api.CountCash(input),
+      AddIncome: ({ _tag, ...input }) => api.AddIncome(input),
+      ChangeIncome: ({ _tag, ...input }) => api.ChangeIncome(input),
+      RemoveIncome: ({ _tag, ...input }) => api.RemoveIncome(input),
+      AddExpense: ({ _tag, ...input }) => api.AddExpense(input),
+      ChangeExpense: ({ _tag, newAmount, ...input }) =>
+        api
+          .ChangeExpense(input)
+          .pipe(
+            Effect.andThen(
+              newAmount === null ? Effect.void : api.ChangeExpenseAmount({ expenseId: input.expenseId, ...newAmount })
+            )
+          ),
+      RemoveExpense: ({ _tag, ...input }) => api.RemoveExpense(input),
+      AddWish: ({ _tag, ...input }) => api.AddWish(input),
+      ChangeWish: ({ _tag, ...input }) => api.ChangeWish(input),
+      CloseWish: ({ wishId }) => api.CloseWish({ wishId, outcome: "bought" }),
+      ReorderWishes: ({ _tag, ...input }) => api.ReorderWishes(input)
+    })
+  )
+
+export const ChangePlan = Command.define("ChangePlan", {
+  args: { request: Request },
+  messages: [Message.PlanChanged, Message.Failed],
+  execute: ({ request }) => send(request).pipe(Effect.as(Message.PlanChanged()), Effect.catch(failed))
 })

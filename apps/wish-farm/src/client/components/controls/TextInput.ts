@@ -32,7 +32,7 @@ export type TextInputProps<M> = {
   readonly onChange: (value: string) => M
   readonly onLeave?: M
   readonly invalid?: boolean
-  readonly type?: "text" | "password"
+  readonly type?: "text" | "password" | "date"
   readonly autocomplete?: "current-password" | "new-password" | "username" | "name"
 }
 

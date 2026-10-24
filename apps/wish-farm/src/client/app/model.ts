@@ -5,10 +5,11 @@ import { ForecastView, PlanView } from "../../features/plan/contract.ts"
 import * as Auth from "../pages/auth/update.ts"
 import * as PlanUi from "../pages/plan/update.ts"
 import * as Settings from "../pages/settings/update.ts"
+import * as Setup from "../pages/setup/update.ts"
 
 export const wideAt = 960
 
-export const Page = Schema.Literals(["plan", "settings"])
+export const Page = Schema.Literals(["plan", "setup", "settings"])
 export type Page = typeof Page.Type
 
 export const Data = Schema.Struct({
@@ -19,10 +20,10 @@ export const Data = Schema.Struct({
 })
 export type Data = typeof Data.Type
 
-export const Ui = Schema.Struct({ plan: PlanUi.Model, settings: Settings.Model })
+export const Ui = Schema.Struct({ plan: PlanUi.Model, setup: Setup.Model, settings: Settings.Model })
 export type Ui = typeof Ui.Type
 
-export const initialUi: Ui = { plan: PlanUi.initial, settings: Settings.initial }
+export const initialUi: Ui = { plan: PlanUi.initial, setup: Setup.initial, settings: Settings.initial }
 
 export const Session = Schema.Union([
   Schema.TaggedStruct("Loading", {}),

@@ -9,6 +9,8 @@ import * as AuthPage from "../pages/auth/AuthPage.ts"
 import * as PlanPage from "../pages/plan/PlanPage.ts"
 import * as PlanProps from "../pages/plan/props.ts"
 import * as SettingsPage from "../pages/settings/SettingsPage.ts"
+import * as SetupPage from "../pages/setup/SetupPage.ts"
+import * as SetupProps from "../pages/setup/props.ts"
 import * as SettingsProps from "../pages/settings/props.ts"
 import { defaultAppearance } from "../theme/themes.ts"
 import { Message } from "./messages.ts"
@@ -40,8 +42,22 @@ const plan = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
     toParentMessage: (message) => Message.GotPlan({ message })
   })
 
-const current = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: boolean): Html =>
-  session.page === "settings" ? settings(h, model, session, wide) : plan(h, model, session)
+const setup = (h: HtmlBuilder<Message>, session: Ready): Html =>
+  h.submodel({
+    slotId: "setup",
+    view: SetupPage.view,
+    model: {
+      ...SetupProps.propsFrom(session.data.plan, session.ui.setup),
+      look: session.data.profile.profile.preferences.appearance.look
+    },
+    toParentMessage: (message) => Message.GotSetup({ message })
+  })
+
+const current = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: boolean): Html => {
+  if (session.page === "setup") return setup(h, session)
+
+  return session.page === "settings" ? settings(h, model, session, wide) : plan(h, model, session)
+}
 
 const phone = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
   PhoneShell(h, {

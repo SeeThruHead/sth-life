@@ -5,6 +5,7 @@ import { defineMessageUnion } from "foldkit/message"
 import * as Auth from "../pages/auth/update.ts"
 import * as PlanUi from "../pages/plan/update.ts"
 import * as Settings from "../pages/settings/update.ts"
+import * as Setup from "../pages/setup/update.ts"
 import { Data, Page } from "./model.ts"
 import { Connection, Refreshed } from "../../features/budget/contract.ts"
 
@@ -22,7 +23,9 @@ export const Message = defineMessageUnion({
   Navigated: { page: Page },
   GotAuth: { message: Auth.Message },
   GotPlan: { message: PlanUi.Message },
+  GotSetup: { message: Setup.Message },
   GotSettings: { message: Settings.Message },
+  PlanChanged: {},
   ConnectionChanged: { online: Schema.Boolean },
   DismissedOffline: {},
   PreferencesSaved: { preferences: Preferences },

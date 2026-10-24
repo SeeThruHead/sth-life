@@ -10,7 +10,7 @@ export type TextControlProps<M> = {
   readonly placeholder: string
   readonly onChange: (value: string) => M
   readonly onLeave: M
-  readonly type?: "text" | "password"
+  readonly type?: "text" | "password" | "date"
   readonly autocomplete?: "current-password" | "new-password" | "username" | "name"
   readonly action?: Html
 }

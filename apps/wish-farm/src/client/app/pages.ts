@@ -6,6 +6,7 @@ type Entry = { readonly page: Page; readonly label: string; readonly desk: DeskG
 
 export const pages: ReadonlyArray<Entry> = [
   { page: "plan", label: "Plan", desk: "Plan" },
+  { page: "setup", label: "Setup", desk: "Plan" },
   { page: "settings", label: "Settings", desk: "Manage" }
 ]
 

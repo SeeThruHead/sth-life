@@ -1,0 +1,115 @@
+import { Schema } from "effect"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { Balance, ExpenseCadence, ExpenseKind, ExpenseName } from "../../../domains/plan/Expense.ts"
+import type { Expense } from "../../../domains/plan/Expense.ts"
+import { IncomeCadence, IncomeName, PayLanding } from "../../../domains/plan/Income.ts"
+import { WishCost, WishName } from "../../../domains/plan/Wish.ts"
+import type { PlanView } from "../../../features/plan/contract.ts"
+import { ExpenseId, IncomeId, WishId } from "../../../kernel/Ids.ts"
+import { Cents } from "../../../kernel/Money.ts"
+import { OutMessage } from "./update.ts"
+
+const kept = { endsOn: Schema.optionalKey(Day), budgetId: Schema.optionalKey(Schema.String) }
+
+export const Request = Schema.Union([
+  Schema.TaggedStruct("CountCash", { cash: Cents, floor: Cents }),
+  Schema.TaggedStruct("AddIncome", { name: IncomeName, cadence: IncomeCadence, landing: PayLanding, amount: Cents }),
+  Schema.TaggedStruct("ChangeIncome", {
+    incomeId: IncomeId,
+    name: IncomeName,
+    cadence: IncomeCadence,
+    landing: PayLanding,
+    amount: Cents,
+    ...kept
+  }),
+  Schema.TaggedStruct("RemoveIncome", { incomeId: IncomeId }),
+  Schema.TaggedStruct("AddExpense", {
+    name: ExpenseName,
+    kind: ExpenseKind,
+    cadence: ExpenseCadence,
+    amount: Cents,
+    balance: Schema.optionalKey(Balance)
+  }),
+  Schema.TaggedStruct("ChangeExpense", {
+    expenseId: ExpenseId,
+    name: ExpenseName,
+    kind: ExpenseKind,
+    cadence: ExpenseCadence,
+    balance: Schema.optionalKey(Balance),
+    newAmount: Schema.NullOr(Schema.Struct({ amount: Cents, from: Day })),
+    ...kept
+  }),
+  Schema.TaggedStruct("RemoveExpense", { expenseId: ExpenseId }),
+  Schema.TaggedStruct("AddWish", { name: WishName, cost: WishCost, deadline: Schema.optionalKey(Day) }),
+  Schema.TaggedStruct("ChangeWish", {
+    wishId: WishId,
+    name: WishName,
+    cost: WishCost,
+    deadline: Schema.optionalKey(Day)
+  }),
+  Schema.TaggedStruct("CloseWish", { wishId: WishId }),
+  Schema.TaggedStruct("ReorderWishes", { order: Schema.Array(WishId) })
+])
+export type Request = typeof Request.Type
+
+type Linked = { readonly endsOn?: Day; readonly budgetId?: string }
+
+const keptOf = (entry: Linked | undefined) => ({
+  ...(entry?.endsOn === undefined ? {} : { endsOn: entry.endsOn }),
+  ...(entry?.budgetId === undefined ? {} : { budgetId: entry.budgetId })
+})
+
+const balanceOf = (balance: Cents | null, existing: Expense | undefined, today: Day) => {
+  if (balance === null) return {}
+  if (existing?.balance?.amount === balance) return { balance: existing.balance }
+
+  return { balance: { amount: balance, asOf: today } }
+}
+
+const amountNow = (expense: Expense): Cents => expense.amounts.at(-1)?.amount ?? Cents.make(0)
+
+const changedAmount = (existing: Expense | undefined, amount: Cents, from: Day) =>
+  existing !== undefined && amountNow(existing) === amount ? null : { amount, from }
+
+const deadlineOf = (deadline: Day | null) => (deadline === null ? {} : { deadline })
+
+export const requestOf = (change: OutMessage, plan: PlanView): Request =>
+  OutMessage.match<Request>(change, {
+    SaveCash: ({ cash, floor }) => ({ _tag: "CountCash", cash, floor }),
+    SaveIncome: ({ id, name, cadence, landing, amount }) =>
+      id === null
+        ? { _tag: "AddIncome", name, cadence, landing, amount }
+        : {
+            _tag: "ChangeIncome",
+            incomeId: id,
+            name,
+            cadence,
+            landing,
+            amount,
+            ...keptOf(plan.incomes.find((income) => income.id === id))
+          },
+    RemoveIncome: ({ id }) => ({ _tag: "RemoveIncome", incomeId: id }),
+    SaveExpense: ({ id, name, kind, cadence, amount, balance }) => {
+      const existing = plan.expenses.find((expense) => expense.id === id)
+      if (id === null)
+        return { _tag: "AddExpense", name, kind, cadence, amount, ...balanceOf(balance, existing, plan.today) }
+
+      return {
+        _tag: "ChangeExpense",
+        expenseId: id,
+        name,
+        kind,
+        cadence,
+        newAmount: changedAmount(existing, amount, plan.today),
+        ...balanceOf(balance, existing, plan.today),
+        ...keptOf(existing)
+      }
+    },
+    RemoveExpense: ({ id }) => ({ _tag: "RemoveExpense", expenseId: id }),
+    SaveWish: ({ id, name, cost, deadline }) =>
+      id === null
+        ? { _tag: "AddWish", name, cost, ...deadlineOf(deadline) }
+        : { _tag: "ChangeWish", wishId: id, name, cost, ...deadlineOf(deadline) },
+    CloseWish: ({ id }) => ({ _tag: "CloseWish", wishId: id }),
+    ReorderWishes: ({ order }) => ({ _tag: "ReorderWishes", order })
+  })
