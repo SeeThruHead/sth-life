@@ -1,6 +1,6 @@
 ---
 id: sl-uni3
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-24T16:37:05Z
@@ -27,3 +27,7 @@ Shane 2026-10-24: separate from Export my data. Open: only the owner (first acco
 **2026-10-24T17:19:45Z**
 
 2026-10-24 Shane: identity is per app (no shared user registry, Pocket ID is the SSO); admin named per app in its deploy config. Named by login (Pocket ID subject or username), see docs/plan.md.
+
+**2026-10-24T17:40:26Z**
+
+2026-10-24 built on branch sk/admin-backup (not pushed): framework Snapshot/Admins/AdminBackup + client section, platform restart after restore, habits and wish-farm Settings Admin sections. Verified end to end against the suite: admin recognised, non-admin refused, restore removes rows made after the backup, app restarts, admin stays signed in.
