@@ -7,7 +7,7 @@ export type Chrome = { readonly top: number; readonly side: number; readonly pag
 
 export const chromes = {
   "duo-closed": { top: 60, side: 84, page: [382, 618] },
-  "duo-open": { top: 49, side: 0, page: [951, 620] }
+  "duo-open": { top: 49, side: 84, page: [867, 620] }
 } as const satisfies { readonly [frame: string]: Chrome }
 
 const styles = stylex.create({

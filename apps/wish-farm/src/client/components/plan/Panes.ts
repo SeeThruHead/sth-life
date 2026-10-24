@@ -16,7 +16,7 @@ const styles = stylex.create({
   },
   even: {
     gridTemplateColumns: {
-      default: "minmax(0, 1fr) minmax(0, 1fr)",
+      default: "calc(var(--screen-width, 100vw) / 2) minmax(0, 1fr)",
       "@media (horizontal-viewport-segments: 2)":
         "env(viewport-segment-width 0 0) calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0)) env(viewport-segment-width 1 0)"
     }

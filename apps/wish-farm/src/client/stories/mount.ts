@@ -82,7 +82,7 @@ const sizeOf = (frame: Frame): string => {
   if (device === undefined) return ""
   const [width, height] = device
 
-  return `width: ${width}px; height: ${height}px; zoom: ${fit(frame, width, height)}`
+  return `width: ${width}px; height: ${height}px; zoom: ${fit(frame, width, height)}; --screen-width: ${width}px`
 }
 
 const frameStyles = (frame: Frame) => {
