@@ -45,13 +45,11 @@ const withServices = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | 
   effect.pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
 
 describe("the runner", () => {
-  it.live("runs every app on its own port, each reading only its own env file over its defaults", () =>
+  it.live("runs every app on its own port, each reading only its own prefixed variables over its defaults", () =>
     withServices(
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
         const root = yield* fs.makeTempDirectoryScoped()
-        yield* fs.makeDirectory(`${root}/french`)
-        yield* fs.writeFileString(`${root}/french/${Runner.envFile}`, "GREETING=bonjour\n")
         const english = yield* freePort
         const french = yield* freePort
         const welsh = yield* freePort
@@ -63,6 +61,12 @@ describe("the runner", () => {
               Runner.app(greeter("welsh"), welsh, { GREETING: "shwmae" })
             ],
             { root, collector: Option.none(), ...quick }
+          ).pipe(
+            Effect.provide(
+              ConfigProvider.layer(
+                ConfigProvider.fromEnv({ env: { FRENCH_GREETING: "bonjour", GREETING: "not for any app" } })
+              )
+            )
           )
         )
 
@@ -98,6 +102,11 @@ describe("the runner", () => {
       })
     )
   )
+
+  it("takes each app's prefix from its name", () => {
+    expect(Runner.prefixOf("habits")).toBe("HABITS")
+    expect(Runner.prefixOf("wish-farm")).toBe("WISH_FARM")
+  })
 
   it("runs only the apps the environment names, or all of them when it names none", () => {
     const entries = [Runner.app(greeter("one"), 1), Runner.app(greeter("two"), 2)]

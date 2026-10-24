@@ -25,7 +25,8 @@ Runner.run([habits, wishFarm, budget, meals, projects], {
 
 - **One image, one container, one process.** Environment configuration says which apps are on. An app that is off is not loaded and opens no port.
 - **Every app has its own subdomain** (`habits.sthloc.vip`, `wish-farm.sthloc.vip`), always. Each app listens on its own port; Traefik sends each hostname to its port on the one container. Apps never see their hostname, and nothing is served under a path prefix.
-- **Every app has its own folder**, `/data/<app>/`, holding its database (LiveStore's server stores are in memory, rebuilt from it) and its env file (OIDC client id and secret, and anything else only it needs, such as wish-farm's budget token key).
+- **Every app has its own folder**, `/data/<app>/`, holding its database (LiveStore's server stores are in memory, rebuilt from it). Nothing else lives there: settings come from the environment.
+- **Every app has its own environment variables, named with its prefix**: the platform takes the prefix from the app's name (`habits` reads `HABITS_*`, `wish-farm` reads `WISH_FARM_*`) and hands the app only those, with the prefix removed, so habits reads `HABITS_OIDC_CLIENT_ID` as `OIDC_CLIENT_ID`. An app never sees another app's variables or the runner's own. Split into one container per app, each container gets the same variables without the prefix, and the app code doesn't change. Settings sit in the stack's compose file and secrets in env files on the host (`env_file`), twelve-factor style.
 - **Sign-in stays per app.** Each app does its own Pocket ID login and keeps its own users. Separate subdomains give each app its own cookies.
 
 ### Failures stay inside the app
@@ -41,7 +42,7 @@ Input and output are platform services. An app asks for services; the runner dec
 - **SQL**: the runner opens the app's own database file, runs the app's migrations, and gives the app a `SqlClient` for that file only. The app owns its tables and migrations; the platform owns the connection and never queries the app's tables. No two apps share a client.
 - **Files**: a `FileSystem` that refuses any path outside the app's folder and its client files (`CLIENT_DIR`), and makes temporary files in the app's folder.
 - **Outbound HTTP**: an `HttpClient` that traces every call with the app's name.
-- **Configuration** read only from the app's own env file, plus crypto, the clock and the trace exporter (one per process; every span carries the app's name).
+- **Configuration** read only from the app's own prefixed environment variables, plus crypto, the clock and the trace exporter (one per process; every span carries the app's name).
 - **Notifications** (decided, not built yet): the platform gives each app a `Notifier`; the app calls `notify(person, { title, body, link, actions })` and never handles push keys or delivery. A person is their OIDC identity. Each app is its own origin, so a phone's push subscription belongs to one app: the platform keeps each app's subscriptions in that app's folder and sends with one shared set of push keys, and a notification arrives under that app's icon and opens that app. Habits' push code (subscriptions, sending) moves here; asking the browser for permission stays a client piece every app uses, and what to notify about (habit reminders, a Bank Feed summary) stays in the app.
 - **The event bus** (below).
 
@@ -92,4 +93,4 @@ Nothing is lost and nothing is handled twice. An event the bus never confirmed i
 1. Done: each app is an app definition (`apps/<app>/src/app/Definition.ts`), and its `server.ts` runs it alone.
 2. Done: the runner and the platform services; `apps/suite` runs habits on 3001 and wish-farm on 3002 in one process.
 3. Done: the event bus. No app publishes anything yet; the first published events come with the first cross-app feature.
-4. Next: one image and one homelab stack (`life`): one container, a Traefik router per app, `/home/sth/docker-apps/life/data/<app>/` with each app's `app.env`. Move each app's data folder, start it, check both apps, remove the two old stacks.
+4. Next: one image and one homelab stack (`life`): one container, a Traefik router per app, `/home/sth/docker-apps/life/data/<app>/` for each app's data, its settings as prefixed variables in the stack. Move each app's data folder, start it, check both apps, remove the two old stacks.

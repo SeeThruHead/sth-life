@@ -45,16 +45,12 @@ export type Settings = {
   readonly admins?: string
 }
 
-export const envFile = "app.env"
+export const prefixOf = (name: string) => name.toUpperCase().replaceAll("-", "_")
 
-const configOf = Effect.fnUntraced(function* (folder: string, defaults: Readonly<Record<string, string>>) {
-  const fs = yield* FileSystem.FileSystem
-  const path = `${folder}/${envFile}`
-  const fallback = ConfigProvider.fromUnknown(defaults)
-  if (!(yield* fs.exists(path))) return fallback
-  const file = ConfigProvider.fromDotEnvContents(yield* fs.readFileString(path))
+const configOf = Effect.fnUntraced(function* (name: string, defaults: Readonly<Record<string, string>>) {
+  const environment = yield* ConfigProvider.ConfigProvider
 
-  return ConfigProvider.orElse(file, fallback)
+  return ConfigProvider.orElse(ConfigProvider.nested(environment, prefixOf(name)), ConfigProvider.fromUnknown(defaults))
 })
 
 const backoff = (settings: Settings) =>
@@ -69,7 +65,7 @@ const started = Effect.fnUntraced(function* (entry: Entry, settings: Settings) {
   const folder = `${settings.root}/${entry.name}`
   yield* fs.makeDirectory(folder, { recursive: true })
   const shared = settings.admins === undefined ? {} : { SUITE_ADMINS: settings.admins }
-  const config = yield* configOf(folder, { ...entry.defaults, ...shared })
+  const config = yield* configOf(entry.name, { ...entry.defaults, ...shared })
 
   return yield* App.restarting(
     (restart) => entry.launch({ port: entry.port, folder, collector: settings.collector, config, restart }),
