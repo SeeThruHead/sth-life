@@ -67,7 +67,8 @@ export const Income = Schema.Struct({
   landing: PayLanding,
   amounts: Schema.NonEmptyArray(IncomeAmount),
   startsOn: Day,
-  endsOn: Schema.optionalKey(Day)
+  endsOn: Schema.optionalKey(Day),
+  budgetId: Schema.optionalKey(Schema.String)
 })
 export type Income = typeof Income.Type
 

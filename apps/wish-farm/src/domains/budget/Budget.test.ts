@@ -50,7 +50,7 @@ describe("the budget connection", () => {
     Effect.gen(function* () {
       yield* atNow
       const budget = yield* Budget
-      const connected = yield* budget.connect(userId, "good")
+      const connected = yield* budget.remember(userId, yield* budget.verify("good"))
       const sql = yield* SqlClient.SqlClient
       const stored = yield* sql<{ readonly sealed_token: string }>`SELECT sealed_token FROM budget_connections`
 
@@ -71,7 +71,7 @@ describe("the budget connection", () => {
       Effect.gen(function* () {
         yield* atNow
         const budget = yield* Budget
-        const refused = yield* Effect.flip(budget.connect(userId, "bad"))
+        const refused = yield* Effect.flip(budget.verify("bad"))
         const sql = yield* SqlClient.SqlClient
         yield* sql`INSERT INTO budget_connections VALUES (${userId}, 'ynab', 'p-latest', 'PAYEE', 'garbage', '2026-10-24')`
         const unreadable = yield* Effect.flip(budget.snapshot(userId))
@@ -91,7 +91,7 @@ describe("the budget connection", () => {
       const budget = yield* Budget
 
       assert.strictEqual(
-        (yield* Effect.flip(budget.connect(userId, "good"))).message,
+        (yield* Effect.flip(budget.verify("good"))).message,
         "The budget can't be reached: that account has no budgets"
       )
     }).pipe(Effect.provide(layer([])))
@@ -110,5 +110,23 @@ describe("the budget connection", () => {
       assert.isTrue(exits.every((exit) => exit._tag === "Failure"))
       assert.strictEqual(Day.make("2026-10-24"), "2026-10-24")
     }).pipe(Effect.provide(layer(plans)))
+  )
+
+  it.effect("a server with no budget key can't connect a budget", () =>
+    Effect.gen(function* () {
+      const budget = yield* Budget
+
+      assert.strictEqual(
+        (yield* Effect.flip(budget.verify("good"))).message,
+        "The budget can't be reached: The stored budget token can't be read: budget connections aren't set up on this server"
+      )
+    }).pipe(
+      Effect.provide(
+        Budget.layerNoDeps.pipe(
+          Layer.provide([BudgetRepo.layer, source(plans), Vault.unset]),
+          Layer.provideMerge(Infrastructure)
+        )
+      )
+    )
   )
 })

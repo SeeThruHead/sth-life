@@ -5,6 +5,11 @@ import { RpcSerialization, RpcServer } from "effect/rpc"
 import { Identity } from "../domains/identity/Identity.ts"
 import { IdentityRepo } from "../domains/identity/IdentityRepo.ts"
 import { Passwords } from "../domains/identity/Passwords.ts"
+import { Budget } from "../domains/budget/Budget.ts"
+import { BudgetRepo } from "../domains/budget/BudgetRepo.ts"
+import { Vault } from "../domains/budget/Vault.ts"
+import { YnabSource } from "../domains/budget/YnabSource.ts"
+import { YnabClient } from "@sth-life/ynab/YnabClient.ts"
 import { Plan } from "../domains/plan/Plan.ts"
 import { PlanRepo } from "../domains/plan/PlanRepo.ts"
 import * as Authentication from "@sth-life/framework/Authentication.ts"
@@ -56,8 +61,11 @@ const Domains = Layer.mergeAll(
   Identity.layerNoDeps,
   Identity.actorResolverNoDeps,
   Plan.layerNoDeps,
+  Budget.layerNoDeps,
   Session.layer
-).pipe(Layer.provide([IdentityRepo.layer, PlanRepo.layer]), Layer.provideMerge(Live))
+).pipe(Layer.provide([IdentityRepo.layer, PlanRepo.layer, BudgetRepo.layer]), Layer.provideMerge(Live))
+
+const BudgetSources = Layer.mergeAll(YnabSource.pipe(Layer.provide(YnabClient.layer)), Vault.fromConfig)
 
 const Framework = Outbox.withoutDeliveries.pipe(Layer.provide(OutboxRepo.layer))
 
@@ -104,4 +112,8 @@ export const App = (options: Options) =>
   Layer.mergeAll(
     HttpRouter.serve(Layer.mergeAll(Endpoints(options), HttpTracing.untracedRequests), { disableLogger: true }),
     Outbox.worker
-  ).pipe(Layer.provide(Services), Layer.provide([HttpTracing.layer, FetchHttpClient.layer]))
+  ).pipe(
+    Layer.provide(Services),
+    Layer.provide(BudgetSources),
+    Layer.provide([HttpTracing.layer, FetchHttpClient.layer])
+  )

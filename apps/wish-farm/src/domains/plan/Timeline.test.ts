@@ -253,8 +253,12 @@ const inputs = fc
       })
     )
     const debts = expenses.filter((expense) => expense.balance !== undefined)
+    const debtOf = (spec: (typeof drawn.wishes)[number]) =>
+      spec.paysOff === undefined ? undefined : debts[spec.paysOff % Math.max(1, debts.length)]
     const wishes = drawn.wishes.map((spec, index) => {
-      const target = spec.paysOff === undefined ? undefined : debts[spec.paysOff % Math.max(1, debts.length)]
+      const debt = debtOf(spec)
+      const claimed = drawn.wishes.slice(0, index).some((earlier) => debt !== undefined && debtOf(earlier) === debt)
+      const target = claimed ? undefined : debt
 
       return wish(index + 1, `Wish ${index + 1}`, spec.amount, {
         ...(spec.deadlineIn === undefined ? {} : { deadline: addDays(today, spec.deadlineIn) }),

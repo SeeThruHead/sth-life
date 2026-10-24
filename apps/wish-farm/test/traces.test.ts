@@ -8,12 +8,13 @@ import { Identity } from "../src/domains/identity/Identity.ts"
 import { createApiToken, getProfile, revokeApiToken, updatePreferences } from "../src/features/account/handlers.ts"
 import { logIn, logOut, oidcLogin, signUp } from "../src/features/account/sessions.ts"
 import * as Plan from "../src/features/plan/handlers.ts"
+import * as Budget from "../src/features/budget/handlers.ts"
 import { WishName } from "../src/domains/plan/Wish.ts"
 import { ExpenseName } from "../src/domains/plan/Expense.ts"
 import { DayOfMonth, IncomeName } from "../src/domains/plan/Income.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { dollars } from "../src/kernel/Money.ts"
-import { asActor, atNow, credentials, TestServices } from "./support.ts"
+import { asActor, atNow, credentials, goodBudgetToken, TestServices } from "./support.ts"
 
 const Traced = TestServices.pipe(Layer.provideMerge(Traces.layer))
 
@@ -304,6 +305,34 @@ describe("traces", () => {
       assert.deepStrictEqual(
         yield* traceOf(Plan.getForecast.run({ months: 1 }).pipe(run)),
         under("GetForecast", inTransaction([...findingToday, ...readingPlan("")]))
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
+  it.effect("refreshing from the budget reads the budget once, then syncs the plan in one transaction", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
+
+      assert.deepStrictEqual(
+        yield* traceOf(Budget.refreshFromBudget.run({}).pipe(run)),
+        under("RefreshFromBudget", [
+          "Budget.snapshot",
+          "Budget.snapshot > BudgetRepo.connection",
+          "Budget.snapshot > BudgetRepo.connection > sqlite",
+          "Budget.snapshot > Vault.open",
+          ...inTransaction([
+            ...findingToday,
+            "Plan.syncFromBudget",
+            ...readingPlan("Plan.syncFromBudget > "),
+            "Plan.syncFromBudget > PlanRepo.saveIncome",
+            "Plan.syncFromBudget > PlanRepo.saveExpense",
+            "Plan.syncFromBudget > PlanRepo.saveExpense",
+            "Plan.syncFromBudget > PlanRepo.countCash"
+          ]),
+          ...Array.from({ length: 4 }, () => "LiveStore.commit")
+        ])
       )
     }).pipe(Effect.provide(Traced))
   )

@@ -1,12 +1,17 @@
 import { RpcGroup } from "effect/rpc"
 import { CreateApiToken, GetProfile, RevokeApiToken, UpdatePreferences } from "../features/account/contract.ts"
 import * as Plan from "../features/plan/contract.ts"
+import * as Budget from "../features/budget/contract.ts"
 
 export const Api = RpcGroup.make(
   GetProfile.rpc,
   UpdatePreferences.rpc,
   CreateApiToken.rpc,
   RevokeApiToken.rpc,
+  Budget.ConnectBudget.rpc,
+  Budget.DisconnectBudget.rpc,
+  Budget.GetBudgetConnection.rpc,
+  Budget.RefreshFromBudget.rpc,
   Plan.GetPlan.rpc,
   Plan.GetForecast.rpc,
   Plan.SetPaySchedule.rpc,

@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 import { createApiToken, getProfile, revokeApiToken, updatePreferences } from "../features/account/handlers.ts"
 import * as Plan from "../features/plan/handlers.ts"
+import * as Budget from "../features/budget/handlers.ts"
 import * as Transport from "@sth-life/framework/Transport.ts"
 import { Api } from "./Api.ts"
 import { Tools } from "./Tools.ts"
@@ -10,6 +11,10 @@ export const RpcHandlers = Api.toLayer({
   UpdatePreferences: updatePreferences.run,
   CreateApiToken: createApiToken.run,
   RevokeApiToken: revokeApiToken.run,
+  ConnectBudget: Budget.connectBudget.run,
+  DisconnectBudget: Budget.disconnectBudget.run,
+  GetBudgetConnection: Budget.getBudgetConnection.run,
+  RefreshFromBudget: Budget.refreshFromBudget.run,
   GetPlan: Plan.getPlan.run,
   GetForecast: Plan.getForecast.run,
   SetPaySchedule: Plan.setPaySchedule.run,
@@ -34,6 +39,10 @@ export const ToolHandlers = Tools.toLayer(
   Effect.all({
     GetProfile: Transport.tool(getProfile),
     UpdatePreferences: Transport.tool(updatePreferences),
+    ConnectBudget: Transport.tool(Budget.connectBudget),
+    DisconnectBudget: Transport.tool(Budget.disconnectBudget),
+    GetBudgetConnection: Transport.tool(Budget.getBudgetConnection),
+    RefreshFromBudget: Transport.tool(Budget.refreshFromBudget),
     GetPlan: Transport.tool(Plan.getPlan),
     GetForecast: Transport.tool(Plan.getForecast),
     SetPaySchedule: Transport.tool(Plan.setPaySchedule),

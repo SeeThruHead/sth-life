@@ -1,15 +1,18 @@
-import { Array as Arr, Context, Effect, Layer } from "effect"
+import { Array as Arr, Context, Effect, Layer, Option } from "effect"
 import type { Crypto } from "effect"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
 import type { UserId } from "../../kernel/Ids.ts"
+import { cents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import type { Cash } from "./Events.ts"
 import { ExpenseNotFound } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
 import { IncomeNotFound, LumpSumNotFound } from "./Income.ts"
 import type { Income, LumpSum, PaySchedule } from "./Income.ts"
+import { mergeExpense, mergeIncome } from "./Linked.ts"
+import type { LinkedExpense, LinkedIncome } from "./Linked.ts"
 import { PlanRepo } from "./PlanRepo.ts"
 import type { Saved } from "./PlanRepo.ts"
 import { Priority, WishNotFound } from "./Wish.ts"
@@ -23,6 +26,14 @@ export type NewIncome = Omit<Income, "id">
 
 export type IncomeDetails = Omit<Income, "id" | "amounts" | "startsOn">
 
+export type FromBudget = {
+  readonly cash: Cents
+  readonly incomes: ReadonlyArray<LinkedIncome>
+  readonly expenses: ReadonlyArray<LinkedExpense>
+}
+
+export type Synced = { readonly incomes: number; readonly expenses: number; readonly removed: number }
+
 export type NewWish = Omit<Wish, "id" | "priority">
 
 export type WishChange = Partial<Omit<Wish, "id" | "priority">>
@@ -33,6 +44,7 @@ export class Plan extends Context.Service<
     saved(userId: UserId): Effect.Effect<Saved>
     setSchedule(userId: UserId, schedule: PaySchedule): Effect.Effect<PaySchedule>
     clearSchedule(userId: UserId): Effect.Effect<void>
+    syncFromBudget(userId: UserId, linked: FromBudget, today: Day): Effect.Effect<Synced>
     addIncome(userId: UserId, income: NewIncome): Effect.Effect<Income>
     changeIncome(
       userId: UserId,
@@ -94,6 +106,54 @@ export class Plan extends Context.Service<
       const clearSchedule = Effect.fn("Plan.clearSchedule")(function* (userId: UserId) {
         yield* repo.clearSchedule(userId)
       }, Effect.orDie)
+
+      const syncFromBudget = Effect.fn("Plan.syncFromBudget")(
+        function* (userId: UserId, linked: FromBudget, today: Day) {
+          const current = yield* saved(userId)
+          const incomeIds = new Set(linked.incomes.map((each) => each.budgetId))
+          const expenseIds = new Set(linked.expenses.map((each) => each.budgetId))
+          const incomes = yield* Effect.forEach(linked.incomes, (each) =>
+            Effect.map(newId(IncomeId), (id) =>
+              mergeIncome(
+                current.incomes.find((known) => known.budgetId === each.budgetId),
+                each,
+                today,
+                id
+              )
+            )
+          )
+          const expenses = yield* Effect.forEach(linked.expenses, (each) =>
+            Effect.map(newId(ExpenseId), (id) =>
+              mergeExpense(
+                current.expenses.find((known) => known.budgetId === each.budgetId),
+                each,
+                today,
+                id
+              )
+            )
+          )
+          const goneIncomes = current.incomes.filter(
+            (known) => known.budgetId !== undefined && !incomeIds.has(known.budgetId)
+          )
+          const goneExpenses = current.expenses.filter(
+            (known) => known.budgetId !== undefined && !expenseIds.has(known.budgetId)
+          )
+          yield* Effect.forEach(incomes, (each) => repo.saveIncome(userId, each))
+          yield* Effect.forEach(expenses, (each) => repo.saveExpense(userId, each))
+          yield* Effect.forEach(goneIncomes, (each) => repo.removeIncome(userId, each.id))
+          yield* Effect.forEach(goneExpenses, (each) => repo.removeExpense(userId, each.id))
+          const floor = Option.match(current.cash, { onNone: () => cents(0), onSome: (cash) => cash.floor })
+          yield* repo.countCash(userId, { cash: linked.cash, floor, countedOn: today })
+
+          return {
+            incomes: incomes.length,
+            expenses: expenses.length,
+            removed: goneIncomes.length + goneExpenses.length
+          }
+        },
+        Effect.orDie,
+        Effect.provideContext(context)
+      )
 
       const addIncome = Effect.fn("Plan.addIncome")(
         function* (userId: UserId, fields: NewIncome) {
@@ -259,6 +319,7 @@ export class Plan extends Context.Service<
         saved,
         setSchedule,
         clearSchedule,
+        syncFromBudget,
         addIncome,
         changeIncome,
         removeIncome,

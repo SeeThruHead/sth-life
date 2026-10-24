@@ -41,10 +41,17 @@ const latest = (plans: ReadonlyArray<BudgetPlan>): Option.Option<BudgetPlan> =>
       .map((each) => each.plan)[0]
   )
 
+export type Verified = {
+  readonly planId: string
+  readonly planName: string
+  readonly sealedToken: string
+}
+
 export class Budget extends Context.Service<
   Budget,
   {
-    connect(userId: UserId, token: string): Effect.Effect<Connection, BudgetUnavailable>
+    verify(token: string): Effect.Effect<Verified, BudgetUnavailable>
+    remember(userId: UserId, verified: Verified): Effect.Effect<Connection>
     disconnect(userId: UserId): Effect.Effect<void>
     connection(userId: UserId): Effect.Effect<Option.Option<Connection>>
     snapshot(userId: UserId): Effect.Effect<Option.Option<BudgetSnapshot>, BudgetUnavailable>
@@ -57,23 +64,23 @@ export class Budget extends Context.Service<
       const source = yield* BudgetSource
       const vault = yield* Vault
 
-      const connect = Effect.fn("Budget.connect")(function* (userId: UserId, token: string) {
+      const verify = Effect.fn("Budget.verify")(function* (token: string) {
         const plan = yield* Effect.fromOption(latest(yield* source.plans(token))).pipe(
           Effect.mapError(() => new BudgetUnavailable({ reason: "that account has no budgets" }))
         )
-        const connectedAt = DateTime.formatIso(yield* DateTime.now)
-        yield* repo
-          .connect(userId, {
-            source: source.kind,
-            planId: plan.id,
-            planName: plan.name,
-            sealedToken: yield* vault.seal(token),
-            connectedAt
-          })
-          .pipe(Effect.orDie)
+        const sealedToken = yield* vault
+          .seal(token)
+          .pipe(Effect.mapError((error) => new BudgetUnavailable({ reason: error.message })))
 
-        return { source: source.kind, planName: plan.name, connectedAt }
+        return { planId: plan.id, planName: plan.name, sealedToken }
       })
+
+      const remember = Effect.fn("Budget.remember")(function* (userId: UserId, verified: Verified) {
+        const connectedAt = DateTime.formatIso(yield* DateTime.now)
+        yield* repo.connect(userId, { source: source.kind, ...verified, connectedAt })
+
+        return { source: source.kind, planName: verified.planName, connectedAt }
+      }, Effect.orDie)
 
       const disconnect = Effect.fn("Budget.disconnect")(function* (userId: UserId) {
         yield* repo.disconnect(userId)
@@ -99,7 +106,7 @@ export class Budget extends Context.Service<
         return Option.some(yield* source.snapshot(token, stored.value.planId))
       })
 
-      return Budget.of({ connect, disconnect, connection, snapshot })
+      return Budget.of({ verify, remember, disconnect, connection, snapshot })
     })
   )
 }

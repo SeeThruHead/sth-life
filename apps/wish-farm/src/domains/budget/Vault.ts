@@ -1,4 +1,4 @@
-import { Context, Crypto, Effect, Layer, Option, Redacted, Result, Schema } from "effect"
+import { Config, Context, Crypto, Effect, Layer, Option, Redacted, Result, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
 
 export class VaultError extends Schema.TaggedError<VaultError, { readonly brand: unique symbol }>()("VaultError", {
@@ -21,7 +21,7 @@ const subtle = <A>(run: () => Promise<A>, reason: string): Effect.Effect<A, Vaul
 export class Vault extends Context.Service<
   Vault,
   {
-    seal(plain: string): Effect.Effect<string>
+    seal(plain: string): Effect.Effect<string, VaultError>
     open(sealed: string): Effect.Effect<string, VaultError>
   }
 >()("wish-farm/domains/budget/Vault") {
@@ -37,14 +37,14 @@ export class Vault extends Context.Service<
         )
 
         const seal = Effect.fn("Vault.seal")(function* (plain: string) {
-          const iv = new Uint8Array(yield* crypto.randomBytes(12))
+          const iv = new Uint8Array(yield* crypto.randomBytes(12).pipe(Effect.orDie))
           const sealed = yield* subtle(
             () => globalThis.crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, new TextEncoder().encode(plain)),
             "encryption failed"
           )
 
           return `${Base64Url.encode(iv)}.${Base64Url.encode(new Uint8Array(sealed))}`
-        }, Effect.orDie)
+        })
 
         const open = Effect.fn("Vault.open")(function* (sealed: string) {
           const parts = yield* Effect.fromOption(Option.fromNullishOr(/^([^.]*)\.([^.]*)$/.exec(sealed))).pipe(
@@ -63,4 +63,18 @@ export class Vault extends Context.Service<
         return Vault.of({ seal, open })
       })
     )
+
+  static readonly unset: Layer.Layer<Vault> = Layer.succeed(
+    Vault,
+    Vault.of({
+      seal: () => Effect.fail(new VaultError({ reason: "budget connections aren't set up on this server" })),
+      open: () => Effect.fail(new VaultError({ reason: "budget connections aren't set up on this server" }))
+    })
+  )
+
+  static readonly fromConfig: Layer.Layer<Vault, VaultError | Config.ConfigError, Crypto.Crypto> = Layer.unwrap(
+    Effect.map(Config.option(Config.Redacted("BUDGET_TOKEN_KEY")), (key) =>
+      Option.match(key, { onNone: () => Vault.unset, onSome: Vault.layer })
+    )
+  )
 }

@@ -37,7 +37,8 @@ export const Expense = Schema.Struct({
   amounts: Schema.NonEmptyArray(ExpenseAmount),
   startsOn: Day,
   endsOn: Schema.optionalKey(Day),
-  balance: Schema.optionalKey(Balance)
+  balance: Schema.optionalKey(Balance),
+  budgetId: Schema.optionalKey(Schema.String)
 })
 export type Expense = typeof Expense.Type
 

@@ -57,4 +57,21 @@ describe("the token vault", () => {
       )
     })
   )
+
+  it.effect("with no key configured, nothing can be sealed or opened, and the server says why", () =>
+    Effect.gen(function* () {
+      const failures = yield* Effect.all([
+        Effect.flip(Effect.flatMap(vault, (each) => each.seal("token"))),
+        Effect.flip(Effect.flatMap(vault, (each) => each.open("a.b")))
+      ]).pipe(Effect.provide(Vault.fromConfig.pipe(Layer.provide(BunCrypto.layer))))
+
+      assert.deepStrictEqual(
+        failures.map((failure) => failure.message),
+        [
+          "The stored budget token can't be read: budget connections aren't set up on this server",
+          "The stored budget token can't be read: budget connections aren't set up on this server"
+        ]
+      )
+    })
+  )
 })

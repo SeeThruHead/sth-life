@@ -10,7 +10,7 @@ import { EventSequenceNumber } from "@livestore/common/schema"
 import { Sync } from "@sth-life/framework/SyncProtocol.ts"
 import { Traces } from "@sth-life/framework/Traces.ts"
 import type { SqlClient } from "effect/sql"
-import { atNow, credentials, signedIn, TestServices } from "../../test/support.ts"
+import { atNow, Budgeting, credentials, signedIn, TestServices } from "../../test/support.ts"
 import { Identity } from "../domains/identity/Identity.ts"
 import { ApiTokenName } from "../domains/identity/ApiToken.ts"
 import { sessionCookie } from "./Session.ts"
@@ -63,7 +63,7 @@ const serverWith = (options: { readonly oidc?: typeof pocketId; readonly collect
           clientRoot: Option.some("test/fixtures/client"),
           ...options
         }).pipe(
-          Layer.provide([BunServices.layer, BunHttpPlatform.layer, collectorClient]),
+          Layer.provide([BunServices.layer, BunHttpPlatform.layer, collectorClient, Budgeting]),
           Layer.provide(Layer.succeedContext(context))
         ),
         {
