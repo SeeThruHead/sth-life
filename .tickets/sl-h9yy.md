@@ -25,3 +25,7 @@ parent: sl-g7kz
 **2026-10-24T14:10:53Z**
 
 2026-10-24: Wealthsimple has no CSV export; Cash activity is available as a monthly statement in HTML or PDF. Scope: (1) paste parser for the activity page (reads the HTML clipboard flavour, preview before saving, idempotent on date+amount+description+occurrence) for the current month; (2) monthly HTML statement parser, PDF only if HTML is missing. Needs real samples from Shane.
+
+**2026-10-24T14:22:29Z**
+
+2026-10-24 Shane: the paste parser must survive small layout changes. Anchor on what can't change: money amounts (sign, $, digits, currency), dates (Today/Yesterday/month-day-year headers, or a date on the line); the name is the nearest preceding line that isn't an amount, date, status (Pending), account label or known transaction type; skip everything else. Validate with the running balance: each row's balance minus its amount equals the next older row's balance; a break means a row was misread, so show it instead of guessing. Fixtures: real pastes with deliberately shuffled or extra lines.
