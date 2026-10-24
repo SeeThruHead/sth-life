@@ -13,3 +13,9 @@ parent: sl-uiog
 
 Shane 2026-10-24: separate from Export my data. Open: only the owner (first account) may back up; restore offered on the sign-in screen of an install with no users.
 
+
+## Notes
+
+**2026-10-24T17:02:47Z**
+
+2026-10-24 Shane: what he means is a router-style backup: 'Back up now' saves one big versioned JSON file of the whole app (all users, password hashes, tokens, everyone's data), and 'Restore' loads it later. Not a raw SQLite copy. Only an admin may do it; how the admin is decided is open (proposal: a Pocket ID group in the token's groups claim, e.g. sth-life-admins).
