@@ -11,3 +11,9 @@ parent: sl-g7kz
 ---
 # Plaid source, if the free Trial plan (10 production Items, Transactions included, US/Canada) covers Wealthsimple
 
+
+## Notes
+
+**2026-10-24T14:07:00Z**
+
+2026-10-24: reports (r/ynab, via another assistant) say Plaid's Wealthsimple link often re-prompts for 2FA; Canadian links are often credential-based, not OAuth. Low value; keep at P3.

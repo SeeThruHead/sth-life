@@ -11,3 +11,9 @@ parent: sl-g7kz
 ---
 # Wealthsimple source: a Playwright session that logs in (surviving two-factor) and reads the activity page each day; first check what export Wealthsimple offers besides monthly statements
 
+
+## Notes
+
+**2026-10-24T14:07:00Z**
+
+2026-10-24: 2FA is the main risk for any automated Wealthsimple login. Plan: persistent browser profile so the device stays trusted; when the session expires, Bank Feed notifies Shane to enter the code in its UI and resumes; manual export or upload stays the fallback.
