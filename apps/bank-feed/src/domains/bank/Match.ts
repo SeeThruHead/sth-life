@@ -10,10 +10,18 @@ export type LedgerEntry = {
   readonly amount: Amount
 }
 
+export type Mistake = "one digit" | "swapped digits" | "decimal point" | "dropped or extra digit" | "small change"
+
 export type Outcome =
   | { readonly _tag: "Matched"; readonly bank: BankTransaction; readonly entry: LedgerEntry }
   | { readonly _tag: "Split"; readonly bank: ReadonlyArray<BankTransaction>; readonly entry: LedgerEntry }
   | { readonly _tag: "CashWithFee"; readonly bank: BankTransaction; readonly entry: LedgerEntry; readonly fee: Amount }
+  | {
+      readonly _tag: "Question"
+      readonly bank: BankTransaction
+      readonly entry: LedgerEntry
+      readonly mistake: Mistake
+    }
   | { readonly _tag: "BankOnly"; readonly bank: BankTransaction }
   | { readonly _tag: "LedgerOnly"; readonly entry: LedgerEntry }
 
