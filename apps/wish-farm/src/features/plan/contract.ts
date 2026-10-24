@@ -78,14 +78,15 @@ export const AddIncome = Action.command("AddIncome", {
 })
 
 export const ChangeIncome = Action.command("ChangeIncome", {
-  description: `Change an income in place: its name, cadence, landing, end date, and its amount from today on (earlier amounts are kept). Leave out endsOn to clear it. ${cents}`,
+  description: `Change an income in place: its name, cadence, landing, end date, and its amount from today on (earlier amounts are kept). Leave out endsOn to clear it. budgetId links it to a budget entry so RefreshFromBudget updates it in place; leave it out to unlink. ${cents}`,
   input: {
     incomeId: IncomeId,
     name: IncomeName,
     cadence: IncomeCadence,
     landing: PayLanding,
     amount: Cents,
-    endsOn: Schema.optionalKey(Day)
+    endsOn: Schema.optionalKey(Day),
+    budgetId: Schema.optionalKey(Schema.String)
   },
   success: Income,
   error: IncomeNotFound
@@ -136,14 +137,15 @@ export const AddExpense = Action.command("AddExpense", {
 
 export const ChangeExpense = Action.command("ChangeExpense", {
   description:
-    "Change an expense's name, kind, cadence, end date and debt balance in place, keeping its id so wishes that pay it off still point at it. Leave out endsOn or balance to clear them. Amounts change with ChangeExpenseAmount.",
+    "Change an expense's name, kind, cadence, end date and debt balance in place, keeping its id so wishes that pay it off still point at it. Leave out endsOn or balance to clear them. budgetId links it to a budget entry so RefreshFromBudget updates it in place; leave it out to unlink. Amounts change with ChangeExpenseAmount.",
   input: {
     expenseId: ExpenseId,
     name: ExpenseName,
     kind: ExpenseKind,
     cadence: ExpenseCadence,
     endsOn: Schema.optionalKey(Day),
-    balance: Schema.optionalKey(Balance)
+    balance: Schema.optionalKey(Balance),
+    budgetId: Schema.optionalKey(Schema.String)
   },
   success: Expense,
   error: ExpenseNotFound

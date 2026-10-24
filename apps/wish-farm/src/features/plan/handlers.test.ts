@@ -124,12 +124,19 @@ describe("plan actions", () => {
         })
         .pipe(run)
       const raisedPay = yield* Plan.changeIncome
-        .run({ incomeId: pay.id, name: pay.name, cadence: pay.cadence, landing: "dayBefore", amount: dollars(7500) })
+        .run({
+          incomeId: pay.id,
+          name: pay.name,
+          cadence: pay.cadence,
+          landing: "dayBefore",
+          amount: dollars(7500),
+          budgetId: "s-pay"
+        })
         .pipe(run)
       yield* Plan.removeIncome.run({ incomeId: gig.id }).pipe(run)
       assert.deepStrictEqual(
-        [gig.landing, gig.startsOn, pay.endsOn, raisedPay.amounts.map((each) => each.amount)],
-        ["onTheDay", "2026-10-23", "2027-12-31", [dollars(7312.73), dollars(7500)]]
+        [gig.landing, gig.startsOn, pay.endsOn, raisedPay.amounts.map((each) => each.amount), raisedPay.budgetId],
+        ["onTheDay", "2026-10-23", "2027-12-31", [dollars(7312.73), dollars(7500)], "s-pay"]
       )
       const after = yield* Plan.getPlan.run({}).pipe(run)
       assert.deepStrictEqual([after.incomes.map((each) => each.name), after.schedule], [["Employer"], null])
@@ -139,7 +146,8 @@ describe("plan actions", () => {
           name: ExpenseName.make("Climbing gym"),
           kind: "bill",
           cadence: { _tag: "Biweekly", from: day("2026-10-30") },
-          endsOn: day("2027-07-31")
+          endsOn: day("2027-07-31"),
+          budgetId: "s-gym"
         })
         .pipe(run)
       assert.deepStrictEqual(
