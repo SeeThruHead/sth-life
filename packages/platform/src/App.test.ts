@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { BunServices } from "@effect/platform-bun"
-import { ConfigProvider, Deferred, Effect, FileSystem, Layer, Option } from "effect"
-import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
+import { ConfigProvider, Deferred, Effect, Exit, FileSystem, Layer, Option } from "effect"
+import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import { SqlClient } from "effect/sql"
 import * as App from "./App.ts"
 import { fetchWhileRunning, freePort, reportAddress } from "./App.testing.ts"
@@ -60,6 +60,33 @@ describe("an app under the platform", () => {
       )
 
       expect(count).toBe("0")
+    }).pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
+  )
+
+  it.live("is given a file system limited to its own folder and an HTTP client", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const folder = yield* fs.makeTempDirectoryScoped()
+      const seen = yield* Deferred.make<string>()
+      const probe = App.make({
+        name: "probe",
+        version: "1.0.0",
+        migrations: {},
+        layer: Layer.effectDiscard(
+          Effect.gen(function* () {
+            const own = yield* FileSystem.FileSystem
+            yield* HttpClient.HttpClient
+            yield* own.writeFileString(`${folder}/mine.txt`, "mine")
+            const outside = yield* Effect.exit(own.readFileString(`${folder}/../theirs.txt`))
+            yield* Deferred.succeed(seen, Exit.isFailure(outside) ? "refused" : "allowed")
+          })
+        )
+      })
+
+      yield* Effect.forkScoped(Layer.launch(App.layer(probe, { port: 0, folder, collector: Option.none() })))
+
+      expect(yield* Deferred.await(seen)).toBe("refused")
+      expect(yield* fs.readFileString(`${folder}/mine.txt`)).toBe("mine")
     }).pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
   )
 })

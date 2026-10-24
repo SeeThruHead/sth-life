@@ -1,7 +1,9 @@
 import { BunHttpServer, BunServices } from "@effect/platform-bun"
-import { Config, Effect, Layer, Option } from "effect"
+import { Config, Effect, FileSystem, Layer, Option } from "effect"
+import { FetchHttpClient } from "effect/http"
 import * as Database from "@sth-life/framework/Database.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
+import { limitedTo } from "./Files.ts"
 
 export type Settings = {
   readonly port: number
@@ -9,11 +11,26 @@ export type Settings = {
   readonly collector: Option.Option<URL>
 }
 
+const ClientDir = Config.option(Config.String("CLIENT_DIR"))
+
+const files = (folder: string) =>
+  Layer.effect(
+    FileSystem.FileSystem,
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem
+      const client = yield* ClientDir
+
+      return limitedTo(folder, Option.toArray(client))(fs)
+    })
+  ).pipe(Layer.provide(BunServices.layer))
+
 const services = (name: string, migrations: Database.Migrations, settings: Settings) =>
   Layer.mergeAll(
     Database.layer({ filename: `${settings.folder}/${name}.db`, migrations }),
     BunHttpServer.layer({ port: settings.port }),
-    BunServices.layer
+    BunServices.layer,
+    FetchHttpClient.layer,
+    files(settings.folder)
   )
 
 export type Provided = Layer.Success<ReturnType<typeof services>>

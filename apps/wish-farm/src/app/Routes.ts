@@ -1,6 +1,6 @@
 import { Layer, Option } from "effect"
 import { McpProtocol, McpServer } from "effect/ai"
-import { FetchHttpClient, HttpRouter, HttpServerResponse, HttpStaticServer } from "effect/http"
+import { HttpRouter, HttpServerResponse, HttpStaticServer } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { Identity } from "../domains/identity/Identity.ts"
 import { IdentityRepo } from "../domains/identity/IdentityRepo.ts"
@@ -112,8 +112,4 @@ export const App = (options: Options) =>
   Layer.mergeAll(
     HttpRouter.serve(Layer.mergeAll(Endpoints(options), HttpTracing.untracedRequests), { disableLogger: true }),
     Outbox.worker
-  ).pipe(
-    Layer.provide(Services),
-    Layer.provide(BudgetSources),
-    Layer.provide([HttpTracing.layer, FetchHttpClient.layer])
-  )
+  ).pipe(Layer.provide(Services), Layer.provide(BudgetSources), Layer.provide(HttpTracing.layer))

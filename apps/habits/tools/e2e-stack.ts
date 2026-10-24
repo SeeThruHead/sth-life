@@ -1,6 +1,6 @@
 import { BunCrypto, BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
 import { Console, Context, Effect, FileSystem, Layer, Option, Ref } from "effect"
-import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { FetchHttpClient, HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { migrations } from "../src/app/migrations.ts"
 import { App, version } from "../src/app/Routes.ts"
 import * as Database from "@sth-life/framework/Database.ts"
@@ -47,7 +47,7 @@ const Stack = Effect.gen(function* () {
     App({ cookie: { secure: false }, clientRoot: Option.some("dist/client"), collector: collectorUrl }).pipe(
       Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" })),
       Layer.provide(Database.layer({ filename: `${dataDir}/habits.db`, migrations })),
-      Layer.provide(BunCrypto.layer),
+      Layer.provide([BunCrypto.layer, FetchHttpClient.layer]),
       Layer.provide(
         Observability.layer({
           endpoint: Option.some(collectorUrl),

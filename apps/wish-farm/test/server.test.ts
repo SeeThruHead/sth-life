@@ -1,7 +1,7 @@
 import { BunCrypto, BunHttpServer, BunServices } from "@effect/platform-bun"
 import { assert, describe, it } from "@effect/vitest"
 import { Deferred, Effect, Layer, Logger, MutableRef, Option } from "effect"
-import { HttpServer } from "effect/http"
+import { FetchHttpClient, HttpServer } from "effect/http"
 import { migrations } from "../src/app/migrations.ts"
 import { App, version } from "../src/app/Routes.ts"
 import * as Database from "@sth-life/framework/Database.ts"
@@ -30,7 +30,7 @@ const boot = (endpoint: Option.Option<URL>) =>
   App({ cookie: { secure: false }, clientRoot: Option.none() }).pipe(
     Layer.provideMerge(BunHttpServer.layer({ port: 0 })),
     Layer.provideMerge(Database.layer({ filename: ":memory:", migrations })),
-    Layer.provide([BunCrypto.layer, BunServices.layer]),
+    Layer.provide([BunCrypto.layer, BunServices.layer, FetchHttpClient.layer]),
     Layer.provide(Observability.layer({ endpoint, serviceName: "wish-farm-test", serviceVersion: version }))
   )
 

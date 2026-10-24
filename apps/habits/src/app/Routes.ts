@@ -1,6 +1,6 @@
 import { Effect, Layer, Option } from "effect"
 import { McpProtocol, McpServer } from "effect/ai"
-import { FetchHttpClient, HttpRouter, HttpServerResponse, HttpStaticServer } from "effect/http"
+import { HttpRouter, HttpServerResponse, HttpStaticServer } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { Catalogue } from "../domains/catalogue/Catalogue.ts"
 import { Dashboards } from "../domains/dashboards/Dashboards.ts"
@@ -131,4 +131,4 @@ export const App = (options: Options) =>
     HttpRouter.serve(Layer.mergeAll(Endpoints(options), HttpTracing.untracedRequests), { disableLogger: true }),
     Outbox.worker,
     Reminders.worker
-  ).pipe(Layer.provide(Services), Layer.provide([HttpTracing.layer, FetchHttpClient.layer]))
+  ).pipe(Layer.provide(Services), Layer.provide(HttpTracing.layer))

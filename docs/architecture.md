@@ -19,7 +19,7 @@ Runner.run([habits, wishFarm, budget, meals, projects], {
 
 - **One image, one container, one process.** Environment configuration says which apps are on. An app that is off is not loaded and opens no port.
 - **Every app has its own subdomain** (`habits.sthloc.vip`, `wish-farm.sthloc.vip`), always. Each app listens on its own port; Traefik sends each hostname to its port on the one container. Apps never see their hostname, and nothing is served under a path prefix.
-- **Every app has its own folder**, `/data/<app>/`, holding its database, its LiveStore server stores and its env file (OIDC client id and secret, and anything else only it needs, such as wish-farm's budget token key).
+- **Every app has its own folder**, `/data/<app>/`, holding its database (LiveStore's server stores are in memory, rebuilt from it) and its env file (OIDC client id and secret, and anything else only it needs, such as wish-farm's budget token key).
 - **Sign-in stays per app.** Each app does its own Pocket ID login and keeps its own users. Separate subdomains give each app its own cookies.
 
 ### Failures stay inside the app
@@ -33,10 +33,9 @@ This only covers what passes through Effect. A blocked event loop, running out o
 Input and output are platform services. An app asks for services; the runner decides what backs them, each limited to that app:
 
 - **SQL**: the runner opens the app's own database file, runs the app's migrations, and gives the app a `SqlClient` for that file only. The app owns its tables and migrations; the platform owns the connection and never queries the app's tables. No two apps share a client.
-- **Files**: a `FileSystem` that refuses any path outside the app's folder.
+- **Files**: a `FileSystem` that refuses any path outside the app's folder and its client files (`CLIENT_DIR`), and makes temporary files in the app's folder.
 - **Outbound HTTP**: an `HttpClient` that traces every call with the app's name.
 - **Configuration** read only from the app's own env file, plus crypto, the clock and the trace exporter (one per process; every span carries the app's name).
-- **LiveStore server stores**, kept in the app's folder.
 - **The event bus** (below).
 
 App code then never knows it runs on Bun or SQLite, and tests provide in-memory versions of the same services.
