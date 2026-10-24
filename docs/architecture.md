@@ -67,8 +67,19 @@ Nothing is lost and nothing is handled twice. An event the bus never confirmed i
 - **Events for what happened.** An app that needs another app's data keeps its own read-only copy, built from that app's events, and reads it whenever it likes, even while the other app is off.
 - **RPC when a decision depends on another app's consistency boundary**, where an out-of-date copy could make it wrong. The call is either a just-in-time read of the owner's current state or a request the owner's own rules can refuse (Budget refusing to assign the same dollars twice). Either is consistent; the owner decides inside its own transaction what is its to decide.
 - **Endpoints speak the owner's concepts.** An endpoint makes sense with no particular caller in mind. The owner offers no endpoint for a decision that belongs to a caller (Budget has no `canAffordWish`; Wish Farm reads the balance and decides). An owner may offer a summary of its own data when the data is too big to send (a trading app answering "has this person traded riskily in the last six months?" rather than sending six months of trades).
-- **Agents and outside callers** use each app's RPC and MCP, as now.
-- **Apps never import each other's code.** They share only each app's public contract package: its RPC contract and its published event schemas.
+- **Apps never import each other's code.** They share only each app's public contract package: its public RPC and its published event schemas.
+
+## Three surfaces, three rules
+
+| Surface | Who uses it | Rule |
+|---|---|---|
+| Internal: LiveStore events and tables, the internal RPC group | The slice's own browser and server | Change freely; they ship together (the new-version check reloads the page). LiveStore events must stay readable, since they are replayed. |
+| MCP tools | Claude and other agents | Built from the slice's own actions, chosen per action; change with the app. Agents read the tool list and descriptions on each connection, so a change reaches them by itself; descriptions must stay accurate. |
+| Between slices: published events, public RPC | Other apps | Stable: only grows, never renamed or given a new meaning. Lives in the app's public contract package. |
+
+- **Every interaction is a LiveStore event committed on the device**, as habits does: the action runs in the browser against the local store and the events sync. Wish Farm still loads and saves its plan through server calls and moves to this model with the framework work.
+- **The internal RPC group is small:** only what must run on the server (API tokens, calls to outside services such as YNAB). It is called through the app's `RpcClient`.
+- **Plain HTTP routes** are only for what can't be RPC (Pocket ID redirects, the session cookie, the browser's trace relay, health, static files), and the framework owns them.
 
 ## Getting there
 

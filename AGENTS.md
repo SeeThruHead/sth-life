@@ -87,5 +87,5 @@ These need judgment, so they are not lint rules.
 - A rule written in `client/` or inside a service instead of the pure module that owns the concept is a defect.
 - No near-duplicate helpers; a second caller means one shared module.
 - Nothing outside the database happens inside a handler's transaction; it goes through the outbox.
-- Public RPC and MCP contracts, schemas and stored rows only grow: nothing removed, renamed or given a new meaning.
+- What other apps depend on (published events and public RPC in an app's public contract package), LiveStore events and stored rows only grow: nothing removed, renamed or given a new meaning. Internal RPC and MCP tools change freely with the app (`docs/architecture.md`, Three surfaces).
 - Spans: `Effect.fn` names match `Module.method`. Business code does not annotate spans or log; the action span gets its attributes at the boundary.
