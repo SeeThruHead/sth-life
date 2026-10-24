@@ -7,6 +7,12 @@ There are two frameworks, with different jobs:
 - **The platform** (the runner): runs apps, gives them their input and output, keeps one app's failure away from the others, and carries events between them. This document is mostly about it.
 - **The application framework** (`packages/framework`): what an app is built from, so a feature is mostly domain behaviour. It already has actions, handlers, login, forms, LiveStore sync, the outbox and trace tests. What it still lacks is the app shell each app repeats (`Routes.ts`, `server.ts`, registration in `Api`, `Tools` and `Handlers`); see `engineering-philosophy.md`.
 
+## Why a modular monolith
+
+This is the guiding constraint for the whole design (Shane, 2026-10-24). Production runs the apps as modules in one shell, but every app must stay deployable on its own: splitting them into one container each, joined by a bus that runs as its own service, changes only platform code, never an app's domains and never the framework. That is why apps share nothing but published events and public RPC, why each app owns its database, sign-in and settings, and why the bus is a platform service rather than a library the apps call. Anything that would need a shared server once the apps are split (a shared user service, a shared session, a shared database) does not belong in the design.
+
+It models how a group of related apps would be built at work: an admin area of several apps, some with their own front end, one that needs to scale and others that don't, decoupled from each other's deploys once split, with moon deciding which container a change rebuilds. sth-retro is a different shape (one app whose modules turn on and off), though close enough that it could follow the same pattern.
+
 ## Apps and the runner
 
 An app is a value in Effect code: its name, its migrations, its routes, and the services it needs. The runner is a function that takes a list of apps and the port for each, and runs them. Running one app and running five are the same call:
