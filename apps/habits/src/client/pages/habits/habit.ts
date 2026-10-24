@@ -27,10 +27,9 @@ type Groups = Pick<Catalogue, "habits" | "groups">
 type Group = Catalogue["groups"][number]
 
 export const spacing = (restDays: number): string =>
-  restDays === 0 ? "never on the same day" : `never on the same day, ${days(restDays)} between`
+  restDays === 0 ? "never on the same day" : `never on the same day, minimum ${days(restDays)}`
 
-export const restBetween = (restDays: number): string =>
-  restDays === 0 ? "Not on the same day" : `${days(restDays)} between`
+export const restBetween = (restDays: number): string => (restDays === 0 ? "No rest days" : `Minimum ${days(restDays)}`)
 
 export const groupOf = (habitId: string, groups: ReadonlyArray<Group>): Group | undefined =>
   groups.find((each) => each.habitIds.some((id) => id === habitId))

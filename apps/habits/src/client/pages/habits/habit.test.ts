@@ -38,11 +38,11 @@ describe("a habit's group, in words", () => {
 
     assert.strictEqual(
       scheduledWith(gym.id, { habits, groups: [group(1)] }),
-      "Scheduled with Fitness in Workouts: never on the same day, 1 rest day between"
+      "Scheduled with Fitness in Workouts: never on the same day, minimum 1 rest day"
     )
     assert.strictEqual(
       scheduledWith(spinbike.id, { habits, groups: [group(2)] }),
-      "Scheduled with Gym in Workouts: never on the same day, 2 rest days between"
+      "Scheduled with Gym in Workouts: never on the same day, minimum 2 rest days"
     )
     assert.strictEqual(
       scheduledWith(gym.id, { habits, groups: [group(0)] }),
@@ -58,11 +58,11 @@ describe("groups, in words", () => {
   const habits = [gym, spinbike, yoga]
 
   it("lists a group's habits and how far apart they stay", () => {
-    assert.strictEqual(groupNote(group(1), habits), "Gym, Fitness · never on the same day, 1 rest day between")
+    assert.strictEqual(groupNote(group(1), habits), "Gym, Fitness · never on the same day, minimum 1 rest day")
     assert.strictEqual(groupHabits(group(1), habits), "Gym, Fitness")
-    assert.strictEqual(restBetween(0), "Not on the same day")
-    assert.strictEqual(restBetween(1), "1 rest day between")
-    assert.strictEqual(restBetween(2), "2 rest days between")
+    assert.strictEqual(restBetween(0), "No rest days")
+    assert.strictEqual(restBetween(1), "Minimum 1 rest day")
+    assert.strictEqual(restBetween(2), "Minimum 2 rest days")
     assert.strictEqual(listed([]), "")
     assert.strictEqual(listed(["Gym"]), "Gym")
     assert.strictEqual(listed(["Gym", "Fitness", "Yoga"]), "Gym, Fitness and Yoga")
@@ -92,7 +92,7 @@ describe("groups, in words", () => {
     assert.deepStrictEqual(groupSlot({ habitId: gym.id, kind: "do" }, catalogue, false), {
       _tag: "In",
       groupId: group(1).id,
-      text: "Scheduled with Fitness in Workouts: never on the same day, 1 rest day between",
+      text: "Scheduled with Fitness in Workouts: never on the same day, minimum 1 rest day",
       last: true
     })
     assert.deepStrictEqual(
@@ -104,14 +104,14 @@ describe("groups, in words", () => {
       {
         _tag: "In",
         groupId: group(1).id,
-        text: "Scheduled with Fitness, Yoga in Workouts: never on the same day, 1 rest day between",
+        text: "Scheduled with Fitness, Yoga in Workouts: never on the same day, minimum 1 rest day",
         last: false
       }
     )
     assert.deepStrictEqual(groupSlot({ habitId: yoga.id, kind: "do" }, catalogue, true), {
       _tag: "Out",
       choosing: true,
-      groups: [{ id: group(1).id, name: "Workouts", note: "Gym, Fitness · never on the same day, 1 rest day between" }]
+      groups: [{ id: group(1).id, name: "Workouts", note: "Gym, Fitness · never on the same day, minimum 1 rest day" }]
     })
   })
 })

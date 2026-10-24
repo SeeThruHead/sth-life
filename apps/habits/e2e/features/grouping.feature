@@ -10,7 +10,7 @@ Feature: Grouping habits
     When I open "Gym"
     And I start a group from it named "Workouts" with "Fitness"
     And I reload and open "Gym"
-    Then I see "Scheduled with Fitness in Workouts: never on the same day, 1 rest day between"
+    Then I see "Scheduled with Fitness in Workouts: never on the same day, minimum 1 rest day"
     And the "SaveGroup" trace commits on the phone through "Catalogue.saveGroup"
     And the server stores the phone's "v1.GroupSaved"
 
