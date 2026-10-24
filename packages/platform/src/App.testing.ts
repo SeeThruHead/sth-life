@@ -3,7 +3,7 @@ import { HttpClient, HttpServer } from "effect/http"
 
 export const freePort = Effect.sync(() => {
   const probe = Bun.serve({ port: 0, fetch: () => new Response() })
-  const port = probe.port
+  const port = probe.port ?? 0
   void probe.stop(true)
 
   return port

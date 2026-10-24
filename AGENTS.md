@@ -12,6 +12,7 @@ for how the apps run together and talk to each other.
 | `apps/budget` | YNAB-style budget, React and Mantine UI, design stage |
 | `apps/meals` | MealOps, to be ported onto this stack (design only for now) |
 | `apps/projects` | Linear-light to-do app (not started) |
+| `apps/suite` | runs the enabled apps together in one process, each on its own port (`Runner.fromEnvironment`) |
 | `packages/kernel` | ids every app needs, `Actor`, `newId`, days, `Today` |
 | `packages/framework` | actions, handlers, auth, database, outbox, observability, LiveStore sync and server stores, forms |
 | `packages/platform` | the app runner: an app definition (`App.make`) and the services the platform gives each app (`docs/architecture.md`) |

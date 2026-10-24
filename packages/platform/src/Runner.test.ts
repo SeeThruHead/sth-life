@@ -1,0 +1,127 @@
+import { describe, expect, it } from "@effect/vitest"
+import { BunServices } from "@effect/platform-bun"
+import { Config, ConfigProvider, Effect, FileSystem, Layer, Option, Ref, Schedule, Scope } from "effect"
+import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
+import * as App from "./App.ts"
+import { freePort } from "./App.testing.ts"
+import * as Runner from "./Runner.ts"
+
+const greeter = <E = never>(name: string, before: Layer.Layer<never, E> = Layer.empty) =>
+  App.make({
+    name,
+    version: "1.0.0",
+    migrations: {},
+    layer: HttpRouter.serve(
+      HttpRouter.add(
+        "GET",
+        "/greeting",
+        Effect.map(Config.String("GREETING").pipe(Config.withDefault("hello")), HttpServerResponse.text).pipe(
+          Effect.orDie
+        )
+      ),
+      { disableLogger: true }
+    ).pipe(Layer.provide(before))
+  })
+
+const startOutcomes = [Effect.fail("bad config"), Effect.die("crashed")] as const
+
+const failsTwice = (starts: Ref.Ref<number>) =>
+  Layer.effectDiscard(
+    Effect.flatMap(
+      Ref.getAndUpdate(starts, (count) => count + 1),
+      (count) => startOutcomes[count] ?? Effect.void
+    )
+  )
+
+const fetchWhenUp = (port: number, path: string) =>
+  HttpClient.get(`http://127.0.0.1:${port}${path}`).pipe(
+    Effect.flatMap((response) => response.text),
+    Effect.retry({ schedule: Schedule.spaced("20 millis"), times: 250 })
+  )
+
+const quick = { restartAfter: "10 millis", restartAtMost: "50 millis" } as const
+
+const withServices = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | HttpClient.HttpClient | Scope.Scope>) =>
+  effect.pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
+
+describe("the runner", () => {
+  it.live("runs every app on its own port, each reading only its own env file over its defaults", () =>
+    withServices(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const root = yield* fs.makeTempDirectoryScoped()
+        yield* fs.makeDirectory(`${root}/french`)
+        yield* fs.writeFileString(`${root}/french/${Runner.envFile}`, "GREETING=bonjour\n")
+        const english = yield* freePort
+        const french = yield* freePort
+        const welsh = yield* freePort
+        yield* Effect.forkScoped(
+          Runner.run(
+            [
+              Runner.app(greeter("english"), english),
+              Runner.app(greeter("french"), french, { GREETING: "hi" }),
+              Runner.app(greeter("welsh"), welsh, { GREETING: "shwmae" })
+            ],
+            { root, collector: Option.none(), ...quick }
+          )
+        )
+
+        expect(yield* fetchWhenUp(english, "/greeting")).toBe("hello")
+        expect(yield* fetchWhenUp(french, "/greeting")).toBe("bonjour")
+        expect(yield* fetchWhenUp(welsh, "/greeting")).toBe("shwmae")
+        expect(yield* fs.exists(`${root}/english/english.db`)).toBe(true)
+        expect(yield* fs.exists(`${root}/french/french.db`)).toBe(true)
+      })
+    )
+  )
+
+  it.live("restarts an app that fails to start or crashes, while the others keep serving", () =>
+    withServices(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const root = yield* fs.makeTempDirectoryScoped()
+        const starts = yield* Ref.make(0)
+        const steady = yield* freePort
+        const flaky = yield* freePort
+        yield* Effect.forkScoped(
+          Runner.run([Runner.app(greeter("steady"), steady), Runner.app(greeter("flaky", failsTwice(starts)), flaky)], {
+            root,
+            collector: Option.none(),
+            ...quick
+          })
+        )
+
+        expect(yield* fetchWhenUp(steady, "/greeting")).toBe("hello")
+        expect(yield* fetchWhenUp(flaky, "/greeting")).toBe("hello")
+        expect(yield* Ref.get(starts)).toBe(3)
+      })
+    )
+  )
+
+  it("runs only the apps the environment names, or all of them when it names none", () => {
+    const entries = [Runner.app(greeter("one"), 1), Runner.app(greeter("two"), 2)]
+
+    expect(Runner.enabled(entries, ["two"]).map((entry) => entry.name)).toEqual(["two"])
+    expect(Runner.enabled(entries, []).map((entry) => entry.name)).toEqual(["one", "two"])
+  })
+
+  it.live("from the environment, reads which apps to run, the data folder and the collector", () =>
+    withServices(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const root = yield* fs.makeTempDirectoryScoped()
+        const one = yield* freePort
+        const two = yield* freePort
+        yield* Effect.forkScoped(
+          Runner.fromEnvironment([Runner.app(greeter("one"), one), Runner.app(greeter("two"), two)]).pipe(
+            Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ APPS: " two ,", DATA_DIR: root })))
+          )
+        )
+
+        expect(yield* fetchWhenUp(two, "/greeting")).toBe("hello")
+        expect(yield* fs.exists(`${root}/two`)).toBe(true)
+        expect(yield* fs.exists(`${root}/one`)).toBe(false)
+      })
+    )
+  )
+})

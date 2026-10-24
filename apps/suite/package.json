@@ -1,0 +1,27 @@
+{
+  "name": "suite",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun src/app/server.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint -c ../../packages/lint/oxlintrc.json src",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "4.0.5",
+    "@sth-life/platform": "workspace:*",
+    "effect": "4.0.5",
+    "habits": "workspace:*",
+    "wish-farm": "workspace:*"
+  },
+  "devDependencies": {
+    "@sth-life/lint": "workspace:*",
+    "@types/bun": "1.4.3",
+    "oxfmt": "0.73.0",
+    "oxlint": "1.88.0",
+    "oxlint-tsgolint": "7.0.2004",
+    "typescript": "7.0.2"
+  }
+}

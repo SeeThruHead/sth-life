@@ -132,6 +132,24 @@
     "apps/projects": {
       "name": "projects",
     },
+    "apps/suite": {
+      "name": "suite",
+      "dependencies": {
+        "@effect/platform-bun": "4.0.5",
+        "@sth-life/platform": "workspace:*",
+        "effect": "4.0.5",
+        "habits": "workspace:*",
+        "wish-farm": "workspace:*",
+      },
+      "devDependencies": {
+        "@sth-life/lint": "workspace:*",
+        "@types/bun": "1.4.3",
+        "oxfmt": "0.73.0",
+        "oxlint": "1.88.0",
+        "oxlint-tsgolint": "7.0.2004",
+        "typescript": "7.0.2",
+      },
+    },
     "apps/wish-farm": {
       "name": "wish-farm",
       "dependencies": {
@@ -1558,6 +1576,8 @@
     "styleq": ["styleq@0.2.1", "", {}, "sha512-L0TR0NQb+X4/ktDEKmjWyp27gla+LUYi/by5k5SjKXf6/pvZP7wbwEB5J+tqxdFVPgzbsuz+d4RTScO/QZquBw=="],
 
     "sugarss": ["sugarss@5.0.2", "", { "peerDependencies": { "postcss": "^8.3.3" } }, "sha512-30Zt7tXECUXZbVRmmo/2+90UMl/mD8gBrNeRozE/6Gp2uEktD01m/hVFRrTsgg7Ca2ZmW68HX40aZ23byUiwdg=="],
+
+    "suite": ["suite@workspace:apps/suite"],
 
     "supports-preserve-symlinks-flag": ["supports-preserve-symlinks-flag@1.0.0", "", {}, "sha512-ot0WnXS9fgdkgIcePe6RHNk1WA8+muPa6cSjeR3V8K27q9BB1rTE3R1p7Hv0z1ZyAc8s6Vvv8DIyWf681MAt0w=="],
 

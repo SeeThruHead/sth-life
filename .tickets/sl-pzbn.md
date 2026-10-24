@@ -1,6 +1,6 @@
 ---
 id: sl-pzbn
-status: open
+status: closed
 deps: [sl-dtq3]
 links: []
 created: 2026-10-24T12:46:19Z

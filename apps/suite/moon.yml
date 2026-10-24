@@ -1,0 +1,22 @@
+$schema: https://moonrepo.dev/schemas/project.json
+fileGroups:
+  upstream:
+    - /package.json
+    - /packages/lint/package.json
+    - /packages/lint/*.ts
+    - /packages/lint/oxlintrc.json
+    - /packages/platform/package.json
+    - /packages/platform/src/**/*
+    - /apps/habits/package.json
+    - /apps/habits/src/**/*
+    - /apps/wish-farm/package.json
+    - /apps/wish-farm/src/**/*
+tasks:
+  typecheck:
+    command: bun run typecheck
+    inputs: ["**/*", "@group(upstream)"]
+  lint:
+    command: bun run lint
+    inputs: ["**/*", "@group(upstream)"]
+  check:
+    deps: [typecheck, lint]
