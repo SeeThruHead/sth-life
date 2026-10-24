@@ -17,3 +17,7 @@ parent: sl-g7kz
 **2026-10-24T14:07:00Z**
 
 2026-10-24: reports (r/ynab, via another assistant) say Plaid's Wealthsimple link often re-prompts for 2FA; Canadian links are often credential-based, not OAuth. Low value; keep at P3.
+
+**2026-10-24T14:08:13Z**
+
+2026-10-24: only acceptable if the Wealthsimple connection is bank-authorized OAuth, never credential-based. Check that before anything else.

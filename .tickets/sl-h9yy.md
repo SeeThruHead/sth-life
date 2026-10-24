@@ -17,3 +17,7 @@ parent: sl-g7kz
 **2026-10-24T14:07:00Z**
 
 2026-10-24: 2FA is the main risk for any automated Wealthsimple login. Plan: persistent browser profile so the device stays trusted; when the session expires, Bank Feed notifies Shane to enter the code in its UI and resumes; manual export or upload stays the fallback.
+
+**2026-10-24T14:08:13Z**
+
+2026-10-24 Shane: giving out the password is never an option (ToS and fraud protection). Wealthsimple terms s3 forbid sharing credentials; s7.3 forbids scraping by any method, which rules out a Playwright session reading the activity page too. Rescoped: parse files Shane downloads himself (activity export if one exists, else statements), with a reminder to download.
