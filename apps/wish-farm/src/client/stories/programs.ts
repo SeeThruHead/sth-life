@@ -7,6 +7,7 @@ import * as AppUpdate from "../app/update.ts"
 import * as AuthPage from "../pages/auth/AuthPage.ts"
 import * as AuthUpdate from "../pages/auth/update.ts"
 import * as PlanPage from "../pages/plan/PlanPage.ts"
+import * as PlanProps from "../pages/plan/props.ts"
 import * as SettingsPage from "../pages/settings/SettingsPage.ts"
 import * as SettingsProps from "../pages/settings/props.ts"
 import * as SettingsUpdate from "../pages/settings/update.ts"
@@ -20,17 +21,17 @@ const id = (appearance: Appearance, name: string) =>
 
 const Still = Schema.Struct({})
 
-export const plan = (appearance: Appearance, frame: Frame = "phone") =>
+export const plan = (appearance: Appearance, frame: Frame = "phone", planned = Sample.plan) =>
   mount<typeof Still.Type, { readonly _tag: "Nothing" }>(
     {
       Model: Still,
       model: {},
       update: (model) => ({ model }),
-      view: (_model, h) => PlanPage.page({ look: appearance.look }, h)
+      view: (_model, h) => PlanPage.page(PlanProps.propsFrom(planned, Sample.forecastFor(planned), appearance.look), h)
     },
     appearance,
     frame,
-    id(appearance, `plan-${frame}`)
+    id(appearance, `plan-${frame}-${planned.wishes.length}`)
   )
 
 export const settings = (
@@ -73,7 +74,7 @@ export const auth = (appearance: Appearance, mode: AuthUpdate.Mode, error: strin
 export const app = (appearance: Appearance, width: number) => {
   const loaded = AppUpdate.update(
     AppModel.initial(width, "https://wish-farm.example", false),
-    AppMessages.Message.Loaded({ data: Sample.data(appearance) })
+    AppMessages.Message.Loaded({ data: Sample.data(appearance, Sample.plan) })
   ).model
 
   return mount<AppModel.Model, AppMessages.Message>(

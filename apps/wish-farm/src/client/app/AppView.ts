@@ -7,6 +7,7 @@ import { PhoneShell } from "../components/layout/PhoneShell.ts"
 import { Themed } from "../components/layout/Themed.ts"
 import * as AuthPage from "../pages/auth/AuthPage.ts"
 import * as PlanPage from "../pages/plan/PlanPage.ts"
+import * as PlanProps from "../pages/plan/props.ts"
 import * as SettingsPage from "../pages/settings/SettingsPage.ts"
 import * as SettingsProps from "../pages/settings/props.ts"
 import { defaultAppearance } from "../theme/themes.ts"
@@ -28,7 +29,14 @@ const settings = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: b
 const current = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: boolean): Html =>
   session.page === "settings"
     ? settings(h, model, session, wide)
-    : PlanPage.page({ look: session.data.profile.profile.preferences.appearance.look }, h)
+    : PlanPage.page(
+        PlanProps.propsFrom(
+          session.data.plan,
+          session.data.forecast,
+          session.data.profile.profile.preferences.appearance.look
+        ),
+        h
+      )
 
 const phone = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
   PhoneShell(h, {

@@ -1,6 +1,6 @@
 ---
 id: sl-wg53
-status: open
+status: closed
 deps: [sl-rlxf]
 links: []
 created: 2026-10-23T23:42:19Z

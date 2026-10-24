@@ -13,7 +13,7 @@ import {
   ExpenseNotFound
 } from "../../domains/plan/Expense.ts"
 import { LumpSum, LumpSumName, LumpSumNotFound, PaySchedule } from "../../domains/plan/Income.ts"
-import { LedgerDay } from "../../domains/plan/Timeline.ts"
+import { ForecastView } from "../../domains/plan/Forecast.ts"
 import { Wish, WishCost, WishName, WishNotFound } from "../../domains/plan/Wish.ts"
 
 const cents = "Amounts are whole cents: $1,140.00 is 114000."
@@ -28,17 +28,7 @@ export const PlanView = Schema.Struct({
 })
 export type PlanView = typeof PlanView.Type
 
-export const ForecastView = Schema.Struct({
-  today: Day,
-  until: Day,
-  funded: Schema.Array(Schema.Struct({ wishId: WishId, name: WishName, day: Day })),
-  waiting: Schema.Array(Schema.Struct({ wishId: WishId, name: WishName })),
-  missed: Schema.Array(WishId),
-  ended: Schema.Array(Schema.Struct({ expenseId: ExpenseId, name: ExpenseName, day: Day })),
-  ledger: Schema.Array(LedgerDay),
-  cash: Schema.Int
-})
-export type ForecastView = typeof ForecastView.Type
+export { ForecastView }
 
 export const GetPlan = Action.query("GetPlan", {
   description: `The whole plan: pay schedule, cash on hand and floor, lump sums, expenses and wishes in priority order, and today's date. ${cents}`,

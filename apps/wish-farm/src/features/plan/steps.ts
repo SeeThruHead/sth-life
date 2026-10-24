@@ -4,8 +4,7 @@ import { Actor } from "@sth-life/kernel/Actor.ts"
 import { addMonths } from "../../kernel/Calendar.ts"
 import { Identity } from "../../domains/identity/Identity.ts"
 import { Plan } from "../../domains/plan/Plan.ts"
-import { forecast } from "../../domains/plan/Timeline.ts"
-import { cents } from "../../kernel/Money.ts"
+import { forecastView } from "../../domains/plan/Forecast.ts"
 import type {
   AddExpense,
   AddLumpSum,
@@ -16,7 +15,6 @@ import type {
   CountCash,
   EndExpense,
   GetForecast,
-  ForecastView,
   RemoveExpense,
   RemoveLumpSum,
   ReorderWishes,
@@ -48,39 +46,12 @@ export const getForecast = Effect.fnUntraced(function* (input: Action.Input<type
   const { userId, today, plan } = yield* caller
   const until = addMonths(today, input.months ?? 36)
   const saved = yield* plan.saved(userId)
-  const cash = Option.getOrUndefined(saved.cash)
-  const result = forecast({
+
+  return forecastView(
+    { ...saved, schedule: Option.getOrNull(saved.schedule), cash: Option.getOrNull(saved.cash) },
     today,
-    until,
-    cash: cash?.cash ?? cents(0),
-    floor: cash?.floor ?? cents(0),
-    schedule: Option.getOrUndefined(saved.schedule),
-    lumpSums: saved.lumpSums,
-    expenses: saved.expenses,
-    wishes: saved.wishes
-  })
-  const view: ForecastView = {
-    today,
-    until,
-    funded: saved.wishes.flatMap((wish) => {
-      const day = result.funded.get(wish.id)
-
-      return day === undefined ? [] : [{ wishId: wish.id, name: wish.name, day }]
-    }),
-    waiting: saved.wishes
-      .filter((wish) => !result.funded.has(wish.id))
-      .map((wish) => ({ wishId: wish.id, name: wish.name })),
-    missed: result.missed,
-    ended: saved.expenses.flatMap((expense) => {
-      const day = result.ended.get(expense.id)
-
-      return day === undefined ? [] : [{ expenseId: expense.id, name: expense.name, day }]
-    }),
-    ledger: result.ledger,
-    cash: result.cash
-  }
-
-  return view
+    until
+  )
 })
 
 export const setPaySchedule = Effect.fnUntraced(function* (input: Action.Input<typeof SetPaySchedule>) {

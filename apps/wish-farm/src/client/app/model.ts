@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect"
 import { ProfileView } from "../../features/account/contract.ts"
+import { ForecastView, PlanView } from "../../features/plan/contract.ts"
 import * as Auth from "../pages/auth/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 
@@ -8,7 +9,7 @@ export const wideAt = 960
 export const Page = Schema.Literals(["plan", "settings"])
 export type Page = typeof Page.Type
 
-export const Data = Schema.Struct({ profile: ProfileView })
+export const Data = Schema.Struct({ profile: ProfileView, plan: PlanView, forecast: ForecastView })
 export type Data = typeof Data.Type
 
 export const Ui = Schema.Struct({ settings: Settings.Model })

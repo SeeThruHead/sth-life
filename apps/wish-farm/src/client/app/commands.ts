@@ -32,8 +32,9 @@ export const LoadAll = Command.define("LoadAll", {
     const local = yield* LocalStore
     const profile = yield* api.GetProfile({ withTokens: true })
     yield* local.use(profile.profile.userId)
+    const [plan, forecast] = yield* Effect.all([api.GetPlan({}), api.GetForecast({})], { concurrency: 2 })
 
-    return Message.Loaded({ data: { profile } })
+    return Message.Loaded({ data: { profile, plan, forecast } })
   }).pipe(Effect.catch((error) => Effect.succeed(fromServer(error))))
 })
 
