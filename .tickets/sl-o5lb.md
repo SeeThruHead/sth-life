@@ -11,3 +11,9 @@ parent: sl-g7kz
 ---
 # Gaps and balances: bank transactions missing from the ledger (add unapproved and flagged), ledger entries the bank never shows after N days (flag), bank balance vs cleared balance with the difference broken down, reconcile when they agree
 
+
+## Notes
+
+**2026-10-24T14:20:17Z**
+
+2026-10-24 Shane: the last reconciliation in the ledger is the baseline; everything at or before it is closed and never touched or re-explained. From then on Bank Feed is the only thing that reconciles: it marks transactions reconciled only when the bank balance at a date equals the ledger's cleared balance after matching and fixes, and never writes an adjustment on its own; an unexplained remainder becomes a question. Check whether setting cleared=reconciled through the API updates YNAB's last_reconciled_at. BANK CHEQUING baseline: Oct 14 2026.
