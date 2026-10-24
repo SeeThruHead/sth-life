@@ -1,0 +1,329 @@
+import { describe, expect, it } from "@effect/vitest"
+import * as fc from "fast-check"
+import { Day, addDays } from "@sth-life/kernel/Day.ts"
+import { ExpenseId, LumpSumId, WishId } from "../../kernel/Ids.ts"
+import { cents, dollars } from "../../kernel/Money.ts"
+import { ExpenseName } from "./Expense.ts"
+import type { Expense } from "./Expense.ts"
+import { DayOfMonth, LumpSumName } from "./Income.ts"
+import type { LumpSum, PaySchedule } from "./Income.ts"
+import { plan } from "./Timeline.ts"
+import type { Movement, Plan, PlanInput } from "./Timeline.ts"
+import { Priority, WishName } from "./Wish.ts"
+import type { Wish } from "./Wish.ts"
+
+const day = Day.make
+const today = day("2026-10-23")
+
+const id = (prefix: string, index: number) => `01900000-0000-7000-8000-${prefix}${String(index).padStart(11, "0")}`
+
+const pay = (net: number): PaySchedule => ({
+  cadence: { _tag: "SemiMonthly" },
+  landing: "dayBefore",
+  amounts: [{ from: day("2026-01-01"), net: dollars(net) }]
+})
+
+const bill = (index: number, name: string, amount: number, overrides: Partial<Expense> = {}): Expense => ({
+  id: ExpenseId.make(id("e", index)),
+  name: ExpenseName.make(name),
+  kind: "bill",
+  cadence: { _tag: "Monthly", day: DayOfMonth.make(1) },
+  amounts: [{ from: day("2026-01-01"), amount: dollars(amount) }],
+  startsOn: day("2026-01-01"),
+  ...overrides
+})
+
+const wish = (index: number, name: string, amount: number, overrides: Partial<Wish> = {}): Wish => ({
+  id: WishId.make(id("a", index)),
+  name: WishName.make(name),
+  cost: { _tag: "Fixed", amount: dollars(amount) },
+  priority: Priority.make(index),
+  after: [],
+  ...overrides
+})
+
+const lump = (index: number, amount: number, on: Day): LumpSum => ({
+  id: LumpSumId.make(id("c", index)),
+  name: LumpSumName.make("Bonus"),
+  amount: dollars(amount),
+  day: on
+})
+
+const input = (overrides: Partial<PlanInput>): PlanInput => ({
+  today,
+  until: addDays(today, 365),
+  cash: dollars(0),
+  floor: dollars(0),
+  schedule: pay(5000),
+  lumpSums: [],
+  expenses: [],
+  wishes: [],
+  ...overrides
+})
+
+const movements = (result: Plan): ReadonlyArray<{ readonly day: Day; readonly movement: Movement }> =>
+  result.ledger.flatMap((entry) => entry.movements.map((movement) => ({ day: entry.day, movement })))
+
+const fundedOn = (result: Plan, wishId: string) => result.funded.get(WishId.make(wishId))
+
+describe("the plan, worked through", () => {
+  it("a wish is funded on the payday the cash covers it, and leftover rolls to the next wish that day", () => {
+    const result = plan(input({ wishes: [wish(1, "Tablet", 1700), wish(2, "Ray-Bans", 587)] }))
+
+    expect(fundedOn(result, id("a", 1))).toBe("2026-10-30")
+    expect(fundedOn(result, id("a", 2))).toBe("2026-10-30")
+  })
+
+  it("bills are paid on their day before anything is saved", () => {
+    const rent = bill(1, "Rent", 1140, { cadence: { _tag: "Monthly", day: DayOfMonth.make(30) } })
+    const result = plan(input({ expenses: [rent], wishes: [wish(1, "Tablet", 3900)] }))
+
+    expect(fundedOn(result, id("a", 1))).toBe("2026-11-13")
+  })
+
+  it("paying off a debt stops its payments the day the payoff is funded, and the money flows on", () => {
+    const car = bill(1, "Car", 229, {
+      kind: "debt",
+      cadence: { _tag: "Biweekly", from: day("2026-10-30") },
+      balance: { amount: dollars(2000), asOf: today }
+    })
+    const payoff = wish(1, "Pay off the loan", 0, { cost: { _tag: "PaysOff", expenseId: car.id } })
+    const result = plan(input({ expenses: [car], wishes: [payoff, wish(2, "Electric board", 5800)] }))
+    const carPayments = movements(result).filter(
+      ({ movement }) => movement._tag === "Paid" && movement.expenseId === car.id
+    )
+
+    expect(fundedOn(result, id("a", 1))).toBe("2026-10-30")
+    expect(result.ended.get(car.id)).toBe("2026-10-30")
+    expect(carPayments.map(({ day: paid }) => paid)).toEqual(["2026-10-30"])
+  })
+
+  it("a debt left alone ends by itself when its balance is paid down", () => {
+    const proposal = bill(1, "Consumer proposal", 245, { kind: "debt", balance: { amount: dollars(600), asOf: today } })
+    const result = plan(input({ expenses: [proposal] }))
+    const paid = movements(result).flatMap(({ movement }) => (movement._tag === "Paid" ? [movement.amount] : []))
+
+    expect(paid).toEqual([dollars(245), dollars(245), dollars(110)])
+    expect(result.ended.get(proposal.id)).toBe("2027-01-01")
+  })
+
+  it("a wish with a deadline holds back money from earlier wishes only as much as it must", () => {
+    const savings = wish(3, "Savings 2026", 11000, { deadline: day("2026-12-31") })
+    const result = plan(input({ wishes: [wish(1, "Tablet", 1700), wish(2, "Buffer fund", 30000), savings] }))
+
+    expect(fundedOn(result, id("a", 1))).toBe("2026-10-30")
+    expect(fundedOn(result, id("a", 3)) ?? "").toBeTruthy()
+    expect((fundedOn(result, id("a", 3)) ?? "9999") <= "2026-12-31").toBe(true)
+    expect(result.missed).toEqual([])
+  })
+
+  it("a deadline that can't be met is reported, not hidden", () => {
+    const result = plan(input({ wishes: [wish(1, "Car", 50000, { deadline: day("2026-11-30") })] }))
+
+    expect(result.missed).toEqual([WishId.make(id("a", 1))])
+  })
+
+  it("a wish waits for the wishes it comes after, and the cash floor is never spent", () => {
+    const result = plan(
+      input({
+        cash: dollars(1000),
+        floor: dollars(1000),
+        wishes: [
+          wish(1, "Emergency fund", 2000),
+          wish(2, "New laptop", 1000, { after: [WishId.make(id("a", 3))] }),
+          wish(3, "Cushion", 500)
+        ]
+      })
+    )
+
+    expect(fundedOn(result, id("a", 1))).toBe("2026-10-30")
+    expect(fundedOn(result, id("a", 3))).toBe("2026-10-30")
+    expect(fundedOn(result, id("a", 2))).toBe("2026-10-30")
+    expect(result.ledger.every((entry) => entry.cash >= dollars(1000))).toBe(true)
+  })
+
+  it("a debt with nothing left owing is never charged, and paying it off costs nothing", () => {
+    const cleared = bill(1, "Old loan", 300, { kind: "debt", balance: { amount: dollars(0), asOf: today } })
+    const untracked = bill(2, "Gym", 50)
+    const result = plan(
+      input({
+        schedule: undefined,
+        expenses: [cleared, untracked],
+        wishes: [wish(1, "Cancel the gym", 0, { cost: { _tag: "PaysOff", expenseId: untracked.id } })]
+      })
+    )
+    const charged = movements(result).flatMap(({ movement }) => (movement._tag === "Paid" ? [movement.label] : []))
+
+    expect(charged).toEqual([])
+    expect(fundedOn(result, id("a", 1))).toBe("2026-10-23")
+    expect(result.ended.get(untracked.id)).toBe("2026-10-23")
+  })
+
+  it("a lump sum lands on its day", () => {
+    const result = plan(
+      input({
+        schedule: undefined,
+        lumpSums: [lump(1, 8432, day("2027-03-15"))],
+        wishes: [wish(1, "Refund wish", 8000)]
+      })
+    )
+
+    expect(fundedOn(result, id("a", 1))).toBe("2027-03-15")
+  })
+})
+
+const inputs = fc
+  .record({
+    net: fc.integer({ min: 0, max: 6000 }),
+    cash: fc.integer({ min: 0, max: 5000 }),
+    floor: fc.integer({ min: 0, max: 2000 }),
+    expenses: fc.array(
+      fc.record({
+        amount: fc.integer({ min: 1, max: 1500 }),
+        dom: fc.integer({ min: 1, max: 31 }),
+        biweekly: fc.boolean(),
+        endsIn: fc.option(fc.integer({ min: 0, max: 200 }), { nil: undefined }),
+        balance: fc.option(fc.integer({ min: 1, max: 9000 }), { nil: undefined })
+      }),
+      { maxLength: 4 }
+    ),
+    wishes: fc.array(
+      fc.record({
+        amount: fc.integer({ min: 1, max: 12000 }),
+        deadlineIn: fc.option(fc.integer({ min: 0, max: 300 }), { nil: undefined }),
+        paysOff: fc.option(fc.integer({ min: 1, max: 4 }), { nil: undefined })
+      }),
+      { maxLength: 6 }
+    ),
+    lumps: fc.array(fc.record({ amount: fc.integer({ min: 1, max: 9000 }), in: fc.integer({ min: 0, max: 300 }) }), {
+      maxLength: 2
+    })
+  })
+  .map((drawn): PlanInput => {
+    const expenses = drawn.expenses.map((spec, index) =>
+      bill(index + 1, `Expense ${index + 1}`, spec.amount, {
+        kind: spec.balance === undefined ? "bill" : "debt",
+        cadence: spec.biweekly
+          ? { _tag: "Biweekly", from: addDays(today, spec.dom % 14) }
+          : { _tag: "Monthly", day: DayOfMonth.make(spec.dom) },
+        ...(spec.endsIn === undefined ? {} : { endsOn: addDays(today, spec.endsIn) }),
+        ...(spec.balance === undefined ? {} : { balance: { amount: dollars(spec.balance), asOf: today } })
+      })
+    )
+    const debts = expenses.filter((expense) => expense.balance !== undefined)
+    const wishes = drawn.wishes.map((spec, index) => {
+      const target = spec.paysOff === undefined ? undefined : debts[spec.paysOff % Math.max(1, debts.length)]
+
+      return wish(index + 1, `Wish ${index + 1}`, spec.amount, {
+        ...(spec.deadlineIn === undefined ? {} : { deadline: addDays(today, spec.deadlineIn) }),
+        ...(target === undefined ? {} : { cost: { _tag: "PaysOff", expenseId: target.id } })
+      })
+    })
+
+    return input({
+      until: addDays(today, 400),
+      schedule: pay(drawn.net),
+      cash: dollars(drawn.cash),
+      floor: dollars(drawn.floor),
+      expenses,
+      wishes,
+      lumpSums: drawn.lumps.map((spec, index) => lump(index + 1, spec.amount, addDays(today, spec.in)))
+    })
+  })
+
+const signed = (movement: Movement): number => {
+  if (movement._tag === "Income" || movement._tag === "Returned") return movement.amount
+  if (movement._tag === "Paid" || movement._tag === "Saved") return -movement.amount
+
+  return 0
+}
+
+describe("the plan, for any money", () => {
+  it("money is conserved: every day's cash is the day before plus what came in, minus what went out", () => {
+    fc.assert(
+      fc.property(inputs, (drawn) => {
+        const result = plan(drawn)
+        const closing = result.ledger.reduce<number>((cash, entry) => {
+          const expected = entry.movements.reduce((total, movement) => total + signed(movement), cash)
+          expect(entry.cash).toBe(expected)
+
+          return entry.cash
+        }, drawn.cash)
+
+        expect(result.cash).toBe(closing)
+      })
+    )
+  })
+
+  it("nothing is charged after its end, its paid-off day or its last cent of balance", () => {
+    fc.assert(
+      fc.property(inputs, (drawn) => {
+        const result = plan(drawn)
+        const paid = movements(result).flatMap(({ day: on, movement }) =>
+          movement._tag === "Paid" ? [{ on, movement }] : []
+        )
+
+        drawn.expenses.forEach((expense) => {
+          const charges = paid.filter(({ movement }) => movement.expenseId === expense.id)
+          const ended = result.ended.get(expense.id)
+          const total = charges.reduce((sum, { movement }) => sum + movement.amount, 0)
+
+          charges.forEach(({ on }) => {
+            expect(expense.endsOn === undefined || on <= expense.endsOn).toBe(true)
+            expect(ended === undefined || on <= ended).toBe(true)
+          })
+          expect(expense.balance === undefined || total <= expense.balance.amount).toBe(true)
+        })
+      })
+    )
+  })
+
+  it("without deadlines, a higher priority wish is never funded after a lower one", () => {
+    fc.assert(
+      fc.property(inputs, (drawn) => {
+        const plain = {
+          ...drawn,
+          wishes: drawn.wishes.filter((each) => each.deadline === undefined && each.cost._tag === "Fixed")
+        }
+        const result = plan(plain)
+        const days = plain.wishes.map((each) => result.funded.get(each.id) ?? "9999-12-31")
+
+        days.slice(1).forEach((later, index) => expect(later >= (days[index] ?? "")).toBe(true))
+      })
+    )
+  })
+
+  it("more money never delays a wish without a deadline, and never makes a deadline missed", () => {
+    fc.assert(
+      fc.property(
+        inputs,
+        fc.integer({ min: 1, max: 9000 }),
+        fc.integer({ min: 0, max: 300 }),
+        (drawn, amount, after) => {
+          const before = plan(drawn)
+          const richer = plan({ ...drawn, lumpSums: [...drawn.lumpSums, lump(9, amount, addDays(today, after))] })
+
+          drawn.wishes
+            .filter((each) => each.deadline === undefined)
+            .forEach((each) => {
+              expect((richer.funded.get(each.id) ?? "9999-12-31") <= (before.funded.get(each.id) ?? "9999-12-31")).toBe(
+                true
+              )
+            })
+          richer.missed.forEach((missed) => expect(before.missed).toContain(missed))
+        }
+      )
+    )
+  })
+
+  it("amounts are whole cents", () => {
+    fc.assert(
+      fc.property(inputs, (drawn) => {
+        movements(plan(drawn)).forEach(({ movement }) => {
+          expect(Number.isInteger("amount" in movement ? movement.amount : 0)).toBe(true)
+        })
+      })
+    )
+    expect(cents(12.4)).toBe(12)
+  })
+})
