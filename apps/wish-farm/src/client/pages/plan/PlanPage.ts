@@ -190,6 +190,7 @@ const twoPanes = (h: H, props: PageProps): Html => {
 
 const toolbar = (h: H, props: PageProps): Html =>
   Toolbar(h, {
+    title: "Plan",
     start: [tabs(h, props, true)],
     end: [ScrollLock(h, { locked: props.ui.locked, onToggle: Message.ToggledLock() })]
   })
@@ -208,7 +209,7 @@ export const page = (props: PageProps, h: H): Html => {
       children: [header, Stack(h, { gap: 18, children: [tabs(h, props, false), ...phone(h, props)] })]
     })
 
-  return Screen(h, { fill: true, children: [header, toolbar(h, props), twoPanes(h, props)] })
+  return Screen(h, { fill: true, children: [toolbar(h, props), twoPanes(h, props)] })
 }
 
 export const view = defineView<PageProps, Message>(page)

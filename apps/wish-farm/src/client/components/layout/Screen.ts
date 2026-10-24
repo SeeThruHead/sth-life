@@ -16,7 +16,7 @@ const styles = stylex.create({
     boxSizing: "border-box",
     WebkitFontSmoothing: "antialiased"
   },
-  fill: { height: "100%", minHeight: 0, display: "flex", flexDirection: "column", paddingBottom: 0 }
+  fill: { height: "100%", minHeight: 0, display: "flex", flexDirection: "column", paddingTop: "10px", paddingBottom: 0 }
 })
 
 export type ScreenProps = { readonly fill?: boolean; readonly children: ReadonlyArray<Html> }

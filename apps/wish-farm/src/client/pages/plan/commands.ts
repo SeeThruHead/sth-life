@@ -13,12 +13,6 @@ const days = (root: HTMLElement): ReadonlyArray<HTMLElement> =>
 
 const dayOf = (node: HTMLElement): string => String(node.getAttribute("data-day"))
 
-const topDay = (root: HTMLElement): Option.Option<string> =>
-  Arr.findFirst(
-    days(root),
-    (node) => node.getBoundingClientRect().bottom > root.getBoundingClientRect().top + edge
-  ).pipe(Option.map(dayOf))
-
 const offsetOf = (root: HTMLElement, day: string): number =>
   Option.match(
     Arr.findFirst(days(root), (node) => dayOf(node) >= day),
@@ -33,14 +27,13 @@ const scrollToDay = (root: HTMLElement, day: string, behavior: ScrollBehavior): 
 
 const other = (pane: Pane): Pane => (pane === "first" ? "second" : "first")
 
+const travel = (node: HTMLElement): number => Math.max(1, node.scrollHeight - node.clientHeight)
+
 const follow = (from: Pane): void =>
   Option.match(Option.all([paneElement(from), paneElement(other(from))]), {
     onNone: () => undefined,
     onSome: ([leader, follower]) =>
-      Option.match(topDay(leader), {
-        onNone: () => undefined,
-        onSome: (day) => scrollToDay(follower, day, "instant")
-      })
+      follower.scrollTo({ top: (leader.scrollTop / travel(leader)) * travel(follower), behavior: "instant" })
   })
 
 const reveal = (day: Day): void =>
