@@ -10,6 +10,7 @@ import { EventSequenceNumber } from "@livestore/common/schema"
 import { Sync } from "@sth-life/framework/SyncProtocol.ts"
 import { Traces } from "@sth-life/framework/Traces.ts"
 import type { SqlClient } from "effect/sql"
+import type { Snapshots } from "@sth-life/framework/Snapshot.ts"
 import { atNow, credentials, signedIn, TestServices } from "../../test/support.ts"
 import { CategoryName } from "../domains/catalogue/Category.ts"
 import { HabitName } from "../domains/catalogue/Habit.ts"
@@ -57,7 +58,7 @@ const collectorClient = Layer.effect(
 const serverWith = (options: { readonly oidc?: typeof pocketId; readonly collector?: URL } = {}) =>
   Effect.acquireRelease(
     Effect.gen(function* () {
-      const context = yield* Effect.context<SqlClient.SqlClient | Crypto.Crypto | Collector>()
+      const context = yield* Effect.context<SqlClient.SqlClient | Crypto.Crypto | Collector | Snapshots>()
 
       return HttpRouter.toWebHandler(
         RoutesWith({

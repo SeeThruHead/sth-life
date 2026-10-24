@@ -12,6 +12,8 @@ import { ApiTokenId, EntryId, HabitId } from "../../kernel/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { ApiClient, AuthClient } from "../api/ApiClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
+import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
+import * as SnapshotFormat from "@sth-life/framework/SnapshotFormat.ts"
 import { BrowserPush } from "../api/BrowserPush.ts"
 import { LocalLog } from "../api/LocalLog.ts"
 import { LocalStore } from "../api/LocalStore.ts"
@@ -237,6 +239,62 @@ export const RestoreBackup = Command.define("RestoreBackup", {
     Effect.flatMap(ApiClient, (api) => api.ImportData({ file })).pipe(
       Effect.map((summary) => toSettings(Settings.Message.Restored({ summary }))),
       Effect.catch(backupFailed)
+    )
+})
+
+const toAdmin = (message: AdminBackup.Message) => toSettings(Settings.Message.Admin({ message }))
+
+const adminFailed = (error: unknown) => Effect.succeed(toAdmin(AdminBackup.Message.Failed({ reason: reason(error) })))
+
+const habitsDatabase = SnapshotFormat.formatOf("habits")
+
+export const CheckAdmin = Command.define("CheckAdmin", {
+  messages: [Message.GotSettings],
+  execute: Effect.flatMap(ApiClient, (api) => api.AdminStatus({})).pipe(
+    Effect.map(({ admin }) => toAdmin(AdminBackup.Message.GotStatus({ admin }))),
+    Effect.orElseSucceed(() => toAdmin(AdminBackup.Message.GotStatus({ admin: false })))
+  )
+})
+
+export const BackUpNow = Command.define("BackUpNow", {
+  messages: [Message.GotSettings],
+  execute: Effect.flatMap(ApiClient, (api) => api.BackUpNow({})).pipe(
+    Effect.map(({ file }) =>
+      toAdmin(
+        AdminBackup.Message.GotBackup({ href: AdminBackup.hrefOf(file), fileName: AdminBackup.fileName("habits") })
+      )
+    ),
+    Effect.catch(adminFailed)
+  )
+})
+
+export const ChooseAdminBackup = Command.define("ChooseAdminBackup", {
+  messages: [Message.GotSettings],
+  execute: Effect.gen(function* () {
+    const chosen = yield* File.select(["application/json", ".json"])
+    if (Option.isNone(chosen)) return toAdmin(AdminBackup.Message.CancelledRestore())
+    const file = yield* File.readAsText(chosen.value)
+    const contents = yield* habitsDatabase.read(file)
+
+    return toAdmin(AdminBackup.Message.GotFile({ file, summary: SnapshotFormat.summaryOf(contents) }))
+  }).pipe(Effect.catch(adminFailed))
+})
+
+const reloadSoon = Effect.forkDetach(
+  Effect.delay(
+    Effect.sync(() => globalThis.location.reload()),
+    "4 seconds"
+  )
+)
+
+export const RestoreAdminBackup = Command.define("RestoreAdminBackup", {
+  args: { file: Schema.String },
+  messages: [Message.GotSettings],
+  execute: ({ file }) =>
+    Effect.flatMap(ApiClient, (api) => api.RestoreBackup({ file })).pipe(
+      Effect.andThen(reloadSoon),
+      Effect.as(toAdmin(AdminBackup.Message.Restored())),
+      Effect.catch(adminFailed)
     )
 })
 

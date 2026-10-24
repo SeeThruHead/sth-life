@@ -111,6 +111,25 @@ export const SettingsRestoreConfirm: StoryObj = {
   }
 }
 
+export const SettingsAdminRestore: StoryObj = {
+  name: "Settings, an admin confirming a whole-app restore",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(
+      appearanceOf(globals),
+      "phone",
+      { _tag: "Idle" },
+      { _tag: "Confirming", file: "{}", summary: { tables: 12, rows: 1340 } }
+    ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText(
+      "This backup has 12 tables and 1,340 rows. Restoring replaces everything in habits, for everyone, and signs everyone out. Restore it?"
+    )
+    await userEvent.click(canvas.getByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Back up now" })).toBeTruthy())
+  }
+}
+
 export const SignIn: StoryObj = {
   name: "Sign in",
   render: (_args, { globals }: Context) => Programs.auth(appearanceOf(globals), "login", null)

@@ -12,6 +12,7 @@ import { Tracking } from "../domains/tracking/Tracking.ts"
 import * as Authentication from "@sth-life/framework/Authentication.ts"
 import { Oidc } from "@sth-life/framework/Oidc.ts"
 import type { OidcConfig } from "@sth-life/framework/Oidc.ts"
+import * as Admins from "@sth-life/framework/Admins.ts"
 import { deliverer, Outbox } from "@sth-life/framework/Outbox.ts"
 import { OutboxRepo } from "@sth-life/framework/OutboxRepo.ts"
 import { EventLog } from "@sth-life/framework/EventLog.ts"
@@ -66,6 +67,7 @@ const Domains = Layer.mergeAll(
   Notifications.layer,
   Days,
   Identity.actorResolverNoDeps,
+  Admins.layer.pipe(Layer.provide(Identity.actorResolverNoDeps)),
   Session.layer
 ).pipe(Layer.provide(IdentityRepo.layer), Layer.provideMerge(Live))
 

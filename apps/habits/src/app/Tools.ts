@@ -1,5 +1,6 @@
 import { Toolkit } from "effect/ai"
 import { GetProfile, UpdatePreferences } from "../features/account/contract.ts"
+import { AdminStatus, BackUpNow, RestoreBackup } from "@sth-life/framework/AdminBackupContract.ts"
 import { ExportData, ImportData } from "../features/backup/contract.ts"
 import { CreateBoard, DeleteBoard, ListBoards, SaveBoard } from "../features/dashboards/contract.ts"
 import {
@@ -35,5 +36,8 @@ export const Tools = Toolkit.make(
   SendTestNotification.tool,
   SendReminder.tool,
   ExportData.tool,
+  AdminStatus.tool,
+  BackUpNow.tool,
+  RestoreBackup.tool,
   ImportData.tool
 )

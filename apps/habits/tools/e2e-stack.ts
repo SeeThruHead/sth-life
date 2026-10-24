@@ -7,6 +7,7 @@ import { withPlatform } from "@sth-life/platform/Migrations.ts"
 const migrations = withPlatform(own)
 import { App, version } from "../src/app/Routes.ts"
 import * as Database from "@sth-life/framework/Database.ts"
+import * as Snapshot from "@sth-life/framework/Snapshot.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
 
 const ignored = HttpServerResponse.jsonUnsafe({})
@@ -49,7 +50,11 @@ const Stack = Effect.gen(function* () {
   const app = yield* Layer.build(
     App({ cookie: { secure: false }, clientRoot: Option.some("dist/client"), collector: collectorUrl }).pipe(
       Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" })),
-      Layer.provide(Database.layer({ filename: `${dataDir}/habits.db`, migrations })),
+      Layer.provide(
+        Snapshot.layer("habits", Effect.void).pipe(
+          Layer.provideMerge(Database.layer({ filename: `${dataDir}/habits.db`, migrations }))
+        )
+      ),
       Layer.provide([BunCrypto.layer, FetchHttpClient.layer]),
       Layer.provide(
         Observability.layer({

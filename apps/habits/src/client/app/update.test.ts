@@ -1,3 +1,4 @@
+import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Fiber, Layer, Option } from "effect"
 import { OtlpExporter } from "effect/observability"
@@ -338,7 +339,7 @@ describe("habits", () => {
 const inSettings = (model: Model, message: Settings.Message) => update(model, Message.GotSettings({ message }))
 
 describe("settings", () => {
-  it("checks notifications once the first load lands, and sends the browser's answers to the server", () => {
+  it("checks notifications and admin rights once the first load lands, and sends the browser's answers to the server", () => {
     const first = update(phone, Message.Loaded({ data }))
     const again = update(first.model, Message.Loaded({ data }))
     const checked = update(
@@ -347,7 +348,7 @@ describe("settings", () => {
     ).model
     const settings = (message: Settings.Message) => update(checked, Message.GotSettings({ message }))
 
-    assert.deepStrictEqual(names(first), ["CheckPush"])
+    assert.deepStrictEqual(names(first), ["CheckPush", "CheckAdmin"])
     assert.deepStrictEqual(names(again), [])
     assert.deepStrictEqual(names(settings(Settings.Message.PressedEnablePush())), ["EnablePush"])
     assert.deepStrictEqual(names(settings(Settings.Message.PressedDisablePush())), ["DisablePush"])
@@ -399,6 +400,21 @@ describe("settings", () => {
     assert.deepStrictEqual(names(inSettings(loaded, Settings.Message.PressedRestore())), ["ChooseBackup"])
     assert.deepStrictEqual(names(inSettings(confirming, Settings.Message.ConfirmedRestore())), ["RestoreBackup"])
     assert.deepStrictEqual(names(inSettings(loaded, Settings.Message.Restored({ summary }))), ["LoadAll"])
+  })
+
+  it("an admin's back up, choose and restore each ask for the right work", () => {
+    const loaded = loadedOn(phone)
+    const admin = (message: AdminBackup.Message) => inSettings(loaded, Settings.Message.Admin({ message }))
+    const confirming = admin(AdminBackup.Message.GotFile({ file: "{}", summary: { tables: 1, rows: 2 } })).model
+    const confirm = update(
+      confirming,
+      Message.GotSettings({ message: Settings.Message.Admin({ message: AdminBackup.Message.ConfirmedRestore() }) })
+    )
+
+    assert.deepStrictEqual(names(admin(AdminBackup.Message.PressedBackUp())), ["BackUpNow"])
+    assert.deepStrictEqual(names(admin(AdminBackup.Message.PressedRestore())), ["ChooseAdminBackup"])
+    assert.deepStrictEqual(names(confirm), ["RestoreAdminBackup"])
+    assert.deepStrictEqual(names(admin(AdminBackup.Message.GotStatus({ admin: true }))), [])
   })
 
   it("logging out asks the server to end the session", () => {

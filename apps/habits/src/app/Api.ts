@@ -1,5 +1,6 @@
 import { RpcGroup } from "effect/rpc"
 import { CreateApiToken, GetProfile, RevokeApiToken, UpdatePreferences } from "../features/account/contract.ts"
+import { AdminStatus, BackUpNow, RestoreBackup } from "@sth-life/framework/AdminBackupContract.ts"
 import { ExportData, ImportData } from "../features/backup/contract.ts"
 import { CreateBoard, DeleteBoard, ListBoards, SaveBoard } from "../features/dashboards/contract.ts"
 import {
@@ -41,5 +42,8 @@ export const Api = RpcGroup.make(
   SendReminder.rpc,
   SyncEntries.rpc,
   ExportData.rpc,
+  AdminStatus.rpc,
+  BackUpNow.rpc,
+  RestoreBackup.rpc,
   ImportData.rpc
 )

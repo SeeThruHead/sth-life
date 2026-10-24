@@ -3,6 +3,8 @@ import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineView } from "foldkit/submodel"
 import { Button } from "@sth-life/framework/client/components/controls/Button.ts"
 import { DownloadLink } from "@sth-life/framework/client/components/controls/DownloadLink.ts"
+import { AdminBackupRows } from "@sth-life/framework/client/components/settings/AdminBackupRows.ts"
+import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { Segmented } from "@sth-life/framework/client/components/controls/Segmented.ts"
 import { Stepper } from "../../components/controls/Stepper.ts"
 import { TextControl } from "@sth-life/framework/client/components/controls/TextField.ts"
@@ -341,6 +343,21 @@ const account = (h: HtmlBuilder<Message>, props: Props): Html =>
     })
   ])
 
+const adminMessage = (message: AdminBackup.Message) => Message.Admin({ message })
+
+const admin = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> => {
+  const rows = AdminBackupRows(h, {
+    app: "habits",
+    state: props.ui.admin,
+    backUp: adminMessage(AdminBackup.Message.PressedBackUp()),
+    restore: adminMessage(AdminBackup.Message.PressedRestore()),
+    confirm: adminMessage(AdminBackup.Message.ConfirmedRestore()),
+    cancel: adminMessage(AdminBackup.Message.CancelledRestore())
+  })
+
+  return rows.length === 0 ? [] : [group(h, props, "Admin", rows)]
+}
+
 export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
   Screen(h, {
     children: [
@@ -352,6 +369,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
       reminders(h, props),
       agents(h, props),
       backups(h, props),
+      ...admin(h, props),
       account(h, props)
     ]
   })
@@ -365,7 +383,10 @@ export const deskPage = (props: Props, h: HtmlBuilder<Message>): Html =>
         template: "repeat(2, minmax(0, 1fr))",
         gap: 28,
         children: [
-          Stack(h, { gap: 0, children: [appearance(h, props), agents(h, props), backups(h, props)] }),
+          Stack(h, {
+            gap: 0,
+            children: [appearance(h, props), agents(h, props), backups(h, props), ...admin(h, props)]
+          }),
           Stack(h, {
             gap: 0,
             children: [day(h, props), away(h, props), notifications(h, props), reminders(h, props), account(h, props)]

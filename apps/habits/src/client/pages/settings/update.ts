@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect"
 import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
+import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import * as Form from "@sth-life/framework/Form.ts"
 import { ApiTokenName, ApiTokenNameInput } from "../../../domains/identity/ApiToken.ts"
 import {
@@ -45,7 +46,8 @@ export const Model = Schema.Struct({
   push: PushState,
   pushKey: Schema.NullOr(Schema.String),
   pushNote: Schema.Option(Schema.String),
-  backup: BackupState
+  backup: BackupState,
+  admin: AdminBackup.State
 })
 export type Model = typeof Model.Type
 
@@ -55,7 +57,8 @@ export const initial: Model = {
   push: "checking",
   pushKey: null,
   pushNote: Option.none(),
-  backup: { _tag: "Idle" }
+  backup: { _tag: "Idle" },
+  admin: AdminBackup.initial
 }
 
 export const Message = defineMessageUnion({
@@ -87,7 +90,8 @@ export const Message = defineMessageUnion({
   ConfirmedRestore: {},
   CancelledRestore: {},
   Restored: { summary: BackupSummary },
-  BackupFailed: { reason: Schema.String }
+  BackupFailed: { reason: Schema.String },
+  Admin: { message: AdminBackup.Message }
 })
 export type Message = typeof Message.Type
 
@@ -101,7 +105,8 @@ export const OutMessage = defineMessageUnion({
   SendTestPush: {},
   ExportBackup: {},
   ChooseBackup: {},
-  RestoreBackup: { file: Schema.String }
+  RestoreBackup: { file: Schema.String },
+  Admin: { request: AdminBackup.Request }
 })
 export type OutMessage = typeof OutMessage.Type
 
@@ -150,6 +155,14 @@ const confirmed = (model: Model): Return =>
       }
     : { model }
 
+const admin = (model: Model, message: AdminBackup.Message): Return => {
+  const next = AdminBackup.update(model.admin, message)
+  const changed = { ...model, admin: next.state }
+  if (next.request === undefined) return { model: changed }
+
+  return { model: changed, outMessage: OutMessage.Admin({ request: next.request }) }
+}
+
 export const update = (model: Model, message: Message, preferences: Preferences): Return =>
   Message.match<Return>(message, {
     ChoseLook: ({ look }) => patch(model, { appearance: { ...preferences.appearance, look } }),
@@ -194,5 +207,6 @@ export const update = (model: Model, message: Message, preferences: Preferences)
     ConfirmedRestore: () => confirmed(model),
     CancelledRestore: () => ({ model: backupIs(model, { _tag: "Idle" }) }),
     Restored: ({ summary }) => ({ model: backupIs(model, { _tag: "Restored", summary }) }),
-    BackupFailed: ({ reason }) => ({ model: backupIs(model, { _tag: "Failed", reason }) })
+    BackupFailed: ({ reason }) => ({ model: backupIs(model, { _tag: "Failed", reason }) }),
+    Admin: (got) => admin(model, got.message)
   })

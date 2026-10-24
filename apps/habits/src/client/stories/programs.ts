@@ -1,3 +1,4 @@
+import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { ready } from "../app/model.ts"
@@ -84,14 +85,15 @@ export const habits = (
 export const settings = (
   appearance: Appearance,
   frame: "phone" | "wide",
-  backup: SettingsUpdate.BackupState = { _tag: "Idle" }
+  backup: SettingsUpdate.BackupState = { _tag: "Idle" },
+  admin: AdminBackup.State = AdminBackup.initial
 ) => {
   const data = Sample.data(appearance)
 
   return mount<SettingsUpdate.Model, SettingsUpdate.Message>(
     {
       Model: SettingsUpdate.Model,
-      model: { ...SettingsUpdate.initial, backup },
+      model: { ...SettingsUpdate.initial, backup, admin },
       update: (model, message) => ({
         model: SettingsUpdate.update(model, message, data.profile.profile.preferences).model
       }),
@@ -103,7 +105,7 @@ export const settings = (
     },
     appearance,
     frame === "phone" ? "phone" : "panel",
-    id(appearance, `settings-${frame}-${backup._tag}`)
+    id(appearance, `settings-${frame}-${backup._tag}-${admin._tag}`)
   )
 }
 

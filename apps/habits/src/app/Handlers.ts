@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 import { createApiToken, getProfile, revokeApiToken, updatePreferences } from "../features/account/handlers.ts"
+import { adminStatus, backUpNow, restoreBackup } from "@sth-life/framework/AdminBackup.ts"
 import { exportData, importData } from "../features/backup/handlers.ts"
 import { createBoard, deleteBoard, listBoards, saveBoard } from "../features/dashboards/handlers.ts"
 import {
@@ -44,6 +45,9 @@ export const RpcHandlers = Api.toLayer({
   SendReminder: sendReminder.run,
   SyncEntries: syncEntries.run,
   ExportData: exportData.run,
+  AdminStatus: adminStatus.run,
+  BackUpNow: backUpNow.run,
+  RestoreBackup: restoreBackup.run,
   ImportData: importData.run
 })
 
@@ -69,6 +73,9 @@ export const ToolHandlers = Tools.toLayer(
     SendTestNotification: Transport.tool(sendTestNotification),
     SendReminder: Transport.tool(sendReminder),
     ExportData: Transport.tool(exportData),
+    AdminStatus: Transport.tool(adminStatus),
+    BackUpNow: Transport.tool(backUpNow),
+    RestoreBackup: Transport.tool(restoreBackup),
     ImportData: Transport.tool(importData)
   })
 )

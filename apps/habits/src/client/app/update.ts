@@ -1,3 +1,4 @@
+import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { Option } from "effect"
 import type { Update } from "foldkit"
 import * as Command from "foldkit/command"
@@ -101,7 +102,7 @@ const loaded = (model: Model, data: Data): Return => ({
     offline: false,
     session: model.session._tag === "Ready" ? { ...model.session, data } : ready(data, isWide(model))
   },
-  commands: model.session._tag === "Ready" ? [] : [Commands.CheckPush()]
+  commands: model.session._tag === "Ready" ? [] : [Commands.CheckPush(), Commands.CheckAdmin()]
 })
 
 const auth = (model: Model, message: Auth.Message): Return => {
@@ -184,6 +185,13 @@ const withPreferences = (data: Data, patch: PreferencesPatch): Data => ({
   }
 })
 
+const adminCommand = (request: AdminBackup.Request) =>
+  AdminBackup.Request.match(request, {
+    BackUp: () => Commands.BackUpNow(),
+    Choose: () => Commands.ChooseAdminBackup(),
+    Restore: ({ file }) => Commands.RestoreAdminBackup({ file })
+  })
+
 const settings = (session: Ready, message: Settings.Message): Step => {
   const next = Settings.update(session.ui.settings, message, session.data.profile.profile.preferences)
   const base: Ready = { ...session, ui: { ...session.ui, settings: next.model } }
@@ -208,7 +216,8 @@ const settings = (session: Ready, message: Settings.Message): Step => {
     SendTestPush: () => ({ session: base, commands: [Commands.SendTestPush()] }),
     ExportBackup: () => ({ session: base, commands: [Commands.ExportBackup()] }),
     ChooseBackup: () => ({ session: base, commands: [Commands.ChooseBackup()] }),
-    RestoreBackup: ({ file }) => ({ session: base, commands: [Commands.RestoreBackup({ file })] })
+    RestoreBackup: ({ file }) => ({ session: base, commands: [Commands.RestoreBackup({ file })] }),
+    Admin: ({ request }) => ({ session: base, commands: [adminCommand(request)] })
   })
 }
 
