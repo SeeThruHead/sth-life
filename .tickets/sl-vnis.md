@@ -1,6 +1,6 @@
 ---
 id: sl-vnis
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-24T05:47:17Z
