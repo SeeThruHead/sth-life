@@ -1,5 +1,7 @@
 import { Cause, Config, ConfigProvider, Duration, Effect, FileSystem, Layer, Option, Schedule, Schema } from "effect"
 import * as App from "./App.ts"
+import * as BusLog from "./BusLog.ts"
+import type { Bus } from "@sth-life/framework/Bus.ts"
 
 export class AppFailed extends Schema.TaggedError<AppFailed, { readonly brand: unique symbol }>()("AppFailed", {
   app: Schema.String,
@@ -17,7 +19,7 @@ export type Entry = {
   readonly name: string
   readonly port: number
   readonly defaults: Readonly<Record<string, string>>
-  readonly launch: (placement: Placement) => Effect.Effect<never, AppFailed>
+  readonly launch: (placement: Placement) => Effect.Effect<never, AppFailed, Bus>
 }
 
 export const app = <E>(
@@ -78,8 +80,15 @@ const supervised = (entry: Entry, settings: Settings) =>
     Effect.annotateLogs({ app: entry.name, port: entry.port })
   )
 
-export const run = (entries: ReadonlyArray<Entry>, settings: Settings) =>
-  Effect.forEach(entries, (entry) => supervised(entry, settings), { concurrency: "unbounded", discard: true })
+export const run = Effect.fnUntraced(function* (entries: ReadonlyArray<Entry>, settings: Settings) {
+  const fs = yield* FileSystem.FileSystem
+  yield* fs.makeDirectory(`${settings.root}/bus`, { recursive: true })
+
+  return yield* Effect.forEach(entries, (entry) => supervised(entry, settings), {
+    concurrency: "unbounded",
+    discard: true
+  }).pipe(Effect.provide(BusLog.layer(`${settings.root}/bus/bus.db`)))
+})
 
 export const enabled = (entries: ReadonlyArray<Entry>, names: ReadonlyArray<string>): ReadonlyArray<Entry> =>
   names.length === 0 ? entries : entries.filter((entry) => names.includes(entry.name))

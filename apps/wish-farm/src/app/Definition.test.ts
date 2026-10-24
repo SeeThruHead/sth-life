@@ -3,6 +3,7 @@ import { BunServices } from "@effect/platform-bun"
 import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect"
 import { FetchHttpClient } from "effect/http"
 import * as App from "@sth-life/platform/App.ts"
+import * as BusLog from "@sth-life/platform/BusLog.ts"
 import { fetchWhileRunning, reportAddress } from "@sth-life/platform/App.testing.ts"
 import { definition } from "./Definition.ts"
 
@@ -35,7 +36,7 @@ describe("the app definition", () => {
             App.layer(
               { ...definition, layer: Layer.mergeAll(definition.layer, reportAddress(address)) },
               { port: 0, folder, collector: Option.none() }
-            ).pipe(Layer.provide(environment)),
+            ).pipe(Layer.provide(Layer.merge(environment, BusLog.layer(`${folder}/bus.db`)))),
           "/healthz"
         )
 

@@ -4,6 +4,7 @@ import { ConfigProvider, Deferred, Effect, Exit, FileSystem, Layer, Option } fro
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import { SqlClient } from "effect/sql"
 import * as App from "./App.ts"
+import * as BusLog from "./BusLog.ts"
 import { fetchWhileRunning, freePort, reportAddress } from "./App.testing.ts"
 
 const migrations = {
@@ -38,7 +39,10 @@ describe("an app under the platform", () => {
       const folder = yield* fs.makeTempDirectoryScoped()
 
       const count = yield* fetchWhileRunning(
-        (address) => App.layer(notes(address), { port: 0, folder, collector: Option.none() }),
+        (address) =>
+          App.layer(notes(address), { port: 0, folder, collector: Option.none() }).pipe(
+            Layer.provide(BusLog.layer(`${folder}/bus.db`))
+          ),
         "/count"
       )
 
@@ -83,7 +87,13 @@ describe("an app under the platform", () => {
         )
       })
 
-      yield* Effect.forkScoped(Layer.launch(App.layer(probe, { port: 0, folder, collector: Option.none() })))
+      yield* Effect.forkScoped(
+        Layer.launch(
+          App.layer(probe, { port: 0, folder, collector: Option.none() }).pipe(
+            Layer.provide(BusLog.layer(`${folder}/bus.db`))
+          )
+        )
+      )
 
       expect(yield* Deferred.await(seen)).toBe("refused")
       expect(yield* fs.readFileString(`${folder}/mine.txt`)).toBe("mine")

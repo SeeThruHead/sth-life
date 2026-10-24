@@ -1,6 +1,22 @@
 import { Effect } from "effect"
 import { SqlClient } from "effect/sql"
 
+const bus = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  yield* sql`
+    CREATE TABLE framework_bus_outbox (
+      seq INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT NOT NULL UNIQUE,
+      topic TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )
+  `
+  yield* sql`CREATE TABLE framework_bus_positions (publisher TEXT PRIMARY KEY, seq INTEGER NOT NULL)`
+})
+
+export const busMigrations = { "2026102601_framework_bus": bus }
+
 export const migrations = {
   "2026101801_framework_outbox": Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
@@ -37,5 +53,6 @@ export const migrations = {
   "2026102021_framework_backend": Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
     yield* sql`CREATE TABLE framework_backend (id TEXT PRIMARY KEY)`
-  })
+  }),
+  ...busMigrations
 }

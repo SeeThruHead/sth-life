@@ -1,6 +1,6 @@
 # Suite architecture
 
-How the life apps run together and talk to each other. Decided 2026-10-24; not built yet. Today habits and wish-farm each run in their own container (see "Getting there").
+How the life apps run together and talk to each other. Decided 2026-10-24. The runner, platform services and event bus are built; production still runs habits and wish-farm in their own containers until the one-image deploy (see "Getting there").
 
 There are two frameworks, with different jobs:
 
@@ -51,13 +51,14 @@ Apps tell each other what happened with published events, carried by the platfor
 1. **Outbox (the publishing app owns it).** The published event is written to the app's outbox in the same transaction as the change, with its id (a UUIDv7) made there.
 2. **Relay (the platform).** The relay sends the app's outbox, in order, to the bus log, and deletes an outbox row only after the bus log confirms it saved that event. Anything still in the outbox is sent again, whatever happened before; the relay never gives up on a row.
 3. **Bus log (the platform owns it).** One append-only store in `/data/bus`, outside every app. It refuses an event id it already has and answers that it has it, so a resent event is stored once. It numbers each app's events in order as it saves them.
-4. **Delivery.** The bus hands new events to subscribers in memory and keeps recent ones in memory. The log on disk is read only when a subscriber is behind: after a restart, after a crash, or when an app is switched on.
+4. **Delivery.** When the bus saves events it tells subscribers in memory, and each reads what it hasn't handled with one indexed read of the bus log. A subscriber also checks every few seconds, so a missed notice only delays it. A subscriber that is behind (after a restart, a crash, or being switched on) reads the log in batches until it has caught up.
 5. **Subscriber (owns its position).** Each subscribing app keeps, in its own database, how far it has handled each publisher's events, and saves the new position in the same transaction as the changes the events cause. Work that leaves the database (a call to YNAB, a push) goes into the subscriber's own outbox.
 
 Nothing is lost and nothing is handled twice. An event the bus never confirmed is still in the outbox and is sent again; one it has is refused as a duplicate; a subscriber whose work didn't commit still has its old position and reads the event again; one whose work committed has moved past it. No app ever reads another app's database to catch up, and a subscriber catches up even while the publisher is off.
 
 - The bus log is kept forever for now, so an app switched on later can replay everything. Trim it only once its size matters.
 - Events are in order within each publisher. There is no order across publishers.
+- In code: an app publishes with `Publisher.publish(topic, payload)` inside its transaction and subscribes with `subscribe(publisher, [on(topic, handle)])` (`packages/framework`: `Publisher.ts`, `Subscriptions.ts`, `Relay.ts`, `BusRepo.ts`, tables `framework_bus_outbox` and `framework_bus_positions`). The platform adds those tables to every app, runs its relay (every 200 ms) and owns the bus log (`packages/platform/src/BusLog.ts`; `/data/bus/bus.db`, or `bus.db` in the app's folder when it runs alone). Topics are `defineTopic(name, schema)`.
 - This is the outbox pattern with at-least-once sending and duplicates dropped at the receiver, the same guarantees as Kafka with stored consumer offsets or Azure Service Bus duplicate detection. Only the bus's delivery would change if apps ever ran in separate containers.
 
 ## How apps talk to each other
@@ -70,7 +71,7 @@ Nothing is lost and nothing is handled twice. An event the bus never confirmed i
 
 ## Getting there
 
-1. Each app becomes an app definition: its `server.ts` stops building its own server and database, and hands over its migrations, routes and the services it needs. Nothing in production changes.
-2. The runner and the platform services, running habits and wish-farm in one process on two ports.
-3. One image and one homelab stack (`life`): one container, a Traefik router per app, `/home/sth/docker-apps/life/data/<app>/`. Move each app's data folder, start it, check both apps, remove the two old stacks.
-4. The event bus: relay, bus log, subscriber positions, and the first published events.
+1. Done: each app is an app definition (`apps/<app>/src/app/Definition.ts`), and its `server.ts` runs it alone.
+2. Done: the runner and the platform services; `apps/suite` runs habits on 3001 and wish-farm on 3002 in one process.
+3. Done: the event bus. No app publishes anything yet; the first published events come with the first cross-app feature.
+4. Next: one image and one homelab stack (`life`): one container, a Traefik router per app, `/home/sth/docker-apps/life/data/<app>/` with each app's `app.env`. Move each app's data folder, start it, check both apps, remove the two old stacks.

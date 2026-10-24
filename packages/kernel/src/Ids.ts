@@ -16,3 +16,6 @@ export type ApiTokenId = typeof ApiTokenId.Type
 
 export const OutboxId = Uuid7.pipe(Schema.brand("OutboxId"))
 export type OutboxId = typeof OutboxId.Type
+
+export const EventId = Uuid7.pipe(Schema.brand("EventId"))
+export type EventId = typeof EventId.Type

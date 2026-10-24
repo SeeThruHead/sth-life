@@ -1,8 +1,14 @@
 import { BunHttpServer, BunServices } from "@effect/platform-bun"
 import { Config, Effect, FileSystem, Layer, Option } from "effect"
 import { FetchHttpClient } from "effect/http"
+import type { Bus } from "@sth-life/framework/Bus.ts"
+import { BusRepo } from "@sth-life/framework/BusRepo.ts"
 import * as Database from "@sth-life/framework/Database.ts"
+import { busMigrations } from "@sth-life/framework/migrations.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
+import { Publisher } from "@sth-life/framework/Publisher.ts"
+import { relay } from "@sth-life/framework/Relay.ts"
+import * as BusLog from "./BusLog.ts"
 import { limitedTo } from "./Files.ts"
 
 export type Settings = {
@@ -24,16 +30,24 @@ const files = (folder: string) =>
     })
   ).pipe(Layer.provide(BunServices.layer))
 
-const services = (name: string, migrations: Database.Migrations, settings: Settings) =>
-  Layer.mergeAll(
-    Database.layer({ filename: `${settings.folder}/${name}.db`, migrations }),
+const services = (name: string, migrations: Database.Migrations, settings: Settings) => {
+  const database = Database.layer({
+    filename: `${settings.folder}/${name}.db`,
+    migrations: { ...busMigrations, ...migrations }
+  })
+  const bus = Layer.provideMerge(Publisher.layer, BusRepo.layer).pipe(Layer.provide([database, BunServices.layer]))
+
+  return Layer.mergeAll(
+    database,
+    bus,
     BunHttpServer.layer({ port: settings.port }),
     BunServices.layer,
     FetchHttpClient.layer,
     files(settings.folder)
   )
+}
 
-export type Provided = Layer.Success<ReturnType<typeof services>>
+export type Provided = Layer.Success<ReturnType<typeof services>> | Bus
 
 export type Definition<E> = {
   readonly name: string
@@ -44,8 +58,10 @@ export type Definition<E> = {
 
 export const make = <E>(definition: Definition<E>): Definition<E> => definition
 
+const relaying = (name: string) => Layer.effectDiscard(Effect.forkScoped(relay(name, "200 millis")))
+
 export const layer = <E>(definition: Definition<E>, settings: Settings) =>
-  definition.layer.pipe(
+  Layer.mergeAll(definition.layer, relaying(definition.name)).pipe(
     Layer.provide(services(definition.name, definition.migrations, settings)),
     Layer.provide(
       Observability.layer({
@@ -67,6 +83,6 @@ export const alone = <E>(definition: Definition<E>) =>
     Effect.gen(function* () {
       const settings = yield* SettingsConfig
 
-      return layer(definition, settings)
+      return layer(definition, settings).pipe(Layer.provide(BusLog.layer(`${settings.folder}/bus.db`)))
     })
   )
