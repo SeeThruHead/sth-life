@@ -19,7 +19,7 @@ const withLogin = ConfigProvider.layer(
 )
 
 const environments = [
-  ["from the environment as it is", Layer.empty],
+  ["with no login or collector configured", ConfigProvider.layer(ConfigProvider.fromUnknown({}))],
   ["with Pocket ID login and a trace collector", withLogin]
 ] as const
 
