@@ -30,6 +30,8 @@ const expected = [
   "mutation.ts house(no-mutation) 3",
   "mutation.ts house(no-mutation) 4",
   "nested-if.ts house(no-nested-if) 3",
+  "packages/framework/src/client/pages/Shell.ts house(boundaries) 1",
+  "packages/framework/src/client/pages/Shell.ts house(markup-in-components) 2",
   "run.ts house(run-at-entry-only) 2",
   "src/client/pages/today/Form.ts house(boundaries) 1",
   "src/client/pages/today/Markup.ts house(markup-in-components) 3",

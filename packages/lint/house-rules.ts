@@ -107,15 +107,24 @@ const duplicatesByRoot = new Map(
 const domainOf = (path: string | undefined): string | undefined =>
   path?.startsWith("domains/") === true ? path.split("/")[1] : undefined
 
-const isClientFile = (path: string | undefined): boolean => path?.startsWith("client/") === true
+const packageClient = /^[^/]+\/(client\/.*)$/
+
+const clientPathOf = (path: string | undefined): string | undefined => {
+  if (path === undefined) return undefined
+  if (path.startsWith("client/")) return path
+
+  return packageClient.exec(path)?.[1]
+}
+
+const isClientFile = (path: string | undefined): boolean => clientPathOf(path) !== undefined
 
 const ownsMarkup = (path: string | undefined): boolean => {
-  if (path === undefined) return true
-  if (!path.startsWith("client/")) return true
-  if (path.startsWith("client/components/")) return true
-  if (path.startsWith("client/theme/")) return true
+  const client = clientPathOf(path)
+  if (client === undefined) return true
+  if (client.startsWith("client/components/")) return true
+  if (client.startsWith("client/theme/")) return true
 
-  return path.startsWith("client/stories/")
+  return client.startsWith("client/stories/")
 }
 
 const markupAllowed = new Set(["submodel"])
