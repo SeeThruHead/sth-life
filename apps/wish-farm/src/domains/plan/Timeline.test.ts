@@ -7,8 +7,8 @@ import { ExpenseName } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
 import { DayOfMonth, LumpSumName } from "./Income.ts"
 import type { LumpSum, PaySchedule } from "./Income.ts"
-import { plan } from "./Timeline.ts"
-import type { Movement, Plan, PlanInput } from "./Timeline.ts"
+import { forecast as plan } from "./Timeline.ts"
+import type { Forecast, Movement, PlanInput } from "./Timeline.ts"
 import { Priority, WishName } from "./Wish.ts"
 import type { Wish } from "./Wish.ts"
 
@@ -61,10 +61,10 @@ const input = (overrides: Partial<PlanInput>): PlanInput => ({
   ...overrides
 })
 
-const movements = (result: Plan): ReadonlyArray<{ readonly day: Day; readonly movement: Movement }> =>
+const movements = (result: Forecast): ReadonlyArray<{ readonly day: Day; readonly movement: Movement }> =>
   result.ledger.flatMap((entry) => entry.movements.map((movement) => ({ day: entry.day, movement })))
 
-const fundedOn = (result: Plan, wishId: string) => result.funded.get(WishId.make(wishId))
+const fundedOn = (result: Forecast, wishId: string) => result.funded.get(WishId.make(wishId))
 
 describe("the plan, worked through", () => {
   it("a wish is funded on the payday the cash covers it, and leftover rolls to the next wish that day", () => {

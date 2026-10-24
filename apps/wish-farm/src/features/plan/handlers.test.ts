@@ -1,0 +1,154 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { asActor, at, signedIn, TestServices } from "../../../test/support.ts"
+import { dollars } from "../../kernel/Money.ts"
+import { ExpenseName } from "../../domains/plan/Expense.ts"
+import { DayOfMonth, LumpSumName } from "../../domains/plan/Income.ts"
+import { WishName } from "../../domains/plan/Wish.ts"
+import * as Plan from "./handlers.ts"
+
+const day = Day.make
+
+describe("plan actions", () => {
+  it.effect("an agent sets up pay, cash, a debt and wishes, and the forecast shows the debt paid off", () =>
+    Effect.gen(function* () {
+      yield* at("2026-10-23T16:00:00Z")
+      const run = asActor(yield* signedIn)
+
+      yield* Plan.setPaySchedule
+        .run({
+          cadence: { _tag: "SemiMonthly" },
+          landing: "dayBefore",
+          amounts: [{ from: day("2026-01-01"), net: dollars(5000) }]
+        })
+        .pipe(run)
+      const cash = yield* Plan.countCash.run({ cash: dollars(300), floor: dollars(100) }).pipe(run)
+      const car = yield* Plan.addExpense
+        .run({
+          name: ExpenseName.make("Car"),
+          kind: "debt",
+          cadence: { _tag: "Biweekly", from: day("2026-10-30") },
+          amount: dollars(229),
+          balance: { amount: dollars(2000), asOf: day("2026-10-23") }
+        })
+        .pipe(run)
+      const payoff = yield* Plan.addWish
+        .run({ name: WishName.make("Pay off the loan"), cost: { _tag: "PaysOff", expenseId: car.id } })
+        .pipe(run)
+      const Tablet = yield* Plan.addWish
+        .run({
+          name: WishName.make("Tablet"),
+          cost: { _tag: "Fixed", amount: dollars(1700) },
+          deadline: day("2026-12-31")
+        })
+        .pipe(run)
+      const bonus = yield* Plan.addLumpSum
+        .run({ name: LumpSumName.make("Bonus"), amount: dollars(6777), day: day("2027-04-15") })
+        .pipe(run)
+
+      yield* Plan.addExpense
+        .run({
+          name: ExpenseName.make("Rent"),
+          kind: "bill",
+          cadence: { _tag: "Monthly", day: DayOfMonth.make(1) },
+          amount: dollars(100)
+        })
+        .pipe(run)
+      const forecast = yield* Plan.getForecast.run({ months: 6 }).pipe(run)
+      const longer = yield* Plan.getForecast.run({}).pipe(run)
+
+      assert.strictEqual(cash.countedOn, "2026-10-23")
+      assert.strictEqual(car.startsOn, "2026-10-23")
+      assert.deepStrictEqual(car.amounts, [{ from: day("2026-10-23"), amount: dollars(229) }])
+      assert.deepStrictEqual([payoff.priority, Tablet.priority], [1, 2])
+      assert.strictEqual(forecast.today, "2026-10-23")
+      assert.strictEqual(forecast.until, "2027-04-23")
+      assert.strictEqual(longer.until, "2029-10-23")
+      assert.deepStrictEqual(
+        forecast.funded.map((funded) => [funded.name, funded.day]),
+        [
+          ["Pay off the loan", "2026-10-30"],
+          ["Tablet", "2026-10-30"]
+        ]
+      )
+      assert.deepStrictEqual(forecast.ended, [{ expenseId: car.id, name: car.name, day: day("2026-10-30") }])
+      assert.deepStrictEqual(forecast.missed, [])
+      assert.deepStrictEqual(forecast.waiting, [])
+      assert.isTrue(
+        forecast.ledger.some((entry) =>
+          entry.movements.some((movement) => movement._tag === "Income" && movement.label === "Bonus")
+        )
+      )
+
+      const plan = yield* Plan.getPlan.run({}).pipe(run)
+      assert.strictEqual(plan.today, "2026-10-23")
+      assert.deepStrictEqual(plan.lumpSums, [bonus])
+      assert.deepStrictEqual(
+        plan.wishes.map((wish) => wish.name),
+        ["Pay off the loan", "Tablet"]
+      )
+    }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("changing, ending, reordering, closing and removing", () =>
+    Effect.gen(function* () {
+      yield* at("2026-10-23T16:00:00Z")
+      const run = asActor(yield* signedIn)
+      const gym = yield* Plan.addExpense
+        .run({
+          name: ExpenseName.make("Gym"),
+          kind: "bill",
+          cadence: { _tag: "Monthly", day: DayOfMonth.make(15) },
+          amount: dollars(329),
+          startsOn: day("2026-01-01"),
+          endsOn: day("2027-07-31")
+        })
+        .pipe(run)
+      const raised = yield* Plan.changeExpenseAmount
+        .run({ expenseId: gym.id, amount: dollars(340), from: day("2027-01-01") })
+        .pipe(run)
+      const ended = yield* Plan.endExpense.run({ expenseId: gym.id }).pipe(run)
+      const later = yield* Plan.endExpense.run({ expenseId: gym.id, on: day("2026-12-31") }).pipe(run)
+      const first = yield* Plan.addWish
+        .run({ name: WishName.make("A"), cost: { _tag: "Fixed", amount: dollars(1) } })
+        .pipe(run)
+      const second = yield* Plan.addWish
+        .run({ name: WishName.make("B"), cost: { _tag: "Fixed", amount: dollars(1) }, after: [first.id] })
+        .pipe(run)
+      const changed = yield* Plan.changeWish.run({ wishId: second.id, name: WishName.make("Bee") }).pipe(run)
+      const ordered = yield* Plan.reorderWishes.run({ order: [second.id] }).pipe(run)
+      yield* Plan.closeWish.run({ wishId: first.id, outcome: "dropped" }).pipe(run)
+      yield* Plan.closeWish.run({ wishId: second.id, outcome: "bought", on: day("2026-10-20") }).pipe(run)
+      const lump = yield* Plan.addLumpSum
+        .run({ name: LumpSumName.make("Refund"), amount: dollars(10), day: day("2027-03-01") })
+        .pipe(run)
+      yield* Plan.removeLumpSum.run({ lumpSumId: lump.id }).pipe(run)
+      yield* Plan.removeExpense.run({ expenseId: gym.id }).pipe(run)
+      const plan = yield* Plan.getPlan.run({}).pipe(run)
+
+      assert.lengthOf(raised.amounts, 2)
+      assert.strictEqual(ended.endsOn, "2026-10-23")
+      assert.strictEqual(later.endsOn, "2026-12-31")
+      assert.deepStrictEqual(second.after, [first.id])
+      assert.strictEqual(changed.name, "Bee")
+      assert.deepStrictEqual(
+        ordered.map((wish) => wish.name),
+        ["Bee", "A"]
+      )
+      assert.deepStrictEqual([plan.expenses, plan.wishes, plan.lumpSums], [[], [], []])
+      assert.isNull(plan.schedule)
+      assert.isNull(plan.cash)
+
+      const errors = yield* Effect.all([
+        Plan.removeExpense.run({ expenseId: gym.id }).pipe(run, Effect.flip),
+        Plan.closeWish.run({ wishId: first.id, outcome: "bought" }).pipe(run, Effect.flip),
+        Plan.removeLumpSum.run({ lumpSumId: lump.id }).pipe(run, Effect.flip)
+      ])
+      assert.deepStrictEqual(
+        errors.map((error) => error._tag),
+        ["ExpenseNotFound", "WishNotFound", "LumpSumNotFound"]
+      )
+    }).pipe(Effect.provide(TestServices))
+  )
+})

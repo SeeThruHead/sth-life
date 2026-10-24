@@ -5,6 +5,8 @@ import { RpcSerialization, RpcServer } from "effect/rpc"
 import { Identity } from "../domains/identity/Identity.ts"
 import { IdentityRepo } from "../domains/identity/IdentityRepo.ts"
 import { Passwords } from "../domains/identity/Passwords.ts"
+import { Plan } from "../domains/plan/Plan.ts"
+import { PlanRepo } from "../domains/plan/PlanRepo.ts"
 import * as Authentication from "@sth-life/framework/Authentication.ts"
 import { Oidc } from "@sth-life/framework/Oidc.ts"
 import type { OidcConfig } from "@sth-life/framework/Oidc.ts"
@@ -50,10 +52,12 @@ export const Live = ServerStores.layer(schema).pipe(
   Layer.provide(EventLogRepo.layer)
 )
 
-const Domains = Layer.mergeAll(Identity.layerNoDeps, Identity.actorResolverNoDeps, Session.layer).pipe(
-  Layer.provide(IdentityRepo.layer),
-  Layer.provideMerge(Live)
-)
+const Domains = Layer.mergeAll(
+  Identity.layerNoDeps,
+  Identity.actorResolverNoDeps,
+  Plan.layerNoDeps,
+  Session.layer
+).pipe(Layer.provide([IdentityRepo.layer, PlanRepo.layer]), Layer.provideMerge(Live))
 
 const Framework = Outbox.withoutDeliveries.pipe(Layer.provide(OutboxRepo.layer))
 

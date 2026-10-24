@@ -28,3 +28,12 @@ export const Wish = Schema.Struct({
   after: Schema.Array(WishId)
 })
 export type Wish = typeof Wish.Type
+
+export class WishNotFound extends Schema.TaggedError<WishNotFound, { readonly brand: unique symbol }>()(
+  "WishNotFound",
+  { wishId: WishId }
+) {
+  override get message() {
+    return "That wish isn't on the list"
+  }
+}

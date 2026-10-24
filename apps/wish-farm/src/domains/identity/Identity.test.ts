@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Cause, Duration, Effect, Exit, Layer, Option, Schema } from "effect"
+import { Cause, DateTime, Duration, Effect, Exit, Layer, Option, Schema } from "effect"
 import { TestClock } from "effect/testing"
 import { SqlClient, SqlError } from "effect/sql"
 import { atNow, breakTable, credentials, Infrastructure } from "../../../test/support.ts"
@@ -134,6 +134,18 @@ describe("Identity", () => {
 
       yield* identity.updatePreferences(userId, { timeZone: TimeZoneName.make("Asia/Tokyo") })
       assert.strictEqual((yield* identity.profile(userId)).preferences.timeZone, "Asia/Tokyo")
+    }).pipe(Effect.provide(TestLayer))
+  )
+
+  it.effect("today is the date in the person's own time zone", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe("2026-10-24T03:30:00Z")))
+      const identity = yield* Identity
+      const userId = yield* signedUp
+
+      assert.strictEqual(yield* identity.today(userId), "2026-10-23")
+      yield* identity.updatePreferences(userId, { timeZone: TimeZoneName.make("Asia/Tokyo") })
+      assert.strictEqual(yield* identity.today(userId), "2026-10-24")
     }).pipe(Effect.provide(TestLayer))
   )
 

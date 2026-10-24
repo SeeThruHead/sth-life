@@ -83,3 +83,12 @@ export const dueDates = (expense: Expense, from: Day, to: Day): ReadonlyArray<Du
 
     return amount !== undefined && inWindow && active(expense, day) ? [{ day, amount }] : []
   })
+
+export class ExpenseNotFound extends Schema.TaggedError<ExpenseNotFound, { readonly brand: unique symbol }>()(
+  "ExpenseNotFound",
+  { expenseId: ExpenseId }
+) {
+  override get message() {
+    return "That expense isn't in the plan"
+  }
+}

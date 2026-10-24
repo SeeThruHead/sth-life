@@ -1,6 +1,6 @@
 ---
 id: sl-nb0x
-status: open
+status: closed
 deps: [sl-crb3]
 links: []
 created: 2026-10-23T23:42:19Z

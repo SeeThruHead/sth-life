@@ -1,0 +1,160 @@
+import { Schema } from "effect"
+import * as Action from "@sth-life/framework/Action.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { ExpenseId, LumpSumId, WishId } from "../../kernel/Ids.ts"
+import { Cents } from "../../kernel/Money.ts"
+import { Cash } from "../../domains/plan/Events.ts"
+import {
+  Balance,
+  Expense,
+  ExpenseCadence,
+  ExpenseKind,
+  ExpenseName,
+  ExpenseNotFound
+} from "../../domains/plan/Expense.ts"
+import { LumpSum, LumpSumName, LumpSumNotFound, PaySchedule } from "../../domains/plan/Income.ts"
+import { LedgerDay } from "../../domains/plan/Timeline.ts"
+import { Wish, WishCost, WishName, WishNotFound } from "../../domains/plan/Wish.ts"
+
+const cents = "Amounts are whole cents: $1,140.00 is 114000."
+
+export const PlanView = Schema.Struct({
+  today: Day,
+  schedule: Schema.NullOr(PaySchedule),
+  cash: Schema.NullOr(Cash),
+  lumpSums: Schema.Array(LumpSum),
+  expenses: Schema.Array(Expense),
+  wishes: Schema.Array(Wish)
+})
+export type PlanView = typeof PlanView.Type
+
+export const ForecastView = Schema.Struct({
+  today: Day,
+  until: Day,
+  funded: Schema.Array(Schema.Struct({ wishId: WishId, name: WishName, day: Day })),
+  waiting: Schema.Array(Schema.Struct({ wishId: WishId, name: WishName })),
+  missed: Schema.Array(WishId),
+  ended: Schema.Array(Schema.Struct({ expenseId: ExpenseId, name: ExpenseName, day: Day })),
+  ledger: Schema.Array(LedgerDay),
+  cash: Schema.Int
+})
+export type ForecastView = typeof ForecastView.Type
+
+export const GetPlan = Action.query("GetPlan", {
+  description: `The whole plan: pay schedule, cash on hand and floor, lump sums, expenses and wishes in priority order, and today's date. ${cents}`,
+  input: { withClosed: Schema.optionalKey(Schema.Boolean) },
+  success: PlanView,
+  error: Schema.Never
+})
+
+export const GetForecast = Action.query("GetForecast", {
+  description: `Walk the plan forward day by day from today: the day each wish is funded, each debt that ends, deadlines missed, and every day's money movements. months defaults to 36. ${cents}`,
+  input: { months: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 60 }))) },
+  success: ForecastView,
+  error: Schema.Never
+})
+
+export const SetPaySchedule = Action.command("SetPaySchedule", {
+  description: `Set how pay arrives: SemiMonthly (15th and last day), Biweekly from a date, or Monthly on a day; landing dayBefore (paid the day before, or the business day before a weekend date) or onTheDay; and the net amount per cheque from each date. ${cents}`,
+  input: PaySchedule.fields,
+  success: PaySchedule,
+  error: Schema.Never
+})
+
+export const CountCash = Action.command("CountCash", {
+  description: `Record the cash on hand today and the floor the plan never spends below. ${cents}`,
+  input: { cash: Cents, floor: Cents },
+  success: Cash,
+  error: Schema.Never
+})
+
+export const AddLumpSum = Action.command("AddLumpSum", {
+  description: `Add one-off money on a date, like a tax refund or a bonus. ${cents}`,
+  input: { name: LumpSumName, amount: Cents, day: Day },
+  success: LumpSum,
+  error: Schema.Never
+})
+
+export const RemoveLumpSum = Action.command("RemoveLumpSum", {
+  description: "Remove a lump sum from the plan.",
+  input: { lumpSumId: LumpSumId },
+  success: Schema.Void,
+  error: LumpSumNotFound
+})
+
+export const AddExpense = Action.command("AddExpense", {
+  description: `Add a bill, a debt or fun money: its cadence (Monthly on a day, Biweekly from a date, Yearly on a month and day, Once on a date), its amount, when it starts (default today) and optionally when it ends. A debt takes a balance; it stops by itself when paid down. ${cents}`,
+  input: {
+    name: ExpenseName,
+    kind: ExpenseKind,
+    cadence: ExpenseCadence,
+    amount: Cents,
+    startsOn: Schema.optionalKey(Day),
+    endsOn: Schema.optionalKey(Day),
+    balance: Schema.optionalKey(Balance)
+  },
+  success: Expense,
+  error: Schema.Never
+})
+
+export const ChangeExpenseAmount = Action.command("ChangeExpenseAmount", {
+  description: `Change what an expense costs from a date on; earlier charges keep the old amount. ${cents}`,
+  input: { expenseId: ExpenseId, amount: Cents, from: Day },
+  success: Expense,
+  error: ExpenseNotFound
+})
+
+export const EndExpense = Action.command("EndExpense", {
+  description:
+    "End an expense on a day (default today), such as a cancelled gym membership; nothing is charged after it.",
+  input: { expenseId: ExpenseId, on: Schema.optionalKey(Day) },
+  success: Expense,
+  error: ExpenseNotFound
+})
+
+export const RemoveExpense = Action.command("RemoveExpense", {
+  description: "Remove an expense that was entered by mistake. To stop one that really ended, use EndExpense.",
+  input: { expenseId: ExpenseId },
+  success: Schema.Void,
+  error: ExpenseNotFound
+})
+
+export const AddWish = Action.command("AddWish", {
+  description: `Add a wish to the end of the list: a Fixed cost, or PaysOff a debt (its cost is that debt's balance, and funding it ends the debt's payments). Optionally a deadline and the wishes it must wait for. ${cents}`,
+  input: {
+    name: WishName,
+    cost: WishCost,
+    deadline: Schema.optionalKey(Day),
+    after: Schema.optionalKey(Schema.Array(WishId))
+  },
+  success: Wish,
+  error: Schema.Never
+})
+
+export const ChangeWish = Action.command("ChangeWish", {
+  description: `Change a wish's name, cost, deadline or the wishes it waits for. Only the fields given change. ${cents}`,
+  input: {
+    wishId: WishId,
+    name: Schema.optionalKey(WishName),
+    cost: Schema.optionalKey(WishCost),
+    deadline: Schema.optionalKey(Day),
+    after: Schema.optionalKey(Schema.Array(WishId))
+  },
+  success: Wish,
+  error: WishNotFound
+})
+
+export const ReorderWishes = Action.command("ReorderWishes", {
+  description:
+    "Put wishes in priority order, first funded first. Wishes not named keep their order after the named ones.",
+  input: { order: Schema.Array(WishId) },
+  success: Schema.Array(Wish),
+  error: Schema.Never
+})
+
+export const CloseWish = Action.command("CloseWish", {
+  description: "Take a wish off the list because it was bought or dropped, on a day (default today).",
+  input: { wishId: WishId, outcome: Schema.Literals(["bought", "dropped"]), on: Schema.optionalKey(Day) },
+  success: Schema.Void,
+  error: WishNotFound
+})

@@ -77,3 +77,12 @@ export const paydays = (schedule: PaySchedule, from: Day, to: Day): ReadonlyArra
 
     return amount !== undefined && within(day, from, to) ? [{ day, amount }] : []
   })
+
+export class LumpSumNotFound extends Schema.TaggedError<LumpSumNotFound, { readonly brand: unique symbol }>()(
+  "LumpSumNotFound",
+  { lumpSumId: LumpSumId }
+) {
+  override get message() {
+    return "That lump sum isn't in the plan"
+  }
+}

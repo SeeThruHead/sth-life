@@ -23,6 +23,8 @@ fileGroups:
     - "!src/domains/identity/Identity*.ts"
     - "!src/domains/identity/Passwords*.ts"
     - "!src/domains/identity/Secrets*.ts"
+    - "!src/domains/plan/Plan.ts"
+    - "!src/domains/plan/Plan.test.ts"
 tasks:
   check:
     command: bun run check

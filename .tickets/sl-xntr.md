@@ -23,3 +23,7 @@ Shane's current wish-farm.json is in the app; the Timeline page shows the day ea
 **2026-10-23T23:47:47Z**
 
 Shane 2026-10-23: name is wish-farm (apps/wish-farm). The UI takes habits' look (theme, components, StyleX) but not its UX; it is a configuration and timeline app, mostly driven over MCP. Domains are services with repositories and layers like habits, concept modules pure. Fun money as an expense and the cash floor as a setting confirmed, open to change later.
+
+**2026-10-24T00:54:49Z**
+
+Income, expenses, wishes and the timeline are concept modules of one domain, plan (src/domains/plan), not four domains: house/boundaries forbids a domain importing another, and the day stepper needs all three. Money is integer cents (kernel/Money.ts); calendar maths (day of month, weekends, last day) in kernel/Calendar.ts.

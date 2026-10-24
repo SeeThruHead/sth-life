@@ -7,6 +7,9 @@ import { ApiTokenName } from "../src/domains/identity/ApiToken.ts"
 import { Identity } from "../src/domains/identity/Identity.ts"
 import { createApiToken, getProfile, revokeApiToken, updatePreferences } from "../src/features/account/handlers.ts"
 import { logIn, logOut, oidcLogin, signUp } from "../src/features/account/sessions.ts"
+import * as Plan from "../src/features/plan/handlers.ts"
+import { WishName } from "../src/domains/plan/Wish.ts"
+import { dollars } from "../src/kernel/Money.ts"
 import { asActor, atNow, credentials, TestServices } from "./support.ts"
 
 const Traced = TestServices.pipe(Layer.provideMerge(Traces.layer))
@@ -33,6 +36,18 @@ const sessionIssued = [
   "Identity.issueSession",
   "Identity.issueSession > IdentityRepo.insertSession",
   "Identity.issueSession > IdentityRepo.insertSession > sqlite"
+]
+
+const findingToday = [
+  "Identity.today",
+  "Identity.today > IdentityRepo.findUser",
+  "Identity.today > IdentityRepo.findUser > sqlite"
+]
+
+const readingPlan = (prefix: string) => [
+  `${prefix}Plan.saved`,
+  `${prefix}Plan.saved > PlanRepo.saved`,
+  ...Array.from({ length: 5 }, () => `${prefix}Plan.saved > PlanRepo.saved > LiveStore.query`)
 ]
 
 const inTransaction = (steps: ReadonlyArray<string>) => under("sql.transaction", steps)
@@ -207,6 +222,35 @@ describe("traces", () => {
             "Identity.revokeApiToken > IdentityRepo.revokeApiToken > sqlite"
           ])
         )
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
+  it.effect("a plan action finds today, reads the plan once, and commits its change after the transaction", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+
+      assert.deepStrictEqual(
+        yield* traceOf(
+          Plan.addWish.run({ name: WishName.make("Tablet"), cost: { _tag: "Fixed", amount: dollars(1700) } }).pipe(run)
+        ),
+        [
+          ...under(
+            "AddWish",
+            inTransaction([
+              ...findingToday,
+              "Plan.addWish",
+              ...readingPlan("Plan.addWish > "),
+              "Plan.addWish > PlanRepo.saveWish"
+            ])
+          ),
+          "AddWish > LiveStore.commit"
+        ]
+      )
+      assert.deepStrictEqual(
+        yield* traceOf(Plan.getForecast.run({ months: 1 }).pipe(run)),
+        under("GetForecast", inTransaction([...findingToday, ...readingPlan("")]))
       )
     }).pipe(Effect.provide(Traced))
   )

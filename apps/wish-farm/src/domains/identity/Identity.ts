@@ -1,4 +1,6 @@
 import { Context, DateTime, Duration, Effect, Layer, Option } from "effect"
+import { DayCutoffHour, dayOf } from "@sth-life/kernel/Day.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import type { Crypto } from "effect"
 import { ActorResolver } from "@sth-life/framework/Authentication.ts"
 import { ApiTokenId, SessionId, UserId } from "../../kernel/Ids.ts"
@@ -33,6 +35,7 @@ export class Identity extends Context.Service<
     endSession(token: string): Effect.Effect<void>
     profile(userId: UserId): Effect.Effect<Profile>
     updatePreferences(userId: UserId, patch: PreferencesPatch): Effect.Effect<Preferences>
+    today(userId: UserId): Effect.Effect<Day>
     issueApiToken(
       userId: UserId,
       name: ApiTokenName
@@ -157,6 +160,14 @@ export class Identity extends Context.Service<
         return preferences
       })
 
+      const today = Effect.fn("Identity.today")(function* (userId: UserId) {
+        const user = yield* requireUser(userId)
+        const timeZone = yield* DateTime.zoneMakeNamedEffect(user.preferences.timeZone).pipe(Effect.orDie)
+        const now = yield* DateTime.now
+
+        return dayOf(now, { timeZone, cutoffHour: DayCutoffHour.make(0) })
+      })
+
       const issueApiToken = Effect.fn("Identity.issueApiToken")(
         function* (userId: UserId, name: ApiTokenName) {
           const secret = yield* Secrets.generate
@@ -190,6 +201,7 @@ export class Identity extends Context.Service<
         endSession,
         profile,
         updatePreferences,
+        today,
         issueApiToken,
         listApiTokens,
         revokeApiToken

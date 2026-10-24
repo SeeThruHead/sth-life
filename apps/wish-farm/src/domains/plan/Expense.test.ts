@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { ExpenseId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
-import { ExpenseName, dueDates } from "./Expense.ts"
+import { ExpenseName, ExpenseNotFound, dueDates } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
 import { DayOfMonth } from "./Income.ts"
 
@@ -75,5 +75,13 @@ describe("when an expense is due", () => {
       "2026-11-06",
       "2026-11-20"
     ])
+  })
+})
+
+describe("expense errors", () => {
+  it("an unknown expense says so in plain words", () => {
+    expect(new ExpenseNotFound({ expenseId: ExpenseId.make("01900000-0000-7000-8000-000000000009") }).message).toBe(
+      "That expense isn't in the plan"
+    )
   })
 })

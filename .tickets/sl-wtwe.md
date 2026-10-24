@@ -1,6 +1,6 @@
 ---
 id: sl-wtwe
-status: open
+status: closed
 deps: [sl-nb0x, sl-bg37, sl-h9on]
 links: []
 created: 2026-10-23T23:42:19Z

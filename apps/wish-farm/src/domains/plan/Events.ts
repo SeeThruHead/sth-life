@@ -1,0 +1,65 @@
+import { Events, State } from "@livestore/livestore"
+import { Schema } from "effect"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { ExpenseId, LumpSumId, WishId } from "../../kernel/Ids.ts"
+import { Cents } from "../../kernel/Money.ts"
+import { Expense } from "./Expense.ts"
+import { LumpSum, PaySchedule } from "./Income.ts"
+import { Wish } from "./Wish.ts"
+
+const { text } = State.SQLite
+
+const record = (name: string) =>
+  State.SQLite.table({
+    name,
+    columns: { id: text({ primaryKey: true }), data: text(), closed_on: text({ nullable: true }) }
+  })
+
+export const tables = {
+  settings: State.SQLite.table({
+    name: "plan_settings",
+    columns: { key: text({ primaryKey: true }), data: text() }
+  }),
+  lumpSums: record("plan_lump_sums"),
+  expenses: record("plan_expenses"),
+  wishes: record("plan_wishes")
+}
+
+export const Cash = Schema.Struct({ cash: Cents, floor: Cents, countedOn: Day })
+export type Cash = typeof Cash.Type
+
+export const events = {
+  payScheduleSet: Events.synced({ name: "v1.PayScheduleSet", schema: Schema.Struct({ schedule: PaySchedule }) }),
+  cashCounted: Events.synced({ name: "v1.CashCounted", schema: Cash }),
+  lumpSumAdded: Events.synced({ name: "v1.LumpSumAdded", schema: Schema.Struct({ lumpSum: LumpSum }) }),
+  lumpSumRemoved: Events.synced({ name: "v1.LumpSumRemoved", schema: Schema.Struct({ id: LumpSumId }) }),
+  expenseSaved: Events.synced({ name: "v1.ExpenseSaved", schema: Schema.Struct({ expense: Expense }) }),
+  expenseRemoved: Events.synced({ name: "v1.ExpenseRemoved", schema: Schema.Struct({ id: ExpenseId }) }),
+  wishSaved: Events.synced({ name: "v1.WishSaved", schema: Schema.Struct({ wish: Wish }) }),
+  wishClosed: Events.synced({
+    name: "v1.WishClosed",
+    schema: Schema.Struct({ id: WishId, on: Day, outcome: Schema.Literals(["bought", "dropped"]) })
+  })
+}
+
+const scheduleJson = Schema.encodeSync(Schema.fromJsonString(PaySchedule))
+const cashJson = Schema.encodeSync(Schema.fromJsonString(Cash))
+const lumpSumJson = Schema.encodeSync(Schema.fromJsonString(LumpSum))
+const expenseJson = Schema.encodeSync(Schema.fromJsonString(Expense))
+const wishJson = Schema.encodeSync(Schema.fromJsonString(Wish))
+
+export const materializers = State.SQLite.materializers(events, {
+  "v1.PayScheduleSet": ({ schedule }) =>
+    tables.settings.insert({ key: "schedule", data: scheduleJson(schedule) }).onConflict("key", "replace"),
+  "v1.CashCounted": (cash) =>
+    tables.settings.insert({ key: "cash", data: cashJson(cash) }).onConflict("key", "replace"),
+  "v1.LumpSumAdded": ({ lumpSum }) =>
+    tables.lumpSums.insert({ id: lumpSum.id, data: lumpSumJson(lumpSum), closed_on: null }).onConflict("id", "replace"),
+  "v1.LumpSumRemoved": ({ id }) => tables.lumpSums.delete().where({ id }),
+  "v1.ExpenseSaved": ({ expense }) =>
+    tables.expenses.insert({ id: expense.id, data: expenseJson(expense), closed_on: null }).onConflict("id", "replace"),
+  "v1.ExpenseRemoved": ({ id }) => tables.expenses.delete().where({ id }),
+  "v1.WishSaved": ({ wish }) =>
+    tables.wishes.insert({ id: wish.id, data: wishJson(wish), closed_on: null }).onConflict("id", "replace"),
+  "v1.WishClosed": ({ id, on }) => tables.wishes.update({ closed_on: on }).where({ id })
+})

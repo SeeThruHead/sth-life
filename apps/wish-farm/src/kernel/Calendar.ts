@@ -31,3 +31,5 @@ export const businessDayBefore = (day: Day): Day => {
 
 export const monthsFrom = (day: Day, count: number): ReadonlyArray<Day> =>
   Array.from({ length: count }, (_, index) => monthsAfter(day, index))
+
+export const addMonths = (day: Day, months: number): Day => inMonthOn(monthsAfter(day, months), dayOfMonth(day))

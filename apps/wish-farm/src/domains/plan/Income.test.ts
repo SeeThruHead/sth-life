@@ -1,7 +1,8 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { dollars } from "../../kernel/Money.ts"
-import { DayOfMonth, landsOn, paydays } from "./Income.ts"
+import { DayOfMonth, LumpSumNotFound, landsOn, paydays } from "./Income.ts"
+import { LumpSumId } from "../../kernel/Ids.ts"
 import type { PaySchedule } from "./Income.ts"
 
 const day = Day.make
@@ -66,5 +67,13 @@ describe("paydays", () => {
     const starting: PaySchedule = { ...semiMonthly, amounts: [{ from: day("2026-11-01"), net: dollars(100) }] }
 
     expect(paydays(starting, day("2026-10-01"), day("2026-11-20")).map((payday) => payday.day)).toEqual(["2026-11-13"])
+  })
+})
+
+describe("lump sum errors", () => {
+  it("an unknown lump sum says so in plain words", () => {
+    expect(new LumpSumNotFound({ lumpSumId: LumpSumId.make("01900000-0000-7000-8000-000000000009") }).message).toBe(
+      "That lump sum isn't in the plan"
+    )
   })
 })

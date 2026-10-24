@@ -1,5 +1,6 @@
+import { Schema } from "effect"
 import { Day, addDays, daysBetween } from "@sth-life/kernel/Day.ts"
-import type { ExpenseId, WishId } from "../../kernel/Ids.ts"
+import { ExpenseId, WishId } from "../../kernel/Ids.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import { dueDates } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
@@ -18,27 +19,23 @@ export type PlanInput = {
   readonly wishes: ReadonlyArray<Wish>
 }
 
-export type Movement =
-  | { readonly _tag: "Income"; readonly label: string; readonly amount: number }
-  | { readonly _tag: "Paid"; readonly expenseId: ExpenseId; readonly label: string; readonly amount: number }
-  | {
-      readonly _tag: "Saved"
-      readonly wishId: WishId
-      readonly label: string
-      readonly amount: number
-      readonly funded: boolean
-    }
-  | { readonly _tag: "Returned"; readonly wishId: WishId; readonly label: string; readonly amount: number }
-  | {
-      readonly _tag: "Ended"
-      readonly expenseId: ExpenseId
-      readonly label: string
-      readonly reason: "paidDown" | "paidOff"
-    }
+export const Movement = Schema.Union([
+  Schema.TaggedStruct("Income", { label: Schema.String, amount: Schema.Int }),
+  Schema.TaggedStruct("Paid", { expenseId: ExpenseId, label: Schema.String, amount: Schema.Int }),
+  Schema.TaggedStruct("Saved", { wishId: WishId, label: Schema.String, amount: Schema.Int, funded: Schema.Boolean }),
+  Schema.TaggedStruct("Returned", { wishId: WishId, label: Schema.String, amount: Schema.Int }),
+  Schema.TaggedStruct("Ended", {
+    expenseId: ExpenseId,
+    label: Schema.String,
+    reason: Schema.Literals(["paidDown", "paidOff"])
+  })
+])
+export type Movement = typeof Movement.Type
 
-export type LedgerDay = { readonly day: Day; readonly movements: ReadonlyArray<Movement>; readonly cash: number }
+export const LedgerDay = Schema.Struct({ day: Day, movements: Schema.Array(Movement), cash: Schema.Int })
+export type LedgerDay = typeof LedgerDay.Type
 
-export type Plan = {
+export type Forecast = {
   readonly ledger: ReadonlyArray<LedgerDay>
   readonly funded: ReadonlyMap<WishId, Day>
   readonly ended: ReadonlyMap<ExpenseId, Day>
@@ -231,7 +228,7 @@ const openingBalances = (input: PlanInput): ReadonlyMap<ExpenseId, number> =>
     )
   )
 
-export const plan = (input: PlanInput): Plan => {
+export const forecast = (input: PlanInput): Forecast => {
   const calendar = calendarOf(input)
   const wishes = input.wishes.toSorted((a, b) => a.priority - b.priority)
   const start: State = {

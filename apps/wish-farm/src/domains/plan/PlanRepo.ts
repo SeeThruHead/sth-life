@@ -1,0 +1,175 @@
+import { Context, Effect, Layer, Option, Schema } from "effect"
+import { LiveError, commit, read, storeOf } from "@sth-life/framework/Live.ts"
+import type { Event } from "@sth-life/framework/Live.ts"
+import { Stores } from "@sth-life/framework/Stores.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
+import type { ExpenseId, LumpSumId, UserId, WishId } from "../../kernel/Ids.ts"
+import { Cash, events } from "./Events.ts"
+import { Expense } from "./Expense.ts"
+import { LumpSum, PaySchedule } from "./Income.ts"
+import { Wish } from "./Wish.ts"
+
+export class PlanRepoError extends Schema.TaggedError<PlanRepoError, { readonly brand: unique symbol }>()(
+  "PlanRepoError",
+  { cause: Schema.Defect() }
+) {}
+
+const repoError = Effect.mapError((cause: LiveError) => new PlanRepoError({ cause }))
+
+export type Saved = {
+  readonly schedule: Option.Option<PaySchedule>
+  readonly cash: Option.Option<Cash>
+  readonly lumpSums: ReadonlyArray<LumpSum>
+  readonly expenses: ReadonlyArray<Expense>
+  readonly wishes: ReadonlyArray<Wish>
+}
+
+const Setting = <S extends Schema.Top>(schema: S) =>
+  Schema.Array(Schema.Struct({ data: Schema.fromJsonString(schema) }))
+
+const Rows = <S extends Schema.Top>(schema: S) => Schema.Array(Schema.Struct({ data: Schema.fromJsonString(schema) }))
+
+const Found = Schema.Array(Schema.Struct({ id: Schema.String }))
+
+const committed = (userId: UserId, ...changes: ReadonlyArray<Event>) =>
+  Effect.flatMap(storeOf(userId), (store) => commit(store, ...changes))
+
+const first = <A>(rows: ReadonlyArray<{ readonly data: A }>): Option.Option<A> =>
+  Option.map(Option.fromNullishOr(rows[0]), (row) => row.data)
+
+export class PlanRepo extends Context.Service<
+  PlanRepo,
+  {
+    saved(userId: UserId): Effect.Effect<Saved, PlanRepoError>
+    setSchedule(userId: UserId, schedule: PaySchedule): Effect.Effect<void, PlanRepoError>
+    countCash(userId: UserId, cash: Cash): Effect.Effect<void, PlanRepoError>
+    addLumpSum(userId: UserId, lumpSum: LumpSum): Effect.Effect<void, PlanRepoError>
+    removeLumpSum(userId: UserId, id: LumpSumId): Effect.Effect<boolean, PlanRepoError>
+    saveExpense(userId: UserId, expense: Expense): Effect.Effect<void, PlanRepoError>
+    removeExpense(userId: UserId, id: ExpenseId): Effect.Effect<boolean, PlanRepoError>
+    saveWish(userId: UserId, wish: Wish): Effect.Effect<void, PlanRepoError>
+    closeWish(userId: UserId, id: WishId, on: Day, outcome: "bought" | "dropped"): Effect.Effect<boolean, PlanRepoError>
+  }
+>()("wish-farm/domains/plan/PlanRepo") {
+  static readonly layer: Layer.Layer<PlanRepo, never, Stores> = Layer.effect(
+    PlanRepo,
+    Effect.gen(function* () {
+      const context = yield* Effect.context<Stores>()
+
+      const exists = Effect.fnUntraced(function* (userId: UserId, table: string, id: string) {
+        const store = yield* storeOf(userId)
+
+        return (
+          (yield* read(store, `SELECT id FROM ${table} WHERE id = $id AND closed_on IS NULL`, { id }, Found)).length > 0
+        )
+      })
+
+      const saved = Effect.fn("PlanRepo.saved")(
+        function* (userId: UserId) {
+          const store = yield* storeOf(userId)
+          const setting = <S extends Schema.Top>(key: string, schema: S) =>
+            read(store, "SELECT data FROM plan_settings WHERE key = $key", { key }, Setting(schema))
+          const open = <S extends Schema.Top>(table: string, schema: S) =>
+            read(store, `SELECT data FROM ${table} WHERE closed_on IS NULL ORDER BY rowid`, {}, Rows(schema))
+
+          return {
+            schedule: first(yield* setting("schedule", PaySchedule)),
+            cash: first(yield* setting("cash", Cash)),
+            lumpSums: (yield* open("plan_lump_sums", LumpSum)).map((row) => row.data),
+            expenses: (yield* open("plan_expenses", Expense)).map((row) => row.data),
+            wishes: (yield* open("plan_wishes", Wish))
+              .map((row) => row.data)
+              .toSorted((a, b) => a.priority - b.priority)
+          }
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const setSchedule = Effect.fn("PlanRepo.setSchedule")(
+        function* (userId: UserId, schedule: PaySchedule) {
+          yield* committed(userId, events.payScheduleSet({ schedule }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const countCash = Effect.fn("PlanRepo.countCash")(
+        function* (userId: UserId, cash: Cash) {
+          yield* committed(userId, events.cashCounted(cash))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const addLumpSum = Effect.fn("PlanRepo.addLumpSum")(
+        function* (userId: UserId, lumpSum: LumpSum) {
+          yield* committed(userId, events.lumpSumAdded({ lumpSum }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const removeLumpSum = Effect.fn("PlanRepo.removeLumpSum")(
+        function* (userId: UserId, id: LumpSumId) {
+          if (!(yield* exists(userId, "plan_lump_sums", id))) return false
+          yield* committed(userId, events.lumpSumRemoved({ id }))
+
+          return true
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const saveExpense = Effect.fn("PlanRepo.saveExpense")(
+        function* (userId: UserId, expense: Expense) {
+          yield* committed(userId, events.expenseSaved({ expense }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const removeExpense = Effect.fn("PlanRepo.removeExpense")(
+        function* (userId: UserId, id: ExpenseId) {
+          if (!(yield* exists(userId, "plan_expenses", id))) return false
+          yield* committed(userId, events.expenseRemoved({ id }))
+
+          return true
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const saveWish = Effect.fn("PlanRepo.saveWish")(
+        function* (userId: UserId, wish: Wish) {
+          yield* committed(userId, events.wishSaved({ wish }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const closeWish = Effect.fn("PlanRepo.closeWish")(
+        function* (userId: UserId, id: WishId, on: Day, outcome: "bought" | "dropped") {
+          if (!(yield* exists(userId, "plan_wishes", id))) return false
+          yield* committed(userId, events.wishClosed({ id, on, outcome }))
+
+          return true
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      return PlanRepo.of({
+        saved,
+        setSchedule,
+        countCash,
+        addLumpSum,
+        removeLumpSum,
+        saveExpense,
+        removeExpense,
+        saveWish,
+        closeWish
+      })
+    })
+  )
+}

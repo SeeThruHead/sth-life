@@ -1,4 +1,24 @@
 import { RpcGroup } from "effect/rpc"
 import { CreateApiToken, GetProfile, RevokeApiToken, UpdatePreferences } from "../features/account/contract.ts"
+import * as Plan from "../features/plan/contract.ts"
 
-export const Api = RpcGroup.make(GetProfile.rpc, UpdatePreferences.rpc, CreateApiToken.rpc, RevokeApiToken.rpc)
+export const Api = RpcGroup.make(
+  GetProfile.rpc,
+  UpdatePreferences.rpc,
+  CreateApiToken.rpc,
+  RevokeApiToken.rpc,
+  Plan.GetPlan.rpc,
+  Plan.GetForecast.rpc,
+  Plan.SetPaySchedule.rpc,
+  Plan.CountCash.rpc,
+  Plan.AddLumpSum.rpc,
+  Plan.RemoveLumpSum.rpc,
+  Plan.AddExpense.rpc,
+  Plan.ChangeExpenseAmount.rpc,
+  Plan.EndExpense.rpc,
+  Plan.RemoveExpense.rpc,
+  Plan.AddWish.rpc,
+  Plan.ChangeWish.rpc,
+  Plan.ReorderWishes.rpc,
+  Plan.CloseWish.rpc
+)
