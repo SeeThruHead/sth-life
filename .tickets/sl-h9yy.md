@@ -21,3 +21,7 @@ parent: sl-g7kz
 **2026-10-24T14:08:13Z**
 
 2026-10-24 Shane: giving out the password is never an option (ToS and fraud protection). Wealthsimple terms s3 forbid sharing credentials; s7.3 forbids scraping by any method, which rules out a Playwright session reading the activity page too. Rescoped: parse files Shane downloads himself (activity export if one exists, else statements), with a reminder to download.
+
+**2026-10-24T14:10:53Z**
+
+2026-10-24: Wealthsimple has no CSV export; Cash activity is available as a monthly statement in HTML or PDF. Scope: (1) paste parser for the activity page (reads the HTML clipboard flavour, preview before saving, idempotent on date+amount+description+occurrence) for the current month; (2) monthly HTML statement parser, PDF only if HTML is missing. Needs real samples from Shane.
