@@ -3,7 +3,7 @@ import type { Schema } from "effect"
 import { Runtime } from "foldkit"
 import type { Update } from "foldkit"
 import type { Html, HtmlBuilder } from "foldkit/html"
-import { Themed } from "../components/layout/Themed.ts"
+import { Themed } from "@sth-life/framework/client/components/layout/Themed.ts"
 import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
 
 export type Program<Model, Message> = {

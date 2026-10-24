@@ -1,20 +1,20 @@
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineView } from "foldkit/submodel"
-import { Button } from "../../components/controls/Button.ts"
+import { Button } from "@sth-life/framework/client/components/controls/Button.ts"
 import { DataTable } from "../../components/data/DataTable.ts"
 import { Dot, Item, Label, Value } from "../../components/data/Item.ts"
 import { Meter } from "../../components/data/Meter.ts"
 import { HabitListRow } from "../../components/habits/HabitListRow.ts"
 import { RowName, RowNote, RowText } from "../../components/habits/TapRow.ts"
-import { Card } from "../../components/layout/Card.ts"
-import { Columns } from "../../components/layout/Columns.ts"
-import { EmptyState } from "../../components/layout/EmptyState.ts"
-import { PageHeader } from "../../components/layout/PageHeader.ts"
-import { Screen } from "../../components/layout/Screen.ts"
-import { Section } from "../../components/layout/Section.ts"
-import { Sheet } from "../../components/layout/Sheet.ts"
-import { Stack } from "../../components/layout/Stack.ts"
+import { Card } from "@sth-life/framework/client/components/layout/Card.ts"
+import { Columns } from "@sth-life/framework/client/components/layout/Columns.ts"
+import { EmptyState } from "@sth-life/framework/client/components/layout/EmptyState.ts"
+import { PageHeader } from "@sth-life/framework/client/components/layout/PageHeader.ts"
+import { Screen } from "@sth-life/framework/client/components/layout/Screen.ts"
+import { Section } from "@sth-life/framework/client/components/layout/Section.ts"
+import { Sheet } from "@sth-life/framework/client/components/layout/Sheet.ts"
+import { Stack } from "@sth-life/framework/client/components/layout/Stack.ts"
 import type { Category } from "../../../domains/catalogue/Category.ts"
 import type { Habit } from "../../../domains/catalogue/Habit.ts"
 import { hueVar } from "../../theme/hues.ts"
@@ -51,12 +51,13 @@ const editor = (h: HtmlBuilder<Message>, props: Props, draft: Draft): Html =>
 const sheets = (h: HtmlBuilder<Message>, props: Props, placement: "cover" | "side"): ReadonlyArray<Html> => [
   ...Option.match(props.ui.draft, {
     onNone: () => [],
-    onSome: (draft) => [Sheet(h, { placement, children: [editor(h, props, draft)] })]
+    onSome: (draft) => [Sheet(h, { label: "Habit", placement, children: [editor(h, props, draft)] })]
   }),
   ...Option.match(props.ui.category, {
     onNone: () => [],
     onSome: (draft) => [
       Sheet(h, {
+        label: "Category",
         placement,
         children: [
           CategoryEditor(h, {
