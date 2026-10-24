@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/html-vite"
 import { Option } from "effect"
+import { expect, userEvent, waitFor, within } from "storybook/test"
 import * as Habits from "./habits/update.ts"
 import * as Sample from "../sample/sample.ts"
 import { appearanceOf } from "../stories/globals.ts"
@@ -19,6 +20,18 @@ const editingGym = (): Habits.Model => ({
 })
 
 export const Today: StoryObj = { render: (_args, { globals }: Context) => Programs.today(appearanceOf(globals)) }
+
+export const TodayEarlierDay: StoryObj = {
+  name: "Today, an earlier day",
+  render: (_args, { globals }: Context) => Programs.today(appearanceOf(globals)),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole("button", { name: "Day before" }))
+    await waitFor(() => expect(canvas.getByText("Saturday")).toBeTruthy())
+    await userEvent.click(canvas.getByRole("button", { name: "Today" }))
+    await waitFor(() => expect(canvas.queryByRole("button", { name: "Today" })).toBeNull())
+  }
+}
 
 export const TodayAllDone: StoryObj = {
   name: "Today, all done",

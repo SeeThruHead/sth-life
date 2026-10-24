@@ -7,6 +7,7 @@ import { ApiTokenName } from "../../domains/identity/ApiToken.ts"
 import { defaultPreferences } from "../../domains/identity/Preferences.ts"
 import { BoardId, HabitId } from "../../kernel/Ids.ts"
 import { Count } from "../../domains/tracking/DayCount.ts"
+import { addDays } from "@sth-life/kernel/Day.ts"
 import { ApiClient, AuthClient } from "../api/ApiClient.ts"
 import { AppVersion } from "../api/AppVersion.ts"
 import { BrowserPush } from "../api/BrowserPush.ts"
@@ -149,6 +150,17 @@ describe("today", () => {
       undo: false,
       forDay: Sample.today
     })
+  })
+
+  it("on an earlier day, a tap or a slip is logged for that day", () => {
+    const yesterday = addDays(Sample.today, -1)
+    const back = run(loadedOn(phone), [
+      Message.GotToday({ message: Today.Message.PressedEarlier() }),
+      Message.GotToday({ message: Today.Message.KeyedRow({ id: stretch.id, key: "Delete", avoid: false }) }),
+      Message.GotToday({ message: Today.Message.KeyedRow({ id: stretch.id, key: "Enter", avoid: false }) })
+    ])
+
+    assert.deepInclude(required(back.commands?.at(-1)).args ?? {}, { habitId: stretch.id, forDay: yesterday })
   })
 
   it("a tap on a habit that no longer exists does nothing", () => {

@@ -1,6 +1,7 @@
 import { defineView } from "foldkit/submodel"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { CheckMark, ProgressMark, SlipMark } from "../../components/habits/Marks.ts"
+import { DayNav, DaySwipe } from "../../components/habits/DayNav.ts"
 import { DayHeaderCalm, DayHeaderCrisp, DayHeaderSoft } from "../../components/habits/DayHeader.ts"
 import type { DayHeaderProps } from "../../components/habits/DayHeader.ts"
 import { Hint, RowName, RowNote, RowText, RowValue, TapList, TapRow } from "../../components/habits/TapRow.ts"
@@ -36,6 +37,8 @@ export type Props = {
   readonly look: Look
   readonly weekday: string
   readonly date: string
+  readonly isToday: boolean
+  readonly canGoBack: boolean
   readonly rows: ReadonlyArray<Row>
 }
 
@@ -49,7 +52,13 @@ const slotTitles: ReadonlyArray<readonly [Slot, string]> = [
 const dayProgress = (model: Props): DayHeaderProps => {
   const due = model.rows.filter((row) => row.due)
 
-  return { weekday: model.weekday, date: model.date, done: due.filter((row) => row.done).length, due: due.length }
+  return {
+    weekday: model.weekday,
+    date: model.date,
+    done: due.filter((row) => row.done).length,
+    due: due.length,
+    isToday: model.isToday
+  }
 }
 
 const valueText = (row: Row): string => {
@@ -123,10 +132,30 @@ const header = (h: HtmlBuilder<Message>, model: Props): Html => {
   return DayHeaderSoft(h, dayProgress(model))
 }
 
+const nav = (h: HtmlBuilder<Message>, model: Props): Html =>
+  DayNav(h, {
+    isToday: model.isToday,
+    canGoBack: model.canGoBack,
+    onEarlier: Message.PressedEarlier(),
+    onLater: Message.PressedLater(),
+    onToday: Message.PressedToday()
+  })
+
+const hint = (model: Props): string =>
+  `Tap to log. Hold to undo. Hold an avoided habit to record a slip. Swipe right for ${model.isToday ? "yesterday" : "the day before"}.`
+
 export const page = (model: Props, h: HtmlBuilder<Message>): Html =>
+  DaySwipe(h, {
+    onStart: (x, y) => Message.TouchedPage({ x, y }),
+    onEnd: (x, y) => Message.LiftedPage({ x, y }),
+    children: [screen(h, model)]
+  })
+
+const screen = (h: HtmlBuilder<Message>, model: Props): Html =>
   Screen(h, {
     roomy: model.look !== "soft",
     children: [
+      nav(h, model),
       header(h, model),
       ...slotTitles.flatMap(([slot, title]) =>
         section(
@@ -150,7 +179,7 @@ export const page = (model: Props, h: HtmlBuilder<Message>): Html =>
               action: { label: "Add a habit", onPress: Message.PressedAddHabit() }
             })
           ]
-        : [Hint(h, { text: "Tap to log. Hold to undo. Hold an avoided habit to record a slip." })])
+        : [Hint(h, { text: hint(model) })])
     ]
   })
 

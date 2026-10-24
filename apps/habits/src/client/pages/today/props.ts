@@ -2,9 +2,11 @@ import type { Habit } from "../../../domains/catalogue/Habit.ts"
 import { longDate, weekdayOf } from "../../lib/derive.ts"
 import { progressFor } from "../../lib/progress.ts"
 import type { HabitProgress } from "../../lib/progress.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import type { Data } from "../../app/model.ts"
 import type { Props, Row, RowKind } from "./TodayPage.ts"
-import type { Model } from "./update.ts"
+import { isToday, shown } from "./update.ts"
+import type { Bounds, Model } from "./update.ts"
 
 const rowKind = (habit: Habit): RowKind => {
   if (habit.kind === "avoid") return "avoid"
@@ -33,8 +35,10 @@ const noteFor = (habit: Habit, progress: HabitProgress): string => {
   return habit.streak && progress.streak > 1 ? `${progress.streak} days in a row` : ""
 }
 
-export const rows = (data: Data): ReadonlyArray<Row> => {
-  const progress = progressFor(data.counts)
+export const boundsOf = (data: Data): Bounds => ({ today: data.counts.today, from: data.counts.from })
+
+export const rows = (data: Data, day: Day = data.counts.today): ReadonlyArray<Row> => {
+  const progress = progressFor({ ...data.counts, today: day })
 
   return data.catalogue.habits
     .filter((habit) => !habit.archived)
@@ -60,10 +64,17 @@ export const rows = (data: Data): ReadonlyArray<Row> => {
     })
 }
 
-export const propsFrom = (data: Data, ui: Model): Props => ({
-  ui,
-  look: data.profile.profile.preferences.appearance.look,
-  weekday: weekdayOf(data.counts.today),
-  date: longDate(data.counts.today),
-  rows: rows(data)
-})
+export const propsFrom = (data: Data, ui: Model): Props => {
+  const bounds = boundsOf(data)
+  const day = shown(ui, bounds)
+
+  return {
+    ui,
+    look: data.profile.profile.preferences.appearance.look,
+    weekday: weekdayOf(day),
+    date: longDate(day),
+    isToday: isToday(ui, bounds),
+    canGoBack: day !== bounds.from,
+    rows: rows(data, day)
+  }
+}

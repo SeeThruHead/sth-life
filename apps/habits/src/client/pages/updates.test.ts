@@ -320,30 +320,33 @@ const keyOutcomes: { readonly [key: string]: Today.OutMessage | undefined } = {
   Escape: undefined
 }
 
+const todayStep = (model: Today.Model, message: Today.Message) =>
+  Today.update(model, message, { today, from: today })
+
 describe("today gestures", () => {
   const id = habit.id
-  const press = Today.update(Today.initial, Today.Message.PressedRow({ id, at: 10, x: 0, y: 0, avoid: false }))
+  const press = todayStep(Today.initial, Today.Message.PressedRow({ id, at: 10, x: 0, y: 0, avoid: false }))
   it("distinguishes taps, holds, cancelled presses, and stale timer callbacks", () => {
     expect(Today.isHolding(press.model, id)).toBe(true)
     expect(Today.isHolding(press.model, other.id)).toBe(false)
-    expect(Today.update(press.model, Today.Message.ReleasedRow({ id })).outMessage).toBeUndefined()
-    expect(Today.update(press.model, Today.Message.TappedRow({ id, avoid: false })).outMessage).toEqual(
+    expect(todayStep(press.model, Today.Message.ReleasedRow({ id })).outMessage).toBeUndefined()
+    expect(todayStep(press.model, Today.Message.TappedRow({ id, avoid: false })).outMessage).toEqual(
       Today.OutMessage.Logged({ id })
     )
-    expect(Today.update(Today.initial, Today.Message.ReleasedRow({ id })).outMessage).toBeUndefined()
-    expect(Today.update(press.model, Today.Message.HeldRow({ id, startedAt: 9 })).model).toBe(press.model)
-    expect(Today.update(press.model, Today.Message.HeldRow({ id: other.id, startedAt: 10 })).model).toBe(press.model)
-    const held = Today.update(press.model, Today.Message.HeldRow({ id, startedAt: 10 }))
+    expect(todayStep(Today.initial, Today.Message.ReleasedRow({ id })).outMessage).toBeUndefined()
+    expect(todayStep(press.model, Today.Message.HeldRow({ id, startedAt: 9 })).model).toBe(press.model)
+    expect(todayStep(press.model, Today.Message.HeldRow({ id: other.id, startedAt: 10 })).model).toBe(press.model)
+    const held = todayStep(press.model, Today.Message.HeldRow({ id, startedAt: 10 }))
     expect(held.outMessage).toEqual(Today.OutMessage.Undone({ id }))
     expect(Today.isHolding(held.model, id)).toBe(false)
-    expect(Today.update(held.model, Today.Message.HeldRow({ id, startedAt: 10 })).outMessage).toBeUndefined()
-    expect(Today.update(held.model, Today.Message.ReleasedRow({ id })).outMessage).toBeUndefined()
-    expect(Today.isPressing(Today.update(press.model, Today.Message.LeftRow({ id })).model)).toBe(false)
-    expect(Today.update(held.model, Today.Message.LeftRow({ id })).model).toBe(held.model)
-    expect(Today.update(Today.initial, Today.Message.PressedAddHabit()).outMessage).toEqual(Today.OutMessage.AddHabit())
+    expect(todayStep(held.model, Today.Message.HeldRow({ id, startedAt: 10 })).outMessage).toBeUndefined()
+    expect(todayStep(held.model, Today.Message.ReleasedRow({ id })).outMessage).toBeUndefined()
+    expect(Today.isPressing(todayStep(press.model, Today.Message.LeftRow({ id })).model)).toBe(false)
+    expect(todayStep(held.model, Today.Message.LeftRow({ id })).model).toBe(held.model)
+    expect(todayStep(Today.initial, Today.Message.PressedAddHabit()).outMessage).toEqual(Today.OutMessage.AddHabit())
   })
   it.each(["Enter", " ", "Backspace", "Delete", "Escape"])("supports keyboard %s", (key) => {
-    const result = Today.update(Today.initial, Today.Message.KeyedRow({ id, key, avoid: false }))
+    const result = todayStep(Today.initial, Today.Message.KeyedRow({ id, key, avoid: false }))
     expect(result.outMessage).toEqual(keyOutcomes[key])
   })
 })

@@ -33,7 +33,7 @@ export const today = (appearance: Appearance, frame: Frame = "phone", data = Sam
       Model: TodayUpdate.Model,
       model: TodayUpdate.initial,
       update: (model, message) => {
-        const next = TodayUpdate.update(model, message)
+        const next = TodayUpdate.update(model, message, TodayProps.boundsOf(data))
 
         return { model: next.model, commands: next.commands ?? [] }
       },

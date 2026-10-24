@@ -51,6 +51,7 @@ export type DayHeaderProps = {
   readonly date: string
   readonly done: number
   readonly due: number
+  readonly isToday?: boolean
 }
 
 const pct = (props: DayHeaderProps) => `${props.due === 0 ? 0 : Math.round((props.done / props.due) * 100)}%`
@@ -86,6 +87,6 @@ export const DayHeaderCalm = <M>(h: HtmlBuilder<M>, props: DayHeaderProps): Html
       share: props.due === 0 ? 0 : props.done / props.due,
       size: 164,
       number: String(props.done),
-      caption: `of ${props.due} today`
+      caption: props.isToday === false ? `of ${props.due}` : `of ${props.due} today`
     })
   ])

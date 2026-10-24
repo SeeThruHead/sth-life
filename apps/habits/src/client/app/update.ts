@@ -16,6 +16,7 @@ import type { Catalogue } from "../../domains/catalogue/Catalogue.ts"
 import type { Dashboards } from "../../domains/dashboards/Dashboards.ts"
 import type { Tracking } from "../../domains/tracking/Tracking.ts"
 import type { Today as Days } from "@sth-life/kernel/Today.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import type { Crypto } from "effect"
 import { adjust, countOn } from "../../domains/tracking/DayCount.ts"
 import * as Log from "../../domains/tracking/Log.ts"
@@ -24,6 +25,7 @@ import * as Dashboard from "../pages/dashboard/update.ts"
 import * as Habits from "../pages/habits/update.ts"
 import * as Progress from "../pages/progress/update.ts"
 import * as Settings from "../pages/settings/update.ts"
+import * as TodayProps from "../pages/today/props.ts"
 import * as Today from "../pages/today/update.ts"
 import * as Commands from "./commands.ts"
 import { Message } from "./messages.ts"
@@ -70,11 +72,12 @@ const limitOf = (session: Ready, habitId: HabitId): number => {
   return habit === undefined ? 0 : dailyLimit(habit)
 }
 
-const heldOnAvoided = (session: Ready, habitId: HabitId): Log.Press =>
-  Log.holdOnAvoided(countOn(session.data.counts.counts, habitId, session.data.counts.today))
+const shownDay = (session: Ready): Day => Today.shown(session.ui.today, TodayProps.boundsOf(session.data))
 
-const tapped = (session: Ready, habitId: HabitId, press: Log.Press): Step => {
-  const today = session.data.counts.today
+const heldOnAvoided = (session: Ready, habitId: HabitId): Log.Press =>
+  Log.holdOnAvoided(countOn(session.data.counts.counts, habitId, shownDay(session)))
+
+const tapped = (session: Ready, habitId: HabitId, press: Log.Press, today = session.data.counts.today): Step => {
   const current = countOn(session.data.counts.counts, habitId, today)
   if (!Log.allows(press, current, limitOf(session, habitId))) return { session }
   const undo = press === "undo"
@@ -111,15 +114,15 @@ const auth = (model: Model, message: Auth.Message): Return => {
 }
 
 const today = (session: Ready, message: Today.Message): Step => {
-  const next = Today.update(session.ui.today, message)
+  const next = Today.update(session.ui.today, message, TodayProps.boundsOf(session.data))
   const commands = Command.mapMessages(next.commands, (lifted) => Message.GotToday({ message: lifted }))
   const base: Ready = { ...session, ui: { ...session.ui, today: next.model } }
   if (next.outMessage === undefined) return { session: base, commands }
 
   return Today.OutMessage.match<Step>(next.outMessage, {
-    Logged: ({ id }) => withCommands(tapped(base, id, "log"), commands),
-    Undone: ({ id }) => withCommands(tapped(base, id, "undo"), commands),
-    Slipped: ({ id }) => withCommands(tapped(base, id, heldOnAvoided(base, id)), commands),
+    Logged: ({ id }) => withCommands(tapped(base, id, "log", shownDay(base)), commands),
+    Undone: ({ id }) => withCommands(tapped(base, id, "undo", shownDay(base)), commands),
+    Slipped: ({ id }) => withCommands(tapped(base, id, heldOnAvoided(base, id), shownDay(base)), commands),
     AddHabit: () => ({
       session: {
         ...base,

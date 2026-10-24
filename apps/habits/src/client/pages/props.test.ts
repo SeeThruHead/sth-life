@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { Option } from "effect"
 import { Count } from "../../domains/tracking/DayCount.ts"
 import { CategoryName } from "../../domains/catalogue/Category.ts"
 import { Weight } from "../../domains/catalogue/Habit.ts"
@@ -151,7 +152,35 @@ describe("today rows", () => {
   })
 
   it("names the day in words", () => {
-    assert.deepInclude(Today.propsFrom(loaded(data), TodayUpdate.initial), { weekday: "Sunday", date: "October 18" })
+    assert.deepInclude(Today.propsFrom(loaded(data), TodayUpdate.initial), {
+      weekday: "Sunday",
+      date: "October 18",
+      isToday: true,
+      canGoBack: true
+    })
+  })
+
+  it("an earlier day shows that day's taps and says it is not today", () => {
+    const yesterday = addDays(data.counts.today, -1)
+    const tapped = habit("Vitamins")
+    const shape = {
+      ...data,
+      counts: {
+        ...data.counts,
+        counts: [
+          ...data.counts.counts.filter((entry) => entry.habitId !== tapped.id),
+          { habitId: tapped.id, day: yesterday, count: Count.make(1) }
+        ]
+      }
+    }
+    const props = Today.propsFrom(loaded(shape), { ...TodayUpdate.initial, day: Option.some(yesterday) })
+
+    assert.deepInclude(props, { weekday: "Saturday", date: "October 17", isToday: false, canGoBack: true })
+    assert.isTrue(row(props.rows, "Vitamins").done)
+    assert.isFalse(row(Today.propsFrom(loaded(shape), TodayUpdate.initial).rows, "Vitamins").done)
+    assert.isFalse(
+      Today.propsFrom(loaded(shape), { ...TodayUpdate.initial, day: Option.some(data.counts.from) }).canGoBack
+    )
   })
 })
 
