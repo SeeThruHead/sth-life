@@ -7,7 +7,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint -c ../../packages/lint/oxlintrc.json src",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "browsers:install": "cd ../habits && bun run browsers:install"
   },
   "dependencies": {
     "@effect/platform-bun": "4.0.5",

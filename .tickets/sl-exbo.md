@@ -1,6 +1,6 @@
 ---
 id: sl-exbo
-status: open
+status: in_progress
 deps: [sl-qo8q]
 links: []
 created: 2026-10-24T12:46:20Z

@@ -1,25 +1,29 @@
-name: wish-farm
+name: suite
 on:
   push:
     branches: [main]
     paths:
+      - "apps/habits/**"
       - "apps/wish-farm/**"
+      - "apps/suite/**"
       - "packages/**"
       - "package.json"
       - "bun.lock"
       - ".moon/**"
       - "dagger/**"
       - "scripts/ci/**"
-      - ".gitea/workflows/wish-farm.yml"
+      - ".gitea/workflows/suite.yml"
   pull_request:
     paths:
+      - "apps/habits/**"
       - "apps/wish-farm/**"
+      - "apps/suite/**"
       - "packages/**"
       - "package.json"
       - "bun.lock"
       - ".moon/**"
       - "dagger/**"
-      - ".gitea/workflows/wish-farm.yml"
+      - ".gitea/workflows/suite.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -37,7 +41,7 @@ jobs:
         id: image
         if: github.event_name == 'push'
         env:
-          IMAGE: gitea.sthloc.vip/sth/wish-farm
+          IMAGE: gitea.sthloc.vip/sth/suite
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
         run: ./scripts/ci/image-exists
       - name: Install Dagger
@@ -46,23 +50,25 @@ jobs:
           curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
           mkdir -p ~/.config/dagger
           echo '{"gc":{"reservedSpace":"20GB","maxUsedSpace":"60GB","minFreeSpace":"100GB"}}' > ~/.config/dagger/engine.json
-      - name: Check wish-farm
+      - name: Check habits, wish-farm and the suite
         if: steps.image.outputs.exists != 'true'
         env:
           MOON_CACHE_TOKEN: ${{ secrets.MOON_CACHE_TOKEN }}
-        run: dagger call check --source . --app wish-farm --moon-cache-token env:MOON_CACHE_TOKEN
+        run: dagger call check --source . --app suite --moon-cache-token env:MOON_CACHE_TOKEN
       - name: Publish
         if: github.event_name == 'push' && steps.image.outputs.exists != 'true'
         env:
-          APP: wish-farm
-          IMAGE: gitea.sthloc.vip/sth/wish-farm
+          APP: suite
+          IMAGE: gitea.sthloc.vip/sth/suite
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
         run: ./scripts/ci/publish
       - name: Deploy through homelab
         if: github.event_name == 'push'
         env:
-          APP: wish-farm
-          IMAGE: gitea.sthloc.vip/sth/wish-farm
+          APP: suite
+          IMAGE: gitea.sthloc.vip/sth/suite
           GITEA_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
           REVISION: ${{ github.sha }}
+          STACK: life
+          BUILT_FROM: apps/suite apps/habits apps/wish-farm
         run: ./scripts/ci/reconcile

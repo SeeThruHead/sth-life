@@ -6,7 +6,7 @@ const Manifest = Schema.Struct({ dependencies: Schema.Record(Schema.String, Sche
 
 const dependencies = Schema.decodeUnknownSync(Manifest)(JSON.parse(readFileSync("package.json", "utf8"))).dependencies
 
-const dockerLines = readFileSync("Dockerfile", "utf8").split("\n")
+const dockerLines = readFileSync("../suite/Dockerfile", "utf8").split("\n")
 
 describe("the production image", () => {
   it("copies every workspace package the server depends on", () => {

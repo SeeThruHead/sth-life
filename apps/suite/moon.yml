@@ -19,4 +19,4 @@ tasks:
     command: bun run lint
     inputs: ["**/*", "@group(upstream)"]
   check:
-    deps: [typecheck, lint]
+    deps: [typecheck, lint, "^:check"]
