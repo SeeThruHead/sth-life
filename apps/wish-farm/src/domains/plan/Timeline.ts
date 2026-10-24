@@ -113,7 +113,7 @@ const calendarOf = (input: PlanInput): Calendar => {
   }))
   const totals = flows.map((flow) => flow.earned - flow.owed)
   const billsAhead = flows.reduceRight<{ readonly ahead: ReadonlyArray<number>; readonly carry: number }>(
-    (acc, flow) => ({ ahead: [acc.carry, ...acc.ahead], carry: flow.earned > 0 ? 0 : flow.owed + acc.carry }),
+    (acc, flow) => ({ ahead: [acc.carry, ...acc.ahead], carry: Math.max(0, flow.owed - flow.earned + acc.carry) }),
     { ahead: [], carry: 0 }
   ).ahead
 
