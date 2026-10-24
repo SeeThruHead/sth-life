@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
-import { Traces } from "@sth-life/framework/Traces.ts"
+import { Traces } from "./Traces.ts"
 import * as HttpTracing from "./HttpTracing.ts"
 import { isTraced, spanName } from "./HttpTracing.ts"
 
@@ -20,7 +20,7 @@ const spansInside = (path: string) =>
   Effect.acquireUseRelease(
     Effect.sync(() => HttpRouter.toWebHandler(probe, { disableLogger: true })),
     ({ handler }) =>
-      Effect.promise(() => handler(new Request(`http://habits.test${path}`, { method: "POST" })).then((r) => r.text())),
+      Effect.promise(() => handler(new Request(`http://app.test${path}`, { method: "POST" })).then((r) => r.text())),
     ({ dispose }) => Effect.promise(dispose)
   )
 
@@ -47,6 +47,7 @@ describe("HttpTracing", () => {
     assert.strictEqual(spanName({ method: "GET", url: "/auth/oidc/callback?code=secret" }), "GET /auth/oidc/callback")
   })
 })
+
 const served = Layer.mergeAll(
   HttpRouter.add("GET", "/healthz", HttpServerResponse.text("ok")),
   HttpRouter.add("POST", "/rpc", HttpServerResponse.text("ok"))
@@ -63,8 +64,8 @@ describe("HttpTracing spans", () => {
         Effect.sync(() => HttpRouter.toWebHandler(app, { disableLogger: true })),
         ({ handler }) =>
           Effect.promise(async () => {
-            await handler(new Request("http://habits.test/healthz"), context)
-            await handler(new Request("http://habits.test/rpc?x=1", { method: "POST" }), context)
+            await handler(new Request("http://app.test/healthz"), context)
+            await handler(new Request("http://app.test/rpc?x=1", { method: "POST" }), context)
           }),
         ({ dispose }) => Effect.promise(dispose)
       )

@@ -142,7 +142,7 @@ const isEntryPoint = (file: string): boolean => {
 const serverOnlyTargets: ReadonlyArray<RegExp> = [
   /\/handlers\.ts$/,
   /Repo\.ts$/,
-  /^framework\/(Handler|Database|Outbox|OutboxRepo|Authentication|Transport|Observability|migrations)\.ts$/,
+  /^framework\/(Handler|Database|Outbox|OutboxRepo|Authentication|Transport|Observability|HttpTracing|SyncRoutes|TelemetryRoutes|migrations)\.ts$/,
   /^app\/(Handlers|Routes|Tools|Definition|server|migrations)\.ts$/,
   /^platform\//
 ]

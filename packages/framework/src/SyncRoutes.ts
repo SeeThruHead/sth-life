@@ -1,8 +1,8 @@
 import { Effect, Layer, Stream } from "effect"
 import { RpcSerialization, RpcServer } from "effect/rpc"
-import * as Authentication from "@sth-life/framework/Authentication.ts"
-import { EventLog } from "@sth-life/framework/EventLog.ts"
-import { Page, Sync, SyncRejected } from "@sth-life/framework/SyncProtocol.ts"
+import * as Authentication from "./Authentication.ts"
+import { EventLog } from "./EventLog.ts"
+import { Page, Sync, SyncRejected } from "./SyncProtocol.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 
 const wrongStore = new SyncRejected({ reason: "WrongStore", head: 0 })
@@ -22,7 +22,7 @@ export const withHeartbeat = <E, R>(
     haltStrategy: "left"
   })
 
-const Handlers = Sync.toLayer(
+export const handlers = Sync.toLayer(
   Effect.gen(function* () {
     const log = yield* EventLog
 
@@ -44,5 +44,5 @@ const Handlers = Sync.toLayer(
 )
 
 export const layer = RpcServer.layerHttp({ group: Sync, path: "/sync", protocol: "http" }).pipe(
-  Layer.provide([Handlers, Authentication.rpcLayer, RpcSerialization.layerNdjson])
+  Layer.provide([handlers, Authentication.rpcLayer, RpcSerialization.layerNdjson])
 )
