@@ -1,6 +1,6 @@
 ---
 id: sl-2jbn
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-10-24T00:05:05Z
@@ -28,3 +28,7 @@ Shane 2026-10-24: generator first, framework extraction later and separately. A 
 **2026-10-24T00:16:41Z**
 
 Mutation testing: project config is CI-shaped (Stryker default concurrency, one vitest worker per sandbox in vitest.mutation.config.ts, command runner because Stryker's vitest runner can't load under Bun and our suites need Bun). On Shane's laptop run it throttled: nice -n 19 bun run test:mutation --concurrency 2. Never start a heavy job unthrottled locally.
+
+**2026-10-24T14:44:52Z**
+
+2026-10-24 Shane: no generator. Superseded by the framework epic sl-fn6y: apps will hold only domain code, so there is nothing to generate.
