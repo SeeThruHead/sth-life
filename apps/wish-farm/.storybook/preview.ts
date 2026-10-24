@@ -31,7 +31,8 @@ const preview: Preview = {
           { value: "moss", title: "Moss" },
           { value: "dusk", title: "Dusk" },
           { value: "graphite", title: "Graphite" },
-          { value: "bloom", title: "Bloom" }
+          { value: "bloom", title: "Bloom" },
+          { value: "ynab", title: "YNAB" }
         ],
         dynamicTitle: true
       }

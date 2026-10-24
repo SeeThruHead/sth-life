@@ -119,7 +119,7 @@ describe("what the server will store", () => {
   it("every look, palette and mode a person can choose is accepted", () => {
     const choices = {
       look: ["soft", "crisp", "calm"],
-      palette: ["linen", "ember", "tide", "moss", "dusk", "graphite", "bloom"],
+      palette: ["linen", "ember", "tide", "moss", "dusk", "graphite", "bloom", "ynab"],
       mode: ["light", "dark"]
     }
 

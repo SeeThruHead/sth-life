@@ -173,6 +173,20 @@ const budgetRows = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> 
             Button(h, { label: "Refresh", onPress: Message.PressedRefreshBudget() })
           ]
         }),
+        ...(props.preferences.appearance.palette === "ynab"
+          ? []
+          : [
+              SettingRow(h, {
+                children: [
+                  SettingText(h, { label: "Match YNAB", hint: "Use YNAB's colours in wish-farm" }),
+                  Button(h, {
+                    label: "Use YNAB colours",
+                    onPress: Message.ChosePalette({ palette: "ynab" }),
+                    tone: "quiet"
+                  })
+                ]
+              })
+            ]),
         SettingRow(h, {
           children: [
             SettingText(h, { label: "Disconnect", hint: "The plan keeps what it last pulled in" }),

@@ -6,7 +6,8 @@ import { colors, shape } from "../../theme/tokens.stylex.ts"
 const styles = stylex.create({
   shell: { display: "grid", gridTemplateColumns: "232px minmax(0, 1fr)", height: "100%" },
   side: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.rail,
+    color: colors.railInk,
     borderRightWidth: "1px",
     borderRightStyle: "solid",
     borderRightColor: colors.line,
@@ -25,7 +26,7 @@ const styles = stylex.create({
     fontWeight: 750,
     textTransform: "uppercase",
     letterSpacing: "0.08em",
-    color: colors.inkFaint,
+    color: colors.railInkFaint,
     paddingInline: "10px",
     marginBottom: "6px"
   },
@@ -35,16 +36,16 @@ const styles = stylex.create({
     borderWidth: 0,
     borderRadius: shape.radiusControl,
     backgroundColor: "transparent",
-    color: colors.inkSoft,
+    color: colors.railInkSoft,
     fontFamily: "inherit",
     fontSize: "15px",
     fontWeight: 600,
     paddingBlock: "8px",
     paddingInline: "12px",
     cursor: "pointer",
-    ":hover": { backgroundColor: colors.empty }
+    ":hover": { backgroundColor: colors.railHover }
   },
-  itemOn: { backgroundColor: "color-mix(in oklab, var(--accent) 14%, transparent)", color: colors.ink },
+  itemOn: { backgroundColor: "color-mix(in oklab, var(--accent) 14%, transparent)", color: colors.railInk },
   main: {
     paddingBlock: "28px 48px",
     paddingInline: "36px",

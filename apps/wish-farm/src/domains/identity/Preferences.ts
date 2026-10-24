@@ -5,7 +5,7 @@ export const Look = Schema.Literals(["soft", "crisp", "calm"])
 
 export type Look = typeof Look.Type
 
-export const Palette = Schema.Literals(["linen", "ember", "tide", "moss", "dusk", "graphite", "bloom"])
+export const Palette = Schema.Literals(["linen", "ember", "tide", "moss", "dusk", "graphite", "bloom", "ynab"])
 
 export type Palette = typeof Palette.Type
 

@@ -17,7 +17,8 @@ export const palettes: ReadonlyArray<readonly [Palette, string]> = [
   ["moss", "Moss"],
   ["dusk", "Dusk"],
   ["graphite", "Graphite"],
-  ["bloom", "Bloom"]
+  ["bloom", "Bloom"],
+  ["ynab", "YNAB"]
 ]
 
 const linenLight = stylex.createTheme(colors, {
@@ -37,7 +38,12 @@ const linenLight = stylex.createTheme(colors, {
   sky: "#6A90B6",
   plum: "#977AA6",
   sand: "#C29A4E",
-  rose: "#C27A8C"
+  rose: "#C27A8C",
+  rail: "#FFFDF9",
+  railInk: "#2B2620",
+  railInkSoft: "#6B6257",
+  railInkFaint: "#8C8478",
+  railHover: "#EAE3D6"
 })
 
 const linenDark = stylex.createTheme(colors, {
@@ -57,7 +63,12 @@ const linenDark = stylex.createTheme(colors, {
   sky: "#8DB1D6",
   plum: "#B79AC4",
   sand: "#DDBB75",
-  rose: "#E09AAB"
+  rose: "#E09AAB",
+  rail: "#23201C",
+  railInk: "#F2ECE2",
+  railInkSoft: "#B5AB9C",
+  railInkFaint: "#8F8679",
+  railHover: "#302B25"
 })
 
 const emberLight = stylex.createTheme(colors, {
@@ -77,7 +88,12 @@ const emberLight = stylex.createTheme(colors, {
   sky: "#5F8FB0",
   plum: "#9C6B93",
   sand: "#D49A3D",
-  rose: "#D0697A"
+  rose: "#D0697A",
+  rail: "#FFFAF6",
+  railInk: "#33201A",
+  railInkSoft: "#765A50",
+  railInkFaint: "#9A7F75",
+  railHover: "#F1E1D6"
 })
 
 const emberDark = stylex.createTheme(colors, {
@@ -97,7 +113,12 @@ const emberDark = stylex.createTheme(colors, {
   sky: "#88B5D4",
   plum: "#C795BD",
   sand: "#EBBE6E",
-  rose: "#F097A6"
+  rose: "#F097A6",
+  rail: "#261B17",
+  railInk: "#F7E9E1",
+  railInkSoft: "#C4A99D",
+  railInkFaint: "#977C71",
+  railHover: "#35251F"
 })
 
 const tideLight = stylex.createTheme(colors, {
@@ -117,7 +138,12 @@ const tideLight = stylex.createTheme(colors, {
   sky: "#2F6F9F",
   plum: "#7B76B8",
   sand: "#C6A253",
-  rose: "#C87591"
+  rose: "#C87591",
+  rail: "#FBFDFE",
+  railInk: "#16232E",
+  railInkSoft: "#4F6273",
+  railInkFaint: "#758797",
+  railHover: "#DFE8EF"
 })
 
 const tideDark = stylex.createTheme(colors, {
@@ -137,7 +163,12 @@ const tideDark = stylex.createTheme(colors, {
   sky: "#6FB0E0",
   plum: "#A6A1E0",
   sand: "#E2C47A",
-  rose: "#E79BB5"
+  rose: "#E79BB5",
+  rail: "#152029",
+  railInk: "#E6EEF4",
+  railInkSoft: "#9DB0C0",
+  railInkFaint: "#74889A",
+  railHover: "#1E2C38"
 })
 
 const mossLight = stylex.createTheme(colors, {
@@ -157,7 +188,12 @@ const mossLight = stylex.createTheme(colors, {
   sky: "#4F8C9A",
   plum: "#8A6E97",
   sand: "#B7983F",
-  rose: "#B86B7B"
+  rose: "#B86B7B",
+  rail: "#FBFCF7",
+  railInk: "#1F2619",
+  railInkSoft: "#56624A",
+  railInkFaint: "#7B8670",
+  railHover: "#E2E8D5"
 })
 
 const mossDark = stylex.createTheme(colors, {
@@ -177,7 +213,12 @@ const mossDark = stylex.createTheme(colors, {
   sky: "#82BCC9",
   plum: "#B89CC6",
   sand: "#D8BC6A",
-  rose: "#DE99A8"
+  rose: "#DE99A8",
+  rail: "#1A2016",
+  railInk: "#EAEFE2",
+  railInkSoft: "#A9B59C",
+  railInkFaint: "#808C74",
+  railHover: "#252E1F"
 })
 
 const duskLight = stylex.createTheme(colors, {
@@ -197,7 +238,12 @@ const duskLight = stylex.createTheme(colors, {
   sky: "#5E86C2",
   plum: "#6D55A8",
   sand: "#C29B55",
-  rose: "#C66E9A"
+  rose: "#C66E9A",
+  rail: "#FDFBFE",
+  railInk: "#241D2E",
+  railInkSoft: "#625872",
+  railInkFaint: "#887E97",
+  railHover: "#E8E2F0"
 })
 
 const duskDark = stylex.createTheme(colors, {
@@ -217,7 +263,12 @@ const duskDark = stylex.createTheme(colors, {
   sky: "#8FB0EA",
   plum: "#A993E6",
   sand: "#E0C083",
-  rose: "#EA98C0"
+  rose: "#EA98C0",
+  rail: "#1E1928",
+  railInk: "#EEE8F6",
+  railInkSoft: "#B3A8C6",
+  railInkFaint: "#887D9C",
+  railHover: "#2A2336"
 })
 
 const graphiteLight = stylex.createTheme(colors, {
@@ -237,7 +288,12 @@ const graphiteLight = stylex.createTheme(colors, {
   sky: "#5D7FA3",
   plum: "#8A7397",
   sand: "#B8740B",
-  rose: "#B46A7D"
+  rose: "#B46A7D",
+  rail: "#FCFCFB",
+  railInk: "#1C1C1B",
+  railInkSoft: "#5C5C59",
+  railInkFaint: "#81817D",
+  railHover: "#E6E6E3"
 })
 
 const graphiteDark = stylex.createTheme(colors, {
@@ -257,7 +313,12 @@ const graphiteDark = stylex.createTheme(colors, {
   sky: "#8AAED3",
   plum: "#B49DC2",
   sand: "#F2A93B",
-  rose: "#DD98AA"
+  rose: "#DD98AA",
+  rail: "#1A1A1A",
+  railInk: "#EDEDEC",
+  railInkSoft: "#A8A8A4",
+  railInkFaint: "#7F7F7B",
+  railHover: "#262626"
 })
 
 const bloomLight = stylex.createTheme(colors, {
@@ -277,7 +338,12 @@ const bloomLight = stylex.createTheme(colors, {
   sky: "#6A8FC4",
   plum: "#9A6BB0",
   sand: "#CF9F4A",
-  rose: "#C24D6E"
+  rose: "#C24D6E",
+  rail: "#FFFAFA",
+  railInk: "#2E1B20",
+  railInkSoft: "#74565D",
+  railInkFaint: "#997B82",
+  railHover: "#F2DEE2"
 })
 
 const bloomDark = stylex.createTheme(colors, {
@@ -297,7 +363,62 @@ const bloomDark = stylex.createTheme(colors, {
   sky: "#94B4E6",
   plum: "#C397D8",
   sand: "#E8C077",
-  rose: "#F08AA7"
+  rose: "#F08AA7",
+  rail: "#26191D",
+  railInk: "#F8E8EC",
+  railInkSoft: "#C9A7B0",
+  railInkFaint: "#9A7A83",
+  railHover: "#352328"
+})
+
+const ynabLight = stylex.createTheme(colors, {
+  bg: "#F9F9F9",
+  surface: "#FFFFFF",
+  raised: "#FFFFFF",
+  ink: "#1C1E2B",
+  inkSoft: "#55576A",
+  inkFaint: "#86889A",
+  line: "#E4E3DE",
+  accent: "#5352F5",
+  accentInk: "#FFFFFF",
+  empty: "#D2D1FB",
+  shadow: "0 1px 2px rgba(32, 32, 86, 0.06), 0 6px 18px rgba(32, 32, 86, 0.06)",
+  sage: "#5F8228",
+  clay: "#D9603B",
+  sky: "#5352F5",
+  plum: "#202056",
+  sand: "#C9A520",
+  rose: "#D64F7A",
+  rail: "#202056",
+  railInk: "#FFFFFF",
+  railInkSoft: "#C9C9E8",
+  railInkFaint: "#9C9CC8",
+  railHover: "#2E2E70"
+})
+
+const ynabDark = stylex.createTheme(colors, {
+  bg: "#15153A",
+  surface: "#202056",
+  raised: "#2A2A68",
+  ink: "#F4F4FB",
+  inkSoft: "#B9B9DA",
+  inkFaint: "#8F8FB8",
+  line: "#323270",
+  accent: "#8F8EFF",
+  accentInk: "#15153A",
+  empty: "#323270",
+  shadow: "0 1px 0 rgba(255, 255, 255, 0.04)",
+  sage: "#B8E266",
+  clay: "#F29A7A",
+  sky: "#A9A8FF",
+  plum: "#D2D1FB",
+  sand: "#EED757",
+  rose: "#F09AB8",
+  rail: "#101030",
+  railInk: "#FFFFFF",
+  railInkSoft: "#B9B9DA",
+  railInkFaint: "#9C9CC8",
+  railHover: "#25255E"
 })
 
 const soft = stylex.createTheme(shape, {
@@ -352,7 +473,8 @@ const colorThemes = {
   moss: { light: mossLight, dark: mossDark },
   dusk: { light: duskLight, dark: duskDark },
   graphite: { light: graphiteLight, dark: graphiteDark },
-  bloom: { light: bloomLight, dark: bloomDark }
+  bloom: { light: bloomLight, dark: bloomDark },
+  ynab: { light: ynabLight, dark: ynabDark }
 } as const
 
 const shapeThemes = { soft, crisp, calm } as const

@@ -17,7 +17,12 @@ export const colors = stylex.defineVars({
   sky: "#6A90B6",
   plum: "#977AA6",
   sand: "#C29A4E",
-  rose: "#C27A8C"
+  rose: "#C27A8C",
+  rail: "#FFFDF9",
+  railInk: "#2B2620",
+  railInkSoft: "#6B6257",
+  railInkFaint: "#8C8478",
+  railHover: "#EAE3D6"
 })
 
 export const shape = stylex.defineVars({
