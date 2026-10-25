@@ -47,3 +47,12 @@ Not done: at phone width (390px) the inspector overlays the budget table and the
 **2026-10-25T16:18:03Z**
 
 Shane's report, right-click menu in the top-left corner: the Right-click menu story scripted its right-clicks with no coordinates (0,0), so every menu it opened sat in the corner. A real click was always placed at the cursor (checked in Chromium and WebKit). The story now right-clicks at a real point on the row and asserts the menu opens exactly there.
+
+**2026-10-25T16:48:51Z**
+
+Phone layout and QA's B1-B4 (life-qa report ~/tmp/investigations/bud-0u8l/bugs.md):
+- Phone: bottom tabs (Budget, Accounts, Settings) in the phone shell. Accounts shows the account list (the sidebar full width without Budget and Settings links, new destination AccountList); picking an account opens its register; tapping Accounts again returns to the list. The budget table drops Activity, the checkboxes and the status text (progress bar and Available badge carry it); tapping a category opens the inspector as a full-screen sheet with its close button. The register shows two-line rows (payee and amount; date, category and cleared) with no column header, and the editor stacks its fields. Filter chips scroll sideways; both search boxes shrink.
+- B1/B3: every popover, the right-click menu and its submenus are placed by one KeepOnScreen mount: a panel below its anchor flips above when there is no room and shifts inside the window; the menu opens above the cursor near the bottom; a submenu opens on the left when the right is full. The math is pure (client/lib/placement.ts, unit tested); the DOM part is pages/place.ts.
+- B2: the right-click story aims inside the visible part of the row and checks the menu lands where the placement rule says.
+- B4: the name keeps its width up to two thirds of the column, the target icon never shrinks, the status text takes the rest and truncates.
+Stories: Budget screen on a phone (and empty), popovers stay inside the window (desk and phone), On a phone: tabs, accounts and the register.

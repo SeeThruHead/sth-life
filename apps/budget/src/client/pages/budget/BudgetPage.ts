@@ -14,7 +14,7 @@ import { BudgetSkeleton } from "../../components/budget/Skeleton.ts"
 import { money } from "../../lib/format.ts"
 import type { TableMessages } from "../../components/budget/BudgetTable.ts"
 import { CategoryGroupId, CategoryId } from "../../../kernel/Ids.ts"
-import { FocusInput } from "./mounts.ts"
+import { FocusInput, KeepOnScreen } from "./mounts.ts"
 import { addingGroup, editorChoices, headerFrom, inspectorFrom, overspentOf, tableFrom } from "./props.ts"
 import type { Header, InspectorShown, TargetShown } from "./props.ts"
 import { Inspector } from "../../components/budget/Inspector.ts"
@@ -65,7 +65,8 @@ const messages: TableMessages<Message> = {
     Message.DraggedOver({ drop: { _tag: "Category", categoryId: category(id), groupId: group(groupId) } }),
   drop: Message.Dropped(),
   endDrag: Message.EndedDrag(),
-  focus: FocusInput()
+  focus: FocusInput(),
+  place: KeepOnScreen()
 }
 
 export type ScreenProps = {
@@ -74,10 +75,11 @@ export type ScreenProps = {
   readonly ui: Model
   readonly history: Option.Option<{ readonly canUndo: boolean; readonly canRedo: boolean }>
   readonly loading?: boolean
+  readonly phone?: boolean
 }
 
 export const table = (props: ScreenProps, h: HtmlBuilder<Message>): Html =>
-  BudgetTable(h, { ...tableFrom(props.data, props.ui), messages })
+  BudgetTable(h, { ...tableFrom(props.data, props.ui), compact: props.phone === true, messages })
 
 const choice = (label: string, amount: string, onPress: Option.Option<Message>): AssignOption<Message> => ({
   label,
@@ -131,7 +133,8 @@ export const header = (props: ScreenProps, h: HtmlBuilder<Message>): Html => {
       toggleAssign: Message.ToggledAssignMenu(),
       chooseTab: (tab) => Message.ChoseAssignTab({ tab }),
       close: Message.Cancelled(),
-      stay: Message.Stayed()
+      stay: Message.Stayed(),
+      place: KeepOnScreen()
     }
   })
 }
@@ -154,6 +157,7 @@ const categoryBar = (props: ScreenProps, h: HtmlBuilder<Message>): Html =>
     cancel: Message.Cancelled(),
     stay: Message.Stayed(),
     focus: FocusInput(),
+    place: KeepOnScreen(),
     history: Option.map(props.history, (history) => ({
       ...history,
       undo: Message.PressedUndo(),
@@ -167,7 +171,9 @@ export const screen = (props: ScreenProps, h: HtmlBuilder<Message>): Html =>
     filters: filters(props, h),
     bar: categoryBar(props, h),
     table: props.loading === true ? BudgetSkeleton(h) : table(props, h),
-    inspector: inspector(props, h)
+    inspector: inspector(props, h),
+    phone: props.phone === true,
+    selecting: inspectorFrom(props.data, props.ui)._tag === "Selection"
   })
 
 const target = (message: TargetMessage) => Message.GotTarget({ message })

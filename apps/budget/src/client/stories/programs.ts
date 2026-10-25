@@ -22,6 +22,7 @@ import { milliunits } from "../../kernel/Money.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
 import * as AccountProps from "../pages/account/props.ts"
 import { BudgetLayout } from "../components/layout/BudgetLayout.ts"
+import { PhoneShell } from "../components/layout/PhoneShell.ts"
 import { EmptyState } from "@sth-life/framework/client/components/layout/EmptyState.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import type { HtmlBuilder } from "foldkit/html"
@@ -211,7 +212,7 @@ const budgetStep = (story: BudgetStory, message: BudgetUi.Message): BudgetStory 
 const budgetProgram = (
   appearance: Appearance,
   name: string,
-  frame: "panel" | "wide",
+  frame: "panel" | "wide" | "phone",
   view: (story: BudgetStory, h: HtmlBuilder<BudgetUi.Message>) => ReturnType<typeof BudgetPage.table>,
   groups: ReadonlyArray<CategoryGroup>,
   month: BudgetMonth,
@@ -286,6 +287,22 @@ export const budgetScreen = (
     groups,
     month,
     ui
+  )
+
+export const phoneBudget = (
+  appearance: Appearance,
+  name: string,
+  groups = SampleBudget.groups,
+  month = SampleBudget.february
+) =>
+  budgetProgram(
+    appearance,
+    `phone-${name}`,
+    "phone",
+    (story, h) => BudgetPage.screen({ ...screenProps(appearance, story), phone: true }, h),
+    groups,
+    month,
+    BudgetUi.initial
   )
 
 const AppStory = Schema.Struct({
@@ -451,26 +468,70 @@ const accountStep = (story: AppStory, message: AccountUi.Message): AppStory => {
   return next.outMessage === undefined ? updated : accountApplied(updated, next.outMessage)
 }
 
-const mainView = (appearance: Appearance, story: AppStory, h: HtmlBuilder<AppMessage>) => {
+const shellView = (story: AppStory, h: HtmlBuilder<AppMessage>, phone: boolean) =>
+  h.submodel({
+    slotId: phone ? "shell-phone" : "shell",
+    view: ShellView.view,
+    model: {
+      budgetName: "My Budget",
+      accounts: story.accounts,
+      transactions: story.transactions,
+      at: story.at,
+      ui: story.shell,
+      phone
+    },
+    toParentMessage: (message) => AppMessage.GotShell({ message })
+  })
+
+const mainView = (appearance: Appearance, story: AppStory, h: HtmlBuilder<AppMessage>, phone = false) => {
   switch (story.at._tag) {
     case "Budget":
       return h.submodel({
-        slotId: "budget",
+        slotId: phone ? "budget-phone" : "budget",
         view: BudgetPage.screenView,
-        model: screenProps(appearance, story.budget),
+        model: { ...screenProps(appearance, story.budget), phone },
         toParentMessage: (message) => AppMessage.GotBudget({ message })
       })
     case "Settings":
       return elsewhere(h)
+    case "AccountList":
+      return shellView(story, h, phone)
     default:
       return h.submodel({
-        slotId: "account",
+        slotId: phone ? "account-phone" : "account",
         view: AccountPage.view,
-        model: accountProps(story),
+        model: { ...accountProps(story), phone },
         toParentMessage: (message) => AppMessage.GotAccount({ message })
       })
   }
 }
+
+const appProgram = (accounts: ReadonlyArray<Account>, at: ShellUi.Destination) => ({
+  Model: AppStory,
+  model: {
+    shell: ShellUi.initial,
+    at,
+    accounts,
+    transactions: SampleAccounts.transactions,
+    account: AccountUi.initial,
+    earlier: [],
+    later: [],
+    budget: {
+      ui: BudgetUi.initial,
+      groups: SampleBudget.groups,
+      month: SampleBudget.february,
+      past: [],
+      future: []
+    }
+  },
+  update: (story: AppStory, message: AppMessage) => ({
+    model: AppMessage.match(message, {
+      GotShell: ({ message: child }) => shellStep(story, child),
+      GotBudget: ({ message: child }) => ({ ...story, budget: budgetStep(story.budget, child) }),
+      GotAccount: ({ message: child }) => accountStep(story, child)
+    })
+  })
+})
 
 export const appLayout = (
   appearance: Appearance,
@@ -480,48 +541,48 @@ export const appLayout = (
 ) =>
   mount<AppStory, AppMessage>(
     {
-      Model: AppStory,
-      model: {
-        shell: ShellUi.initial,
-        at,
-        accounts,
-        transactions: SampleAccounts.transactions,
-        account: AccountUi.initial,
-        earlier: [],
-        later: [],
-        budget: {
-          ui: BudgetUi.initial,
-          groups: SampleBudget.groups,
-          month: SampleBudget.february,
-          past: [],
-          future: []
-        }
-      },
-      update: (story, message) => ({
-        model: AppMessage.match(message, {
-          GotShell: ({ message: child }) => shellStep(story, child),
-          GotBudget: ({ message: child }) => ({ ...story, budget: budgetStep(story.budget, child) }),
-          GotAccount: ({ message: child }) => accountStep(story, child)
-        })
-      }),
-      view: (story, h) =>
-        BudgetLayout(h, {
-          sidebar: h.submodel({
-            slotId: "shell",
-            view: ShellView.view,
-            model: {
-              budgetName: "My Budget",
-              accounts: story.accounts,
-              transactions: story.transactions,
-              at: story.at,
-              ui: story.shell
-            },
-            toParentMessage: (message) => AppMessage.GotShell({ message })
-          }),
-          main: mainView(appearance, story, h)
-        })
+      ...appProgram(accounts, at),
+      view: (story, h) => BudgetLayout(h, { sidebar: shellView(story, h, false), main: mainView(appearance, story, h) })
     },
     appearance,
     "wide",
     id(appearance, `app-layout-${name}`)
+  )
+
+type PhoneTab = "budget" | "accounts" | "settings"
+
+const phoneTabs: ReadonlyArray<{ readonly value: PhoneTab; readonly label: string }> = [
+  { value: "budget", label: "Budget" },
+  { value: "accounts", label: "Accounts" },
+  { value: "settings", label: "Settings" }
+]
+
+const tabOf = (at: ShellUi.Destination): PhoneTab => {
+  if (at._tag === "Budget") return "budget"
+
+  return at._tag === "Settings" ? "settings" : "accounts"
+}
+
+const destinationOf = (tab: PhoneTab): ShellUi.Destination => {
+  if (tab === "budget") return { _tag: "Budget" }
+
+  return tab === "settings" ? { _tag: "Settings" } : { _tag: "AccountList" }
+}
+
+export const phoneLayout = (appearance: Appearance, name: string, at: ShellUi.Destination = { _tag: "Budget" }) =>
+  mount<AppStory, AppMessage>(
+    {
+      ...appProgram(SampleAccounts.accounts, at),
+      view: (story, h) =>
+        PhoneShell(h, {
+          tabs: phoneTabs,
+          active: tabOf(story.at),
+          onChoose: (tab: PhoneTab) =>
+            AppMessage.GotShell({ message: ShellUi.Message.Chose({ destination: destinationOf(tab) }) }),
+          children: [mainView(appearance, story, h, true)]
+        })
+    },
+    appearance,
+    "phone",
+    id(appearance, `phone-layout-${name}`)
   )

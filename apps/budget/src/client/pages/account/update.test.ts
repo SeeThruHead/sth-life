@@ -175,7 +175,7 @@ describe("account page", () => {
     expect(run([Message.PressedReconcile()]).outMessage).toEqual(OutMessage.Reconcile())
     expect(run([Message.PressedUndo()]).outMessage).toEqual(OutMessage.Undo())
     expect(run([Message.PressedRedo()]).outMessage).toEqual(OutMessage.Redo())
-    expect(run([Message.Stayed(), Message.Focused()]).model).toEqual(initial)
+    expect(run([Message.Stayed(), Message.Focused(), Message.Placed()]).model).toEqual(initial)
   })
 })
 

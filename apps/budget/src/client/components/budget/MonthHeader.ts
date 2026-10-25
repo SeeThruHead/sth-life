@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex"
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
+import type { MountAction } from "foldkit/mount"
 import { sx } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 import { Segmented } from "@sth-life/framework/client/components/controls/Segmented.ts"
@@ -156,6 +157,7 @@ export type MonthHeaderMessages<M> = {
   readonly chooseTab: (tab: "auto" | "manually") => M
   readonly close: M
   readonly stay: M
+  readonly place: MountAction<M>
 }
 
 export type MonthHeaderProps<M> = {
@@ -243,6 +245,7 @@ export const MonthHeader = <M>(h: HtmlBuilder<M>, props: MonthHeaderProps<M>): H
         width: 380,
         onClose: props.messages.close,
         stay: props.messages.stay,
+        place: props.messages.place,
         target: h.button(
           [...sx(h, styles.ready), h.Type("button"), h.OnClick(props.messages.toggleBreakdown)],
           [h.span(sx(h, styles.readyAmount), [props.ready]), " ", h.span(sx(h, styles.readyLabel), ["Ready to Assign"])]
@@ -259,6 +262,7 @@ export const MonthHeader = <M>(h: HtmlBuilder<M>, props: MonthHeaderProps<M>): H
         width: 300,
         onClose: props.messages.close,
         stay: props.messages.stay,
+        place: props.messages.place,
         target: h.button(
           [
             ...sx(h, styles.assign),

@@ -10,9 +10,19 @@ import { SmallButton } from "../controls/SmallButton.ts"
 import { Icon } from "../icons/Icon.ts"
 
 const styles = stylex.create({
-  quick: { display: "flex", alignItems: "center", gap: "6px", paddingBlock: "6px", paddingInline: "20px" },
+  quick: {
+    display: "flex",
+    alignItems: "center",
+    gap: "6px",
+    paddingBlock: "6px",
+    paddingInline: "20px",
+    overflowX: "auto",
+    scrollbarWidth: "none"
+  },
   chip: {
     display: "inline-flex",
+    flexShrink: 0,
+    whiteSpace: "nowrap",
     alignItems: "center",
     gap: "6px",
     height: "30px",
@@ -49,7 +59,8 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     gap: "6px",
-    width: "220px",
+    flex: "0 1 220px",
+    minWidth: "120px",
     height: "32px",
     paddingInline: "10px",
     boxSizing: "border-box",
@@ -132,6 +143,7 @@ export type CategoryBarProps<M> = {
   readonly cancel: M
   readonly stay: M
   readonly focus: MountAction<M>
+  readonly place: MountAction<M>
   readonly history: Option.Option<History<M>>
 }
 
@@ -174,6 +186,7 @@ export const CategoryBar = <M>(h: HtmlBuilder<M>, props: CategoryBarProps<M>): H
       open: Option.isSome(props.adding),
       onClose: props.cancel,
       stay: props.stay,
+      place: props.place,
       width: 260,
       target: SmallButton(h, { label: "Category Group", icon: "plus", tone: "link", onPress: props.onAddGroup }),
       children: Option.match(props.adding, {

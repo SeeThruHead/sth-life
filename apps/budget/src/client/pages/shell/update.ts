@@ -12,6 +12,7 @@ const accountForm = Form.make({ name: AccountNameInput, balance: SignedMoneyInpu
 export const Destination = Schema.Union([
   Schema.TaggedStruct("Budget", {}),
   Schema.TaggedStruct("Accounts", {}),
+  Schema.TaggedStruct("AccountList", {}),
   Schema.TaggedStruct("Account", { accountId: AccountId }),
   Schema.TaggedStruct("Settings", {})
 ])

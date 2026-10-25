@@ -86,3 +86,71 @@ export const CashOnly: StoryObj = {
     await expect(nav.queryByRole("button", { name: /^Closed/ })).toBeNull()
   }
 }
+
+const tabs = async (canvasElement: HTMLElement) => {
+  const bar = canvasElement.querySelector("nav:not([aria-label])")
+  if (!(bar instanceof HTMLElement)) throw new Error("no tab bar")
+
+  return within(bar)
+}
+
+const element = (found: Element | null): HTMLElement => {
+  if (!(found instanceof HTMLElement)) throw new Error("no such element")
+
+  return found
+}
+
+const fitsAcross = (found: Element | null): boolean =>
+  found instanceof HTMLElement && found.scrollWidth <= found.clientWidth
+
+export const Phone: StoryObj = {
+  name: "On a phone: tabs, accounts and the register",
+  render: (_args, { globals }: Context) => Programs.phoneLayout(appearanceOf(globals), "tour"),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(await canvas.findByRole("table", { name: "Budget" })).toBeVisible()
+    const bar = await tabs(canvasElement)
+    await expect(bar.getByRole("button", { name: "Budget" })).toHaveAttribute("aria-current", "page")
+    await expect(canvas.queryByRole("button", { name: "All Accounts" })).toBeNull()
+
+    await userEvent.click(bar.getByRole("button", { name: "Accounts" }))
+    const list = within(await canvas.findByRole("navigation", { name: "Budget" }))
+    await expect(bar.getByRole("button", { name: "Accounts" })).toHaveAttribute("aria-current", "page")
+    await expect(list.getByRole("button", { name: "All Accounts" })).toBeVisible()
+    await expect(list.queryByRole("button", { name: "Budget" })).toBeNull()
+    await expect(list.queryByRole("button", { name: "Settings" })).toBeNull()
+
+    await userEvent.click(list.getByRole("button", { name: "Main Checking $3,875.52" }))
+    await expect(await canvas.findByRole("heading", { name: "Main Checking" })).toBeVisible()
+    const register = within(canvas.getByRole("table", { name: "Transactions" }))
+    await expect(register.queryByRole("columnheader")).toBeNull()
+    await expect(register.queryByRole("checkbox")).toBeNull()
+    await expect(register.getAllByText("Netflix")[0]).toBeVisible()
+    await expect(fitsAcross(canvasElement.querySelector('[role="table"]'))).toBe(true)
+
+    const netflix = () => element(canvasElement.querySelector('[role="table"] [data-transaction]'))
+    await userEvent.click(netflix())
+    await waitFor(() => expect(netflix()).toHaveAttribute("aria-selected", "true"))
+    await userEvent.click(netflix())
+    const existing = within(await canvas.findByRole("row", { name: "Transaction being edited" }))
+    await expect(existing.getByRole("combobox", { name: "Payee" })).toHaveValue("ACME Corp")
+    await userEvent.click(canvas.getByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(canvas.queryByRole("row", { name: "Transaction being edited" })).toBeNull())
+
+    await userEvent.click(canvas.getByRole("button", { name: "Add Transaction" }))
+    const editing = within(await canvas.findByRole("row", { name: "Transaction being edited" }))
+    await expect(editing.getByRole("combobox", { name: "Payee" })).toBeVisible()
+    await expect(editing.getByRole("combobox", { name: "Category" })).toBeVisible()
+    await expect(editing.getByRole("textbox", { name: "Outflow" })).toBeVisible()
+    await expect(editing.getByRole("textbox", { name: "Inflow" })).toBeVisible()
+    await expect(fitsAcross(canvasElement.querySelector('[role="table"]'))).toBe(true)
+    await userEvent.click(canvas.getByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(canvas.queryByRole("row", { name: "Transaction being edited" })).toBeNull())
+
+    await userEvent.click(bar.getByRole("button", { name: "Accounts" }))
+    await expect(await canvas.findByRole("button", { name: "All Accounts" })).toBeVisible()
+    await userEvent.click(bar.getByRole("button", { name: "Settings" }))
+    await expect(await canvas.findByText("This page comes next.")).toBeVisible()
+    await userEvent.click(bar.getByRole("button", { name: "Budget" }))
+    await expect(await canvas.findByRole("table", { name: "Budget" })).toBeVisible()
+  }
+}

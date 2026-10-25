@@ -75,7 +75,8 @@ export const Message = defineMessageUnion({
   PressedUndo: {},
   PressedRedo: {},
   Stayed: {},
-  Focused: {}
+  Focused: {},
+  Placed: {}
 })
 export type Message = typeof Message.Type
 
@@ -250,5 +251,6 @@ export const update = (model: Model, message: Message, data: Data): Return =>
     PressedUndo: () => ({ model, outMessage: OutMessage.Undo() }),
     PressedRedo: () => ({ model, outMessage: OutMessage.Redo() }),
     Stayed: () => ({ model }),
-    Focused: () => ({ model })
+    Focused: () => ({ model }),
+    Placed: () => ({ model })
   })

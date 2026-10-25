@@ -49,6 +49,9 @@ const styles = stylex.create({
   controlsCol: { width: "64px" },
   moneyCol: { width: "132px" },
   availableCol: { width: "144px" },
+  compactControlsCol: { width: "36px" },
+  compactMoneyCol: { width: "92px" },
+  compactAvailableCol: { width: "108px" },
   controls: { display: "flex", alignItems: "center", gap: "6px", paddingLeft: "10px" },
   chevron: {
     display: "inline-flex",
@@ -119,7 +122,7 @@ const styles = stylex.create({
   nameCell: { paddingLeft: "4px", paddingRight: "12px", overflow: "hidden" },
   nameStack: { display: "flex", flexDirection: "column", gap: "5px", justifyContent: "center" },
   nameLine: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", minWidth: 0 },
-  nameStart: { display: "flex", alignItems: "center", gap: "6px", minWidth: "4rem", flex: 1 },
+  nameStart: { display: "flex", alignItems: "center", gap: "6px", flex: "0 1 auto", minWidth: 0, maxWidth: "65%" },
   name: {
     padding: 0,
     borderWidth: 0,
@@ -132,12 +135,15 @@ const styles = stylex.create({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
     textAlign: "left",
+    minWidth: 0,
     maxWidth: "100%"
   },
-  target: { display: "inline-flex", color: colors.accent },
+  nameAlone: { maxWidth: "100%" },
+  target: { display: "inline-flex", flexShrink: 0, color: colors.accent },
   status: {
-    flexShrink: 1,
+    flex: "1 1 0",
     minWidth: 0,
+    textAlign: "right",
     overflow: "hidden",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
@@ -244,6 +250,7 @@ export type TableMessages<M> = {
   readonly drop: M
   readonly endDrag: M
   readonly focus: MountAction<M>
+  readonly place: MountAction<M>
 }
 
 export type BudgetTableProps<M> = {
@@ -251,8 +258,11 @@ export type BudgetTableProps<M> = {
   readonly checked: Checked
   readonly groups: ReadonlyArray<GroupLine>
   readonly empty: string
+  readonly compact: boolean
   readonly messages: TableMessages<M>
 }
+
+const unlessCompact = <A>(compact: boolean, items: ReadonlyArray<A>): ReadonlyArray<A> => (compact ? [] : items)
 
 const chevron = <M>(h: HtmlBuilder<M>, collapsed: boolean, label: string, onPress: M): Html =>
   h.button(
@@ -272,7 +282,7 @@ const header = <M>(h: HtmlBuilder<M>, props: BudgetTableProps<M>): Html =>
       [],
       [
         h.th(
-          [...sx(h, styles.headCell, styles.controlsCol), h.Scope("col")],
+          [...sx(h, styles.headCell), h.Scope("col")],
           [
             h.div(sx(h, styles.controls), [
               chevron(
@@ -281,14 +291,20 @@ const header = <M>(h: HtmlBuilder<M>, props: BudgetTableProps<M>): Html =>
                 props.allCollapsed ? "Expand all groups" : "Collapse all groups",
                 props.messages.toggleAll
               ),
-              Checkbox(h, { label: "Select all categories", checked: props.checked, onToggle: props.messages.checkAll })
+              ...unlessCompact(props.compact, [
+                Checkbox(h, {
+                  label: "Select all categories",
+                  checked: props.checked,
+                  onToggle: props.messages.checkAll
+                })
+              ])
             ])
           ]
         ),
         h.th([...sx(h, styles.headCell, styles.headName), h.Scope("col")], ["Category"]),
-        h.th([...sx(h, styles.headCell, styles.moneyCol), h.Scope("col")], ["Assigned"]),
-        h.th([...sx(h, styles.headCell, styles.moneyCol), h.Scope("col")], ["Activity"]),
-        h.th([...sx(h, styles.headCell, styles.availableCol, styles.availableTotal), h.Scope("col")], ["Available"])
+        h.th([...sx(h, styles.headCell), h.Scope("col")], ["Assigned"]),
+        ...unlessCompact(props.compact, [h.th([...sx(h, styles.headCell), h.Scope("col")], ["Activity"])]),
+        h.th([...sx(h, styles.headCell, styles.availableTotal), h.Scope("col")], ["Available"])
       ]
     )
   ])
@@ -302,6 +318,7 @@ const newCategory = <M>(h: HtmlBuilder<M>, group: GroupLine, messages: TableMess
     open: Option.isSome(group.adding),
     onClose: messages.cancel,
     stay: messages.stay,
+    place: messages.place,
     target: h.button(
       [
         ...sx(h, styles.addButton, Option.isSome(group.adding) && styles.shown),
@@ -328,7 +345,7 @@ const newCategory = <M>(h: HtmlBuilder<M>, group: GroupLine, messages: TableMess
     })
   })
 
-const groupRow = <M>(h: HtmlBuilder<M>, group: GroupLine, messages: TableMessages<M>): Html =>
+const groupRow = <M>(h: HtmlBuilder<M>, group: GroupLine, messages: TableMessages<M>, compact: boolean): Html =>
   h.tr(
     [
       ...sx(h, styles.groupRow, group.dragging && styles.dragged, group.dropBefore && styles.dropBefore),
@@ -351,11 +368,13 @@ const groupRow = <M>(h: HtmlBuilder<M>, group: GroupLine, messages: TableMessage
               group.collapsed ? `Expand ${group.name}` : `Collapse ${group.name}`,
               messages.toggleGroup(group.id)
             ),
-            Checkbox(h, {
-              label: `Select ${group.name}`,
-              checked: group.checked,
-              onToggle: messages.checkGroup(group.id)
-            })
+            ...unlessCompact(compact, [
+              Checkbox(h, {
+                label: `Select ${group.name}`,
+                checked: group.checked,
+                onToggle: messages.checkGroup(group.id)
+              })
+            ])
           ])
         ]
       ),
@@ -364,7 +383,7 @@ const groupRow = <M>(h: HtmlBuilder<M>, group: GroupLine, messages: TableMessage
         [h.div(sx(h, styles.groupName), [h.span([], [group.name]), newCategory(h, group, messages)])]
       ),
       h.td(sx(h, styles.groupTotal), [group.assigned]),
-      h.td(sx(h, styles.groupTotal), [group.activity]),
+      ...unlessCompact(compact, [h.td(sx(h, styles.groupTotal), [group.activity])]),
       h.td(sx(h, styles.groupTotal, styles.availableTotal), [group.available])
     ]
   )
@@ -386,6 +405,7 @@ const renaming = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableMessa
     open: line.opened._tag === "Renaming",
     onClose: messages.cancel,
     stay: messages.stay,
+    place: messages.place,
     width: 220,
     target: nameButton(h, line, messages),
     children:
@@ -412,13 +432,20 @@ const statusTone = (tone: Tone) => {
   return tone === "warning" ? styles.warning : null
 }
 
-const nameCell = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableMessages<M>): Html => {
+const showsStatus = (line: CategoryLine, compact: boolean): boolean => {
+  if (compact) return false
+  if (line.opened._tag === "Renaming") return false
+
+  return line.status.text !== ""
+}
+
+const nameCell = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableMessages<M>, compact: boolean): Html => {
   const quiet = line.opened._tag === "Renaming"
 
   return h.td(sx(h, styles.nameCell), [
     h.div(sx(h, styles.nameStack), [
       h.div(sx(h, styles.nameLine), [
-        h.div(sx(h, styles.nameStart), [
+        h.div(sx(h, styles.nameStart, compact && styles.nameAlone), [
           renaming(h, line, messages),
           ...(quiet || line.target === null
             ? []
@@ -429,9 +456,9 @@ const nameCell = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableMessa
                 )
               ])
         ]),
-        ...(quiet || line.status.text === ""
-          ? []
-          : [h.span(sx(h, styles.status, statusTone(line.status.tone)), [line.status.text])])
+        ...(showsStatus(line, compact)
+          ? [h.span(sx(h, styles.status, statusTone(line.status.tone)), [line.status.text])]
+          : [])
       ]),
       ProgressBar(h, line.progress)
     ])
@@ -489,6 +516,7 @@ const activityCell = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableM
       width: 280,
       onClose: messages.cancel,
       stay: messages.stay,
+      place: messages.place,
       target: h.button(
         [
           ...sx(h, styles.amount, styles.linkAmount, line.activity.muted && styles.muted),
@@ -514,6 +542,7 @@ const availableCell = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: Table
       width: 260,
       onClose: messages.cancel,
       stay: messages.stay,
+      place: messages.place,
       target: h.button(
         [
           ...sx(h, styles.badgeButton),
@@ -534,7 +563,13 @@ const availableCell = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: Table
     })
   ])
 
-const categoryRow = <M>(h: HtmlBuilder<M>, groupId: string, line: CategoryLine, messages: TableMessages<M>): Html =>
+const categoryRow = <M>(
+  h: HtmlBuilder<M>,
+  groupId: string,
+  line: CategoryLine,
+  messages: TableMessages<M>,
+  compact: boolean
+): Html =>
   h.tr(
     [
       ...sx(
@@ -560,29 +595,47 @@ const categoryRow = <M>(h: HtmlBuilder<M>, groupId: string, line: CategoryLine, 
         [
           h.div(sx(h, styles.controls), [
             h.span(sx(h, styles.spacer), []),
-            Checkbox(h, {
-              label: `Select ${line.name}`,
-              checked: line.selected ? "all" : "none",
-              onToggle: messages.checkRow(line.id)
-            })
+            ...unlessCompact(compact, [
+              Checkbox(h, {
+                label: `Select ${line.name}`,
+                checked: line.selected ? "all" : "none",
+                onToggle: messages.checkRow(line.id)
+              })
+            ])
           ])
         ]
       ),
-      nameCell(h, line, messages),
+      nameCell(h, line, messages, compact),
       assignedCell(h, line, messages),
-      activityCell(h, line, messages),
+      ...unlessCompact(compact, [activityCell(h, line, messages)]),
       availableCell(h, line, messages)
     ]
   )
 
-const groupBody = <M>(h: HtmlBuilder<M>, group: GroupLine, messages: TableMessages<M>): Html =>
+const groupBody = <M>(h: HtmlBuilder<M>, group: GroupLine, messages: TableMessages<M>, compact: boolean): Html =>
   h.tbody(
     [h.AriaLabel(group.name)],
     [
-      groupRow(h, group, messages),
-      ...(group.collapsed ? [] : group.categories.map((line) => categoryRow(h, group.id, line, messages)))
+      groupRow(h, group, messages, compact),
+      ...(group.collapsed ? [] : group.categories.map((line) => categoryRow(h, group.id, line, messages, compact)))
     ]
   )
+
+const columns = <M>(h: HtmlBuilder<M>, compact: boolean): ReadonlyArray<Html> =>
+  compact
+    ? [
+        h.col(sx(h, styles.compactControlsCol)),
+        h.col([]),
+        h.col(sx(h, styles.compactMoneyCol)),
+        h.col(sx(h, styles.compactAvailableCol))
+      ]
+    : [
+        h.col(sx(h, styles.controlsCol)),
+        h.col([]),
+        h.col(sx(h, styles.moneyCol)),
+        h.col(sx(h, styles.moneyCol)),
+        h.col(sx(h, styles.availableCol))
+      ]
 
 const shiftKey =
   <M>(messages: TableMessages<M>, held: boolean) =>
@@ -598,19 +651,15 @@ export const BudgetTable = <M>(h: HtmlBuilder<M>, props: BudgetTableProps<M>): H
       h.OnKeyUpPreventDefault(shiftKey(props.messages, false))
     ],
     [
-      h.colgroup(
-        [],
-        [
-          h.col(sx(h, styles.controlsCol)),
-          h.col([]),
-          h.col(sx(h, styles.moneyCol)),
-          h.col(sx(h, styles.moneyCol)),
-          h.col(sx(h, styles.availableCol))
-        ]
-      ),
+      h.colgroup([], columns(h, props.compact)),
       header(h, props),
       ...(props.groups.length === 0
-        ? [h.tbody([], [h.tr([], [h.td([...sx(h, styles.emptyCell), h.Colspan(5)], [props.empty])])])]
-        : props.groups.map((group) => groupBody(h, group, props.messages)))
+        ? [
+            h.tbody(
+              [],
+              [h.tr([], [h.td([...sx(h, styles.emptyCell), h.Colspan(props.compact ? 4 : 5)], [props.empty])])]
+            )
+          ]
+        : props.groups.map((group) => groupBody(h, group, props.messages, props.compact)))
     ]
   )

@@ -164,7 +164,7 @@ describe("budget page", () => {
       total: "-$38.00",
       lines: [{ payee: "—", amount: "-$3.00", inflow: false }]
     })
-    expect(run([Message.Stayed(), Message.Focused()], moving).model).toEqual(moving)
+    expect(run([Message.Stayed(), Message.Focused(), Message.Placed()], moving).model).toEqual(moving)
   })
 
   it("each row shows its status, badge and amounts the way the budget reads", () => {

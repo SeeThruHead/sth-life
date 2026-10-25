@@ -9,7 +9,7 @@ import { ContextMenu } from "../../components/transactions/ContextMenu.ts"
 import { Register } from "../../components/transactions/Register.ts"
 import { Toolbar } from "../../components/transactions/Toolbar.ts"
 import { EditorMessage } from "./editor.ts"
-import { FocusEditor } from "./mounts.ts"
+import { FocusEditor, KeepOnScreen } from "./mounts.ts"
 import { categoryOptions, moveTargets, shownFrom } from "./props.ts"
 import type { Page } from "./props.ts"
 import { Message } from "./update.ts"
@@ -19,6 +19,7 @@ export type Props = {
   readonly page: Page
   readonly ui: Model
   readonly history: { readonly canUndo: boolean; readonly canRedo: boolean }
+  readonly phone?: boolean
 }
 
 const transaction = (id: string) => TransactionId.make(id)
@@ -55,7 +56,8 @@ const menu = (props: Props, h: HtmlBuilder<Message>): ReadonlyArray<Html> =>
           move: (accountId) => press({ _tag: "Move", accountId: AccountId.make(accountId) }),
           remove: press({ _tag: "Delete" }),
           close: Message.ClosedMenu(),
-          stay: Message.Stayed()
+          stay: Message.Stayed(),
+          place: KeepOnScreen()
         }
       })
   })
@@ -84,6 +86,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
       warnings: shown.warnings,
       adding: shown.adding,
       lines: shown.lines,
+      compact: props.phone === true,
       messages: {
         clickRow: (id) => Message.ClickedRow({ transactionId: transaction(id) }),
         checkRow: (id) => Message.CheckedRow({ transactionId: transaction(id) }),

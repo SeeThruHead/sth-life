@@ -134,7 +134,28 @@ const styles = stylex.create({
     clipPath: "inset(50%)",
     whiteSpace: "nowrap"
   },
-  empty: { padding: "40px", textAlign: "center", color: colors.inkSoft, fontSize: "14px" }
+  empty: { padding: "40px", textAlign: "center", color: colors.inkSoft, fontSize: "14px" },
+  compactRow: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    alignItems: "center",
+    rowGap: "2px",
+    columnGap: "8px",
+    paddingBlock: "8px",
+    paddingInline: "10px"
+  },
+  payeeLine: { display: "flex", alignItems: "center", gap: "6px", fontWeight: 600 },
+  payeeText: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  metaLine: { display: "flex", alignItems: "center", gap: "8px", fontSize: "12px", color: colors.inkSoft },
+  compactEditor: {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+    gap: "8px",
+    paddingBlock: "10px",
+    paddingInline: "10px",
+    backgroundColor: `color-mix(in srgb, ${colors.accent} 8%, ${colors.surface})`
+  },
+  wide: { gridColumn: "1 / -1" }
 })
 
 export type CategoryCell =
@@ -207,6 +228,7 @@ export type RegisterProps<M> = {
   readonly warnings: boolean
   readonly adding: Option.Option<EditorView>
   readonly lines: ReadonlyArray<Line>
+  readonly compact: boolean
   readonly messages: RegisterMessages<M>
 }
 
@@ -364,14 +386,82 @@ const editorKeys =
     return modifiers.shiftKey ? Option.none() : Option.some(messages.editor.save)
   }
 
+type EditorFields = {
+  readonly date: Html
+  readonly payee: ReadonlyArray<Html>
+  readonly category: Html
+  readonly memo: Html
+  readonly outflow: Html
+  readonly inflow: Html
+}
+
+const editorFields = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): EditorFields => {
+  const messages = props.messages.editor
+  const listId = "register-payees"
+
+  return {
+    date: h.input([
+      ...sx(h, styles.input, editor.date._tag === "Invalid" && styles.invalid),
+      h.Type("date"),
+      h.AriaLabel("Date"),
+      ...(editor.date._tag === "Invalid" ? [h.AriaInvalid(true), h.Title(Form.errors(editor.date).join(" "))] : []),
+      h.Value(editor.date.value),
+      h.OnInput(messages.date),
+      h.OnMount(messages.focus)
+    ]),
+    payee: [
+      h.input([
+        ...sx(h, styles.input),
+        h.AriaLabel("Payee"),
+        h.List(listId),
+        h.Value(editor.payee),
+        h.Placeholder("Payee"),
+        h.OnInput(messages.payee)
+      ]),
+      h.datalist(
+        [h.Id(listId)],
+        editor.payees.map((payee) => h.option([h.Value(payee)], []))
+      )
+    ],
+    category: h.select(
+      [...sx(h, styles.input), h.AriaLabel("Category"), h.OnChange(messages.category)],
+      [
+        h.option([h.Value(""), h.Selected(editor.category === "")], ["Category"]),
+        ...editor.categories.map((group) =>
+          h.optgroup(
+            [h.LabelAttr(group.group)],
+            group.items.map((item) =>
+              h.option([h.Value(item.value), h.Selected(item.value === editor.category)], [item.label])
+            )
+          )
+        )
+      ]
+    ),
+    memo: input(h, "Memo", editor.memo, "Memo", messages.memo),
+    outflow: input(h, "Outflow", editor.outflow, editor.outflowPlaceholder, messages.outflow, styles.money),
+    inflow: input(h, "Inflow", editor.inflow, editor.inflowPlaceholder, messages.inflow, styles.money)
+  }
+}
+
+const editorActions = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): Html =>
+  h.div(sx(h, styles.actions), [
+    SmallButton(h, { label: "Cancel", tone: "quiet", onPress: props.messages.editor.cancel }),
+    SmallButton(h, { label: "Save", tone: "primary", onPress: props.messages.editor.save }),
+    ...(editor.adding
+      ? [SmallButton(h, { label: "Save and add another", tone: "link", onPress: props.messages.editor.saveAnother })]
+      : [])
+  ])
+
+const cell = <M>(h: HtmlBuilder<M>, children: ReadonlyArray<Html>): Html =>
+  h.div([...sx(h, styles.cell), h.Role("cell")], children)
+
 const editorRows = <M>(
   h: HtmlBuilder<M>,
   props: RegisterProps<M>,
   editor: EditorView,
   checkbox: ReadonlyArray<Html>
 ): ReadonlyArray<Html> => {
-  const messages = props.messages.editor
-  const listId = "register-payees"
+  const fields = editorFields(h, props, editor)
 
   return [
     h.div(
@@ -385,81 +475,85 @@ const editorRows = <M>(
         h.div([...sx(h, styles.center), h.Role("cell")], checkbox),
         ...(props.warnings ? [h.div([h.Role("cell")], [])] : []),
         h.div([h.Role("cell")], []),
-        h.div(
-          [...sx(h, styles.cell), h.Role("cell")],
-          [
-            h.input([
-              ...sx(h, styles.input, editor.date._tag === "Invalid" && styles.invalid),
-              h.Type("date"),
-              h.AriaLabel("Date"),
-              ...(editor.date._tag === "Invalid"
-                ? [h.AriaInvalid(true), h.Title(Form.errors(editor.date).join(" "))]
-                : []),
-              h.Value(editor.date.value),
-              h.OnInput(messages.date),
-              h.OnMount(messages.focus)
-            ])
-          ]
-        ),
-        h.div(
-          [...sx(h, styles.cell), h.Role("cell")],
-          [
-            h.input([
-              ...sx(h, styles.input),
-              h.AriaLabel("Payee"),
-              h.List(listId),
-              h.Value(editor.payee),
-              h.Placeholder("Payee"),
-              h.OnInput(messages.payee)
-            ]),
-            h.datalist(
-              [h.Id(listId)],
-              editor.payees.map((payee) => h.option([h.Value(payee)], []))
-            )
-          ]
-        ),
-        h.div(
-          [...sx(h, styles.cell), h.Role("cell")],
-          [
-            h.select(
-              [...sx(h, styles.input), h.AriaLabel("Category"), h.OnChange(messages.category)],
-              [
-                h.option([h.Value(""), h.Selected(editor.category === "")], ["Category"]),
-                ...editor.categories.map((group) =>
-                  h.optgroup(
-                    [h.LabelAttr(group.group)],
-                    group.items.map((item) =>
-                      h.option([h.Value(item.value), h.Selected(item.value === editor.category)], [item.label])
-                    )
-                  )
-                )
-              ]
-            )
-          ]
-        ),
-        h.div([...sx(h, styles.cell), h.Role("cell")], [input(h, "Memo", editor.memo, "Memo", messages.memo)]),
-        h.div(
-          [...sx(h, styles.cell), h.Role("cell")],
-          [input(h, "Outflow", editor.outflow, editor.outflowPlaceholder, messages.outflow, styles.money)]
-        ),
-        h.div(
-          [...sx(h, styles.cell), h.Role("cell")],
-          [input(h, "Inflow", editor.inflow, editor.inflowPlaceholder, messages.inflow, styles.money)]
-        ),
+        cell(h, [fields.date]),
+        cell(h, fields.payee),
+        cell(h, [fields.category]),
+        cell(h, [fields.memo]),
+        cell(h, [fields.outflow]),
+        cell(h, [fields.inflow]),
         h.div([h.Role("cell")], [])
       ]
     ),
-    h.div(sx(h, styles.actions), [
-      SmallButton(h, { label: "Cancel", tone: "quiet", onPress: messages.cancel }),
-      SmallButton(h, { label: "Save", tone: "primary", onPress: messages.save }),
-      ...(editor.adding
-        ? [SmallButton(h, { label: "Save and add another", tone: "link", onPress: messages.saveAnother })]
-        : [])
-    ])
+    editorActions(h, props, editor)
   ]
 }
 
-const line = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, entry: Line): ReadonlyArray<Html> =>
+const compactEditor = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): ReadonlyArray<Html> => {
+  const fields = editorFields(h, props, editor)
+
+  return [
+    h.div(
+      [
+        ...sx(h, styles.compactEditor),
+        h.Role("row"),
+        h.AriaLabel("Transaction being edited"),
+        h.OnKeyDownPreventDefault(editorKeys(props.messages))
+      ],
+      [
+        h.div([...sx(h, styles.wide), h.Role("cell")], [fields.date]),
+        h.div([...sx(h, styles.wide), h.Role("cell")], fields.payee),
+        h.div([...sx(h, styles.wide), h.Role("cell")], [fields.category]),
+        h.div([...sx(h, styles.wide), h.Role("cell")], [fields.memo]),
+        h.div([h.Role("cell")], [fields.outflow]),
+        h.div([h.Role("cell")], [fields.inflow])
+      ]
+    ),
+    editorActions(h, props, editor)
+  ]
+}
+
+const compactRow = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: RowView): Html =>
+  h.div(
+    [
+      ...sx(h, styles.row, styles.compactRow, view.selected && styles.selected),
+      h.Role("row"),
+      h.AriaSelected(view.selected),
+      h.Tabindex(-1),
+      h.DataAttribute("transaction", view.id),
+      h.OnClick(props.messages.clickRow(view.id))
+    ],
+    [
+      h.div(
+        [...sx(h, styles.cell, styles.payeeLine), h.Role("cell")],
+        [
+          ...(view.flag === null
+            ? []
+            : [
+                h.span(
+                  [
+                    ...sxv(h, { "--flag": flagColors[view.flag] }, styles.flag),
+                    h.Role("img"),
+                    h.AriaLabel(`${view.flag} flag`)
+                  ],
+                  [Icon(h, { name: "flag", size: 12 })]
+                )
+              ]),
+          h.span(sx(h, styles.payeeText), [view.payee])
+        ]
+      ),
+      h.div(
+        [...sx(h, styles.cell, styles.right, view.outflow === "" ? styles.inflow : styles.outflow), h.Role("cell")],
+        [view.outflow === "" ? view.inflow : `-${view.outflow}`]
+      ),
+      h.div(
+        [...sx(h, styles.cell, styles.metaLine), h.Role("cell")],
+        [h.span([], [view.date]), categoryCell(h, view.category)]
+      ),
+      h.div([...sx(h, styles.right), h.Role("cell")], [clearedIcon(h, view, props.messages.toggleCleared(view.id))])
+    ]
+  )
+
+const wideLine = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, entry: Line): ReadonlyArray<Html> =>
   entry._tag === "Row"
     ? [row(h, props, entry.row)]
     : editorRows(h, props, entry.editor, [
@@ -469,6 +563,15 @@ const line = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, entry: Line): Reado
           onToggle: props.messages.checkRow(entry.id)
         })
       ])
+
+const compactLine = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, entry: Line): ReadonlyArray<Html> =>
+  entry._tag === "Row" ? [compactRow(h, props, entry.row)] : compactEditor(h, props, entry.editor)
+
+const line = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, entry: Line): ReadonlyArray<Html> =>
+  props.compact ? compactLine(h, props, entry) : wideLine(h, props, entry)
+
+const adding = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): ReadonlyArray<Html> =>
+  props.compact ? compactEditor(h, props, editor) : editorRows(h, props, editor, [])
 
 export const Register = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>): Html =>
   h.div(
@@ -481,8 +584,8 @@ export const Register = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>): Html =>
       h.OnKeyUpPreventDefault(keys(props.messages, false))
     ],
     [
-      header(h, props),
-      ...Option.match(props.adding, { onNone: () => [], onSome: (editor) => editorRows(h, props, editor, []) }),
+      ...(props.compact ? [] : [header(h, props)]),
+      ...Option.match(props.adding, { onNone: () => [], onSome: (editor) => adding(h, props, editor) }),
       ...props.lines.flatMap((entry) => line(h, props, entry)),
       ...(props.lines.length === 0 && Option.isNone(props.adding)
         ? [h.div(sx(h, styles.empty), ["No transactions yet."])]

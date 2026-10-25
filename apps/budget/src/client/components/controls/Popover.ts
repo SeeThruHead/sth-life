@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex"
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
+import type { MountAction } from "foldkit/mount"
 import { sx } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
@@ -34,6 +35,7 @@ export type PopoverProps<M> = {
   readonly width?: number
   readonly onClose: M
   readonly stay: M
+  readonly place: MountAction<M>
   readonly target: Html
   readonly children: ReadonlyArray<Html>
 }
@@ -50,6 +52,8 @@ const panel = <M>(h: HtmlBuilder<M>, props: PopoverProps<M>): ReadonlyArray<Html
       h.AriaLabel(props.label),
       h.Style({ width: `${props.width ?? 240}px` }),
       h.Tabindex(-1),
+      h.DataAttribute("place", "below"),
+      h.OnMount(props.place),
       h.OnClick(props.stay, { propagation: "Stop" })
     ],
     props.children

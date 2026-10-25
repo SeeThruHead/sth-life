@@ -3,6 +3,7 @@ import { expect, waitFor, within } from "storybook/test"
 import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
 import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
 import * as Programs from "../../stories/programs.ts"
+import { shiftFor } from "../../lib/placement.ts"
 import * as SampleAccounts from "../../sample/accounts.ts"
 
 const meta: Meta = { title: "Transactions", parameters: { layout: "fullscreen" } }
@@ -155,7 +156,9 @@ type Pointer = { readonly pointer: (input: object) => Promise<void> }
 const pointInside = (target: HTMLElement) => {
   const box = target.getBoundingClientRect()
 
-  return { clientX: Math.round(box.left + 200), clientY: Math.round(box.top + box.height / 2) }
+  const visible = Math.min(box.right, document.documentElement.clientWidth) - box.left
+
+  return { clientX: Math.round(box.left + Math.min(200, visible / 2)), clientY: Math.round(box.top + box.height / 2) }
 }
 
 const rightClick = async (target: HTMLElement, userEvent: Pointer) => {
@@ -163,7 +166,21 @@ const rightClick = async (target: HTMLElement, userEvent: Pointer) => {
   await userEvent.pointer({ keys: "[MouseRight]", target, coords: point })
   const menu = await within(document.body).findByRole("menu", { name: "Transaction actions" })
   const placed = element(menu.parentElement).getBoundingClientRect()
-  await expect({ left: placed.left, top: placed.top }).toEqual({ left: point.clientX, top: point.clientY })
+  const room = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }
+  const opened = {
+    left: point.clientX,
+    top: point.clientY,
+    right: point.clientX + placed.width,
+    bottom: point.clientY + placed.height
+  }
+  const cursor = { left: point.clientX, top: point.clientY, right: point.clientX, bottom: point.clientY }
+  const shift = shiftFor("cursor", opened, cursor, room)
+  await expect({ left: Math.round(placed.left), top: Math.round(placed.top) }).toEqual({
+    left: Math.round(point.clientX + shift.dx),
+    top: Math.round(point.clientY + shift.dy)
+  })
+  await expect(placed.bottom).toBeLessThanOrEqual(room.height)
+  await expect(placed.right).toBeLessThanOrEqual(room.width)
 }
 
 export const Menu: StoryObj = {

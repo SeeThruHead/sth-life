@@ -531,3 +531,103 @@ export const Loading: StoryObj = {
     await expect(canvas.queryByRole("table", { name: "Budget" })).toBeNull()
   }
 }
+
+export const Phone: StoryObj = {
+  name: "Budget screen on a phone",
+  render: (_args, { globals }: Context) => Programs.phoneBudget(appearanceOf(globals), "screen"),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const table = within(await canvas.findByRole("table", { name: "Budget" }))
+    await expect(table.getByRole("columnheader", { name: "Assigned" })).toBeVisible()
+    await expect(table.getByRole("columnheader", { name: "Available" })).toBeVisible()
+    await expect(table.queryByRole("columnheader", { name: "Activity" })).toBeNull()
+    await expect(table.queryByRole("checkbox")).toBeNull()
+    await expect(canvas.queryByRole("complementary", { name: "Inspector" })).toBeNull()
+    await expect(canvas.queryByRole("dialog", { name: "Inspector" })).toBeNull()
+
+    await fireEvent.click(rowNamed(canvasElement, "🎄 Gifts"))
+    const sheet = within(await canvas.findByRole("dialog", { name: "Inspector" }))
+    await expect(await sheet.findByRole("heading", { name: "🎄 Gifts" })).toBeVisible()
+    await expect(sheet.getByText("Yearly Target")).toBeVisible()
+    await userEvent.click(sheet.getByRole("button", { name: "Close inspector" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: "Inspector" })).toBeNull())
+
+    const quick = canvas.getByRole("group", { name: "Show categories" })
+    await expect(quick.scrollWidth).toBeGreaterThan(quick.clientWidth)
+    await expect(getComputedStyle(quick).overflowX).toBe("auto")
+    await expect(canvasElement.querySelector("table")?.getBoundingClientRect().width).toBeLessThanOrEqual(390)
+  }
+}
+
+export const PhoneEmpty: StoryObj = {
+  name: "Budget screen on a phone, empty",
+  render: (_args, { globals }: Context) =>
+    Programs.phoneBudget(appearanceOf(globals), "empty", [], SampleBudget.emptyMonth),
+  play: async ({ canvas }) => {
+    const empty = await canvas.findByRole("cell", { name: /No categories/ })
+    await expect(empty).toHaveAttribute("colspan", "4")
+  }
+}
+
+const insideWindow = (panel: HTMLElement) => {
+  const box = panel.getBoundingClientRect()
+  const room = document.documentElement
+
+  return box.left >= 0 && box.top >= 0 && box.right <= room.clientWidth && box.bottom <= room.clientHeight
+}
+
+const lastCategory = (canvasElement: HTMLElement): string => {
+  const rows = canvasElement.querySelectorAll("tr[data-category]")
+  const last = rows.item(rows.length - 1)
+  const button = last.querySelector('button[aria-label^="Rename "]')
+
+  return (button?.getAttribute("aria-label") ?? "").slice("Rename ".length)
+}
+
+const overlapping = (canvasElement: HTMLElement): ReadonlyArray<string> =>
+  [...canvasElement.querySelectorAll("tr[data-category]")].flatMap((row) => {
+    const icon = row.querySelector('[role="img"][title]')
+    const status = icon?.parentElement?.nextElementSibling
+    if (icon === null || status === null || status === undefined) return []
+
+    return icon.getBoundingClientRect().right > status.getBoundingClientRect().left
+      ? [row.getAttribute("data-category") ?? ""]
+      : []
+  })
+
+export const Edges: StoryObj = {
+  name: "Budget screen, popovers stay inside the window",
+  render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "edges"),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await canvas.findByRole("table", { name: "Budget" })
+    await expect(overlapping(canvasElement)).toEqual([])
+    const name = lastCategory(canvasElement)
+    const available = canvas.getByRole("button", { name: new RegExp(`^Available in ${name}`) })
+    available.scrollIntoView({ block: "end" })
+    await userEvent.click(available)
+    const moving = await canvas.findByRole("dialog", { name: `Move money for ${name}` })
+    await waitFor(() => expect(insideWindow(moving)).toBe(true))
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull())
+
+    await userEvent.click(canvas.getByRole("button", { name: new RegExp(`^Activity in ${name}`) }))
+    const activity = await canvas.findByRole("dialog", { name: `Activity in ${name}` })
+    await waitFor(() => expect(insideWindow(activity)).toBe(true))
+  }
+}
+
+export const PhoneEdges: StoryObj = {
+  name: "Budget screen on a phone, popovers stay inside the window",
+  render: (_args, { globals }: Context) => Programs.phoneBudget(appearanceOf(globals), "edges"),
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole("table", { name: "Budget" })
+    await userEvent.click(canvas.getByRole("button", { name: /^Available in 🎄 Gifts/ }))
+    const moving = await canvas.findByRole("dialog", { name: "Move money for 🎄 Gifts" })
+    await waitFor(() => expect(insideWindow(moving)).toBe(true))
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: /^Move money/ })).toBeNull())
+
+    await userEvent.click(canvas.getByRole("button", { name: "$1,823.00 Ready to Assign" }))
+    const breakdown = await canvas.findByRole("dialog", { name: "Ready to Assign Breakdown" })
+    await waitFor(() => expect(insideWindow(breakdown)).toBe(true))
+  }
+}

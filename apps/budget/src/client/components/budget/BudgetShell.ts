@@ -5,6 +5,7 @@ import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts
 
 const styles = stylex.create({
   page: {
+    position: "relative",
     display: "flex",
     flexDirection: "column",
     height: "100%",
@@ -22,7 +23,8 @@ const styles = stylex.create({
     overflow: "auto",
     borderLeft: `1px solid ${colors.line}`,
     backgroundColor: colors.bg
-  }
+  },
+  sheet: { position: "absolute", inset: 0, zIndex: 20, overflow: "auto", backgroundColor: colors.bg }
 })
 
 export type BudgetShellProps = {
@@ -31,13 +33,21 @@ export type BudgetShellProps = {
   readonly bar: Html
   readonly table: Html
   readonly inspector: Html
+  readonly phone: boolean
+  readonly selecting: boolean
+}
+
+const side = <M>(h: HtmlBuilder<M>, props: BudgetShellProps): ReadonlyArray<Html> => {
+  if (!props.phone) return [h.aside([...sx(h, styles.side), h.AriaLabel("Inspector")], [props.inspector])]
+  if (!props.selecting) return []
+
+  return [
+    h.div([...sx(h, styles.sheet), h.Role("dialog"), h.AriaModal(true), h.AriaLabel("Inspector")], [props.inspector])
+  ]
 }
 
 export const BudgetShell = <M>(h: HtmlBuilder<M>, props: BudgetShellProps): Html =>
   h.div(sx(h, styles.page), [
     h.div(sx(h, styles.top), [props.header, props.filters]),
-    h.div(sx(h, styles.body), [
-      h.div(sx(h, styles.main), [props.bar, props.table]),
-      h.aside([...sx(h, styles.side), h.AriaLabel("Inspector")], [props.inspector])
-    ])
+    h.div(sx(h, styles.body), [h.div(sx(h, styles.main), [props.bar, props.table]), ...side(h, props)])
   ])

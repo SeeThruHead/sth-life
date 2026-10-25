@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex"
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
+import type { MountAction } from "foldkit/mount"
 import { sx, sxv } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 import { Icon } from "../icons/Icon.ts"
@@ -98,6 +99,7 @@ export type ContextMenuProps<M> = {
     readonly remove: M
     readonly close: M
     readonly stay: M
+    readonly place: MountAction<M>
   }
 }
 
@@ -193,6 +195,8 @@ export const ContextMenu = <M>(h: HtmlBuilder<M>, props: ContextMenuProps<M>): R
   h.div(
     [
       ...sxv(h, { "--x": `${props.x}px`, "--y": `${props.y}px` }, styles.menu),
+      h.DataAttribute("place", "cursor"),
+      h.OnMount(props.messages.place),
       h.OnClick(props.messages.stay, { propagation: "Stop" }),
       h.OnKeyDownPreventDefault((key: string) => (key === "Escape" ? Option.some(props.messages.close) : Option.none()))
     ],
@@ -216,7 +220,16 @@ export const ContextMenu = <M>(h: HtmlBuilder<M>, props: ContextMenuProps<M>): R
       ...Option.match(props.submenu, {
         onNone: () => [],
         onSome: (which) => [
-          h.div([...sx(h, styles.panel), h.Role("menu"), h.AriaLabel(labels[which])], submenuItems(h, props, which))
+          h.div(
+            [
+              ...sx(h, styles.panel),
+              h.Role("menu"),
+              h.AriaLabel(labels[which]),
+              h.DataAttribute("place", "beside"),
+              h.OnMount(props.messages.place)
+            ],
+            submenuItems(h, props, which)
+          )
         ]
       })
     ]

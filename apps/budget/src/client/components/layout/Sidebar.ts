@@ -88,7 +88,8 @@ const styles = stylex.create({
     cursor: "pointer"
   },
   footer: { padding: "10px", borderTop: `1px solid ${colors.line}` },
-  contents: { display: "contents" }
+  contents: { display: "contents" },
+  full: { width: "100%", borderRight: "none" }
 })
 
 export type SidebarLink<M> = {
@@ -122,6 +123,7 @@ export type SidebarProps<M> = {
   readonly onAddAccount: M
   readonly footer: ReadonlyArray<SidebarLink<M>>
   readonly overlay: ReadonlyArray<Html>
+  readonly phone: boolean
 }
 
 const link = <M>(h: HtmlBuilder<M>, entry: SidebarLink<M>): Html =>
@@ -167,7 +169,7 @@ const group = <M>(h: HtmlBuilder<M>, entry: SidebarGroup<M>): Html =>
 
 const nav = <M>(h: HtmlBuilder<M>, props: SidebarProps<M>): Html =>
   h.nav(
-    [...sx(h, styles.side), h.AriaLabel("Budget")],
+    [...sx(h, styles.side, props.phone && styles.full), h.AriaLabel("Budget")],
     [
       h.div(sx(h, styles.brand), [
         h.p(sx(h, styles.brandName), [props.budgetName]),

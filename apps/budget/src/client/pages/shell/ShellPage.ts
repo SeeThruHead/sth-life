@@ -21,6 +21,7 @@ export type ShellProps = {
   readonly transactions: ReadonlyArray<Transaction>
   readonly at: Destination
   readonly ui: Model
+  readonly phone?: boolean
 }
 
 const go = (destination: Destination) => Message.Chose({ destination })
@@ -85,13 +86,18 @@ export const sidebar = (props: ShellProps, h: HtmlBuilder<Message>): Html => {
 
   return Sidebar(h, {
     budgetName: props.budgetName,
+    phone: props.phone === true,
     links: [
-      {
-        label: "Budget",
-        icon: "layoutGrid",
-        active: isAt(props.at, { _tag: "Budget" }),
-        onPress: go({ _tag: "Budget" })
-      },
+      ...(props.phone === true
+        ? []
+        : [
+            {
+              label: "Budget",
+              icon: "layoutGrid" as const,
+              active: isAt(props.at, { _tag: "Budget" }),
+              onPress: go({ _tag: "Budget" })
+            }
+          ]),
       {
         label: "All Accounts",
         icon: "list",
@@ -105,14 +111,17 @@ export const sidebar = (props: ShellProps, h: HtmlBuilder<Message>): Html => {
       ...groupOf(props, "closed", "Closed", groups.closed)
     ],
     onAddAccount: Message.OpenedAddAccount(),
-    footer: [
-      {
-        label: "Settings",
-        icon: "settings",
-        active: isAt(props.at, { _tag: "Settings" }),
-        onPress: go({ _tag: "Settings" })
-      }
-    ],
+    footer:
+      props.phone === true
+        ? []
+        : [
+            {
+              label: "Settings",
+              icon: "settings",
+              active: isAt(props.at, { _tag: "Settings" }),
+              onPress: go({ _tag: "Settings" })
+            }
+          ],
     overlay: addAccount(props, h)
   })
 }
