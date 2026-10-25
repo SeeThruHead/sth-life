@@ -43,20 +43,24 @@ export const recordTransaction = Effect.fnUntraced(function* (input: Action.Inpu
   const transactions = yield* Transactions
 
   yield* configuration.requireMonth(actor.userId, monthOf(input.date))
-  yield* configuration.requireOpenAccount(actor.userId, input.accountId)
+  const account = yield* configuration.requireOpenAccount(actor.userId, input.accountId)
   yield* Effect.forEach(categoriesOf(input.placement), (categoryId) =>
     configuration.requireCategory(actor.userId, categoryId)
   )
 
-  return yield* transactions.record(actor.userId, {
-    accountId: input.accountId,
-    date: input.date,
-    amount: input.amount,
-    placement: input.placement,
-    payeeId: input.payeeId ?? null,
-    memo: input.memo ?? Memo.make(""),
-    cleared: clearedOf(input.cleared)
-  })
+  return yield* transactions.record(
+    actor.userId,
+    {
+      accountId: input.accountId,
+      date: input.date,
+      amount: input.amount,
+      placement: input.placement,
+      payeeId: input.payeeId ?? null,
+      memo: input.memo ?? Memo.make(""),
+      cleared: clearedOf(input.cleared)
+    },
+    account.onBudget
+  )
 })
 
 export const listTransactions = Effect.fnUntraced(function* (input: Action.Input<typeof ListTransactions>) {

@@ -87,3 +87,27 @@ export class TransactionNotFound extends Schema.TaggedError<TransactionNotFound,
 }
 
 export const clearedOf = (cleared: boolean | undefined): Cleared => (cleared === true ? "cleared" : "uncleared")
+
+const monthLengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+const leap = (year: number): boolean => (year % 100 === 0 ? year % 400 === 0 : year % 4 === 0)
+
+const daysIn = (year: number, month: number): number =>
+  month === 2 && leap(year) ? 29 : (monthLengths[month - 1] ?? 0)
+
+export const realDay = (day: string): boolean => {
+  const year = Number(day.slice(0, 4))
+  const dayOfMonth = Number(day.slice(8, 10))
+
+  return dayOfMonth >= 1 && dayOfMonth <= daysIn(year, Number(day.slice(5, 7)))
+}
+
+export const TransactionDate = Day.check(Schema.makeFilter((day: string) => realDay(day) || "Use a real date"))
+
+export class PayeeExists extends Schema.TaggedError<PayeeExists, { readonly brand: unique symbol }>()("PayeeExists", {
+  payeeId: PayeeId
+}) {
+  override get message() {
+    return "Another payee already has that name"
+  }
+}

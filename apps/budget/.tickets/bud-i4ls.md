@@ -25,3 +25,7 @@ Reports, dashboard and FIRE follow once real data exists. Not now: selective YNA
 **2026-10-25T20:35:07Z**
 
 Server slice 1 (feature-life 01M5TC7Y9CQ1ZX1GBHHCTXQJV1): Configuration and Transactions services with repos on the per-user server store; actions GetBudget, CreateBudget, OpenAccount, AddGroup, AddCategory, RenameCategory (configuration) and AssignMoney, MoveMoney (money), on RPC and MCP, with handler tests and traces. Later slices: the rest of the configuration actions, transactions and payees, published events, the scheduled-entry job.
+
+**2026-10-25T21:49:59Z**
+
+Follow-up: when sl-wta9 lands (kernel Day checks real dates), drop TransactionDate/realDay from domains/transactions/Transaction.ts and use Day in RecordTransaction. sl-ri9n tracks the long handler test hang (transactions handler test split in two meanwhile).

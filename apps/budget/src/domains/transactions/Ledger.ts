@@ -232,3 +232,19 @@ export const unbalanced = (placement: Placement, amount: Milliunits): Option.Opt
 
   return total === amount ? Option.none() : Option.some(new SplitUnbalanced({ amount, total }))
 }
+
+export class TrackedNotBudgeted extends Schema.TaggedError<TrackedNotBudgeted, { readonly brand: unique symbol }>()(
+  "TrackedNotBudgeted",
+  { accountId: AccountId }
+) {
+  override get message() {
+    return "This account is only tracked, so its transactions can't go to a category or Ready to Assign"
+  }
+}
+
+export const offBudget = (
+  accountId: AccountId,
+  onBudget: boolean,
+  placement: Placement
+): Option.Option<TrackedNotBudgeted> =>
+  onBudget || placement._tag === "None" ? Option.none() : Option.some(new TrackedNotBudgeted({ accountId }))

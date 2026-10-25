@@ -8,12 +8,14 @@ import { Milliunits } from "../../kernel/Money.ts"
 import { AccountClosed, AccountNotFound } from "../../domains/configuration/Account.ts"
 import { BeforeBudget, NoBudget } from "../../domains/configuration/Budget.ts"
 import { CategoryNotFound } from "../../domains/configuration/Category.ts"
-import { Placement, Recorded, SplitUnbalanced } from "../../domains/transactions/Ledger.ts"
+import { Placement, Recorded, SplitUnbalanced, TrackedNotBudgeted } from "../../domains/transactions/Ledger.ts"
 import {
   Memo,
   PayeeEntry,
+  PayeeExists,
   PayeeInput,
   PayeeNotFound,
+  TransactionDate,
   TransactionNotFound
 } from "../../domains/transactions/Transaction.ts"
 
@@ -42,14 +44,14 @@ export const RenamePayee = Action.command("RenamePayee", {
   description: "Rename a payee. Its transactions keep it.",
   input: { payeeId: PayeeId, name: PayeeInput },
   success: PayeeEntry,
-  error: PayeeNotFound
+  error: Schema.Union([PayeeNotFound, PayeeExists])
 })
 
 export const RecordTransaction = Action.command("RecordTransaction", {
-  description: `Record a transaction in an open account, approved, uncleared unless cleared is true. payeeId is optional (use AddPayee or ListPayees first). ${placements} ${amounts}`,
+  description: `Record a transaction in an open account (a tracking account takes only placement None), approved, uncleared unless cleared is true. payeeId is optional (use AddPayee or ListPayees first). ${placements} ${amounts}`,
   input: {
     accountId: AccountId,
-    date: Day,
+    date: TransactionDate,
     amount: Milliunits,
     placement: Placement,
     payeeId: Schema.optionalKey(PayeeId),
@@ -64,7 +66,8 @@ export const RecordTransaction = Action.command("RecordTransaction", {
     AccountClosed,
     CategoryNotFound,
     PayeeNotFound,
-    SplitUnbalanced
+    SplitUnbalanced,
+    TrackedNotBudgeted
   ])
 })
 

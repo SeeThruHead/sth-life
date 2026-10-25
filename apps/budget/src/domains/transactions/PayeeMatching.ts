@@ -129,7 +129,8 @@ export const searched = <P extends { readonly name: string }>(
   return payees.filter((payee) => payee.name.toLowerCase().includes(wanted))
 }
 
-export const existingPayee = <P extends { readonly name: string }>(
+export const existingPayee = <P extends { readonly id: string; readonly name: string }>(
   payees: ReadonlyArray<P>,
-  name: string
-): Option.Option<P> => Array.findFirst(payees, (payee) => cleaned(payee.name) === cleaned(name))
+  name: string,
+  except: string | null
+): Option.Option<P> => Array.findFirst(payees, (payee) => payee.id !== except && cleaned(payee.name) === cleaned(name))

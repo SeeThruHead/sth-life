@@ -118,10 +118,11 @@ describe("duplicate payees", () => {
     assert.deepStrictEqual(searched(payees, ""), payees)
   })
 
-  it("a payee already exists when its name matches ignoring case, punctuation and store numbers", () => {
-    const costco = { name: "Costco" }
-    const payees = [costco, { name: "Apartment rent" }]
-    assert.deepStrictEqual(existingPayee(payees, "COSTCO #1234"), Option.some(costco))
-    assert.deepStrictEqual(existingPayee(payees, "Cost Plus"), Option.none())
+  it("a payee already exists when another one's name matches ignoring case, punctuation and store numbers", () => {
+    const costco = { id: "c", name: "Costco" }
+    const payees = [costco, { id: "r", name: "Apartment rent" }]
+    assert.deepStrictEqual(existingPayee(payees, "COSTCO #1234", null), Option.some(costco))
+    assert.deepStrictEqual(existingPayee(payees, "Cost Plus", null), Option.none())
+    assert.deepStrictEqual(existingPayee(payees, "costco", "c"), Option.none())
   })
 })

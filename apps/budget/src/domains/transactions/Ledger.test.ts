@@ -11,7 +11,9 @@ import {
   linesOf,
   monthEntries,
   negated,
+  offBudget,
   splitTotal,
+  TrackedNotBudgeted,
   unbalanced
 } from "./Ledger.ts"
 import { Option } from "effect"
@@ -164,6 +166,17 @@ describe("placements", () => {
     assert.strictEqual(
       new SplitUnbalanced({ amount: dollars(-99), total: dollars(-25) }).message,
       "The split lines must add up to the transaction's amount"
+    )
+    const savings = AccountId.make("01900000-0000-7000-8000-0000000000e1")
+    assert.deepStrictEqual(offBudget(savings, false, { _tag: "None" }), Option.none())
+    assert.deepStrictEqual(offBudget(savings, true, split), Option.none())
+    assert.deepStrictEqual(
+      offBudget(savings, false, split),
+      Option.some(new TrackedNotBudgeted({ accountId: savings }))
+    )
+    assert.strictEqual(
+      new TrackedNotBudgeted({ accountId: savings }).message,
+      "This account is only tracked, so its transactions can't go to a category or Ready to Assign"
     )
     assert.deepStrictEqual(unbalanced(split, dollars(-25)), Option.none())
     assert.deepStrictEqual(unbalanced({ _tag: "None" }, dollars(-99)), Option.none())

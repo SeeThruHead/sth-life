@@ -477,6 +477,20 @@ describe("Routes", () => {
           ]
         }
       })
+      const badDate = yield* mcp(
+        fetch,
+        token,
+        {
+          id: 20,
+          method: "tools/call",
+          params: {
+            name: "RecordTransaction",
+            arguments: { accountId, date: "2026-10-32", amount: -1000, placement: { _tag: "None" } }
+          }
+        },
+        session
+      )
+      assert.include(badDate.body, "Use a real date")
       const listed = yield* call(18, "ListTransactions", { accountId })
       const payees = yield* call(19, "ListPayees", { search: "land" })
 
