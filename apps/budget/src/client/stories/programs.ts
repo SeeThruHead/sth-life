@@ -23,6 +23,10 @@ import type { Milliunits } from "../../kernel/Money.ts"
 import * as AccountProps from "../pages/account/props.ts"
 import { BudgetLayout } from "../components/layout/BudgetLayout.ts"
 import { PhoneShell } from "../components/layout/PhoneShell.ts"
+import { incomeExpense } from "../../domains/transactions/IncomeExpense.ts"
+import * as IncomeExpensePage from "../pages/reports/IncomeExpensePage.ts"
+import * as ReportsUi from "../pages/reports/update.ts"
+import * as SampleReports from "../sample/reports.ts"
 import { EmptyState } from "@sth-life/framework/client/components/layout/EmptyState.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import type { HtmlBuilder } from "foldkit/html"
@@ -591,3 +595,25 @@ export const phoneLayout = (
     frame,
     id(appearance, `phone-layout-${name}`)
   )
+
+export const incomeExpenseReport = (appearance: Appearance, name: string, frame: "wide" | "phone") => {
+  const report = incomeExpense(
+    SampleReports.months,
+    SampleReports.income,
+    SampleReports.spending,
+    SampleReports.groups,
+    SampleReports.sourceName
+  )
+
+  return mount<ReportsUi.Model, ReportsUi.Message>(
+    {
+      Model: ReportsUi.Model,
+      model: ReportsUi.initial,
+      update: (model, message) => ({ model: ReportsUi.update(model, message).model }),
+      view: (ui, h) => IncomeExpensePage.page({ report, ui }, h)
+    },
+    appearance,
+    frame,
+    id(appearance, `income-expense-${name}`)
+  )
+}
