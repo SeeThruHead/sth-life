@@ -569,7 +569,12 @@ const destinationOf = (tab: PhoneTab): ShellUi.Destination => {
   return tab === "settings" ? { _tag: "Settings" } : { _tag: "AccountList" }
 }
 
-export const phoneLayout = (appearance: Appearance, name: string, at: ShellUi.Destination = { _tag: "Budget" }) =>
+export const phoneLayout = (
+  appearance: Appearance,
+  name: string,
+  at: ShellUi.Destination = { _tag: "Budget" },
+  frame: "phone" | "wide" = "phone"
+) =>
   mount<AppStory, AppMessage>(
     {
       ...appProgram(SampleAccounts.accounts, at),
@@ -583,6 +588,6 @@ export const phoneLayout = (appearance: Appearance, name: string, at: ShellUi.De
         })
     },
     appearance,
-    "phone",
+    frame,
     id(appearance, `phone-layout-${name}`)
   )
