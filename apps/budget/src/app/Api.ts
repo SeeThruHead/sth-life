@@ -1,13 +1,4 @@
-import { RpcGroup } from "effect/rpc"
-import { AdminStatus, BackUpNow, RestoreBackup } from "@sth-life/framework/AdminBackupContract.ts"
-import { CreateApiToken, GetProfile, RevokeApiToken, UpdatePreferences } from "../features/account/contract.ts"
+import { AccountApi } from "@sth-life/framework/account/contract.ts"
+import { AdminApi } from "@sth-life/framework/AdminBackupContract.ts"
 
-export const Api = RpcGroup.make(
-  GetProfile.rpc,
-  AdminStatus.rpc,
-  BackUpNow.rpc,
-  RestoreBackup.rpc,
-  UpdatePreferences.rpc,
-  CreateApiToken.rpc,
-  RevokeApiToken.rpc
-)
+export const Api = AccountApi.merge(AdminApi)

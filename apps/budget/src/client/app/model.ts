@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect"
-import { ProfileView } from "../../features/account/contract.ts"
+import { ProfileView } from "@sth-life/framework/account/contract.ts"
 import * as Auth from "../pages/auth/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 

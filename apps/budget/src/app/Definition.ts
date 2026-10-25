@@ -1,37 +1,30 @@
-import { Config, Effect, Layer, Option } from "effect"
+import { Effect, Layer } from "effect"
+import { Toolkit } from "effect/ai"
+import { AccountTools } from "@sth-life/framework/account/contract.ts"
+import { AccountHandlers, AccountToolHandlers } from "@sth-life/framework/account/handlers.ts"
+import { AdminHandlers, AdminToolHandlers } from "@sth-life/framework/AdminBackup.ts"
+import { AdminTools } from "@sth-life/framework/AdminBackupContract.ts"
+import * as Life from "@sth-life/framework/Life.ts"
 import * as App from "@sth-life/platform/App.ts"
+import { Api } from "./Api.ts"
+import { schema } from "./LiveSchema.ts"
 import { migrations } from "./migrations.ts"
-import { App as Routes, version } from "./Routes.ts"
 
-const OidcConfig = Config.all({
-  issuer: Config.URL("OIDC_ISSUER"),
-  clientId: Config.NonEmptyString("OIDC_CLIENT_ID"),
-  clientSecret: Config.Redacted("OIDC_CLIENT_SECRET"),
-  redirectUri: Config.URL("OIDC_REDIRECT_URI")
-})
+export const version = "0.1.0"
 
-const AppConfig = Config.all({
-  clientRoot: Config.option(Config.String("CLIENT_DIR")),
-  secureCookies: Config.Boolean("SECURE_COOKIES").pipe(Config.withDefault(false)),
-  oidcEnabled: Config.Boolean("OIDC_ENABLED").pipe(Config.withDefault(false)),
-  collector: Config.option(Config.URL("OTEL_EXPORTER_OTLP_ENDPOINT"))
-})
-
-export const definition = App.make({
+export const declaration = {
   name: "budget",
   version,
   migrations,
-  layer: Layer.unwrap(
-    Effect.gen(function* () {
-      const config = yield* AppConfig
-      const oidc = yield* config.oidcEnabled ? Effect.asSome(OidcConfig) : Effect.succeedNone
+  live: schema,
+  api: Api,
+  handlers: Layer.mergeAll(AccountHandlers, AdminHandlers),
+  tools: Toolkit.merge(AccountTools, AdminTools),
+  toolHandlers: Layer.mergeAll(AccountToolHandlers, AdminToolHandlers),
+  domains: Layer.empty,
+  deliverers: Effect.succeed([]),
+  jobs: Layer.empty,
+  newUserPreferences: Life.standardPreferences
+}
 
-      return Routes({
-        cookie: { secure: config.secureCookies },
-        clientRoot: config.clientRoot,
-        ...(Option.isSome(config.collector) ? { collector: config.collector.value } : {}),
-        ...(Option.isSome(oidc) ? { oidc: oidc.value } : {})
-      })
-    })
-  )
-})
+export const definition = App.make(Life.app(declaration))

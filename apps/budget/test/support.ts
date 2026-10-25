@@ -6,7 +6,10 @@ import { migrations as own } from "../src/app/migrations.ts"
 import { withPlatform } from "@sth-life/platform/Migrations.ts"
 
 const migrations = withPlatform(own)
-import { Live, Services } from "../src/app/Routes.ts"
+import { declaration } from "../src/app/Definition.ts"
+import { schema } from "../src/app/LiveSchema.ts"
+import * as Life from "@sth-life/framework/Life.ts"
+import { Passwords } from "@sth-life/framework/identity/Passwords.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import { DisplayName, Password, Subject, Username } from "@sth-life/framework/identity/Account.ts"
 import * as Database from "@sth-life/framework/Database.ts"
@@ -17,13 +20,13 @@ import type { UserId } from "../src/kernel/Ids.ts"
 
 export const Crypto = TestCrypto.layer("budget").pipe(Layer.provide(BunCrypto.layer))
 
-const Storage = Layer.mergeAll(Live, Snapshot.layer("budget", Effect.void)).pipe(
+const Storage = Layer.mergeAll(Life.live(schema), Snapshot.layer("budget", Effect.void)).pipe(
   Layer.provideMerge(Database.layer({ filename: ":memory:", migrations }))
 )
 
 export const Infrastructure = Layer.mergeAll(Storage, Crypto)
 
-export const TestServices = Services.pipe(Layer.provideMerge(Infrastructure))
+export const TestServices = Life.services(declaration, Passwords.bun).pipe(Layer.provideMerge(Infrastructure))
 
 export const now = DateTime.makeUnsafe("2026-10-24T16:00:00Z")
 

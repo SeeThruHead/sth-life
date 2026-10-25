@@ -1,9 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Predicate } from "effect"
 import * as AdminBackup from "@sth-life/framework/AdminBackupContract.ts"
-import * as Account from "../features/account/contract.ts"
+import * as Account from "@sth-life/framework/account/contract.ts"
 import { Api } from "./Api.ts"
-import { Tools } from "./Tools.ts"
+import { declaration } from "./Definition.ts"
 
 const isAction = (value: unknown): value is { readonly name: string } =>
   Predicate.hasProperty(value, "rpc") && Predicate.hasProperty(value, "tool") && Predicate.hasProperty(value, "name")
@@ -22,7 +22,7 @@ describe("actions", () => {
 
   it("every action is an MCP tool too, except the few only a browser can use", () => {
     assert.deepStrictEqual(
-      Object.keys(Tools.tools).toSorted(),
+      Object.keys(declaration.tools.tools).toSorted(),
       actions.filter((name) => !browserOnly.has(name))
     )
   })
