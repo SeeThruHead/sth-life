@@ -36,6 +36,8 @@ mkdir -p "$DOCKER_CONFIG" && chmod 700 "$DOCKER_CONFIG"
 [ -s "$DOCKER_CONFIG/config.json" ] || printf '{"auths":{"gitea.sthloc.vip":{}}}\n' > "$DOCKER_CONFIG/config.json"
 imaged=false
 [ -f "apps/$app/Dockerfile" ] && imaged=true
+end_to_end=true
+[ "$imaged" = true ] && end_to_end=false
 if [ "$imaged" = true ] && ./scripts/ci/image-exists | grep -q "already in the registry"; then
   exit 0
 fi
@@ -46,9 +48,9 @@ cache_token="${HOME}/.config/moon/cache-token"
 if [ -s "$cache_token" ]; then
   export MOON_CACHE_TOKEN
   MOON_CACHE_TOKEN="$(tr -d '[:space:]' < "$cache_token")"
-  dagger call check --source . --app "$app" --moon-cache-token env:MOON_CACHE_TOKEN
+  dagger call check --source . --app "$app" --end-to-end="$end_to_end" --moon-cache-token env:MOON_CACHE_TOKEN
 else
-  dagger call check --source . --app "$app"
+  dagger call check --source . --app "$app" --end-to-end="$end_to_end"
 fi
 if [ "$imaged" = false ]; then
   ./scripts/ci/record-check

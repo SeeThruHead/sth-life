@@ -49,7 +49,6 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
         run: ./scripts/ci/image-exists
       - name: Install Dagger
-        if: steps.image.outputs.exists != 'true'
         run: |
           curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
           mkdir -p ~/.config/dagger
@@ -58,7 +57,7 @@ jobs:
         if: steps.image.outputs.exists != 'true'
         env:
           MOON_CACHE_TOKEN: ${{ secrets.MOON_CACHE_TOKEN }}
-        run: dagger call check --source . --app suite --moon-cache-token env:MOON_CACHE_TOKEN
+        run: dagger call check --source . --app suite --end-to-end=false --moon-cache-token env:MOON_CACHE_TOKEN
       - name: Publish
         if: github.event_name == 'push' && steps.image.outputs.exists != 'true'
         env:
@@ -76,3 +75,7 @@ jobs:
           STACK: life
           BUILT_FROM: apps/suite apps/habits apps/wish-farm
         run: ./scripts/ci/reconcile
+      - name: End to end, after the deploy
+        env:
+          MOON_CACHE_TOKEN: ${{ secrets.MOON_CACHE_TOKEN }}
+        run: dagger call check --source . --app suite --checks=false --moon-cache-token env:MOON_CACHE_TOKEN

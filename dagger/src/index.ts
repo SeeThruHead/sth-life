@@ -11,7 +11,14 @@ export class SthLifeCi {
    * moonCache is moon's cache mode: read-write (default), write (run everything, refresh the cache; the nightly job), read, off.
    */
   @func()
-  async check(source: Directory, app: string, moonCacheToken?: Secret, moonCache = "read-write"): Promise<string> {
+  async check(
+    source: Directory,
+    app: string,
+    moonCacheToken?: Secret,
+    moonCache = "read-write",
+    endToEnd = true,
+    checks = true
+  ): Promise<string> {
     const base = dag
       .container()
       .from("oven/bun:1.4.2")
@@ -36,7 +43,10 @@ export class SthLifeCi {
       .withExec([
         "sh",
         "-c",
-        `bun run moon run ${app}:check && if grep -q '^  e2e:' apps/${app}/moon.yml; then bun run moon run ${app}:e2e; fi`
+        [
+          checks ? `bun run moon run ${app}:check` : "true",
+          endToEnd ? `if grep -q '^  e2e:' apps/${app}/moon.yml; then bun run moon run ${app}:e2e; fi` : "true"
+        ].join(" && ")
       ])
       .stdout()
   }

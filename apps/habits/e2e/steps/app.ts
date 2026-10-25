@@ -91,7 +91,14 @@ When("I start a scroll on {string} and keep my finger down", async ({ page }, ha
   const y = box.y + box.height / 2
   await page.mouse.move(x, y)
   await page.mouse.down()
-  await page.mouse.move(x, y - box.height / 3, { steps: 4 })
+  await row(page, habit).dispatchEvent("pointermove", {
+    bubbles: true,
+    isPrimary: true,
+    pointerType: "touch",
+    buttons: 1,
+    clientX: x,
+    clientY: y - box.height / 3
+  })
   await page.waitForTimeout(700)
   await page.mouse.up()
 })
