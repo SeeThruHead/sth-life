@@ -16,7 +16,7 @@ export class SthLifeCi {
       .container()
       .from("oven/bun:1.4.2")
       .withDirectory("/repo", source, {
-        exclude: ["**/node_modules", "**/.data*", "**/.env*", "**/dist", "**/coverage", "dagger/sdk", ".moon/cache"]
+        exclude: [".git", "**/node_modules", "**/.data*", "**/.env*", "**/dist", "**/coverage", "dagger/sdk", ".moon/cache"]
       })
       .withWorkdir("/repo")
       .withEnvVariable("CI", "true")
@@ -28,6 +28,7 @@ export class SthLifeCi {
         "apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates"
       ])
       .withExec(["git", "config", "--global", "--add", "safe.directory", "/repo"])
+      .withExec(["sh", "-c", "git init -q -b main && git add -A"])
       .withExec(["bun", "install", "--frozen-lockfile", "--ignore-scripts"])
       .withExec(["bun", "run", "patch"])
       .withExec(["sh", "-c", `cd apps/${app} && if grep -q '"browsers:install"' package.json; then bun run browsers:install; fi`])
