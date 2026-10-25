@@ -11,6 +11,11 @@ const rule = `export const remaining = (done: number, target: number, perWeek: n
 
 const renamed = rule.replaceAll("done", "count").replaceAll("target", "goal").replace("remaining", "leftToDo")
 
+const union = (name: string, cases: ReadonlyArray<string>) =>
+  `export const ${name} = Schema.Union([\n${cases
+    .map((tag) => `  Schema.TaggedStruct("${tag}", { id: Id }),\n  Schema.TaggedStruct("${tag}Later", {}),`)
+    .join("\n")}\n])\nexport type ${name} = typeof ${name}.Type\n`
+
 describe("duplicates", () => {
   it("sorts files into client, server and shared, and skips tests, stories, fixtures and markup", () => {
     assert.strictEqual(sideOf("client/pages/today/update.ts"), "client")
@@ -76,6 +81,19 @@ describe("duplicates", () => {
           { path: "client/a.ts", text: rule }
         ],
         500
+      ),
+      0
+    )
+  })
+
+  it("leaves declarations that only share their shape alone, such as two unions of tagged structs", () => {
+    assert.lengthOf(
+      duplicates(
+        [
+          { path: "domains/ledger/Assignment.ts", text: union("Assignment", ["Category", "Transfer", "None"]) },
+          { path: "client/pages/account/update.ts", text: union("MenuAction", ["Cleared", "Flag", "Move"]) }
+        ],
+        40
       ),
       0
     )

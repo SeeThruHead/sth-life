@@ -14,7 +14,9 @@ export type Duplicate = {
 
 type Token = { readonly text: string; readonly line: number }
 
-type Window = { readonly path: string; readonly line: number; readonly endLine: number }
+type Window = { readonly path: string; readonly line: number; readonly endLine: number; readonly logic: boolean }
+
+type Match = Duplicate & { readonly logic: boolean }
 
 const notChecked = [/\.test\.ts$/, /\.testing\.ts$/, /\.stories\.ts$/, /^client\/(sample|stories|components|theme)\//]
 
@@ -65,6 +67,13 @@ export const tokens = (text: string): ReadonlyArray<Token> => {
   }))
 }
 
+const logicTokens = new Set(["<", ">", "+", "-", "*", "/", "%", "&", "|", "?", "!", "return", "if"])
+
+const minimumLogic = 2
+
+const hasLogic = (window: ReadonlyArray<Token>): boolean =>
+  window.filter((token) => logicTokens.has(token.text)).length >= minimumLogic
+
 const windowsOf = (source: Source, size: number): ReadonlyArray<readonly [string, Window]> => {
   const all = tokens(source.text)
 
@@ -73,20 +82,28 @@ const windowsOf = (source: Source, size: number): ReadonlyArray<readonly [string
 
     return [
       window.map((token) => token.text).join(" "),
-      { path: source.path, line: first.line, endLine: window.reduce((_, token) => token.line, first.line) }
+      {
+        path: source.path,
+        line: first.line,
+        endLine: window.reduce((_, token) => token.line, first.line),
+        logic: hasLogic(window)
+      }
     ]
   })
 }
 
-const merge = (found: ReadonlyArray<Duplicate>): ReadonlyArray<Duplicate> =>
-  found.reduce<ReadonlyArray<Duplicate>>((merged, next) => {
+const merge = (found: ReadonlyArray<Match>): ReadonlyArray<Match> =>
+  found.reduce<ReadonlyArray<Match>>((merged, next) => {
     const last = merged[merged.length - 1]
     if (last === undefined) return [next]
     if (last.path !== next.path) return [...merged, next]
     if (last.other !== next.other) return [...merged, next]
     if (next.line > last.endLine) return [...merged, next]
 
-    return [...merged.slice(0, -1), { ...last, endLine: Math.max(last.endLine, next.endLine) }]
+    return [
+      ...merged.slice(0, -1),
+      { ...last, endLine: Math.max(last.endLine, next.endLine), logic: last.logic || next.logic }
+    ]
   }, [])
 
 export const duplicates = (sources: ReadonlyArray<Source>, size: number): ReadonlyArray<Duplicate> => {
@@ -117,11 +134,12 @@ export const duplicates = (sources: ReadonlyArray<Source>, size: number): Readon
                   line: window.line,
                   endLine: window.endLine,
                   other: other.path,
-                  otherLine: other.line
+                  otherLine: other.line,
+                  logic: window.logic
                 }
               ]
         })
       })
       .toSorted((left, right) => left.path.localeCompare(right.path) || left.line - right.line)
-  )
+  ).flatMap(({ logic, ...duplicate }) => (logic ? [duplicate] : []))
 }
