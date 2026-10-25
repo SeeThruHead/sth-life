@@ -17,20 +17,15 @@ const percent = (ratio: number | null): string => (ratio === null ? "" : `${Math
 
 export const shortMonth = (title: string): string => `${title.slice(0, 3)} ${title.slice(-4)}`
 
-export const incomeExpenseProps = (
-  report: IncomeExpense,
-  ui: Model
-): Omit<IncomeExpenseProps<never>, "messages"> => ({
+export const incomeExpenseProps = (report: IncomeExpense, ui: Model): Omit<IncomeExpenseProps<never>, "messages"> => ({
   months: report.months.map((month) => shortMonth(monthTitle(month))),
   income: report.income.map(lineOf),
   incomeTotal: lineOf(report.incomeTotal),
-  groups: report.groups.map(
-    (group): ReportGroup => ({
-      ...lineOf(group),
-      collapsed: ui.collapsed.includes(group.key),
-      categories: group.categories.map(lineOf)
-    })
-  ),
+  groups: report.groups.map((group): ReportGroup => ({
+    ...lineOf(group),
+    collapsed: ui.collapsed.includes(group.key),
+    categories: group.categories.map(lineOf)
+  })),
   expenseTotal: lineOf(report.expenseTotal),
   net: lineOf(report.net),
   savings: report.savingsRatio.map(percent)

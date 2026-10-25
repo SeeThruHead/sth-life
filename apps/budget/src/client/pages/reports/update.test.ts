@@ -5,7 +5,8 @@ import { incomeExpense } from "../../../domains/transactions/IncomeExpense.ts"
 import { incomeExpenseProps, shortMonth } from "./props.ts"
 import { Message, initial, update } from "./update.ts"
 
-const run = (messages: ReadonlyArray<Message>) => messages.reduce((model, message) => update(model, message).model, initial)
+const run = (messages: ReadonlyArray<Message>) =>
+  messages.reduce((model, message) => update(model, message).model, initial)
 
 describe("income vs expense page", () => {
   it("groups fold one at a time, all at once, and all open again", () => {
@@ -33,7 +34,9 @@ describe("income vs expense page", () => {
       { text: "-$500.00", negative: true }
     ])
     expect(shown.savings).toEqual(["100%", ""])
-    expect(shown.groups.map((group) => [group.name, group.collapsed, group.categories.length])).toEqual([["Bills", true, 1]])
+    expect(shown.groups.map((group) => [group.name, group.collapsed, group.categories.length])).toEqual([
+      ["Bills", true, 1]
+    ])
     expect(shortMonth("September 2026")).toBe("Sep 2026")
   })
 })

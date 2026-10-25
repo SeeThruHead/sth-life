@@ -137,49 +137,52 @@ const groupRows = <M>(h: HtmlBuilder<M>, group: ReportGroup, props: IncomeExpens
 export const IncomeExpenseTable = <M>(h: HtmlBuilder<M>, props: IncomeExpenseProps<M>): Html => {
   const width = props.months.length + 3
 
-  return h.div([], [
-    h.div(sx(h, styles.bar), [
-      SmallButton(h, { label: "Expand all", tone: "quiet", onPress: props.messages.expandAll }),
-      SmallButton(h, { label: "Collapse all", tone: "quiet", onPress: props.messages.collapseAll })
-    ]),
-    h.div(sx(h, styles.frame), [
-      h.table(
-        [...sx(h, styles.table), h.AriaLabel("Income vs expense")],
-        [
-          h.thead(sx(h, styles.head), [
-            h.tr(
+  return h.div(
+    [],
+    [
+      h.div(sx(h, styles.bar), [
+        SmallButton(h, { label: "Expand all", tone: "quiet", onPress: props.messages.expandAll }),
+        SmallButton(h, { label: "Collapse all", tone: "quiet", onPress: props.messages.collapseAll })
+      ]),
+      h.div(sx(h, styles.frame), [
+        h.table(
+          [...sx(h, styles.table), h.AriaLabel("Income vs expense")],
+          [
+            h.thead(sx(h, styles.head), [
+              h.tr(
+                [],
+                [
+                  h.th([...sx(h, styles.headCell, styles.nameHead), h.Scope("col")], ["Category"]),
+                  ...[...props.months, "Average", "Total"].map((label) =>
+                    h.th([...sx(h, styles.headCell), h.Scope("col")], [label])
+                  )
+                ]
+              )
+            ]),
+            h.tbody(
               [],
               [
-                h.th([...sx(h, styles.headCell, styles.nameHead), h.Scope("col")], ["Category"]),
-                ...[...props.months, "Average", "Total"].map((label) =>
-                  h.th([...sx(h, styles.headCell), h.Scope("col")], [label])
+                section(h, "Income", width),
+                ...props.income.map((line) => row(h, line, line.name)),
+                row(h, props.incomeTotal, props.incomeTotal.name, styles.total),
+                section(h, "Expenses", width),
+                ...props.groups.flatMap((group) => groupRows(h, group, props)),
+                row(h, props.expenseTotal, props.expenseTotal.name, styles.total),
+                row(h, props.net, props.net.name, styles.net),
+                h.tr(
+                  [h.DataAttribute("line", "savings")],
+                  [
+                    h.th([...sx(h, styles.cell, styles.name, styles.muted), h.Scope("row")], ["Savings ratio"]),
+                    ...props.savings.map((text) => h.td(sx(h, styles.cell, styles.muted), [text])),
+                    h.td([], []),
+                    h.td([], [])
+                  ]
                 )
               ]
             )
-          ]),
-          h.tbody(
-            [],
-            [
-              section(h, "Income", width),
-              ...props.income.map((line) => row(h, line, line.name)),
-              row(h, props.incomeTotal, props.incomeTotal.name, styles.total),
-              section(h, "Expenses", width),
-              ...props.groups.flatMap((group) => groupRows(h, group, props)),
-              row(h, props.expenseTotal, props.expenseTotal.name, styles.total),
-              row(h, props.net, props.net.name, styles.net),
-              h.tr(
-                [h.DataAttribute("line", "savings")],
-                [
-                  h.th([...sx(h, styles.cell, styles.name, styles.muted), h.Scope("row")], ["Savings ratio"]),
-                  ...props.savings.map((text) => h.td(sx(h, styles.cell, styles.muted), [text])),
-                  h.td([], []),
-                  h.td([], [])
-                ]
-              )
-            ]
-          )
-        ]
-      )
-    ])
-  ])
+          ]
+        )
+      ])
+    ]
+  )
 }
