@@ -1,4 +1,15 @@
 import { Option, Schema } from "effect"
+import { defineMessageUnion } from "foldkit/message"
+import * as ShellView from "../pages/shell/ShellPage.ts"
+import * as ShellUi from "../pages/shell/update.ts"
+import * as SampleAccounts from "../sample/accounts.ts"
+import { Account } from "../../domains/configuration/Account.ts"
+import { Memo, Payee, Transaction } from "../../domains/transactions/Transaction.ts"
+import { AccountId, TransactionId } from "../../kernel/Ids.ts"
+import type { Milliunits } from "../../kernel/Money.ts"
+import { BudgetLayout } from "../components/layout/BudgetLayout.ts"
+import { EmptyState } from "@sth-life/framework/client/components/layout/EmptyState.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import type { HtmlBuilder } from "foldkit/html"
 import * as AppView from "../app/AppView.ts"
 import * as AppMessages from "../app/messages.ts"
@@ -247,4 +258,110 @@ export const budgetScreen = (
     groups,
     month,
     ui
+  )
+
+const AppStory = Schema.Struct({
+  shell: ShellUi.Model,
+  at: ShellUi.Destination,
+  accounts: Schema.Array(Account),
+  transactions: Schema.Array(Transaction),
+  budget: BudgetStory
+})
+type AppStory = typeof AppStory.Type
+
+const AppMessage = defineMessageUnion({
+  GotShell: { message: ShellUi.Message },
+  GotBudget: { message: BudgetUi.Message }
+})
+type AppMessage = typeof AppMessage.Type
+
+const opening = (story: AppStory, name: Account["name"], balance: Milliunits): AppStory => {
+  const index = story.accounts.length + 1
+  const accountId = AccountId.make(`01900000-0000-7000-8000-${String(800000000000 + index)}`)
+
+  return {
+    ...story,
+    accounts: [...story.accounts, { id: accountId, name, kind: "checking", onBudget: true, closed: false, note: "" }],
+    transactions: [
+      ...story.transactions,
+      {
+        id: TransactionId.make(`01900000-0000-7000-8000-${String(810000000000 + index)}`),
+        accountId,
+        date: Day.make("2026-02-15"),
+        payee: Payee.make("Starting Balance"),
+        assignment: { _tag: "ReadyToAssign" },
+        memo: Memo.make(""),
+        amount: balance,
+        cleared: "reconciled",
+        flag: "none"
+      }
+    ]
+  }
+}
+
+const shellStep = (story: AppStory, message: ShellUi.Message): AppStory => {
+  const next = ShellUi.update(story.shell, message)
+  const moved = { ...story, shell: next.model }
+  if (next.outMessage === undefined) return moved
+
+  return ShellUi.OutMessage.match(next.outMessage, {
+    Navigate: ({ destination }) => ({ ...moved, at: destination }),
+    AddAccount: ({ name, balance }) => opening(moved, name, balance)
+  })
+}
+
+const elsewhere = (h: HtmlBuilder<AppMessage>, at: ShellUi.Destination) =>
+  EmptyState(h, { title: at._tag === "Settings" ? "Settings" : "Accounts", text: "This page comes next." })
+
+export const appLayout = (appearance: Appearance, name: string, accounts = SampleAccounts.accounts) =>
+  mount<AppStory, AppMessage>(
+    {
+      Model: AppStory,
+      model: {
+        shell: ShellUi.initial,
+        at: { _tag: "Budget" },
+        accounts,
+        transactions: SampleAccounts.transactions,
+        budget: {
+          ui: BudgetUi.initial,
+          groups: SampleBudget.groups,
+          month: SampleBudget.february,
+          past: [],
+          future: []
+        }
+      },
+      update: (story, message) => ({
+        model: AppMessage.match(message, {
+          GotShell: ({ message: child }) => shellStep(story, child),
+          GotBudget: ({ message: child }) => ({ ...story, budget: budgetStep(story.budget, child) })
+        })
+      }),
+      view: (story, h) =>
+        BudgetLayout(h, {
+          sidebar: h.submodel({
+            slotId: "shell",
+            view: ShellView.view,
+            model: {
+              budgetName: "My Budget",
+              accounts: story.accounts,
+              transactions: story.transactions,
+              at: story.at,
+              ui: story.shell
+            },
+            toParentMessage: (message) => AppMessage.GotShell({ message })
+          }),
+          main:
+            story.at._tag === "Budget"
+              ? h.submodel({
+                  slotId: "budget",
+                  view: BudgetPage.screenView,
+                  model: screenProps(appearance, story.budget),
+                  toParentMessage: (message) => AppMessage.GotBudget({ message })
+                })
+              : elsewhere(h, story.at)
+        })
+    },
+    appearance,
+    "wide",
+    id(appearance, `app-layout-${name}`)
   )

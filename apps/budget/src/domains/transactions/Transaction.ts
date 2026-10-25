@@ -1,0 +1,62 @@
+import { Schema } from "effect"
+import * as Private from "@sth-life/framework/Private.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { AccountId, CategoryId, TransactionId } from "../../kernel/Ids.ts"
+import { Milliunits, milliunits } from "../../kernel/Money.ts"
+
+export const Cleared = Schema.Literals(["uncleared", "cleared", "reconciled"])
+export type Cleared = typeof Cleared.Type
+
+export const Flag = Schema.Literals(["none", "red", "orange", "yellow", "green", "blue", "purple"])
+export type Flag = typeof Flag.Type
+
+export const Payee = Schema.String.check(Schema.isMaxLength(100, { message: "Use 100 characters or fewer" })).pipe(
+  Schema.brand("Payee"),
+  Private.name
+)
+export type Payee = typeof Payee.Type
+
+export const Memo = Schema.String.check(Schema.isMaxLength(500, { message: "Use 500 characters or fewer" })).pipe(
+  Schema.brand("Memo"),
+  Private.name
+)
+export type Memo = typeof Memo.Type
+
+export const Assignment = Schema.Union([
+  Schema.TaggedStruct("Category", { categoryId: CategoryId }),
+  Schema.TaggedStruct("ReadyToAssign", {}),
+  Schema.TaggedStruct("Transfer", { accountId: AccountId }),
+  Schema.TaggedStruct("None", {})
+])
+export type Assignment = typeof Assignment.Type
+
+export const Transaction = Schema.Struct({
+  id: TransactionId,
+  accountId: AccountId,
+  date: Day,
+  payee: Payee,
+  assignment: Assignment,
+  memo: Memo,
+  amount: Milliunits,
+  cleared: Cleared,
+  flag: Flag
+})
+export type Transaction = typeof Transaction.Type
+
+export type Balances = { readonly cleared: Milliunits; readonly uncleared: Milliunits; readonly working: Milliunits }
+
+const sum = (transactions: ReadonlyArray<Transaction>): Milliunits =>
+  milliunits(transactions.reduce((total, transaction) => total + transaction.amount, 0))
+
+export const balancesOf = (transactions: ReadonlyArray<Transaction>, accountId: AccountId): Balances => {
+  const own = transactions.filter((transaction) => transaction.accountId === accountId)
+  const cleared = sum(own.filter((transaction) => transaction.cleared !== "uncleared"))
+  const uncleared = sum(own.filter((transaction) => transaction.cleared === "uncleared"))
+
+  return { cleared, uncleared, working: milliunits(cleared + uncleared) }
+}
+
+export const needsCategory = (transaction: Transaction): boolean => transaction.assignment._tag === "None"
+
+export const newestFirst = (transactions: ReadonlyArray<Transaction>): ReadonlyArray<Transaction> =>
+  transactions.toSorted((left, right) => right.date.localeCompare(left.date))

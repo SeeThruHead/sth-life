@@ -1,0 +1,36 @@
+import { Schema } from "effect"
+import * as Private from "@sth-life/framework/Private.ts"
+import { AccountId } from "../../kernel/Ids.ts"
+
+export const AccountName = Schema.String.check(
+  Schema.isNonEmpty({ message: "Name the account" }),
+  Schema.isMaxLength(50, { message: "Use 50 characters or fewer" })
+).pipe(Schema.brand("AccountName"), Private.name)
+export type AccountName = typeof AccountName.Type
+
+export const AccountNameInput = Schema.Trim.pipe(Schema.decodeTo(AccountName))
+
+export const AccountKind = Schema.Literals(["checking", "savings", "credit_card", "cash", "other"])
+export type AccountKind = typeof AccountKind.Type
+
+export const Account = Schema.Struct({
+  id: AccountId,
+  name: AccountName,
+  kind: AccountKind,
+  onBudget: Schema.Boolean,
+  closed: Schema.Boolean,
+  note: Schema.String
+})
+export type Account = typeof Account.Type
+
+export type AccountGroups = {
+  readonly cash: ReadonlyArray<Account>
+  readonly tracking: ReadonlyArray<Account>
+  readonly closed: ReadonlyArray<Account>
+}
+
+export const groupAccounts = (accounts: ReadonlyArray<Account>): AccountGroups => ({
+  cash: accounts.filter((account) => !account.closed && account.onBudget),
+  tracking: accounts.filter((account) => !account.closed && !account.onBudget),
+  closed: accounts.filter((account) => account.closed)
+})

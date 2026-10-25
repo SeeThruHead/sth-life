@@ -1,4 +1,5 @@
 import type { Html, HtmlBuilder } from "foldkit/html"
+import { defineView } from "foldkit/submodel"
 import { EmptyState } from "@sth-life/framework/client/components/layout/EmptyState.ts"
 import { PageHeader } from "@sth-life/framework/client/components/layout/PageHeader.ts"
 import { Screen } from "@sth-life/framework/client/components/layout/Screen.ts"
@@ -262,3 +263,5 @@ const fromShown = (look: Look, shown: InspectorShown, h: HtmlBuilder<Message>): 
 
 export const inspector = (props: ScreenProps, h: HtmlBuilder<Message>): Html =>
   Inspector(h, fromShown(props.look, inspectorFrom(props.data, props.ui), h))
+
+export const screenView = defineView<ScreenProps, Message>(screen)

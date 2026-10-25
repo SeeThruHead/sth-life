@@ -27,3 +27,7 @@ Building from scratch (not moved): pure rules in domains (Funding, Assigning, Bu
 **2026-10-25T14:47:14Z**
 
 Stage 2 done: month header (step months, Ready to Assign breakdown, Assign menu with auto-assign and resets), quick filters, category search, add group, undo/redo buttons, and the inspector (monthly summary, selection totals, target view/editor for all four kinds, auto-assign for a selection, notes). Ready to Assign is now derived: left over + inflows - assigned.
+
+**2026-10-25T14:56:31Z**
+
+Stage 3 done: sidebar (budget name, Budget and All Accounts links, cash/tracking/closed account groups with balances, Settings), the add-account modal (name and a signed starting balance), the account and transaction models (an explicit assignment: category, Ready to Assign, transfer, or none), and a layout story that navigates between pages.

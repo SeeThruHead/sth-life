@@ -1,0 +1,88 @@
+import type { Meta, StoryObj } from "@storybook/html-vite"
+import { expect, waitFor, within } from "storybook/test"
+import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
+import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
+import * as Programs from "../../stories/programs.ts"
+import * as SampleAccounts from "../../sample/accounts.ts"
+
+const meta: Meta = { title: "Layout", parameters: { layout: "fullscreen" } }
+
+export default meta
+
+type Context = { readonly globals: Globals }
+
+export const AppLayout: StoryObj = {
+  name: "Sidebar and budget",
+  render: (_args, { globals }: Context) => Programs.appLayout(appearanceOf(globals), "budget"),
+  play: async ({ canvas, userEvent }) => {
+    const nav = within(await canvas.findByRole("navigation", { name: "Budget" }))
+    await expect(nav.getByText("My Budget")).toBeVisible()
+    await expect(nav.getByRole("button", { name: "Budget" })).toHaveAttribute("aria-current", "page")
+    await expect(nav.getByRole("button", { name: /^Cash/ })).toHaveTextContent("Cash$12,675.52")
+    await expect(nav.getByRole("button", { name: "Main Checking $3,875.52" })).toBeVisible()
+    await expect(nav.getByRole("button", { name: "Visa -$1,200.00" })).toBeVisible()
+    await expect(nav.getByRole("button", { name: /^Tracking/ })).toBeVisible()
+    await expect(nav.getByRole("button", { name: /^Closed/ })).toBeVisible()
+    await expect(canvas.getByRole("table", { name: "Budget" })).toBeVisible()
+
+    await userEvent.click(nav.getByRole("button", { name: /^Cash/ }))
+    await waitFor(() => expect(nav.queryByRole("button", { name: /^Main Checking/ })).toBeNull())
+    await userEvent.click(nav.getByRole("button", { name: /^Cash/ }))
+    await userEvent.click(await nav.findByRole("button", { name: /^Main Checking/ }))
+    await waitFor(() =>
+      expect(nav.getByRole("button", { name: /^Main Checking/ })).toHaveAttribute("aria-current", "page")
+    )
+    await expect(canvas.getByText("This page comes next.")).toBeVisible()
+    await userEvent.click(nav.getByRole("button", { name: "Settings" }))
+    await expect(await canvas.findByRole("heading", { name: "Settings" })).toBeVisible()
+    await userEvent.click(nav.getByRole("button", { name: "All Accounts" }))
+    await expect(await canvas.findByRole("heading", { name: "Accounts" })).toBeVisible()
+    await userEvent.click(nav.getByRole("button", { name: "Budget" }))
+    await expect(await canvas.findByRole("table", { name: "Budget" })).toBeVisible()
+  }
+}
+
+export const AddAccount: StoryObj = {
+  name: "Adding an account",
+  render: (_args, { globals }: Context) => Programs.appLayout(appearanceOf(globals), "add-account"),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Add Account" }))
+    const dialog = within(await canvas.findByRole("dialog", { name: "Add Account" }))
+    await userEvent.click(dialog.getByRole("button", { name: "Add Account" }))
+    await expect(await dialog.findByText("Name the account")).toBeVisible()
+    await userEvent.type(dialog.getByRole("textbox", { name: "Account name" }), "Tangerine")
+    const balance = dialog.getByRole("textbox", { name: "Current balance" })
+    await userEvent.clear(balance)
+    await userEvent.type(balance, "abc")
+    await userEvent.tab()
+    await expect(await dialog.findByText("Enter an amount like 1,140 or -152.50")).toBeVisible()
+    await userEvent.clear(balance)
+    await userEvent.type(balance, "2,500")
+    await userEvent.tab()
+    await userEvent.click(dialog.getByRole("button", { name: "Add Account" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull())
+    await expect(await canvas.findByRole("button", { name: "Tangerine $2,500.00" })).toBeVisible()
+
+    await userEvent.click(canvas.getByRole("button", { name: "Add Account" }))
+    await userEvent.click(
+      within(await canvas.findByRole("dialog", { name: "Add Account" })).getByRole("button", { name: "Close" })
+    )
+    await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull())
+    await userEvent.click(canvas.getByRole("button", { name: "Add Account" }))
+    await canvas.findByRole("dialog", { name: "Add Account" })
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull())
+  }
+}
+
+export const CashOnly: StoryObj = {
+  name: "Sidebar with only budget accounts",
+  render: (_args, { globals }: Context) =>
+    Programs.appLayout(appearanceOf(globals), "cash-only", SampleAccounts.accounts.slice(0, 3)),
+  play: async ({ canvas }) => {
+    const nav = within(await canvas.findByRole("navigation", { name: "Budget" }))
+    await expect(nav.getByRole("button", { name: /^Cash/ })).toBeVisible()
+    await expect(nav.queryByRole("button", { name: /^Tracking/ })).toBeNull()
+    await expect(nav.queryByRole("button", { name: /^Closed/ })).toBeNull()
+  }
+}
