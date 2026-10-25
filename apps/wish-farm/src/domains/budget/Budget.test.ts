@@ -57,11 +57,11 @@ describe("the budget connection", () => {
       assert.deepStrictEqual(connected, { source: "ynab", planName: "PAYEE", connectedAt: "2026-10-24T16:00:00.000Z" })
       assert.deepStrictEqual(yield* budget.connection(userId), Option.some(connected))
       assert.notInclude(stored[0]?.sealed_token ?? "good", "good")
-      assert.deepStrictEqual(yield* budget.snapshot(userId), Option.some(snapshot))
+      assert.deepStrictEqual(yield* budget.snapshot(userId, null), Option.some(snapshot))
 
       yield* budget.disconnect(userId)
       assert.isTrue(Option.isNone(yield* budget.connection(userId)))
-      assert.isTrue(Option.isNone(yield* budget.snapshot(userId)))
+      assert.isTrue(Option.isNone(yield* budget.snapshot(userId, null)))
     }).pipe(Effect.provide(layer(plans)))
   )
 
@@ -74,7 +74,7 @@ describe("the budget connection", () => {
         const refused = yield* Effect.flip(budget.verify("bad"))
         const sql = yield* SqlClient.SqlClient
         yield* sql`INSERT INTO budget_connections VALUES (${userId}, 'ynab', 'p-latest', 'PAYEE', 'garbage', '2026-10-24')`
-        const unreadable = yield* Effect.flip(budget.snapshot(userId))
+        const unreadable = yield* Effect.flip(budget.snapshot(userId, null))
 
         assert.deepStrictEqual(
           [refused.message, unreadable.message],
@@ -104,7 +104,7 @@ describe("the budget connection", () => {
       const exits = yield* Effect.all([
         Effect.exit(budget.connection(userId)),
         Effect.exit(budget.disconnect(userId)),
-        Effect.exit(budget.snapshot(userId))
+        Effect.exit(budget.snapshot(userId, null))
       ])
 
       assert.isTrue(exits.every((exit) => exit._tag === "Failure"))

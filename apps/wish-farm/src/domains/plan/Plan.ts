@@ -2,6 +2,7 @@ import { Array as Arr, Context, Effect, Layer, Option, Struct } from "effect"
 import type { Crypto } from "effect"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
+import { monthStart } from "../../kernel/Calendar.ts"
 import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { cents } from "../../kernel/Money.ts"
@@ -17,7 +18,7 @@ import { mergeExpense, mergeIncome } from "./Linked.ts"
 import type { LinkedExpense, LinkedIncome } from "./Linked.ts"
 import { PlanRepo } from "./PlanRepo.ts"
 import type { Saved } from "./PlanRepo.ts"
-import { PayoffTaken, Priority, WishNotFound, payoffTaken } from "./Wish.ts"
+import { PayoffTaken, Priority, WishNotFound, payoffTaken, sinceOf } from "./Wish.ts"
 import type { Wish } from "./Wish.ts"
 import type { Allocation } from "./Allocation.ts"
 
@@ -30,7 +31,7 @@ export type NewIncome = Omit<Income, "id">
 export type IncomeDetails = Omit<Income, "id" | "amounts" | "startsOn">
 
 export type FromBudget = {
-  readonly savedFor: (wishName: string) => Cents | undefined
+  readonly savedFor: (wishName: string, since: Day | undefined) => Cents | undefined
   readonly cash: Cents
   readonly incomes: ReadonlyArray<LinkedIncome>
   readonly expenses: ReadonlyArray<LinkedExpense>
@@ -52,11 +53,19 @@ const refuseSecondPayoff = (wishes: ReadonlyArray<Wish>, cost: Wish["cost"], exc
     ? Effect.fail(new PayoffTaken({ expenseId: cost.expenseId }))
     : Effect.void
 
-const savedNow = (wish: Wish, amount: Cents | undefined, today: Day): Wish => {
-  if (amount === undefined || wish.saved?.amount === amount) return wish
+const startOf = (wish: Wish, today: Day): Day => sinceOf(wish) ?? monthStart(today)
 
-  return { ...wish, saved: { amount, asOf: today } }
+const savedNow = (wish: Wish, savedFor: FromBudget["savedFor"], today: Day): Wish => {
+  const since = startOf(wish, today)
+  const amount = savedFor(wish.name, since)
+  if (amount === undefined) return wish
+  if (wish.saved?.amount === amount && wish.since === since) return wish
+
+  return { ...wish, since, saved: { amount, asOf: today } }
 }
+
+export const savingSince = (wishes: ReadonlyArray<Wish>, today: Day): Day | null =>
+  wishes.map((wish) => startOf(wish, today)).toSorted()[0] ?? null
 
 export class Plan extends Context.Service<
   Plan,
@@ -159,7 +168,7 @@ export class Plan extends Context.Service<
               )
             )
           )
-          const wishes = current.wishes.map((wish) => savedNow(wish, linked.savedFor(wish.name), today))
+          const wishes = current.wishes.map((wish) => savedNow(wish, linked.savedFor, today))
           const changedWishes = wishes.filter((wish, index) => wish !== current.wishes[index])
           const goneIncomes = current.incomes.filter(
             (known) => known.budgetId !== undefined && !incomeIds.has(known.budgetId)

@@ -33,3 +33,8 @@ export const monthsFrom = (day: Day, count: number): ReadonlyArray<Day> =>
   Array.from({ length: count }, (_, index) => monthsAfter(day, index))
 
 export const addMonths = (day: Day, months: number): Day => inMonthOn(monthsAfter(day, months), dayOfMonth(day))
+
+export const monthStart = (day: Day): Day => monthsAfter(day, 0)
+
+export const monthsThrough = (from: Day, to: Day): ReadonlyArray<Day> =>
+  monthsFrom(monthStart(from), Math.max(0, (yearOf(to) - yearOf(from)) * 12 + monthOf(to) - monthOf(from) + 1))

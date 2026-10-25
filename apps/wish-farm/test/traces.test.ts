@@ -323,17 +323,19 @@ describe("traces", () => {
     }).pipe(Effect.provide(Traced))
   )
 
-  it.effect("refreshing from the budget reads the budget once, then syncs the plan in one transaction", () =>
-    Effect.gen(function* () {
-      yield* atNow
-      const run = yield* signedUp
-      yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
+  it.effect(
+    "refreshing from the budget reads the plan for where to count from and the budget once, then syncs the plan in one transaction",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const run = yield* signedUp
+        yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
 
-      assert.deepStrictEqual(
-        yield* traceOf(Budget.refreshFromBudget.run({}).pipe(run)),
-        under("RefreshFromBudget", refreshing())
-      )
-    }).pipe(Effect.provide(Traced))
+        assert.deepStrictEqual(
+          yield* traceOf(Budget.refreshFromBudget.run({}).pipe(run)),
+          under("RefreshFromBudget", refreshing())
+        )
+      }).pipe(Effect.provide(Traced))
   )
 
   it.effect("the daily refresh finds who has a budget connected, then refreshes each of them as that person", () =>
@@ -357,6 +359,8 @@ describe("traces", () => {
 
 function refreshing(): ReadonlyArray<string> {
   return [
+    ...findingToday,
+    ...readingPlan(""),
     "Budget.snapshot",
     "Budget.snapshot > BudgetRepo.connection",
     "Budget.snapshot > BudgetRepo.connection > sqlite",

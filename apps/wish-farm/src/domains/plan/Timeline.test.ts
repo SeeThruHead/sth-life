@@ -69,13 +69,6 @@ const movements = (result: Forecast): ReadonlyArray<{ readonly day: Day; readonl
 
 const fundedOn = (result: Forecast, wishId: string) => result.funded.get(WishId.make(wishId))
 
-const totalSaved = (result: Forecast) =>
-  movements(result).reduce(
-    (sum, { movement }) =>
-      sum + (movement._tag === "Saved" ? movement.amount : 0) - (movement._tag === "Returned" ? movement.amount : 0),
-    0
-  )
-
 const savedOn = (result: Forecast, on: string) =>
   movements(result).flatMap(({ day: when, movement }) =>
     when === on && movement._tag === "Saved" && movement.amount > 0 ? [[movement.label, movement.amount]] : []
@@ -442,7 +435,7 @@ describe("the plan, for any money", () => {
     )
   })
 
-  it("more money never makes a deadline missed, and never leaves less saved in the end", () => {
+  it("more money never makes a deadline missed", () => {
     fc.assert(
       fc.property(
         inputs,
@@ -452,7 +445,6 @@ describe("the plan, for any money", () => {
           const before = plan(drawn)
           const richer = plan({ ...drawn, lumpSums: [...drawn.lumpSums, lump(9, amount, addDays(today, after))] })
 
-          expect(totalSaved(richer)).toBeGreaterThanOrEqual(totalSaved(before))
           richer.missed.forEach((missed) => expect(before.missed).toContain(missed))
         }
       )

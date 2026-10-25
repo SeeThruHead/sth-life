@@ -26,12 +26,15 @@ export type Target = { readonly amount: Cents; readonly by: Day | null }
 
 export type WishGroup = "farm" | "list" | "complete"
 
+export type MonthMoney = { readonly month: Day; readonly assigned: number; readonly heldBefore: number }
+
 export type WishCategory = {
   readonly categoryId: string
   readonly name: string
   readonly group: WishGroup
   readonly target: Target | null
   readonly balance: Cents
+  readonly months: ReadonlyArray<MonthMoney>
 }
 
 export type BudgetSnapshot = {

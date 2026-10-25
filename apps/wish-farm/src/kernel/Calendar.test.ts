@@ -1,6 +1,16 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { addMonths, businessDayBefore, dayOfMonth, daysInMonth, inMonthOn, isWeekend, monthsFrom } from "./Calendar.ts"
+import {
+  addMonths,
+  businessDayBefore,
+  dayOfMonth,
+  daysInMonth,
+  inMonthOn,
+  isWeekend,
+  monthStart,
+  monthsFrom,
+  monthsThrough
+} from "./Calendar.ts"
 
 const day = Day.make
 
@@ -43,5 +53,18 @@ describe("adding months", () => {
     expect(addMonths(day("2026-10-23"), 6)).toBe("2027-04-23")
     expect(addMonths(day("2026-10-23"), 36)).toBe("2029-10-23")
     expect(addMonths(day("2027-01-31"), 1)).toBe("2027-02-28")
+  })
+})
+
+describe("months for counting what's saved", () => {
+  it("finds the first of a day's month and lists the months from one day's month through another's", () => {
+    expect(monthStart(Day.make("2026-10-24"))).toBe("2026-10-01")
+    expect(monthsThrough(Day.make("2026-11-15"), Day.make("2027-01-01"))).toEqual([
+      "2026-11-01",
+      "2026-12-01",
+      "2027-01-01"
+    ])
+    expect(monthsThrough(Day.make("2026-10-24"), Day.make("2026-10-01"))).toEqual(["2026-10-01"])
+    expect(monthsThrough(Day.make("2026-12-01"), Day.make("2026-10-01"))).toEqual([])
   })
 })

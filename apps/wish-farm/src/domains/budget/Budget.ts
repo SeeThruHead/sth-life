@@ -1,4 +1,5 @@
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { BudgetRepo } from "./BudgetRepo.ts"
 import type { Connection } from "./Connection.ts"
@@ -21,7 +22,7 @@ export class BudgetSource extends Context.Service<
   {
     readonly kind: "ynab"
     plans(token: string): Effect.Effect<ReadonlyArray<BudgetPlan>, BudgetUnavailable>
-    snapshot(token: string, planId: string): Effect.Effect<BudgetSnapshot, BudgetUnavailable>
+    snapshot(token: string, planId: string, since: Day | null): Effect.Effect<BudgetSnapshot, BudgetUnavailable>
   }
 >()("wish-farm/domains/budget/BudgetSource") {}
 
@@ -48,7 +49,7 @@ export class Budget extends Context.Service<
     remember(userId: UserId, verified: Verified): Effect.Effect<Connection>
     disconnect(userId: UserId): Effect.Effect<void>
     connection(userId: UserId): Effect.Effect<Option.Option<Connection>>
-    snapshot(userId: UserId): Effect.Effect<Option.Option<BudgetSnapshot>, BudgetUnavailable>
+    snapshot(userId: UserId, since: Day | null): Effect.Effect<Option.Option<BudgetSnapshot>, BudgetUnavailable>
     readonly connectedUsers: Effect.Effect<ReadonlyArray<UserId>>
   }
 >()("wish-farm/domains/budget/Budget") {
@@ -91,14 +92,14 @@ export class Budget extends Context.Service<
         }))
       }, Effect.orDie)
 
-      const snapshot = Effect.fn("Budget.snapshot")(function* (userId: UserId) {
+      const snapshot = Effect.fn("Budget.snapshot")(function* (userId: UserId, since: Day | null) {
         const stored = yield* repo.connection(userId).pipe(Effect.orDie)
         if (Option.isNone(stored)) return Option.none()
         const token = yield* vault
           .open(stored.value.sealedToken)
           .pipe(Effect.mapError((error) => new BudgetUnavailable({ reason: error.message })))
 
-        return Option.some(yield* source.snapshot(token, stored.value.planId))
+        return Option.some(yield* source.snapshot(token, stored.value.planId, since))
       })
 
       const connectedUsers = repo.connectedUsers.pipe(Effect.orDie, Effect.withSpan("Budget.connectedUsers"))

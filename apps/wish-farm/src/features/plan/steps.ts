@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect"
 import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
-import { addMonths } from "../../kernel/Calendar.ts"
+import { addMonths, monthStart } from "../../kernel/Calendar.ts"
 import { Identity } from "../../domains/identity/Identity.ts"
 import { Plan } from "../../domains/plan/Plan.ts"
 import { forecastView } from "../../domains/plan/Forecast.ts"
@@ -171,9 +171,10 @@ export const removeExpense = Effect.fnUntraced(function* (input: Action.Input<ty
 })
 
 export const addWish = Effect.fnUntraced(function* (input: Action.Input<typeof AddWish>) {
-  const { userId, plan } = yield* caller
+  const { userId, today, plan } = yield* caller
 
   return yield* plan.addWish(userId, {
+    since: monthStart(today),
     name: input.name,
     cost: input.cost,
     after: input.after ?? [],

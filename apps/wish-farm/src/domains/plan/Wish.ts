@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
+import { monthStart } from "../../kernel/Calendar.ts"
 import { ExpenseId, WishId } from "../../kernel/Ids.ts"
 import { Cents } from "../../kernel/Money.ts"
 
@@ -35,11 +36,15 @@ export const Wish = Schema.Struct({
   deadline: Schema.optionalKey(Day),
   after: Schema.Array(WishId),
   kind: Schema.optionalKey(WishKind),
-  saved: Schema.optionalKey(Saved)
+  saved: Schema.optionalKey(Saved),
+  since: Schema.optionalKey(Day)
 })
 export type Wish = typeof Wish.Type
 
 export const kindOf = (wish: Wish): WishKind => wish.kind ?? (wish.cost._tag === "PaysOff" ? "saving" : "treat")
+
+export const sinceOf = (wish: Wish): Day | undefined =>
+  wish.since ?? (wish.saved === undefined ? undefined : monthStart(wish.saved.asOf))
 
 export class WishNotFound extends Schema.TaggedError<WishNotFound, { readonly brand: unique symbol }>()(
   "WishNotFound",

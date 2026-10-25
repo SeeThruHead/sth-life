@@ -8,7 +8,7 @@ import { planFrom } from "../../domains/budget/Snapshot.ts"
 import type { BudgetSnapshot, Planned } from "../../domains/budget/Snapshot.ts"
 import { Identity } from "../../domains/identity/Identity.ts"
 import { LinkedExpense, LinkedIncome } from "../../domains/plan/Linked.ts"
-import { Plan } from "../../domains/plan/Plan.ts"
+import { Plan, savingSince } from "../../domains/plan/Plan.ts"
 import type { ConnectBudget } from "./contract.ts"
 
 const caller = Effect.gen(function* () {
@@ -51,8 +51,12 @@ export const getBudgetConnection = Effect.fnUntraced(function* () {
 
 export const fetchBudget = Effect.fnUntraced(function* () {
   const { userId, budget } = yield* caller
+  const identity = yield* Identity
+  const plan = yield* Plan
+  const today = yield* identity.today(userId)
+  const since = savingSince((yield* plan.saved(userId)).wishes, today)
 
-  return yield* budget.snapshot(userId)
+  return yield* budget.snapshot(userId, since)
 })
 
 export const refreshFromBudget = Effect.fnUntraced(function* (

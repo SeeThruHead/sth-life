@@ -1,11 +1,18 @@
 import { Effect, Layer } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { YnabClient } from "@sth-life/ynab/YnabClient.ts"
-import type { Category, CategoryGroup, ScheduledTransaction, YnabError } from "@sth-life/ynab/YnabClient.ts"
+import type {
+  Category,
+  CategoryGroup,
+  MonthDetail,
+  ScheduledTransaction,
+  YnabError
+} from "@sth-life/ynab/YnabClient.ts"
+import { monthsThrough } from "../../kernel/Calendar.ts"
 import { cents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import { BudgetSource, BudgetUnavailable } from "./Budget.ts"
-import type { BudgetSchedule, BudgetTarget, WishCategory, WishGroup } from "./Snapshot.ts"
+import type { BudgetSchedule, BudgetTarget, MonthMoney, WishCategory, WishGroup } from "./Snapshot.ts"
 
 const fromMilliunits = (amount: number): Cents => cents(Math.abs(amount) / 10)
 
@@ -59,7 +66,25 @@ const targetOf = (category: Category): WishCategory["target"] => {
   }
 }
 
-const wishCategoriesOf = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<WishCategory> =>
+const inCents = (milliunits: number): number => Math.round(milliunits / 10)
+
+const historyOf =
+  (months: ReadonlyArray<MonthDetail>) =>
+  (categoryId: string): ReadonlyArray<MonthMoney> =>
+    months.flatMap((detail) =>
+      detail.categories
+        .filter((category) => category.id === categoryId)
+        .map((category) => ({
+          month: Day.make(detail.month),
+          assigned: inCents(category.budgeted),
+          heldBefore: inCents(category.balance - category.budgeted - category.activity)
+        }))
+    )
+
+const wishCategoriesOf = (
+  groups: ReadonlyArray<CategoryGroup>,
+  history: (categoryId: string) => ReadonlyArray<MonthMoney>
+): ReadonlyArray<WishCategory> =>
   groups.filter(live).flatMap((group) => {
     const kind = wishGroups.get(group.name)
     if (kind === undefined) return []
@@ -71,7 +96,8 @@ const wishCategoriesOf = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<W
         name: category.name,
         group: kind,
         target: targetOf(category),
-        balance: cents(Math.max(0, category.balance) / 10)
+        balance: cents(Math.max(0, category.balance) / 10),
+        months: history(category.id)
       }))
   })
 
@@ -102,7 +128,7 @@ export const YnabSource: Layer.Layer<BudgetSource, never, YnabClient> = Layer.ef
       return found.map((plan) => ({ id: plan.id, name: plan.name, lastModified: plan.last_modified_on }))
     })
 
-    const snapshot = Effect.fn("YnabSource.snapshot")(function* (token: string, planId: string) {
+    const snapshot = Effect.fn("YnabSource.snapshot")(function* (token: string, planId: string, since: Day | null) {
       const { groups, month, scheduled } = yield* Effect.all(
         {
           groups: ynab.categories(token, planId),
@@ -110,7 +136,9 @@ export const YnabSource: Layer.Layer<BudgetSource, never, YnabClient> = Layer.ef
           scheduled: ynab.scheduledTransactions(token, planId)
         },
         { concurrency: 3 }
-      ).pipe(Effect.mapError(unavailable))
+      )
+      const counted = since === null ? [] : monthsThrough(since, Day.make(month.month))
+      const months = yield* Effect.forEach(counted, (first) => ynab.month(token, planId, first), { concurrency: 4 })
       const wishCategories = new Set(
         groups.filter(isWishGroup).flatMap((group) => group.categories.map((category) => category.id))
       )
@@ -119,9 +147,9 @@ export const YnabSource: Layer.Layer<BudgetSource, never, YnabClient> = Layer.ef
         cash: cents(month.to_be_budgeted / 10),
         schedules: scheduled.filter((each) => !each.deleted).map(scheduleOf(wishCategories)),
         targets: targetsOf(groups),
-        wishCategories: wishCategoriesOf(groups)
+        wishCategories: wishCategoriesOf(groups, historyOf(months))
       }
-    })
+    }, Effect.mapError(unavailable))
 
     return BudgetSource.of({ kind: "ynab", plans, snapshot })
   })

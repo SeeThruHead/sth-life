@@ -1,4 +1,5 @@
 import type { Day } from "@sth-life/kernel/Day.ts"
+import { cents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import type { Target, WishCategory } from "./Snapshot.ts"
 
@@ -46,10 +47,21 @@ const wantOf = (wish: PlannedWish | undefined, next: Day | null): Target | null 
   return wish.fundedOn !== null && wish.fundedOn === next ? { amount: wish.cost, by: wish.fundedOn } : null
 }
 
+const savedSince = (category: WishCategory, since: Day | undefined): Cents => {
+  const counted = category.months.filter((each) => since !== undefined && each.month >= since)
+  const first = counted[0]
+  if (first === undefined) return category.balance
+
+  return cents(first.heldBefore + counted.reduce((sum, each) => sum + each.assigned, 0))
+}
+
 export const savedIn =
   (categories: ReadonlyArray<WishCategory>) =>
-  (wishName: string): Cents | undefined =>
-    categories.find((category) => category.group === "farm" && keyOf(category.name) === keyOf(wishName))?.balance
+  (wishName: string, since: Day | undefined): Cents | undefined => {
+    const category = categories.find((each) => each.group === "farm" && keyOf(each.name) === keyOf(wishName))
+
+    return category === undefined ? undefined : savedSince(category, since)
+  }
 
 export const proposalsFor = (
   wishes: ReadonlyArray<PlannedWish>,
