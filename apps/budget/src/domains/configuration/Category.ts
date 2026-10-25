@@ -157,3 +157,32 @@ export const movedCategory = (
       : { ...group, categories: without }
   })
 }
+
+export class GroupNotFound extends Schema.TaggedError<GroupNotFound, { readonly brand: unique symbol }>()(
+  "GroupNotFound",
+  { groupId: CategoryGroupId }
+) {
+  override get message() {
+    return "That category group doesn't exist"
+  }
+}
+
+export class CategoryNotFound extends Schema.TaggedError<CategoryNotFound, { readonly brand: unique symbol }>()(
+  "CategoryNotFound",
+  { categoryId: CategoryId }
+) {
+  override get message() {
+    return "That category doesn't exist"
+  }
+}
+
+export const CategoryEntry = Schema.Struct({ id: CategoryId, name: CategoryName, hidden: Schema.Boolean })
+export type CategoryEntry = typeof CategoryEntry.Type
+
+export const GroupEntry = Schema.Struct({
+  id: CategoryGroupId,
+  name: GroupName,
+  hidden: Schema.Boolean,
+  categories: Schema.Array(CategoryEntry)
+})
+export type GroupEntry = typeof GroupEntry.Type

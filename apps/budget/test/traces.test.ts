@@ -8,6 +8,13 @@ import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import { createApiToken, getProfile, revokeApiToken, updatePreferences } from "@sth-life/framework/account/handlers.ts"
 import { logIn, logOut, oidcLogin, signUp } from "@sth-life/framework/account/sessions.ts"
 import { asActor, atNow, credentials, TestServices } from "./support.ts"
+import { BudgetName } from "../src/domains/configuration/Budget.ts"
+import { CategoryName, GroupName } from "../src/domains/configuration/Category.ts"
+import { MovedAmount } from "../src/domains/transactions/Assigning.ts"
+import { dollars } from "../src/kernel/Money.ts"
+import { Month } from "../src/kernel/Month.ts"
+import * as Configuration from "../src/features/configuration/handlers.ts"
+import * as Money from "../src/features/money/handlers.ts"
 
 const Traced = TestServices.pipe(Layer.provideMerge(Traces.layer))
 
@@ -36,6 +43,11 @@ const sessionIssued = [
 ]
 
 const inTransaction = (steps: ReadonlyArray<string>) => under("sql.transaction", steps)
+
+const storedRead = [
+  "ConfigurationRepo.stored",
+  ...Array.from({ length: 4 }, () => "ConfigurationRepo.stored > LiveStore.query")
+]
 
 const signedUp = Effect.gen(function* () {
   const identity = yield* Identity
@@ -207,6 +219,65 @@ describe("traces", () => {
             "Identity.revokeApiToken > IdentityRepo.revokeApiToken > sqlite"
           ])
         )
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
+  it.effect("adding a category reads the budget's setup and records the category on the person's store", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+      const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+
+      assert.deepStrictEqual(
+        yield* traceOf(Configuration.addCategory.run({ groupId: bills.id, name: CategoryName.make("Rent") }).pipe(run)),
+        [
+          ...under(
+            "AddCategory",
+            inTransaction(under("Configuration.addCategory", [...storedRead, "ConfigurationRepo.record"]))
+          ),
+          "AddCategory > LiveStore.commit"
+        ]
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
+  it.effect("moving money checks both categories and records the move", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+      const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+      const rent = yield* Configuration.addCategory
+        .run({ groupId: bills.id, name: CategoryName.make("Rent") })
+        .pipe(run)
+      const hydro = yield* Configuration.addCategory
+        .run({ groupId: bills.id, name: CategoryName.make("Hydro") })
+        .pipe(run)
+
+      assert.deepStrictEqual(
+        yield* traceOf(
+          Money.moveMoney
+            .run({
+              month: Month.make("2026-10"),
+              from: { _tag: "Category", categoryId: rent.id },
+              to: { _tag: "Category", categoryId: hydro.id },
+              amount: MovedAmount.make(dollars(50))
+            })
+            .pipe(run)
+        ),
+        [
+          ...under(
+            "MoveMoney",
+            inTransaction([
+              ...under("Configuration.requireCategory", storedRead),
+              ...under("Configuration.requireCategory", storedRead),
+              ...under("Transactions.move", ["TransactionsRepo.record"])
+            ])
+          ),
+          "MoveMoney > LiveStore.commit"
+        ]
       )
     }).pipe(Effect.provide(Traced))
   )

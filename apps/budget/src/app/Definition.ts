@@ -6,6 +6,12 @@ import { AdminHandlers, AdminToolHandlers } from "@sth-life/framework/AdminBacku
 import { AdminTools } from "@sth-life/framework/AdminBackupContract.ts"
 import * as Life from "@sth-life/framework/Life.ts"
 import * as App from "@sth-life/platform/App.ts"
+import { Configuration } from "../domains/configuration/Configuration.ts"
+import { Transactions } from "../domains/transactions/Transactions.ts"
+import { ConfigurationTools } from "../features/configuration/contract.ts"
+import { ConfigurationHandlers, ConfigurationToolHandlers } from "../features/configuration/handlers.ts"
+import { MoneyTools } from "../features/money/contract.ts"
+import { MoneyHandlers, MoneyToolHandlers } from "../features/money/handlers.ts"
 import { Api } from "./Api.ts"
 import { schema } from "./LiveSchema.ts"
 import { migrations } from "./migrations.ts"
@@ -18,10 +24,10 @@ export const declaration = {
   migrations,
   live: schema,
   api: Api,
-  handlers: Layer.mergeAll(AccountHandlers, AdminHandlers),
-  tools: Toolkit.merge(AccountTools, AdminTools),
-  toolHandlers: Layer.mergeAll(AccountToolHandlers, AdminToolHandlers),
-  domains: Layer.empty,
+  handlers: Layer.mergeAll(AccountHandlers, AdminHandlers, ConfigurationHandlers, MoneyHandlers),
+  tools: Toolkit.merge(AccountTools, AdminTools, ConfigurationTools, MoneyTools),
+  toolHandlers: Layer.mergeAll(AccountToolHandlers, AdminToolHandlers, ConfigurationToolHandlers, MoneyToolHandlers),
+  domains: Layer.mergeAll(Configuration.layer, Transactions.layer),
   deliverers: Effect.succeed([]),
   jobs: Layer.empty,
   newUserPreferences: Life.standardPreferences

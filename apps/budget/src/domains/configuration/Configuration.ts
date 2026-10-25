@@ -1,0 +1,168 @@
+import { Array, Context, Effect, Layer, Option } from "effect"
+import type { Crypto } from "effect"
+import { newId } from "@sth-life/kernel/NewId.ts"
+import { AccountId, CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
+import type { UserId } from "../../kernel/Ids.ts"
+import type { Month } from "../../kernel/Month.ts"
+import type { Account, AccountKind, AccountName } from "./Account.ts"
+import { BudgetExists, NoBudget, nextPosition } from "./Budget.ts"
+import type { BudgetName, BudgetSetup, Currency } from "./Budget.ts"
+import { CategoryNotFound, GroupNotFound } from "./Category.ts"
+import type { CategoryEntry, CategoryName, GroupEntry, GroupName } from "./Category.ts"
+import { ConfigurationRepo } from "./ConfigurationRepo.ts"
+import type { Stored, StoredBudget } from "./ConfigurationRepo.ts"
+import { events } from "./Events.ts"
+
+export type NewBudget = { readonly name: BudgetName; readonly currency: Currency; readonly firstMonth: Month }
+
+export type NewAccount = { readonly name: AccountName; readonly kind: AccountKind; readonly onBudget: boolean }
+
+const entryOf = (category: Stored["categories"][number]): CategoryEntry => ({
+  id: category.id,
+  name: category.name,
+  hidden: category.hidden
+})
+
+const setupOf = (budget: StoredBudget, stored: Stored): BudgetSetup => ({
+  ...budget,
+  accounts: stored.accounts.map((account) => ({
+    id: account.id,
+    name: account.name,
+    kind: account.kind,
+    onBudget: account.onBudget,
+    closed: account.closed,
+    note: account.note
+  })),
+  groups: stored.groups.map((group) => ({
+    id: group.id,
+    name: group.name,
+    hidden: group.hidden,
+    categories: stored.categories.filter((category) => category.groupId === group.id).map(entryOf)
+  }))
+})
+
+export class Configuration extends Context.Service<
+  Configuration,
+  {
+    setup(userId: UserId): Effect.Effect<BudgetSetup, NoBudget>
+    createBudget(userId: UserId, budget: NewBudget): Effect.Effect<BudgetSetup, BudgetExists>
+    openAccount(userId: UserId, account: NewAccount): Effect.Effect<Account, NoBudget>
+    addGroup(userId: UserId, name: GroupName): Effect.Effect<GroupEntry, NoBudget>
+    addCategory(
+      userId: UserId,
+      groupId: CategoryGroupId,
+      name: CategoryName
+    ): Effect.Effect<CategoryEntry, NoBudget | GroupNotFound>
+    renameCategory(
+      userId: UserId,
+      categoryId: CategoryId,
+      name: CategoryName
+    ): Effect.Effect<CategoryEntry, CategoryNotFound>
+    requireCategory(userId: UserId, categoryId: CategoryId): Effect.Effect<CategoryEntry, CategoryNotFound>
+  }
+>()("budget/domains/configuration/Configuration") {
+  static readonly layerNoDeps: Layer.Layer<Configuration, never, ConfigurationRepo | Crypto.Crypto> = Layer.effect(
+    Configuration,
+    Effect.gen(function* () {
+      const repo = yield* ConfigurationRepo
+      const context = yield* Effect.context<Crypto.Crypto>()
+
+      const stored = (userId: UserId) => repo.stored(userId).pipe(Effect.orDie)
+
+      const withBudget = Effect.fnUntraced(function* (userId: UserId) {
+        const current = yield* stored(userId)
+
+        return yield* Option.match(current.budget, {
+          onNone: () => Effect.fail(new NoBudget()),
+          onSome: (budget) => Effect.succeed({ budget, current })
+        })
+      })
+
+      const setup = Effect.fn("Configuration.setup")(function* (userId: UserId) {
+        const { budget, current } = yield* withBudget(userId)
+
+        return setupOf(budget, current)
+      })
+
+      const createBudget = Effect.fn("Configuration.createBudget")(function* (userId: UserId, budget: NewBudget) {
+        const current = yield* stored(userId)
+        if (Option.isSome(current.budget)) return yield* new BudgetExists()
+        yield* repo.record(userId, events.budgetCreated(budget)).pipe(Effect.orDie)
+
+        return setupOf(budget, current)
+      })
+
+      const openAccount = Effect.fn("Configuration.openAccount")(function* (userId: UserId, account: NewAccount) {
+        const { current } = yield* withBudget(userId)
+        const id = yield* newId(AccountId)
+        const position = nextPosition(current.accounts.map((entry) => entry.position))
+        yield* repo.record(userId, events.accountOpened({ id, ...account, position })).pipe(Effect.orDie)
+
+        return { id, ...account, closed: false, note: "" }
+      }, Effect.provideContext(context))
+
+      const addGroup = Effect.fn("Configuration.addGroup")(function* (userId: UserId, name: GroupName) {
+        const { current } = yield* withBudget(userId)
+        const id = yield* newId(CategoryGroupId)
+        const position = nextPosition(current.groups.map((group) => group.position))
+        yield* repo.record(userId, events.groupAdded({ id, name, position })).pipe(Effect.orDie)
+
+        return { id, name, hidden: false, categories: [] }
+      }, Effect.provideContext(context))
+
+      const addCategory = Effect.fn("Configuration.addCategory")(function* (
+        userId: UserId,
+        groupId: CategoryGroupId,
+        name: CategoryName
+      ) {
+        const { current } = yield* withBudget(userId)
+        if (!current.groups.some((group) => group.id === groupId)) return yield* new GroupNotFound({ groupId })
+        const id = yield* newId(CategoryId)
+        const position = nextPosition(
+          current.categories.filter((category) => category.groupId === groupId).map((category) => category.position)
+        )
+        yield* repo.record(userId, events.categoryAdded({ id, groupId, name, position })).pipe(Effect.orDie)
+
+        return { id, name, hidden: false }
+      }, Effect.provideContext(context))
+
+      const requireCategory = Effect.fn("Configuration.requireCategory")(function* (
+        userId: UserId,
+        categoryId: CategoryId
+      ) {
+        const current = yield* stored(userId)
+
+        return yield* Option.match(
+          Array.findFirst(current.categories, (category) => category.id === categoryId),
+          {
+            onNone: () => Effect.fail(new CategoryNotFound({ categoryId })),
+            onSome: (category) => Effect.succeed(entryOf(category))
+          }
+        )
+      })
+
+      const renameCategory = Effect.fn("Configuration.renameCategory")(function* (
+        userId: UserId,
+        categoryId: CategoryId,
+        name: CategoryName
+      ) {
+        const category = yield* requireCategory(userId, categoryId)
+        yield* repo.record(userId, events.categoryRenamed({ id: categoryId, name })).pipe(Effect.orDie)
+
+        return { ...category, name }
+      })
+
+      return Configuration.of({
+        setup,
+        createBudget,
+        openAccount,
+        addGroup,
+        addCategory,
+        renameCategory,
+        requireCategory
+      })
+    })
+  )
+
+  static readonly layer = this.layerNoDeps.pipe(Layer.provide(ConfigurationRepo.layer))
+}

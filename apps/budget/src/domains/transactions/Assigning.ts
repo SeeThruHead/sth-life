@@ -1,6 +1,6 @@
-import { Option } from "effect"
-import { milliunits } from "../../kernel/Money.ts"
-import type { Milliunits } from "../../kernel/Money.ts"
+import { Option, Schema } from "effect"
+import { Milliunits, milliunits } from "../../kernel/Money.ts"
+import type { Budgeted } from "./Ledger.ts"
 
 const operators = ["+", "-", "*", "/"] as const
 type Operator = (typeof operators)[number]
@@ -50,3 +50,19 @@ const kept = (typed: string, character: string): boolean => {
 
 export const typedAmount = (raw: string): string =>
   raw.split("").reduce((typed, character) => (kept(typed, character) ? `${typed}${character}` : typed), "")
+
+export const MovedAmount = Milliunits.check(Schema.isGreaterThan(0, { message: "Move more than zero" }))
+export type MovedAmount = typeof MovedAmount.Type
+
+export class MoveToItself extends Schema.TaggedError<MoveToItself, { readonly brand: unique symbol }>()(
+  "MoveToItself",
+  {}
+) {
+  override get message() {
+    return "Money moves between two different places"
+  }
+}
+
+const endKey = (end: Budgeted): string => (end._tag === "Category" ? end.categoryId : end._tag)
+
+export const sameEnd = (from: Budgeted, to: Budgeted): boolean => endKey(from) === endKey(to)

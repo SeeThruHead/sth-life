@@ -1,0 +1,46 @@
+import { Effect } from "effect"
+import * as Handler from "@sth-life/framework/Handler.ts"
+import * as Transport from "@sth-life/framework/Transport.ts"
+import {
+  AddCategory,
+  AddGroup,
+  ConfigurationApi,
+  ConfigurationTools,
+  CreateBudget,
+  GetBudget,
+  OpenAccount,
+  RenameCategory
+} from "./contract.ts"
+import * as Steps from "./steps.ts"
+
+export const getBudget = Handler.make(GetBudget, Steps.getBudget)
+
+export const createBudget = Handler.make(CreateBudget, Steps.createBudget)
+
+export const openAccount = Handler.make(OpenAccount, Steps.openAccount)
+
+export const addGroup = Handler.make(AddGroup, Steps.addGroup)
+
+export const addCategory = Handler.make(AddCategory, Steps.addCategory)
+
+export const renameCategory = Handler.make(RenameCategory, Steps.renameCategory)
+
+export const ConfigurationHandlers = ConfigurationApi.toLayer({
+  GetBudget: getBudget.run,
+  CreateBudget: createBudget.run,
+  OpenAccount: openAccount.run,
+  AddGroup: addGroup.run,
+  AddCategory: addCategory.run,
+  RenameCategory: renameCategory.run
+})
+
+export const ConfigurationToolHandlers = ConfigurationTools.toLayer(
+  Effect.all({
+    GetBudget: Transport.tool(getBudget),
+    CreateBudget: Transport.tool(createBudget),
+    OpenAccount: Transport.tool(openAccount),
+    AddGroup: Transport.tool(addGroup),
+    AddCategory: Transport.tool(addCategory),
+    RenameCategory: Transport.tool(renameCategory)
+  })
+)

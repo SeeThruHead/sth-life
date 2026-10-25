@@ -22,6 +22,8 @@ fileGroups:
     - "!src/domains/*/migrations.ts"
     - "!src/domains/*/migrations.test.ts"
     - "!src/domains/*/*Repo.ts"
+    - "!src/domains/configuration/Configuration*.ts"
+    - "!src/domains/transactions/Transactions*.ts"
 tasks:
   check:
     command: bun run check

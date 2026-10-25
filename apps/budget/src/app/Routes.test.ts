@@ -160,6 +160,8 @@ const initialize = {
   }
 }
 
+const idOf = Schema.decodeEffect(Schema.fromJsonString(Schema.Struct({ id: Schema.String })))
+
 const mcp = Effect.fnUntraced(function* (fetch: Fetch, token: string, message: object, session?: string) {
   const response = yield* Effect.promise(() =>
     fetch("/mcp", {
@@ -415,6 +417,38 @@ describe("Routes", () => {
       )
       assert.notStrictEqual(updated.result.isError, true)
       assert.include(JSON.stringify(updated.result.structuredContent), '"palette":"ember"')
+    }).pipe(Effect.provide(TestLayer))
+  )
+
+  it.effect("an agent sets up a budget and assigns money over MCP, and reads the setup back", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const actor = yield* signedIn
+      const identity = yield* Identity
+      const { secret: token } = yield* identity.issueApiToken(actor.userId, ApiTokenName.make("claude-code"))
+      const fetch = yield* server
+      const opened = yield* mcp(fetch, token, initialize)
+      const session = opened.session ?? undefined
+      yield* mcp(fetch, token, { method: "notifications/initialized" }, session)
+      const call = Effect.fnUntraced(function* (id: number, name: string, args: object) {
+        const reply = yield* Schema.decodeEffect(ToolCall)(
+          (yield* mcp(fetch, token, { id, method: "tools/call", params: { name, arguments: args } }, session)).body
+        )
+        assert.notStrictEqual(reply.result.isError, true, name)
+
+        return JSON.stringify(reply.result.structuredContent)
+      })
+
+      yield* call(10, "CreateBudget", { name: "Home", firstMonth: "2026-10" })
+      const group = yield* call(11, "AddGroup", { name: "Bills" })
+      const groupId = (yield* idOf(group)).id
+      const category = yield* call(12, "AddCategory", { groupId, name: "Rent" })
+      const categoryId = (yield* idOf(category)).id
+      yield* call(13, "AssignMoney", { categoryId, month: "2026-10", amount: 1800000 })
+      const budget = yield* call(14, "GetBudget", {})
+
+      assert.include(budget, '"name":"Home","currency":"CAD","firstMonth":"2026-10"')
+      assert.include(budget, `"categories":[{"id":"${categoryId}","name":"Rent","hidden":false}]`)
     }).pipe(Effect.provide(TestLayer))
   )
 

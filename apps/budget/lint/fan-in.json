@@ -1,1 +1,5 @@
-{}
+{
+  "domains/configuration/Account.ts": 3,
+  "domains/configuration/Category.ts": 4,
+  "domains/transactions/Assigning.ts": 3
+}

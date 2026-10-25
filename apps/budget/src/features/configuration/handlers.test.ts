@@ -1,0 +1,99 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+import { asActor, atNow, signedIn, TestServices } from "../../../test/support.ts"
+import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
+import { Month } from "../../kernel/Month.ts"
+import { AccountName } from "../../domains/configuration/Account.ts"
+import { BudgetName, Currency } from "../../domains/configuration/Budget.ts"
+import { CategoryName, GroupName } from "../../domains/configuration/Category.ts"
+import * as Configuration from "./handlers.ts"
+
+const missingGroup = CategoryGroupId.make("01900000-0000-7000-8000-0000000000aa")
+const missingCategory = CategoryId.make("01900000-0000-7000-8000-0000000000bb")
+
+describe("configuration actions", () => {
+  it.effect(
+    "an agent starts the budget, opens accounts, adds groups and categories, renames one and reads it back",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const run = asActor(yield* signedIn)
+
+        const before = yield* Configuration.getBudget.run({}).pipe(run, Effect.flip)
+        const early = yield* Effect.all([
+          Configuration.openAccount
+            .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
+            .pipe(run, Effect.flip),
+          Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run, Effect.flip),
+          Configuration.addCategory
+            .run({ groupId: missingGroup, name: CategoryName.make("Rent") })
+            .pipe(run, Effect.flip)
+        ])
+        assert.deepStrictEqual(
+          [before._tag, ...early.map((error) => error._tag)],
+          ["NoBudget", "NoBudget", "NoBudget", "NoBudget"]
+        )
+
+        const created = yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+        assert.deepStrictEqual(created, {
+          name: BudgetName.make("Home"),
+          currency: Currency.make("CAD"),
+          firstMonth: Month.make("2026-10"),
+          accounts: [],
+          groups: []
+        })
+        const again = yield* Configuration.createBudget
+          .run({ name: BudgetName.make("Other"), currency: Currency.make("USD"), firstMonth: Month.make("2026-01") })
+          .pipe(run, Effect.flip)
+        assert.strictEqual(again._tag, "BudgetExists")
+
+        const chequing = yield* Configuration.openAccount
+          .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
+          .pipe(run)
+        const rrsp = yield* Configuration.openAccount
+          .run({ name: AccountName.make("RRSP"), kind: "other", onBudget: false })
+          .pipe(run)
+        const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+        const fun = yield* Configuration.addGroup.run({ name: GroupName.make("Fun") }).pipe(run)
+        const rent = yield* Configuration.addCategory
+          .run({ groupId: bills.id, name: CategoryName.make("Rent") })
+          .pipe(run)
+        yield* Configuration.addCategory.run({ groupId: bills.id, name: CategoryName.make("Hydro") }).pipe(run)
+        yield* Configuration.addCategory.run({ groupId: fun.id, name: CategoryName.make("Games") }).pipe(run)
+        const renamed = yield* Configuration.renameCategory
+          .run({ categoryId: rent.id, name: CategoryName.make("Rent and insurance") })
+          .pipe(run)
+        assert.deepStrictEqual(renamed, { id: rent.id, name: "Rent and insurance", hidden: false })
+
+        const refused = yield* Effect.all([
+          Configuration.addCategory
+            .run({ groupId: missingGroup, name: CategoryName.make("Rent") })
+            .pipe(run, Effect.flip),
+          Configuration.renameCategory
+            .run({ categoryId: missingCategory, name: CategoryName.make("Gone") })
+            .pipe(run, Effect.flip)
+        ])
+        assert.deepStrictEqual(
+          refused.map((error) => error._tag),
+          ["GroupNotFound", "CategoryNotFound"]
+        )
+
+        const budget = yield* Configuration.getBudget.run({ withHidden: true }).pipe(run)
+        assert.deepStrictEqual(
+          budget.accounts.map((account) => [account.id, account.name, account.onBudget]),
+          [
+            [chequing.id, "Chequing", true],
+            [rrsp.id, "RRSP", false]
+          ]
+        )
+        assert.deepStrictEqual(
+          budget.groups.map((group) => [group.name, group.categories.map((category) => category.name)]),
+          [
+            ["Bills", ["Rent and insurance", "Hydro"]],
+            ["Fun", ["Games"]]
+          ]
+        )
+        assert.deepStrictEqual(yield* Configuration.getBudget.run({}).pipe(run), budget)
+      }).pipe(Effect.provide(TestServices))
+  )
+})

@@ -1,7 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Option } from "effect"
+import { Option, Schema } from "effect"
+import { CategoryId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
-import { assignedFrom, typedAmount } from "./Assigning.ts"
+import { MovedAmount, MoveToItself, assignedFrom, sameEnd, typedAmount } from "./Assigning.ts"
 
 const current = dollars(200)
 
@@ -31,5 +32,18 @@ describe("Assigning", () => {
     assert.strictEqual(typedAmount("+ 5a0"), "+ 50")
     assert.strictEqual(typedAmount("1+2 3"), "123")
     assert.strictEqual(typedAmount("1.2.3"), "1.23")
+  })
+
+  it("money moves a positive amount between two different places", () => {
+    const rent = { _tag: "Category" as const, categoryId: CategoryId.make("01900000-0000-7000-8000-000000000001") }
+    const food = { _tag: "Category" as const, categoryId: CategoryId.make("01900000-0000-7000-8000-000000000002") }
+    const ready = { _tag: "ReadyToAssign" as const }
+    assert.isTrue(sameEnd(rent, rent))
+    assert.isTrue(sameEnd(ready, ready))
+    assert.isFalse(sameEnd(rent, food))
+    assert.isFalse(sameEnd(ready, rent))
+    assert.isTrue(Schema.is(MovedAmount)(dollars(5)))
+    assert.isFalse(Schema.is(MovedAmount)(dollars(0)))
+    assert.strictEqual(new MoveToItself().message, "Money moves between two different places")
   })
 })

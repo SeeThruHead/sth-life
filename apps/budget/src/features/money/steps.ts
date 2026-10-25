@@ -1,0 +1,31 @@
+import { Effect } from "effect"
+import type * as Action from "@sth-life/framework/Action.ts"
+import { Actor } from "@sth-life/kernel/Actor.ts"
+import type { UserId } from "../../kernel/Ids.ts"
+import { Configuration } from "../../domains/configuration/Configuration.ts"
+import type { Budgeted } from "../../domains/transactions/Ledger.ts"
+import { Transactions } from "../../domains/transactions/Transactions.ts"
+import type { AssignMoney, MoveMoney } from "./contract.ts"
+
+const exists = Effect.fnUntraced(function* (userId: UserId, end: Budgeted) {
+  const configuration = yield* Configuration
+  if (end._tag === "Category") yield* configuration.requireCategory(userId, end.categoryId)
+})
+
+export const assignMoney = Effect.fnUntraced(function* (input: Action.Input<typeof AssignMoney>) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+  const transactions = yield* Transactions
+
+  yield* configuration.requireCategory(actor.userId, input.categoryId)
+  yield* transactions.assign(actor.userId, input.categoryId, input.month, input.amount)
+})
+
+export const moveMoney = Effect.fnUntraced(function* (input: Action.Input<typeof MoveMoney>) {
+  const actor = yield* Actor
+  const transactions = yield* Transactions
+
+  yield* exists(actor.userId, input.from)
+  yield* exists(actor.userId, input.to)
+  yield* transactions.move(actor.userId, input)
+})
