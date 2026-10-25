@@ -1,6 +1,6 @@
 ---
 id: bud-p2xq
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-10-21T05:23:10Z
@@ -21,3 +21,7 @@ parent: bud-i4ls
 **2026-10-25T17:04:17Z**
 
 Credit card payment categories, still to do: spending on a card moves the funded part from the category into the card's payment category; credit overspending is new debt and should not come out of next month's Ready to Assign, unlike cash overspending. YNAB's exact split for a category overspent by both cash and credit spending isn't confirmed (its help pages wouldn't load). Verify against Shane's real YNAB months (his Visa) through packages/ynab before writing it, rather than from memory.
+
+**2026-10-25T17:44:49Z**
+
+Closed 2026-10-25: money in milliunits, months, the month-to-month chain (Rollup), lines and month entries (Ledger), the screen's month from stored rollups, all with property tests (money never created or lost; rolling forward equals rolling everything again). Credit cards split out to bud-o74r: Shane's YNAB budget has never had a credit card account (checked through the API), so nothing he uses needs them now.
