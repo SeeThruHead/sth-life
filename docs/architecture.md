@@ -69,6 +69,12 @@ Nothing is lost and nothing is handled twice. An event the bus never confirmed i
 - In code: an app publishes with `Publisher.publish(topic, payload)` inside its transaction and subscribes with `subscribe(publisher, [on(topic, handle)])` (`packages/framework`: `Publisher.ts`, `Subscriptions.ts`, `Relay.ts`, `BusRepo.ts`, tables `framework_bus_outbox` and `framework_bus_positions`). The platform adds those tables to every app, runs its relay (every 200 ms) and owns the bus log (`packages/platform/src/BusLog.ts`; `/data/bus/bus.db`, or `bus.db` in the app's folder when it runs alone). Topics are `defineTopic(name, schema)`.
 - This is the outbox pattern with at-least-once sending and duplicates dropped at the receiver, the same guarantees as Kafka with stored consumer offsets or Azure Service Bus duplicate detection. Only the bus's delivery would change if apps ever ran in separate containers.
 
+## Work that leaves the database
+
+Calls to other systems (YNAB, web push) go through the framework's general outbox (`Outbox.enqueue(topic, payload)` with a `deliverer` per topic, table `framework_outbox`), queued in the same transaction as the change that needs them. A worker delivers due jobs one at a time. A job is never taken off the queue when read: it is marked delivered only after its deliverer succeeds; a failure records the error and waits longer each time (30 s doubling, 8 attempts), and a job that gives up stays in the table with its last error.
+
+Delivery is at least once, so every deliverer is idempotent. A crash after the other system acted but before the job is marked delivered runs it again, so a deliverer describes the state to reach, not a step to take: it reads the other system, applies only what still differs, and reads back. Where the other system has no idempotency key (YNAB's scheduled transactions don't), the deliverer marks what it creates (Wish Farm's memo `Wish Farm: <wish id>`) so a repeat finds it instead of creating it twice.
+
 ## How apps talk to each other
 
 - **Events for what happened.** An app that needs another app's data keeps its own read-only copy, built from that app's events, and reads it whenever it likes, even while the other app is off.

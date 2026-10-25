@@ -87,6 +87,6 @@ These need judgment, so they are not lint rules.
 - Each function reads at one level of abstraction: handlers orchestrate, services execute the domain, pure modules hold the rules, repositories hold SQL.
 - A rule written in `client/` or inside a service instead of the pure module that owns the concept is a defect.
 - No near-duplicate helpers; a second caller means one shared module.
-- Nothing outside the database happens inside a handler's transaction; it goes through the outbox.
+- Nothing outside the database happens inside a handler's transaction; it goes through the outbox. Every outbox deliverer is idempotent: a job is marked done only after its work succeeds, so a crash in between runs it again (at-least-once). A deliverer that calls another system makes the result true rather than doing a step (a YNAB sync reads YNAB and applies only what still differs; a push carries a stable `tag` and `Topic` so a repeat replaces itself).
 - What other apps depend on (published events and public RPC in an app's public contract package), LiveStore events and stored rows only grow: nothing removed, renamed or given a new meaning. Internal RPC and MCP tools change freely with the app (`docs/architecture.md`, Three surfaces).
 - Spans: `Effect.fn` names match `Module.method`. Business code does not annotate spans or log; the action span gets its attributes at the boundary.
