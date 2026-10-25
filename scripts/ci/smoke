@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -euo pipefail
+image="${1:?usage: scripts/ci/smoke <image>}"
+here="$(cd "$(dirname "$0")" && pwd)"
+ports="$(docker inspect --format '{{range $port, $_ := .Config.ExposedPorts}}{{$port}} {{end}}' "$image")"
+container="$(docker run -d "$image")"
+trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+if ! docker exec -i -e PORTS="${ports//\/tcp/}" "$container" bun run - < "$here/smoke.ts"; then
+  echo "Smoke check failed for $image. Container log:" >&2
+  docker logs --tail 80 "$container" >&2
+  exit 1
+fi
+echo "Smoke check passed for $image"
