@@ -1,5 +1,6 @@
 import { Option } from "effect"
 import type { SpendingProps, SpendingSlice } from "../../components/reports/SpendingReport.ts"
+import { averageOver } from "../../../domains/transactions/Spending.ts"
 import type { Share, SpendingReport } from "../../../domains/transactions/Spending.ts"
 import { slices } from "../../lib/donut.ts"
 import { money } from "../../lib/format.ts"
@@ -48,6 +49,12 @@ export const spendingProps = (report: SpendingReport, ui: Model): SpendingProps<
         ...common,
         title: open.map((group) => group.name).join(""),
         total: money(open.reduce((sum, group) => sum + group.amount, 0)),
+        perMonth: money(
+          averageOver(
+            open.reduce((sum, group) => sum + group.amount, 0),
+            report.months
+          )
+        ),
         slices: shown(
           open.flatMap((group) => group.categories),
           () => Option.none()

@@ -103,7 +103,7 @@ export const NetWorthPhone: StoryObj = {
 export const Spending: StoryObj = {
   name: "Spending by category",
   render: (_args, { globals }: Context) => Programs.spendingByCategory(appearanceOf(globals), "full", "wide"),
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     const report = within(await canvas.findByRole("region", { name: "Spending by category" }))
     await expect(report.getByRole("heading", { name: "All groups" })).toBeVisible()
     await expect(report.getByRole("img", { name: /^All groups: \$[\d,.]+ spent$/ })).toBeVisible()
@@ -113,15 +113,21 @@ export const Spending: StoryObj = {
 
     await userEvent.click(report.getByRole("button", { name: /^🍽️ Flexible Spending/ }))
     await expect(await report.findByRole("heading", { name: "🍽️ Flexible Spending" })).toBeVisible()
+    await expect(report.getByText("$590.92")).toBeVisible()
     await expect(report.getAllByRole("listitem")).toHaveLength(3)
     await expect(report.getByRole("button", { name: /^🛒 Groceries/ })).toHaveAttribute("aria-disabled", "true")
 
     await userEvent.click(report.getByRole("button", { name: "All groups" }))
     await expect(await report.findByRole("heading", { name: "All groups" })).toBeVisible()
-    await userEvent.click(report.getByRole("button", { name: "Bars" }))
-    await waitFor(() => expect(report.getByRole("img").tagName.toLowerCase()).toBe("div"))
+    const bars = report.getByRole("button", { name: "Bars" })
+    await expect(bars).toHaveAttribute("aria-pressed", "false")
+    await userEvent.click(bars)
+    await waitFor(() => expect(bars).toHaveAttribute("aria-pressed", "true"))
+    await expect(report.queryByRole("img")).toBeNull()
+    await expect(canvasElement.querySelectorAll("[data-bar]")).toHaveLength(3)
     await userEvent.click(report.getByRole("button", { name: "Donut" }))
-    await waitFor(() => expect(report.getByRole("img").tagName.toLowerCase()).toBe("svg"))
+    await expect(await report.findByRole("img")).toBeVisible()
+    await expect(canvasElement.querySelectorAll("[data-bar]")).toHaveLength(0)
   }
 }
 

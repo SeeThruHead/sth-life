@@ -28,7 +28,7 @@ const styles = stylex.create({
   },
   value: { fontSize: "16px", fontWeight: 700 },
   views: { marginLeft: "auto", display: "flex", gap: "6px" },
-  body: { display: "flex", flexWrap: "wrap", gap: "24px", alignItems: "flex-start" },
+  body: { display: "flex", flexWrap: "wrap", gap: "24px", alignItems: "flex-start", justifyContent: "center" },
   donut: { width: "220px", height: "220px", flexShrink: 0 },
   slice: { cursor: "pointer" },
   list: { flex: 1, minWidth: "240px", maxWidth: "520px", display: "flex", flexDirection: "column", gap: "2px" },
@@ -51,13 +51,28 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums"
   },
   clickable: { cursor: "pointer" },
-  still: { cursor: "default" },
+  still: { cursor: "default", backgroundColor: { default: "transparent", ":hover": "transparent" } },
+  choice: {
+    paddingBlock: "5px",
+    paddingInline: "12px",
+    borderRadius: shape.radiusControl,
+    borderWidth: "1.5px",
+    borderStyle: "solid",
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    color: colors.inkSoft,
+    font: "inherit",
+    fontSize: "13px",
+    fontWeight: 650,
+    cursor: "pointer"
+  },
+  choiceOn: { borderColor: colors.accent, color: colors.accent },
+  track: { gridColumn: "2 / -1", height: "8px" },
   swatch: { width: "12px", height: "12px", borderRadius: "3px", backgroundColor: "var(--swatch)" },
   name: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   amount: { textAlign: "right" },
   percent: { textAlign: "right", color: colors.inkFaint, fontSize: "12px" },
-  bars: { flex: 1, minWidth: "240px", display: "flex", flexDirection: "column", gap: "8px" },
-  bar: { height: "10px", borderRadius: "5px", backgroundColor: "var(--swatch)", width: "var(--width)" }
+  bar: { display: "block", height: "8px", borderRadius: "4px", backgroundColor: "var(--swatch)", width: "var(--width)" }
 })
 
 export type SpendingSlice<M> = {
@@ -84,7 +99,13 @@ export type SpendingProps<M> = {
 
 const colourOf = (index: number): string => palette.slice(index % palette.length, (index % palette.length) + 1).join("")
 
-const listRow = <M>(h: HtmlBuilder<M>, slice: SpendingSlice<M>, index: number): Html =>
+const track = <M>(h: HtmlBuilder<M>, slice: SpendingSlice<M>, index: number): Html =>
+  h.span(
+    [...sx(h, styles.track), h.DataAttribute("bar", slice.key)],
+    [h.span(sxv(h, { "--swatch": colourOf(index), "--width": slice.width }, styles.bar), [])]
+  )
+
+const listRow = <M>(h: HtmlBuilder<M>, slice: SpendingSlice<M>, index: number, view: SpendingView): Html =>
   h.button(
     [
       ...sxv(
@@ -103,7 +124,8 @@ const listRow = <M>(h: HtmlBuilder<M>, slice: SpendingSlice<M>, index: number): 
       h.span(sx(h, styles.swatch), []),
       h.span(sx(h, styles.name), [slice.name]),
       h.span(sx(h, styles.amount), [slice.amount]),
-      h.span(sx(h, styles.percent), [slice.percent])
+      h.span(sx(h, styles.percent), [slice.percent]),
+      ...(view === "bars" ? [track(h, slice, index)] : [])
     ]
   )
 
@@ -128,12 +150,15 @@ const donut = <M>(h: HtmlBuilder<M>, props: SpendingProps<M>): Html =>
     )
   )
 
-const bars = <M>(h: HtmlBuilder<M>, props: SpendingProps<M>): Html =>
-  h.div(
-    [...sx(h, styles.bars), h.Role("img"), h.AriaLabel(`${props.title}: ${props.total} spent`)],
-    props.slices.map((slice, index) =>
-      h.div(sxv(h, { "--swatch": colourOf(index), "--width": slice.width }, styles.bar), [])
-    )
+const choice = <M>(h: HtmlBuilder<M>, label: string, on: boolean, onPress: M): Html =>
+  h.button(
+    [
+      ...sx(h, styles.choice, on && styles.choiceOn),
+      h.Type("button"),
+      h.AriaPressed(on ? "true" : "false"),
+      h.OnClick(onPress)
+    ],
+    [label]
   )
 
 export const SpendingReport = <M>(h: HtmlBuilder<M>, props: SpendingProps<M>): Html =>
@@ -159,24 +184,16 @@ export const SpendingReport = <M>(h: HtmlBuilder<M>, props: SpendingProps<M>): H
         h.div(
           [...sx(h, styles.views), h.Role("group"), h.AriaLabel("Chart")],
           [
-            SmallButton(h, {
-              label: "Donut",
-              tone: props.view === "donut" ? "primary" : "quiet",
-              onPress: props.show("donut")
-            }),
-            SmallButton(h, {
-              label: "Bars",
-              tone: props.view === "bars" ? "primary" : "quiet",
-              onPress: props.show("bars")
-            })
+            choice(h, "Donut", props.view === "donut", props.show("donut")),
+            choice(h, "Bars", props.view === "bars", props.show("bars"))
           ]
         )
       ]),
       h.div(sx(h, styles.body), [
-        props.view === "donut" ? donut(h, props) : bars(h, props),
+        ...(props.view === "donut" ? [donut(h, props)] : []),
         h.div(
           [...sx(h, styles.list), h.Role("list")],
-          props.slices.map((slice, index) => h.div([h.Role("listitem")], [listRow(h, slice, index)]))
+          props.slices.map((slice, index) => h.div([h.Role("listitem")], [listRow(h, slice, index, props.view)]))
         )
       ])
     ]

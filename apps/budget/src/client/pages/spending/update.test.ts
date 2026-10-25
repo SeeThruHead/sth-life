@@ -38,7 +38,7 @@ describe("spending page", () => {
 
     const opened = update(initial, Message.Opened({ key: "living" })).model
     const living = spendingProps(report, opened)
-    expect([living.title, living.total]).toEqual(["Living", "$250.00"])
+    expect([living.title, living.total, living.perMonth]).toEqual(["Living", "$250.00", "$250.00"])
     expect(living.slices.map((slice) => [slice.name, slice.percent, slice.onPress])).toEqual([
       ["Groceries", "100%", Option.none()]
     ])

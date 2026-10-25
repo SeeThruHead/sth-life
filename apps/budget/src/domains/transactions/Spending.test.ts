@@ -32,6 +32,7 @@ describe("spending by category", () => {
 
     assert.strictEqual(report.total, dollars(3760))
     assert.strictEqual(report.perMonth, dollars(1880))
+    assert.strictEqual(report.months, 2)
     assert.deepStrictEqual(
       report.groups.map((group) => [group.name, group.amount, group.share]),
       [
@@ -50,6 +51,6 @@ describe("spending by category", () => {
 
   it("no months and no spending is an empty report", () => {
     const report = spendingReport(incomeExpense([], [], [], groups, (key) => key))
-    assert.deepStrictEqual(report, { total: milliunits(0), perMonth: milliunits(0), groups: [] })
+    assert.deepStrictEqual(report, { total: milliunits(0), perMonth: milliunits(0), months: 0, groups: [] })
   })
 })
