@@ -5,7 +5,7 @@ import { AccountId, CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import type { Month } from "../../kernel/Month.ts"
 import type { Account, AccountKind, AccountName } from "./Account.ts"
-import { BudgetExists, NoBudget, nextPosition } from "./Budget.ts"
+import { BeforeBudget, BudgetExists, NoBudget, budgets, nextPosition } from "./Budget.ts"
 import type { BudgetName, BudgetSetup, Currency } from "./Budget.ts"
 import { CategoryNotFound, GroupNotFound } from "./Category.ts"
 import type { CategoryEntry, CategoryName, GroupEntry, GroupName } from "./Category.ts"
@@ -59,6 +59,7 @@ export class Configuration extends Context.Service<
       name: CategoryName
     ): Effect.Effect<CategoryEntry, CategoryNotFound>
     requireCategory(userId: UserId, categoryId: CategoryId): Effect.Effect<CategoryEntry, CategoryNotFound>
+    requireMonth(userId: UserId, month: Month): Effect.Effect<void, NoBudget | BeforeBudget>
   }
 >()("budget/domains/configuration/Configuration") {
   static readonly layerNoDeps: Layer.Layer<Configuration, never, ConfigurationRepo | Crypto.Crypto> = Layer.effect(
@@ -152,6 +153,11 @@ export class Configuration extends Context.Service<
         return { ...category, name }
       })
 
+      const requireMonth = Effect.fn("Configuration.requireMonth")(function* (userId: UserId, month: Month) {
+        const { budget } = yield* withBudget(userId)
+        if (!budgets(budget.firstMonth, month)) return yield* new BeforeBudget({ month, firstMonth: budget.firstMonth })
+      })
+
       return Configuration.of({
         setup,
         createBudget,
@@ -159,7 +165,8 @@ export class Configuration extends Context.Service<
         addGroup,
         addCategory,
         renameCategory,
-        requireCategory
+        requireCategory,
+        requireMonth
       })
     })
   )

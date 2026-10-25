@@ -17,14 +17,17 @@ export const assignMoney = Effect.fnUntraced(function* (input: Action.Input<type
   const configuration = yield* Configuration
   const transactions = yield* Transactions
 
+  yield* configuration.requireMonth(actor.userId, input.month)
   yield* configuration.requireCategory(actor.userId, input.categoryId)
   yield* transactions.assign(actor.userId, input.categoryId, input.month, input.amount)
 })
 
 export const moveMoney = Effect.fnUntraced(function* (input: Action.Input<typeof MoveMoney>) {
   const actor = yield* Actor
+  const configuration = yield* Configuration
   const transactions = yield* Transactions
 
+  yield* configuration.requireMonth(actor.userId, input.month)
   yield* exists(actor.userId, input.from)
   yield* exists(actor.userId, input.to)
   yield* transactions.move(actor.userId, input)

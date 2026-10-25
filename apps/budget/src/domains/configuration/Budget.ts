@@ -10,6 +10,8 @@ export const BudgetName = Schema.String.check(
 ).pipe(Schema.brand("BudgetName"), Private.name)
 export type BudgetName = typeof BudgetName.Type
 
+export const BudgetNameInput = Schema.Trim.pipe(Schema.decodeTo(BudgetName))
+
 export const Currency = Schema.String.check(
   Schema.isPattern(/^[A-Z]{3}$/, { message: "Use a three-letter currency code like CAD" })
 ).pipe(Schema.brand("Currency"))
@@ -55,3 +57,14 @@ export const shown = (setup: BudgetSetup, withHidden: boolean): BudgetSetup =>
           .filter((group) => !group.hidden)
           .map((group) => ({ ...group, categories: group.categories.filter((category) => !category.hidden) }))
       }
+
+export const budgets = (firstMonth: Month, month: Month): boolean => month >= firstMonth
+
+export class BeforeBudget extends Schema.TaggedError<BeforeBudget, { readonly brand: unique symbol }>()(
+  "BeforeBudget",
+  { month: Month, firstMonth: Month }
+) {
+  override get message() {
+    return `The budget starts in ${this.firstMonth}, so ${this.month} can't hold money`
+  }
+}

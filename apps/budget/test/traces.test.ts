@@ -271,6 +271,7 @@ describe("traces", () => {
           ...under(
             "MoveMoney",
             inTransaction([
+              ...under("Configuration.requireMonth", storedRead),
               ...under("Configuration.requireCategory", storedRead),
               ...under("Configuration.requireCategory", storedRead),
               ...under("Transactions.move", ["TransactionsRepo.record"])

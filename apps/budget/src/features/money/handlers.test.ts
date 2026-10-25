@@ -37,6 +37,11 @@ describe("money actions", () => {
       const actor = yield* signedIn
       const run = asActor(actor)
 
+      const early = yield* Money.assignMoney
+        .run({ categoryId: missing, month: october, amount: dollars(5) })
+        .pipe(run, Effect.flip)
+      assert.strictEqual(early._tag, "NoBudget")
+
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
       const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
       const rent = yield* Configuration.addCategory
@@ -70,6 +75,17 @@ describe("money actions", () => {
       ])
 
       const refused = yield* Effect.all([
+        Money.assignMoney
+          .run({ categoryId: rent.id, month: Month.make("2026-09"), amount: dollars(5) })
+          .pipe(run, Effect.flip),
+        Money.moveMoney
+          .run({
+            month: Month.make("2020-01"),
+            from: { _tag: "ReadyToAssign" },
+            to: { _tag: "Category", categoryId: rent.id },
+            amount: moved(5)
+          })
+          .pipe(run, Effect.flip),
         Money.assignMoney.run({ categoryId: missing, month: october, amount: dollars(5) }).pipe(run, Effect.flip),
         Money.moveMoney
           .run({
@@ -85,7 +101,7 @@ describe("money actions", () => {
       ])
       assert.deepStrictEqual(
         refused.map((error) => error._tag),
-        ["CategoryNotFound", "CategoryNotFound", "MoveToItself"]
+        ["BeforeBudget", "BeforeBudget", "CategoryNotFound", "CategoryNotFound", "MoveToItself"]
       )
     }).pipe(Effect.provide(TestServices))
   )

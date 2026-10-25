@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest"
-import { BudgetExists, BudgetName, Currency, NoBudget, Position, nextPosition, shown } from "./Budget.ts"
+import { Schema } from "effect"
+import {
+  BeforeBudget,
+  BudgetExists,
+  BudgetName,
+  BudgetNameInput,
+  Currency,
+  NoBudget,
+  Position,
+  budgets,
+  nextPosition,
+  shown
+} from "./Budget.ts"
 import { AccountName } from "./Account.ts"
 import { CategoryName, GroupName } from "./Category.ts"
 import { AccountId } from "../../kernel/Ids.ts"
@@ -59,5 +71,21 @@ describe("budget setup", () => {
       [id(3), [id(5)]]
     ])
     expect(shown(setup, true)).toBe(setup)
+  })
+
+  it("a month holds money only from the budget's first month on", () => {
+    expect([
+      budgets(Month.make("2026-10"), Month.make("2026-10")),
+      budgets(Month.make("2026-10"), Month.make("2027-01"))
+    ]).toEqual([true, true])
+    expect(budgets(Month.make("2026-10"), Month.make("2026-09"))).toBe(false)
+    expect(new BeforeBudget({ month: Month.make("2020-01"), firstMonth: Month.make("2026-10") }).message).toBe(
+      "The budget starts in 2026-10, so 2020-01 can't hold money"
+    )
+  })
+
+  it("a typed budget name is trimmed, and a blank one is refused", () => {
+    expect(Schema.decodeSync(BudgetNameInput)("  Home  ")).toBe("Home")
+    expect(() => Schema.decodeSync(BudgetNameInput)("   ")).toThrow("Name the budget")
   })
 })

@@ -439,10 +439,17 @@ describe("Routes", () => {
         return JSON.stringify(reply.result.structuredContent)
       })
 
+      const blank = yield* mcp(
+        fetch,
+        token,
+        { id: 9, method: "tools/call", params: { name: "CreateBudget", arguments: { name: "   " } } },
+        session
+      )
+      assert.include(blank.body, "Name the budget")
       yield* call(10, "CreateBudget", { name: "Home", firstMonth: "2026-10" })
       const group = yield* call(11, "AddGroup", { name: "Bills" })
       const groupId = (yield* idOf(group)).id
-      const category = yield* call(12, "AddCategory", { groupId, name: "Rent" })
+      const category = yield* call(12, "AddCategory", { groupId, name: "  Rent  " })
       const categoryId = (yield* idOf(category)).id
       yield* call(13, "AssignMoney", { categoryId, month: "2026-10", amount: 1800000 })
       const budget = yield* call(14, "GetBudget", {})
