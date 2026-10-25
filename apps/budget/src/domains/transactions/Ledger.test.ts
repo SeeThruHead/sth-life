@@ -14,9 +14,11 @@ import {
   offBudget,
   splitTotal,
   TrackedNotBudgeted,
+  TransferSideChanged,
   TransferToItself,
   TransferWithinBudget,
   edited,
+  transferEditRefused,
   transferPlacements,
   unbalanced
 } from "./Ledger.ts"
@@ -256,6 +258,44 @@ describe("edits and transfers", () => {
     assert.strictEqual(
       new TransferWithinBudget().message,
       "Money moving between two accounts on the same side of the budget takes no category"
+    )
+  })
+})
+
+describe("editing a transfer side", () => {
+  const side = {
+    id: TransactionId.make("01900000-0000-7000-8000-0000000000f7"),
+    accountId: AccountId.make("01900000-0000-7000-8000-0000000000f8"),
+    date: Day.make("2026-10-01"),
+    payeeId: null,
+    amount: dollars(-30),
+    memo: Memo.make(""),
+    flag: "none" as const,
+    cleared: "uncleared" as const,
+    approved: true,
+    externalId: null,
+    placement: { _tag: "None" as const }
+  }
+  const food = { _tag: "Category" as const, categoryId: CategoryId.make("01900000-0000-7000-8000-0000000000f9") }
+
+  it("a side keeps its direction and a non-zero amount, and a same-side transfer takes no placement", () => {
+    assert.deepStrictEqual(transferEditRefused(side, { ...side, amount: dollars(-45) }, true, true), Option.none())
+    assert.deepStrictEqual(
+      transferEditRefused(side, { ...side, amount: dollars(0) }, true, true),
+      Option.some(new TransferSideChanged())
+    )
+    assert.deepStrictEqual(
+      transferEditRefused(side, { ...side, amount: dollars(30) }, false, true),
+      Option.some(new TransferSideChanged())
+    )
+    assert.deepStrictEqual(
+      transferEditRefused(side, { ...side, placement: food }, true, true),
+      Option.some(new TransferWithinBudget())
+    )
+    assert.deepStrictEqual(transferEditRefused(side, { ...side, placement: food }, false, true), Option.none())
+    assert.strictEqual(
+      new TransferSideChanged().message,
+      "A transfer keeps its direction and can't be zero; delete it and record a new transfer instead"
     )
   })
 })

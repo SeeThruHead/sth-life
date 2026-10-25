@@ -386,3 +386,47 @@ describe("changing transactions", () => {
     }).pipe(Effect.provide(TestServices))
   )
 })
+
+describe("editing transfers", () => {
+  it.effect("one side of a transfer keeps its direction, and a transfer inside the budget stays uncategorised", () =>
+    Effect.gen(function* () {
+      const { run, chequing, visa, rrsp, groceries, home } = yield* withBudget
+      const inside = yield* Transactions.recordTransfer
+        .run({ from: chequing.id, to: visa.id, date: day("2026-10-21"), amount: TransferAmount.make(dollars(30)) })
+        .pipe(run)
+      const out = yield* Transactions.recordTransfer
+        .run({
+          from: chequing.id,
+          to: rrsp.id,
+          date: day("2026-10-21"),
+          amount: TransferAmount.make(dollars(50)),
+          placement: { _tag: "Category", categoryId: groceries.id }
+        })
+        .pipe(run)
+
+      const refused = yield* Effect.all([
+        Transactions.editTransaction
+          .run({ transactionId: inside.out, placement: { _tag: "Category", categoryId: groceries.id } })
+          .pipe(run, Effect.flip),
+        Transactions.editTransaction
+          .run({ transactionId: inside.in, placement: { _tag: "ReadyToAssign" } })
+          .pipe(run, Effect.flip),
+        Transactions.editTransaction.run({ transactionId: inside.out, amount: dollars(0) }).pipe(run, Effect.flip),
+        Transactions.editTransaction.run({ transactionId: inside.out, amount: dollars(30) }).pipe(run, Effect.flip)
+      ])
+      assert.deepStrictEqual(
+        refused.map((error) => error._tag),
+        ["TransferWithinBudget", "TransferWithinBudget", "TransferSideChanged", "TransferSideChanged"]
+      )
+
+      const larger = yield* Transactions.editTransaction
+        .run({ transactionId: inside.out, amount: dollars(-45), memo: Memo.make("card payment") })
+        .pipe(run)
+      assert.deepInclude(larger, { amount: dollars(-45), memo: Memo.make("card payment") })
+      const recategorised = yield* Transactions.editTransaction
+        .run({ transactionId: out.out, placement: { _tag: "Category", categoryId: home.id } })
+        .pipe(run)
+      assert.deepStrictEqual(recategorised.placement, { _tag: "Category", categoryId: home.id })
+    }).pipe(Effect.provide(TestServices))
+  )
+})

@@ -36,6 +36,10 @@ const EntryRows = Schema.Array(
   })
 )
 
+const PartnerRows = Schema.Array(Schema.Struct({ id: TransactionId, account_id: AccountId }))
+
+export type Partner = { readonly id: TransactionId; readonly accountId: AccountId }
+
 const columns = "id, account_id, date, payee_id, amount, memo, flag, cleared, approved, external_id, placement"
 
 const recordedOf = (row: (typeof EntryRows.Type)[number]): Recorded => ({
@@ -65,6 +69,7 @@ export class TransactionsRepo extends Context.Service<
     payees(userId: UserId): Effect.Effect<ReadonlyArray<PayeeEntry>, TransactionsRepoError>
     entries(userId: UserId, filter: EntryFilter): Effect.Effect<ReadonlyArray<Recorded>, TransactionsRepoError>
     entry(userId: UserId, id: TransactionId): Effect.Effect<Option.Option<Recorded>, TransactionsRepoError>
+    partner(userId: UserId, id: TransactionId): Effect.Effect<Option.Option<Partner>, TransactionsRepoError>
   }
 >()("budget/domains/transactions/TransactionsRepo") {
   static readonly layer: Layer.Layer<TransactionsRepo, never, Stores> = Layer.effect(
@@ -113,6 +118,22 @@ export class TransactionsRepo extends Context.Service<
         Effect.provideContext(context)
       )
 
+      const partner = Effect.fn("TransactionsRepo.partner")(
+        function* (userId: UserId, id: TransactionId) {
+          const store = yield* storeOf(userId)
+          const rows = yield* read(
+            store,
+            "SELECT partner.id, partner.account_id FROM transactions_entries side JOIN transactions_entries partner ON partner.id = side.transfer_id WHERE side.id = $id",
+            { id },
+            PartnerRows
+          )
+
+          return Option.map(Array.head(rows), (row) => ({ id: row.id, accountId: row.account_id }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
       const entry = Effect.fn("TransactionsRepo.entry")(
         function* (userId: UserId, id: TransactionId) {
           const store = yield* storeOf(userId)
@@ -129,7 +150,7 @@ export class TransactionsRepo extends Context.Service<
         Effect.provideContext(context)
       )
 
-      return TransactionsRepo.of({ record, payees, entries, entry })
+      return TransactionsRepo.of({ record, payees, entries, entry, partner })
     })
   )
 }

@@ -1,4 +1,4 @@
-import { Effect, Result } from "effect"
+import { Effect, Option, Result } from "effect"
 import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { monthOf } from "../../kernel/Month.ts"
@@ -104,8 +104,14 @@ export const editTransaction = Effect.fnUntraced(function* (input: Action.Input<
   yield* configuration.requireMonth(actor.userId, monthOf(next.date))
   const account = yield* configuration.requireOpenAccount(actor.userId, next.accountId)
   yield* placementChecked(actor.userId, next.placement)
+  const partner = yield* transactions.partner(actor.userId, current.id)
+  const partnerOnBudget = yield* Effect.transposeOption(
+    Option.map(partner, (side) =>
+      configuration.requireOpenAccount(actor.userId, side.accountId).pipe(Effect.map((other) => other.onBudget))
+    )
+  )
 
-  return yield* transactions.edit(actor.userId, current, changes, account.onBudget)
+  return yield* transactions.edit(actor.userId, current, changes, account.onBudget, partnerOnBudget)
 })
 
 export const clearTransactions = Effect.fnUntraced(function* (input: Action.Input<typeof ClearTransactions>) {

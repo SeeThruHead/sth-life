@@ -10,7 +10,7 @@ import type { Month } from "../../kernel/Month.ts"
 import { MoveToItself, sameEnd } from "./Assigning.ts"
 import type { MovedAmount } from "./Assigning.ts"
 import { events } from "./Events.ts"
-import { edited, offBudget, unbalanced } from "./Ledger.ts"
+import { edited, offBudget, transferEditRefused, unbalanced } from "./Ledger.ts"
 import type {
   Budgeted,
   Edit,
@@ -19,13 +19,15 @@ import type {
   SplitUnbalanced,
   TrackedNotBudgeted,
   TransferAmount,
-  TransferPlacements
+  TransferPlacements,
+  TransferSideChanged,
+  TransferWithinBudget
 } from "./Ledger.ts"
 import { existingPayee } from "./PayeeMatching.ts"
 import { PayeeExists, PayeeNotFound, TransactionNotFound } from "./Transaction.ts"
 import type { Cleared, Flag, Memo, Payee, PayeeEntry } from "./Transaction.ts"
 import { TransactionsRepo } from "./TransactionsRepo.ts"
-import type { EntryFilter } from "./TransactionsRepo.ts"
+import type { EntryFilter, Partner } from "./TransactionsRepo.ts"
 
 export type Move = {
   readonly month: Month
@@ -67,7 +69,14 @@ export class Transactions extends Context.Service<
     renamePayee(userId: UserId, payeeId: PayeeId, name: Payee): Effect.Effect<PayeeEntry, PayeeNotFound | PayeeExists>
     record(userId: UserId, draft: Draft, onBudget: boolean): Effect.Effect<Recorded, Refused>
     find(userId: UserId, id: TransactionId): Effect.Effect<Recorded, TransactionNotFound>
-    edit(userId: UserId, current: Recorded, edit: Edit, onBudget: boolean): Effect.Effect<Recorded, Refused>
+    edit(
+      userId: UserId,
+      current: Recorded,
+      edit: Edit,
+      onBudget: boolean,
+      partnerOnBudget: Option.Option<boolean>
+    ): Effect.Effect<Recorded, Refused | TransferSideChanged | TransferWithinBudget>
+    partner(userId: UserId, id: TransactionId): Effect.Effect<Option.Option<Partner>>
     list(userId: UserId, filter: EntryFilter): Effect.Effect<ReadonlyArray<Recorded>>
     remove(userId: UserId, ids: ReadonlyArray<TransactionId>): Effect.Effect<void, TransactionNotFound>
     setCleared(
@@ -172,13 +181,22 @@ export class Transactions extends Context.Service<
         userId: UserId,
         current: Recorded,
         changes: Edit,
-        onBudget: boolean
+        onBudget: boolean,
+        partnerOnBudget: Option.Option<boolean>
       ) {
         const next = edited(current, changes)
+        const transfer = Option.flatMap(partnerOnBudget, (partnerBudget) =>
+          transferEditRefused(current, next, partnerBudget, onBudget)
+        )
+        if (Option.isSome(transfer)) return yield* transfer.value
         yield* allowed(userId, next, onBudget)
         yield* recorded(userId, events.transactionEdited({ id: current.id, changes }))
 
         return next
+      })
+
+      const partner = Effect.fn("Transactions.partner")(function* (userId: UserId, id: TransactionId) {
+        return yield* repo.partner(userId, id).pipe(Effect.orDie)
       })
 
       const list = Effect.fn("Transactions.list")(function* (userId: UserId, filter: EntryFilter) {
@@ -243,6 +261,7 @@ export class Transactions extends Context.Service<
         record,
         find,
         edit,
+        partner,
         list,
         remove,
         setCleared,

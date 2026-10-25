@@ -299,3 +299,24 @@ export const transferPlacements = (
 
 export const TransferAmount = Milliunits.check(Schema.isGreaterThan(0, { message: "Transfer more than zero" }))
 export type TransferAmount = typeof TransferAmount.Type
+
+export class TransferSideChanged extends Schema.TaggedError<TransferSideChanged, { readonly brand: unique symbol }>()(
+  "TransferSideChanged",
+  {}
+) {
+  override get message() {
+    return "A transfer keeps its direction and can't be zero; delete it and record a new transfer instead"
+  }
+}
+
+export const transferEditRefused = (
+  current: Recorded,
+  next: Recorded,
+  partnerOnBudget: boolean,
+  onBudget: boolean
+): Option.Option<TransferSideChanged | TransferWithinBudget> => {
+  if (Math.sign(next.amount) !== Math.sign(current.amount)) return Option.some(new TransferSideChanged())
+  if (onBudget !== partnerOnBudget) return Option.none()
+
+  return next.placement._tag === "None" ? Option.none() : Option.some(new TransferWithinBudget())
+}

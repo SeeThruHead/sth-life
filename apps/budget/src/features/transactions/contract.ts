@@ -14,6 +14,7 @@ import {
   SplitUnbalanced,
   TrackedNotBudgeted,
   TransferAmount,
+  TransferSideChanged,
   TransferToItself,
   TransferWithinBudget
 } from "../../domains/transactions/Ledger.ts"
@@ -98,7 +99,7 @@ export const DeleteTransactions = Action.command("DeleteTransactions", {
 })
 
 export const EditTransaction = Action.command("EditTransaction", {
-  description: `Change a transaction: any of date, payeeId (null clears it), amount, memo and placement; what you leave out stays. The result must pass the same checks as RecordTransaction. ${placements} ${amounts}`,
+  description: `Change a transaction: any of date, payeeId (null clears it), amount, memo and placement; what you leave out stays. The result must pass the same checks as RecordTransaction; one side of a transfer keeps its direction and a non-zero amount, and a transfer between two budget accounts takes no placement. ${placements} ${amounts}`,
   input: {
     transactionId: TransactionId,
     date: Schema.optionalKey(Day),
@@ -117,7 +118,9 @@ export const EditTransaction = Action.command("EditTransaction", {
     CategoryNotFound,
     PayeeNotFound,
     SplitUnbalanced,
-    TrackedNotBudgeted
+    TrackedNotBudgeted,
+    TransferSideChanged,
+    TransferWithinBudget
   ])
 })
 
