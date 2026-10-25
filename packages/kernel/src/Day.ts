@@ -1,6 +1,12 @@
 import { DateTime, Duration, Option, Schema } from "effect"
 
-export const Day = Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/)).pipe(Schema.brand("Day"))
+const onCalendar = (text: string): boolean =>
+  Option.exists(DateTime.make(`${text}T00:00:00Z`), (instant) => DateTime.formatIsoDate(instant) === text)
+
+export const Day = Schema.String.check(
+  Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/),
+  Schema.makeFilter((text: string) => onCalendar(text) || "not a day on the calendar")
+).pipe(Schema.brand("Day"))
 export type Day = typeof Day.Type
 
 export const DayCutoffHour = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 6 })).pipe(

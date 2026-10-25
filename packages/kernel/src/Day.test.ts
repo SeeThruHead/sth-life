@@ -54,6 +54,10 @@ describe("Day", () => {
 
   it("rejects malformed days and out-of-range cutoffs", () => {
     assert.isFalse(Schema.is(Day)("2026-1-1"))
+    assert.isFalse(Schema.is(Day)("2026-10-32"))
+    assert.isFalse(Schema.is(Day)("2026-02-29"))
+    assert.isFalse(Schema.is(Day)("2026-13-01"))
+    assert.isTrue(Schema.is(Day)("2028-02-29"))
     assert.isFalse(Schema.is(DayCutoffHour)(7))
     assert.isTrue(Schema.is(DayCutoffHour)(0))
   })
