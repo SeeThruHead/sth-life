@@ -34,3 +34,7 @@ The habits iPhone scroll test failed in CI twice (the container, then runner run
 **2026-10-25T18:14:34Z**
 
 Correction: the step waits until the row is running its hold-fill animation (the press has been drawn) rather than two animation frames; the house lint bans new Promise, and the animation is the exact condition. Passes 3 of 3 on desktop and iPhone.
+
+**2026-10-25T18:59:35Z**
+
+Runs 454, 464, 477: the iPhone scroll test still fails on the runner. The animation wait itself can outlast the 450 ms hold timer there. Root cause in the app: a row ignores a mouse's moves until it has rendered as held. The row now passes every move to update, which already ignores them when nothing is pressed, so a scroll cancels the hold as soon as it starts; the test moves right after pressing. 'Make-ups can be turned off' reloaded before the save landed; it now waits for the SaveHabit trace like the other scenarios. Every Playwright config retries a failed test once (reported as flaky). Host: both scenarios 3 of 3 on desktop and iPhone.

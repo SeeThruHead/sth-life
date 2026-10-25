@@ -98,9 +98,9 @@ const primary =
     button === 0 ? Option.some(onPress(at, x, y)) : Option.none()
 
 const moving =
-  <M>(holding: boolean, onMove: (x: number, y: number) => M) =>
-  (x: number, y: number, pointer: string) =>
-    holding || pointer !== "mouse" ? Option.some(onMove(x, y)) : Option.none()
+  <M>(onMove: (x: number, y: number) => M) =>
+  (x: number, y: number) =>
+    Option.some(onMove(x, y))
 
 export const TapRow = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>): Html =>
   h.keyed("li")(
@@ -121,7 +121,7 @@ export const TapRow = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>): Html =>
       h.AriaPressed(props.done ? "true" : "false"),
       h.AriaLabel(props.label),
       h.OnPointerDown(primary(props.onPress)),
-      h.OnPointerMove(moving(props.holding, props.onMove)),
+      h.OnPointerMove(moving(props.onMove)),
       h.OnPointerUp(() => Option.some(props.onRelease)),
       h.OnPointerLeave(() => Option.some(props.onLeave)),
       h.OnClick(props.onTap),

@@ -91,9 +91,6 @@ When("I start a scroll on {string} and keep my finger down", async ({ page }, ha
   const y = box.y + box.height / 2
   await page.mouse.move(x, y)
   await page.mouse.down()
-  await expect
-    .poll(() => row(page, habit).evaluate((element) => element.getAnimations({ subtree: true }).length))
-    .toBeGreaterThan(0)
   await page.mouse.move(x, y - box.height / 3, { steps: 4 })
   await page.waitForTimeout(700)
   await page.mouse.up()

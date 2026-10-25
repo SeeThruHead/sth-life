@@ -18,5 +18,6 @@ Feature: Habits done a few times a week
     When I open "Fitness"
     And I turn off its make-ups
     And I save the habit
+    And the "SaveHabit" trace commits on the phone through "Catalogue.updateHabit"
     And I reload and open "Fitness"
     Then its make-ups are off
