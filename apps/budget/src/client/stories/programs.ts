@@ -30,6 +30,9 @@ import * as SampleReports from "../sample/reports.ts"
 import { netWorth } from "../../domains/transactions/NetWorth.ts"
 import * as NetWorthPage from "../pages/networth/NetWorthPage.ts"
 import * as NetWorthUi from "../pages/networth/update.ts"
+import { spendingReport } from "../../domains/transactions/Spending.ts"
+import * as SpendingPage from "../pages/spending/SpendingPage.ts"
+import * as SpendingUi from "../pages/spending/update.ts"
 import { EmptyState } from "@sth-life/framework/client/components/layout/EmptyState.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import type { HtmlBuilder } from "foldkit/html"
@@ -634,5 +637,29 @@ export const netWorthReport = (appearance: Appearance, name: string, frame: "wid
     appearance,
     frame,
     id(appearance, `net-worth-${name}`)
+  )
+}
+
+export const spendingByCategory = (appearance: Appearance, name: string, frame: "wide" | "phone") => {
+  const report = spendingReport(
+    incomeExpense(
+      SampleReports.months,
+      SampleReports.income,
+      SampleReports.spending,
+      SampleReports.groups,
+      SampleReports.sourceName
+    )
+  )
+
+  return mount<SpendingUi.Model, SpendingUi.Message>(
+    {
+      Model: SpendingUi.Model,
+      model: SpendingUi.initial,
+      update: (model, message) => ({ model: SpendingUi.update(model, message).model }),
+      view: (ui, h) => SpendingPage.page({ report, ui }, h)
+    },
+    appearance,
+    frame,
+    id(appearance, `spending-${name}`)
   )
 }

@@ -99,3 +99,38 @@ export const NetWorthPhone: StoryObj = {
     await expect(chart.getBoundingClientRect().width).toBeLessThanOrEqual(frame.getBoundingClientRect().width)
   }
 }
+
+export const Spending: StoryObj = {
+  name: "Spending by category",
+  render: (_args, { globals }: Context) => Programs.spendingByCategory(appearanceOf(globals), "full", "wide"),
+  play: async ({ canvas, userEvent }) => {
+    const report = within(await canvas.findByRole("region", { name: "Spending by category" }))
+    await expect(report.getByRole("heading", { name: "All groups" })).toBeVisible()
+    await expect(report.getByRole("img", { name: /^All groups: \$[\d,.]+ spent$/ })).toBeVisible()
+    const rows = report.getAllByRole("listitem")
+    await expect(rows).toHaveLength(3)
+    await expect(within(rows[0] ?? document.body).getByText("🏠 Fixed Bills")).toBeVisible()
+
+    await userEvent.click(report.getByRole("button", { name: /^🍽️ Flexible Spending/ }))
+    await expect(await report.findByRole("heading", { name: "🍽️ Flexible Spending" })).toBeVisible()
+    await expect(report.getAllByRole("listitem")).toHaveLength(3)
+    await expect(report.getByRole("button", { name: /^🛒 Groceries/ })).toHaveAttribute("aria-disabled", "true")
+
+    await userEvent.click(report.getByRole("button", { name: "All groups" }))
+    await expect(await report.findByRole("heading", { name: "All groups" })).toBeVisible()
+    await userEvent.click(report.getByRole("button", { name: "Bars" }))
+    await waitFor(() => expect(report.getByRole("img").tagName.toLowerCase()).toBe("div"))
+    await userEvent.click(report.getByRole("button", { name: "Donut" }))
+    await waitFor(() => expect(report.getByRole("img").tagName.toLowerCase()).toBe("svg"))
+  }
+}
+
+export const SpendingPhone: StoryObj = {
+  name: "Spending by category on a phone",
+  parameters: { layout: "centered" },
+  render: (_args, { globals }: Context) => Programs.spendingByCategory(appearanceOf(globals), "phone", "phone"),
+  play: async ({ canvas }) => {
+    const report = within(await canvas.findByRole("region", { name: "Spending by category" }))
+    await expect(report.getAllByRole("listitem")).toHaveLength(3)
+  }
+}

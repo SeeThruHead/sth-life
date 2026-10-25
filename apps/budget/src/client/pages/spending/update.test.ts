@@ -1,0 +1,50 @@
+import { Option } from "effect"
+import { describe, expect, it } from "vitest"
+import { dollars } from "../../../kernel/Money.ts"
+import { Month } from "../../../kernel/Month.ts"
+import { incomeExpense } from "../../../domains/transactions/IncomeExpense.ts"
+import { spendingReport } from "../../../domains/transactions/Spending.ts"
+import { spendingProps } from "./props.ts"
+import { Message, initial, update } from "./update.ts"
+
+const january = Month.make("2026-01")
+const report = spendingReport(
+  incomeExpense(
+    [january],
+    [],
+    [
+      { month: january, key: "rent", amount: dollars(-750) },
+      { month: january, key: "groceries", amount: dollars(-250) }
+    ],
+    [
+      { id: "bills", name: "Bills", categories: [{ id: "rent", name: "Rent" }] },
+      { id: "living", name: "Living", categories: [{ id: "groceries", name: "Groceries" }] }
+    ],
+    (key) => key
+  )
+)
+
+describe("spending page", () => {
+  it("starts on all groups as a donut, opens a group to its categories, goes back, and switches to bars", () => {
+    const all = spendingProps(report, initial)
+    expect([all.title, all.total, all.perMonth, all.view]).toEqual(["All groups", "$1,000.00", "$1,000.00", "donut"])
+    expect(all.slices.map((slice) => [slice.name, slice.amount, slice.percent, slice.width])).toEqual([
+      ["Bills", "$750.00", "75%", "75%"],
+      ["Living", "$250.00", "25%", "25%"]
+    ])
+    expect(all.slices[0]?.onPress).toEqual(Option.some(Message.Opened({ key: "bills" })))
+    expect(all.back).toEqual(Option.none())
+    expect(all.show("bars")).toEqual(Message.Showed({ view: "bars" }))
+
+    const opened = update(initial, Message.Opened({ key: "living" })).model
+    const living = spendingProps(report, opened)
+    expect([living.title, living.total]).toEqual(["Living", "$250.00"])
+    expect(living.slices.map((slice) => [slice.name, slice.percent, slice.onPress])).toEqual([
+      ["Groceries", "100%", Option.none()]
+    ])
+    expect(living.back).toEqual(Option.some(Message.WentBack()))
+    expect(update(opened, Message.WentBack()).model.group).toBeNull()
+    expect(update(initial, Message.Showed({ view: "bars" })).model.view).toBe("bars")
+    expect(spendingProps(report, { group: "gone", view: "donut" }).title).toBe("All groups")
+  })
+})
