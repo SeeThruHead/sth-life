@@ -1,6 +1,6 @@
 ---
 id: bud-0u8l
-status: open
+status: in_progress
 deps: []
 links: []
 created: 2026-10-25T05:06:46Z
@@ -17,3 +17,9 @@ Decided 2026-10-25: budget is the proper YNAB alternative and its UI is FoldKit,
 
 Start from Wish Farm's shell and components (framework controls such as Stepper already live in packages/framework). Density is a style choice on the same components (tighter rows, tabular numbers), not a second design system.
 
+
+## Notes
+
+**2026-10-25T14:26:58Z**
+
+Building from scratch (not moved): pure rules in domains (Funding, Assigning, BudgetMonth, configuration/Category), page state in client/pages/budget, components in client/components/budget with stories. Stage 1 done: budget table (groups, rows, status, progress, badge, assigned cell with +-*/ math, rename/add/activity/move-money popovers, selection with shift ranges, collapse).

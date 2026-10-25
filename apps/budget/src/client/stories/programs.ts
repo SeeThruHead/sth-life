@@ -1,4 +1,4 @@
-import { Option } from "effect"
+import { Option, Schema } from "effect"
 import type { HtmlBuilder } from "foldkit/html"
 import * as AppView from "../app/AppView.ts"
 import * as AppMessages from "../app/messages.ts"
@@ -10,6 +10,12 @@ import * as SettingsPage from "../pages/settings/SettingsPage.ts"
 import * as SettingsProps from "../pages/settings/props.ts"
 import * as SettingsUpdate from "../pages/settings/update.ts"
 import * as Sample from "../sample/sample.ts"
+import * as SampleBudget from "../sample/budget.ts"
+import * as BudgetPage from "../pages/budget/BudgetPage.ts"
+import * as BudgetUi from "../pages/budget/update.ts"
+import { CategoryGroup, added, renamed } from "../../domains/configuration/Category.ts"
+import { BudgetMonth, assign } from "../../domains/transactions/BudgetMonth.ts"
+import { CategoryId } from "../../kernel/Ids.ts"
 import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
 import { mount } from "@sth-life/framework/client/stories/mount.ts"
 
@@ -71,3 +77,47 @@ export const app = (appearance: Appearance, width: number) => {
     id(appearance, `app-${width}`)
   )
 }
+
+const BudgetStory = Schema.Struct({ ui: BudgetUi.Model, groups: Schema.Array(CategoryGroup), month: BudgetMonth })
+type BudgetStory = typeof BudgetStory.Type
+
+const newCategoryId = (story: BudgetStory) =>
+  CategoryId.make(
+    `01900000-0000-7000-8000-${String(900000000000 + story.groups.flatMap((group) => group.categories).length)}`
+  )
+
+const applied = (story: BudgetStory, out: BudgetUi.OutMessage): BudgetStory =>
+  BudgetUi.OutMessage.match(out, {
+    Assign: ({ categoryId, amount }) => ({ ...story, month: assign(story.month, categoryId, amount) }),
+    Rename: ({ categoryId, name }) => ({ ...story, groups: renamed(story.groups, categoryId, name) }),
+    AddCategory: ({ groupId, name }) => ({
+      ...story,
+      groups: added(story.groups, groupId, { id: newCategoryId(story), name, hidden: false, note: "", target: null })
+    })
+  })
+
+const budgetStep = (story: BudgetStory, message: BudgetUi.Message): BudgetStory => {
+  const next = BudgetUi.update(story.ui, message, story)
+  const moved = { ...story, ui: next.model }
+
+  return next.outMessage === undefined ? moved : applied(moved, next.outMessage)
+}
+
+export const budgetTable = (
+  appearance: Appearance,
+  name: string,
+  groups = SampleBudget.groups,
+  month = SampleBudget.february,
+  ui = BudgetUi.initial
+) =>
+  mount<BudgetStory, BudgetUi.Message>(
+    {
+      Model: BudgetStory,
+      model: { ui, groups, month },
+      update: (story, message) => ({ model: budgetStep(story, message) }),
+      view: (story, h) => BudgetPage.table({ data: story, ui: story.ui }, h)
+    },
+    appearance,
+    "panel",
+    id(appearance, `budget-table-${name}`)
+  )

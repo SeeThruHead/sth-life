@@ -1,25 +1,54 @@
-import { DateTime } from "effect"
+import type { Month } from "../../kernel/Month.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
+import type { Status } from "../../domains/transactions/Funding.ts"
 
-const dollars = new Intl.NumberFormat("en-CA", { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
 
-const twoPlaces = new Intl.NumberFormat("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+export const money = (milliunits: number): string => {
+  const text = currency.format(Math.abs(milliunits) / 1000)
 
-export const money = (cents: number): string => {
-  const sign = cents < 0 ? "-" : ""
-  const amount = Math.abs(cents) / 100
-
-  return `${sign}$${Number.isInteger(amount) ? dollars.format(amount) : twoPlaces.format(amount)}`
+  return milliunits < 0 ? `-${text}` : text
 }
 
-const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+export const unsignedMoney = (milliunits: number): string => currency.format(Math.abs(milliunits) / 1000)
 
-const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+const months = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December"
+]
 
-export const shortDay = (day: Day, today: Day): string => {
-  const weekday = weekdays[DateTime.getPartUtc(DateTime.makeUnsafe(`${day}T00:00:00Z`), "weekDay")]
-  const month = months[Number(day.slice(5, 7)) - 1]
-  const year = day.slice(0, 4) === today.slice(0, 4) ? "" : ` ${day.slice(0, 4)}`
+const monthName = (index: number): string => months.slice(index, index + 1).join("")
 
-  return `${weekday} ${Number(day.slice(8, 10))} ${month}${year}`
+export const monthTitle = (month: Month): string => `${monthName(Number(month.slice(5, 7)) - 1)} ${month.slice(0, 4)}`
+
+export const shortDate = (day: Day): string =>
+  `${monthName(Number(day.slice(5, 7)) - 1).slice(0, 3)} ${Number(day.slice(8, 10))}`
+
+export const slashDate = (day: Day): string => `${day.slice(5, 7)}/${day.slice(8, 10)}/${day.slice(0, 4)}`
+
+export const statusText = (status: Status): string => {
+  switch (status._tag) {
+    case "Overspent":
+      return `Overspent ${money(status.spent)} of ${money(status.assigned)}`
+    case "MoreNeeded":
+      return `${money(status.needed)} more needed${status.by === null ? "" : ` by ${shortDate(status.by)}`}`
+    case "FullySpent":
+      return "Fully Spent"
+    case "Spent":
+      return `Spent ${money(status.spent)} of ${money(status.target)}`
+    case "Funded":
+      return "Funded"
+    case "Quiet":
+      return ""
+  }
 }

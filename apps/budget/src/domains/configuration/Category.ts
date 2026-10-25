@@ -1,0 +1,80 @@
+import { Schema } from "effect"
+import * as Private from "@sth-life/framework/Private.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
+import { Milliunits } from "../../kernel/Money.ts"
+
+const nameChecks = [
+  Schema.isNonEmpty({ message: "Enter a name" }),
+  Schema.isMaxLength(50, { message: "Use 50 characters or fewer" })
+] as const
+
+export const CategoryName = Schema.String.check(...nameChecks).pipe(Schema.brand("CategoryName"), Private.name)
+export type CategoryName = typeof CategoryName.Type
+
+export const CategoryNameInput = Schema.Trim.pipe(Schema.decodeTo(CategoryName))
+
+export const GroupName = Schema.String.check(...nameChecks).pipe(Schema.brand("GroupName"), Private.name)
+export type GroupName = typeof GroupName.Type
+
+export const GroupNameInput = Schema.Trim.pipe(Schema.decodeTo(GroupName))
+
+export const NextPeriod = Schema.Literals(["set_aside", "refill"])
+export type NextPeriod = typeof NextPeriod.Type
+
+export const CustomBehavior = Schema.Literals(["set_aside", "refill", "balance"])
+export type CustomBehavior = typeof CustomBehavior.Type
+
+export const Weekday = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 6 }))
+
+export const DueDay = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 31 }))
+
+export const Target = Schema.Union([
+  Schema.TaggedStruct("Weekly", { amount: Milliunits, weekday: Weekday, next: NextPeriod }),
+  Schema.TaggedStruct("Monthly", { amount: Milliunits, dueDay: DueDay, next: NextPeriod }),
+  Schema.TaggedStruct("Yearly", { amount: Milliunits, date: Day, next: NextPeriod }),
+  Schema.TaggedStruct("Custom", { amount: Milliunits, behavior: CustomBehavior })
+])
+export type Target = typeof Target.Type
+export type TargetKind = Target["_tag"]
+
+export const targetDate = (target: Target): Day | null => (target._tag === "Yearly" ? target.date : null)
+
+export const Category = Schema.Struct({
+  id: CategoryId,
+  name: CategoryName,
+  hidden: Schema.Boolean,
+  note: Schema.String,
+  target: Schema.NullOr(Target)
+})
+export type Category = typeof Category.Type
+
+export const CategoryGroup = Schema.Struct({
+  id: CategoryGroupId,
+  name: GroupName,
+  hidden: Schema.Boolean,
+  categories: Schema.Array(Category)
+})
+export type CategoryGroup = typeof CategoryGroup.Type
+
+export const categoriesOf = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<Category> =>
+  groups.flatMap((group) => group.categories)
+
+const inEveryGroup = (
+  groups: ReadonlyArray<CategoryGroup>,
+  change: (category: Category) => Category
+): ReadonlyArray<CategoryGroup> => groups.map((group) => ({ ...group, categories: group.categories.map(change) }))
+
+export const renamed = (
+  groups: ReadonlyArray<CategoryGroup>,
+  categoryId: CategoryId,
+  name: CategoryName
+): ReadonlyArray<CategoryGroup> =>
+  inEveryGroup(groups, (category) => (category.id === categoryId ? { ...category, name } : category))
+
+export const added = (
+  groups: ReadonlyArray<CategoryGroup>,
+  groupId: CategoryGroupId,
+  category: Category
+): ReadonlyArray<CategoryGroup> =>
+  groups.map((group) => (group.id === groupId ? { ...group, categories: [...group.categories, category] } : group))
