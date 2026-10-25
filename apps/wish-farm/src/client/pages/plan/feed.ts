@@ -149,10 +149,21 @@ const missedIn = (plan: PlanView, forecast: ForecastView): ReadonlyArray<Entry> 
 
 const rank: { readonly [tag in Entry["_tag"]]: number } = { Payday: 0, Saved: 0, Ends: 1, Missed: 2 }
 
-export const feedOf = (plan: PlanView, forecast: ForecastView): ReadonlyArray<Entry> =>
-  [...moneyDays(plan, forecast.ledger), ...endedIn(plan, forecast), ...missedIn(plan, forecast)].toSorted(
-    (a, b) => a.day.localeCompare(b.day) || rank[a._tag] - rank[b._tag]
-  )
+const lastFunded = (forecast: ForecastView): Day | null =>
+  forecast.waiting.length > 0
+    ? null
+    : (forecast.funded
+        .map((each) => each.day)
+        .toSorted()
+        .at(-1) ?? null)
+
+export const feedOf = (plan: PlanView, forecast: ForecastView): ReadonlyArray<Entry> => {
+  const end = lastFunded(forecast)
+
+  return [...moneyDays(plan, forecast.ledger), ...endedIn(plan, forecast), ...missedIn(plan, forecast)]
+    .filter((entry) => end === null || entry.day <= end)
+    .toSorted((a, b) => a.day.localeCompare(b.day) || rank[a._tag] - rank[b._tag])
+}
 
 export const onDay = (entries: ReadonlyArray<Entry>, day: Day): ReadonlyArray<Entry> =>
   entries.filter((entry) => entry.day === day)

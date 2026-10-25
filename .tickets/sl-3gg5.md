@@ -1,6 +1,6 @@
 ---
 id: sl-3gg5
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-25T03:57:08Z
