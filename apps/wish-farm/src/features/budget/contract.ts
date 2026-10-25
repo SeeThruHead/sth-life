@@ -68,7 +68,7 @@ export type Refreshed = typeof Refreshed.Type
 
 export const RefreshFromBudget = Action.command("RefreshFromBudget", {
   description:
-    "Pull the plan from the connected budget: scheduled inflows become income, scheduled outflows become named expenses, targets with no schedule add up into one expense, a dated target is a one-off, cash is Ready to Assign. Entries pulled before are updated in place or removed; entries added by hand are left alone. Running it twice on the same budget gives the same plan.",
+    'Names and amounts in the answer read "hidden" when the person hides them from agents. Pull the plan from the connected budget: scheduled inflows become income, scheduled outflows become named expenses, targets with no schedule add up into one expense, a dated target is a one-off, cash is Ready to Assign. Entries pulled before are updated in place or removed; entries added by hand are left alone. Running it twice on the same budget gives the same plan.',
   input: { source: Source },
   success: Refreshed,
   error: BudgetUnavailable

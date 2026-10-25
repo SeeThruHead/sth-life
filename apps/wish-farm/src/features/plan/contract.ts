@@ -27,7 +27,8 @@ import { ForecastView } from "../../domains/plan/Forecast.ts"
 import { PayoffTaken, Wish, WishCost, WishKind, WishName, WishNotFound } from "../../domains/plan/Wish.ts"
 import { Allocation } from "../../domains/plan/Allocation.ts"
 
-const cents = "Amounts are whole cents: $1,140.00 is 114000."
+const cents =
+  'Amounts are whole cents: $1,140.00 is 114000. If the person has hidden amounts and names from agents, every amount and name you get back reads "hidden"; you can still act on items by id and order, but when they ask about a particular wish or expense you can\'t identify, tell them to turn off "Hide amounts and names from agents" in Settings or make the change in the app.'
 
 export const PlanView = Schema.Struct({
   today: Day,
