@@ -1,7 +1,7 @@
 import { Schema } from "effect"
-import { Profile } from "../../domains/identity/Account.ts"
-import { ApiTokenName, ApiTokenNotFound, ApiTokenSummary, Secret } from "../../domains/identity/ApiToken.ts"
-import { Preferences, PreferencesPatch } from "../../domains/identity/Preferences.ts"
+import { Profile } from "@sth-life/framework/identity/Account.ts"
+import { ApiTokenName, ApiTokenNotFound, ApiTokenSummary, Secret } from "@sth-life/framework/identity/ApiToken.ts"
+import { Preferences, PreferencesPatch } from "@sth-life/framework/identity/Preferences.ts"
 import * as Action from "@sth-life/framework/Action.ts"
 import { ApiTokenId } from "../../kernel/Ids.ts"
 
@@ -17,7 +17,7 @@ export const GetProfile = Action.query("GetProfile", {
 
 export const UpdatePreferences = Action.command("UpdatePreferences", {
   description:
-    'Change preferences. Only the fields given change: appearance, time zone, and hideFromAgents (when on, every amount and name in an agent\'s answers reads "hidden").',
+    'Change preferences. Only the fields given change: appearance, time zone, dayCutoffHour (the hour a new day starts), and hideFromAgents (when on, every amount and name in an agent\'s answers reads "hidden").',
   input: PreferencesPatch.fields,
   success: Preferences,
   error: Schema.Never

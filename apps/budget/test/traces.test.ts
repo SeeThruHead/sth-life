@@ -2,9 +2,9 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { ActorResolver } from "@sth-life/framework/Authentication.ts"
 import { Traces } from "@sth-life/framework/Traces.ts"
-import { DisplayName, Subject } from "../src/domains/identity/Account.ts"
-import { ApiTokenName } from "../src/domains/identity/ApiToken.ts"
-import { Identity } from "../src/domains/identity/Identity.ts"
+import { DisplayName, Subject } from "@sth-life/framework/identity/Account.ts"
+import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
+import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import { createApiToken, getProfile, revokeApiToken, updatePreferences } from "../src/features/account/handlers.ts"
 import { logIn, logOut, oidcLogin, signUp } from "../src/features/account/sessions.ts"
 import { asActor, atNow, credentials, TestServices } from "./support.ts"
@@ -66,7 +66,7 @@ describe("traces", () => {
           ])
         )
       )
-      assert.deepInclude(yield* traces.attributesOf("Identity.signUp"), { "budget.username": "shane" })
+      assert.deepInclude(yield* traces.attributesOf("Identity.signUp"), { "identity.username": "shane" })
     }).pipe(Effect.provide(Traced))
   )
 
@@ -89,7 +89,7 @@ describe("traces", () => {
           ])
         )
       )
-      assert.deepInclude(yield* traces.attributesOf("Identity.logIn"), { "budget.username": "shane" })
+      assert.deepInclude(yield* traces.attributesOf("Identity.logIn"), { "identity.username": "shane" })
     }).pipe(Effect.provide(Traced))
   )
 

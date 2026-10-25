@@ -7,8 +7,8 @@ import { withPlatform } from "@sth-life/platform/Migrations.ts"
 
 const migrations = withPlatform(own)
 import { Live, Services } from "../src/app/Routes.ts"
-import { Identity } from "../src/domains/identity/Identity.ts"
-import { DisplayName, Password, Subject, Username } from "../src/domains/identity/Account.ts"
+import { Identity } from "@sth-life/framework/identity/Identity.ts"
+import { DisplayName, Password, Subject, Username } from "@sth-life/framework/identity/Account.ts"
 import * as Database from "@sth-life/framework/Database.ts"
 import * as Snapshot from "@sth-life/framework/Snapshot.ts"
 import { Stores } from "@sth-life/framework/Stores.ts"

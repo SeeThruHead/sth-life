@@ -5,7 +5,7 @@ import * as Auth from "./auth/update.ts"
 import * as Settings from "./settings/update.ts"
 import * as SettingsProps from "./settings/props.ts"
 import { data } from "../sample/sample.ts"
-import { defaultPreferences } from "../../domains/identity/Preferences.ts"
+import { defaultPreferences } from "@sth-life/framework/identity/Preferences.ts"
 
 const required = <A>(value: A | undefined): A => {
   if (value === undefined) throw new Error("sample fixture is missing")

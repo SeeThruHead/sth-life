@@ -1,6 +1,6 @@
 import { Duration, Effect, Option, Schema } from "effect"
 import { Cookies, Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { DisplayName, Subject } from "../domains/identity/Account.ts"
+import { DisplayName, Subject } from "@sth-life/framework/identity/Account.ts"
 import * as Sessions from "../features/account/sessions.ts"
 import { sessionCookie } from "./Session.ts"
 import { Oidc } from "@sth-life/framework/Oidc.ts"

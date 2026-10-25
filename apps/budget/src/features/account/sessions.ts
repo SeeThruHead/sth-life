@@ -1,7 +1,7 @@
 import { Effect } from "effect"
-import { Identity } from "../../domains/identity/Identity.ts"
-import type { LogIn, SignUp } from "../../domains/identity/Identity.ts"
-import type { DisplayName, Subject } from "../../domains/identity/Account.ts"
+import { Identity } from "@sth-life/framework/identity/Identity.ts"
+import type { LogIn, SignUp } from "@sth-life/framework/identity/Identity.ts"
+import type { DisplayName, Subject } from "@sth-life/framework/identity/Account.ts"
 import * as Handler from "@sth-life/framework/Handler.ts"
 
 export const signUp = Effect.fn("Account.signUp")(function* (input: SignUp) {
