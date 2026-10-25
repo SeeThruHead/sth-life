@@ -10,3 +10,14 @@ assignee: Shane Keulen
 ---
 # Budget app on the habits architecture: LiveStore, Effect, React
 
+
+## Notes
+
+**2026-10-25T16:31:44Z**
+
+2026-10-25 build order after Shane approved the event design (bud-4cea). Budget lands on life-architect's framework steps, not before them:
+1. Now, no framework dependency: bud-p2xq, the kernel (money, months, days) and the budget math as pure modules with property tests: Ready to Assign, available carry-over, the monthly rollups and the forward recalculation after a past-month edit. Then the event schemas and pure appliers for configuration and transactions (bud-5n1v, bud-vdpt), as concept modules with no LiveStore wiring.
+2. After framework step 2 (sl-0gvt, identity, sessions, API tokens and preferences in the framework): budget drops its copied identity domain and uses the framework's.
+3. After framework step 3 (sl-bzcy, server assembly from module calls: actions, MCP tools, jobs, LiveStore schema, migrations): wire the events, tables and materializers into LiveStore; actions, public commands with caller ids, published events; the server (bud-gl6s); scheduled entries as a server job.
+4. After framework step 4 (sl-g1fu, client machinery): pages connected to LiveStore (bud-uxhn), then bud-0wfp and bud-kk4v, then deploy (bud-jw8c).
+Reports, dashboard and FIRE follow once real data exists. Not now: selective YNAB import (bud-pv22). bud-tod1 is covered by packages/framework (EventLog, SyncBackend, ServerStores); with no sharing, membership is just the owner.

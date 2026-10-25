@@ -11,3 +11,9 @@ parent: bud-i4ls
 ---
 # Server: identity with Pocket ID, RPC, MCP, sync route, migrations, Dockerfile build
 
+
+## Notes
+
+**2026-10-25T16:31:44Z**
+
+2026-10-25: waits for framework steps 2 and 3 (sl-0gvt, sl-bzcy); identity, RPC, MCP and migrations come from the framework's assembly instead of being written here.

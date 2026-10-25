@@ -17,3 +17,7 @@ parent: bud-i4ls
 **2026-10-25T05:06:46Z**
 
 2026-10-25: pages are FoldKit now (bud-0u8l), not React components on LiveStore queries.
+
+**2026-10-25T16:31:44Z**
+
+2026-10-25: waits for framework step 4 (sl-g1fu, client machinery).
