@@ -8,6 +8,13 @@ import { days, laneOf, percentText, scoreOf, slotProgress, slotValues } from "..
 import type { Slot } from "../../../../domains/catalogue/Habit.ts"
 import type { View } from "../data.ts"
 
+const noteOf = (count: number, score: string, today: { readonly done: number; readonly due: number }): string => {
+  if (count === 0) return ""
+  if (today.due === 0) return score
+
+  return `${score} · today ${today.done}/${today.due}`
+}
+
 export const SlotTile = <M>(h: HtmlBuilder<M>, view: View, slot: Slot): ReadonlyArray<Html> => {
   const habits = view.data.habits.filter((habit) => habit.slot === slot)
   const values = slotValues(view.data, slot)
@@ -16,23 +23,26 @@ export const SlotTile = <M>(h: HtmlBuilder<M>, view: View, slot: Slot): Readonly
   return [
     TileHeader(h, {
       title: slotLabels[slot],
-      note: `${percentText(scoreOf(values, days(view)))}% · today ${today.done}/${today.due}`
+      note: noteOf(habits.length, `${percentText(scoreOf(values, days(view)))}%`, today)
     }),
     List(h, {
-      children: habits.map((habit) =>
-        ItemBlock(h, {
-          children: [
-            Item(h, {
-              children: [
-                Dot(h, { hue: hueVar(habit.hue), hollow: habit.kind === "avoid" }),
-                Label(h, { text: habit.name }),
-                Value(h, { text: `${percentText(scoreOf(habit.values, days(view)))}%` })
-              ]
-            }),
-            HeatmapLane(h, { ...laneOf(view, hueVar(habit.hue), habit.values), weekly: true })
-          ]
-        })
-      )
+      children:
+        habits.length === 0
+          ? [Item(h, { children: [Label(h, { text: `No ${slotLabels[slot].toLowerCase()} habits yet` })] })]
+          : habits.map((habit) =>
+              ItemBlock(h, {
+                children: [
+                  Item(h, {
+                    children: [
+                      Dot(h, { hue: hueVar(habit.hue), hollow: habit.kind === "avoid" }),
+                      Label(h, { text: habit.name }),
+                      Value(h, { text: `${percentText(scoreOf(habit.values, days(view)))}%` })
+                    ]
+                  }),
+                  HeatmapLane(h, { ...laneOf(view, hueVar(habit.hue), habit.values), weekly: true })
+                ]
+              })
+            )
     })
   ]
 }

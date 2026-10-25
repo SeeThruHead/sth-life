@@ -5,7 +5,7 @@ import type { Look } from "@sth-life/framework/client/theme/themes.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
 const styles = stylex.create({
-  grid: { display: "grid", gridTemplateColumns: "repeat(12, minmax(0, 1fr))", gap: "18px", alignItems: "start" },
+  grid: { display: "grid", gridTemplateColumns: "repeat(12, minmax(0, 1fr))", gap: "18px", alignItems: "stretch" },
   tile: {
     gridColumn: "span var(--span)",
     backgroundColor: colors.surface,

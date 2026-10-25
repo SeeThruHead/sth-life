@@ -4,7 +4,14 @@ import { sx, sxv } from "@sth-life/framework/client/theme/sx.ts"
 import { colors } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
 const styles = stylex.create({
-  svg: { display: "block", width: "100%", height: "var(--height)", overflow: "visible" },
+  svg: {
+    display: "block",
+    width: "100%",
+    height: "var(--height)",
+    minHeight: "var(--height)",
+    flexGrow: 1,
+    overflow: "visible"
+  },
   area: { fill: "color-mix(in oklab, var(--cat) 18%, transparent)", stroke: "none" },
   stroke: { fill: "none", stroke: "var(--cat)", strokeWidth: 2.5, strokeLinejoin: "round", strokeLinecap: "round" },
   bars: { display: "flex", alignItems: "flex-end", gap: "3px", height: "var(--height)", position: "relative" },
