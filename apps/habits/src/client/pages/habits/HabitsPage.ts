@@ -3,7 +3,7 @@ import type { Catalogue } from "../../../features/habits/contract.ts"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineView } from "foldkit/submodel"
 import { Button } from "@sth-life/framework/client/components/controls/Button.ts"
-import { DataTable } from "../../components/data/DataTable.ts"
+import { DataTable, clipped, fitted } from "../../components/data/DataTable.ts"
 import { Dot, Dots, Item, Label, Value } from "../../components/data/Item.ts"
 import { Meter } from "../../components/data/Meter.ts"
 import { HabitListRow } from "../../components/habits/HabitListRow.ts"
@@ -210,7 +210,7 @@ const groupTable = (h: HtmlBuilder<Message>, props: Props): Html =>
       look: props.look,
       children: [
         DataTable(h, {
-          columns: ["Group", "Habits", "Spacing"],
+          columns: [clipped("Group"), clipped("Habits"), fitted("Spacing")],
           rows: props.groups.map((group) => ({
             key: group.id,
             selected: Option.exists(props.ui.group, (draft) => draft.groupId === group.id),
@@ -268,7 +268,14 @@ const table = (h: HtmlBuilder<Message>, props: Props): Html =>
     look: props.look,
     children: [
       DataTable(h, {
-        columns: ["Habit", "Category", "Target", "When", "Weight", "Last 4 weeks"],
+        columns: [
+          clipped("Habit"),
+          fitted("Category"),
+          clipped("Target"),
+          fitted("When"),
+          fitted("Weight"),
+          fitted("Last 4 weeks")
+        ],
         rows: props.habits.map((habit) => ({
           key: habit.id,
           selected: Option.exists(props.ui.draft, (draft) => draft.habitId === habit.id),
