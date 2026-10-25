@@ -140,3 +140,41 @@ export const SpendingPhone: StoryObj = {
     await expect(report.getAllByRole("listitem")).toHaveLength(3)
   }
 }
+
+export const Balances: StoryObj = {
+  name: "Balance over time",
+  render: (_args, { globals }: Context) => Programs.balanceOverTime(appearanceOf(globals), "full", "wide"),
+  play: async ({ canvas, userEvent }) => {
+    const report = within(await canvas.findByRole("region", { name: "Balance over time" }))
+    await expect(report.getByRole("img", { name: "Balances from March 2025 to February 2026" })).toBeVisible()
+    const legend = within(report.getByRole("list", { name: "Latest balances" }))
+    await expect(legend.getAllByRole("listitem")).toHaveLength(5)
+
+    const accounts = within(report.getByRole("group", { name: "Accounts" }))
+    await userEvent.click(accounts.getByRole("button", { name: "Car Loan" }))
+    await waitFor(() => expect(legend.getAllByRole("listitem")).toHaveLength(4))
+    await expect(accounts.getByRole("button", { name: "Car Loan" })).toHaveAttribute("aria-pressed", "false")
+
+    const options = within(report.getByRole("group", { name: "Options" }))
+    await userEvent.click(options.getByRole("button", { name: "Combine" }))
+    await userEvent.click(options.getByRole("button", { name: "Trend" }))
+    await waitFor(() =>
+      expect(legend.getAllByRole("listitem").map((item) => item.textContent?.split(":")[0])).toEqual([
+        "Combined",
+        "Trend"
+      ])
+    )
+    await userEvent.click(options.getByRole("button", { name: "Steps" }))
+    await waitFor(() => expect(options.getByRole("button", { name: "Steps" })).toHaveAttribute("aria-pressed", "true"))
+  }
+}
+
+export const BalancesPhone: StoryObj = {
+  name: "Balance over time on a phone",
+  parameters: { layout: "centered" },
+  render: (_args, { globals }: Context) => Programs.balanceOverTime(appearanceOf(globals), "phone", "phone"),
+  play: async ({ canvas }) => {
+    const report = within(await canvas.findByRole("region", { name: "Balance over time" }))
+    await expect(report.getByRole("img")).toBeVisible()
+  }
+}

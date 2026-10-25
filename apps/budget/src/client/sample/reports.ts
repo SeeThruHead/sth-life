@@ -71,3 +71,11 @@ export const balances = months.flatMap((month, index) => [
   accountRow(4, month, -18000 + index * 450),
   accountRow(5, month, -800 + wave(index + 2, -300, 300))
 ])
+
+export const balanceAccounts = [
+  { id: accountId(1), name: "Chequing" },
+  { id: accountId(2), name: "Savings" },
+  { id: accountId(3), name: "RRSP" },
+  { id: accountId(4), name: "Car Loan" },
+  { id: accountId(5), name: "Visa" }
+]

@@ -33,6 +33,9 @@ import * as NetWorthUi from "../pages/networth/update.ts"
 import { spendingReport } from "../../domains/transactions/Spending.ts"
 import * as SpendingPage from "../pages/spending/SpendingPage.ts"
 import * as SpendingUi from "../pages/spending/update.ts"
+import { balanceSeries } from "../../domains/transactions/Balances.ts"
+import * as BalancesPage from "../pages/balances/BalancesPage.ts"
+import * as BalancesUi from "../pages/balances/update.ts"
 import { EmptyState } from "@sth-life/framework/client/components/layout/EmptyState.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import type { HtmlBuilder } from "foldkit/html"
@@ -661,5 +664,21 @@ export const spendingByCategory = (appearance: Appearance, name: string, frame: 
     appearance,
     frame,
     id(appearance, `spending-${name}`)
+  )
+}
+
+export const balanceOverTime = (appearance: Appearance, name: string, frame: "wide" | "phone") => {
+  const series = balanceSeries(SampleReports.balances, SampleReports.months, SampleReports.balanceAccounts)
+
+  return mount<BalancesUi.Model, BalancesUi.Message>(
+    {
+      Model: BalancesUi.Model,
+      model: BalancesUi.initial,
+      update: (model, message) => ({ model: BalancesUi.update(model, message).model }),
+      view: (ui, h) => BalancesPage.page({ series, months: SampleReports.months, ui }, h)
+    },
+    appearance,
+    frame,
+    id(appearance, `balances-${name}`)
   )
 }
