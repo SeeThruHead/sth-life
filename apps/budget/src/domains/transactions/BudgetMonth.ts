@@ -2,6 +2,7 @@ import { Option, Schema } from "effect"
 import { CategoryId } from "../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../kernel/Money.ts"
 import { Month } from "../../kernel/Month.ts"
+import type { MonthRollup } from "./Rollup.ts"
 
 export const CategoryMonth = Schema.Struct({
   categoryId: CategoryId,
@@ -185,3 +186,29 @@ export const targetFunding = (target: Milliunits | null, entry: CategoryMonth): 
 
 export const underfundedBy = (target: Milliunits | null, entry: CategoryMonth): Milliunits =>
   milliunits(Math.max(0, (target ?? 0) - entry.assigned))
+
+const shown = (rollup: MonthRollup | undefined): ReadonlyArray<CategoryMonth> =>
+  (rollup?.categories ?? []).map((category) => ({
+    categoryId: category.categoryId,
+    assigned: category.assigned,
+    activity: category.activity,
+    available: category.available
+  }))
+
+export const budgetMonthFrom = (
+  month: Month,
+  current: MonthRollup | undefined,
+  previous: MonthRollup | undefined,
+  spending: ReadonlyArray<Spending>
+): BudgetMonth => {
+  const here = current?.month === month ? current : undefined
+
+  return {
+    month,
+    leftover: here?.readyCarried ?? milliunits(0),
+    inflows: here?.inflows ?? milliunits(0),
+    categories: shown(here),
+    lastMonth: shown(previous),
+    spending
+  }
+}

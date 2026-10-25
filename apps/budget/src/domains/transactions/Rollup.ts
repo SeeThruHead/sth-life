@@ -1,6 +1,7 @@
 import { CategoryId } from "../../kernel/Ids.ts"
 import { milliunits } from "../../kernel/Money.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
+import { addMonths } from "../../kernel/Month.ts"
 import type { Month } from "../../kernel/Month.ts"
 
 export type CategoryEntry = {
@@ -91,5 +92,16 @@ export const rollForward = (
   return continued(
     kept,
     entries.filter((entry) => entry.month >= from)
+  )
+}
+
+export const monthAt = (month: Month, latest: MonthRollup | undefined): MonthRollup | undefined => {
+  if (latest === undefined) return undefined
+  if (latest.month > month) return undefined
+  if (latest.month === month) return latest
+
+  return monthAt(
+    month,
+    nextMonth(latest, { month: addMonths(latest.month, 1), inflows: milliunits(0), categories: [] })
   )
 }

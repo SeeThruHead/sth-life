@@ -6,6 +6,7 @@ import { Month } from "../../kernel/Month.ts"
 import {
   assign,
   autoAssigned,
+  budgetMonthFrom,
   assignedLastMonth,
   breakdownOf,
   matches,
@@ -204,5 +205,55 @@ describe("BudgetMonth", () => {
     assert.strictEqual(monthOf(spent, food).assigned, dollars(470))
     assert.strictEqual(spent.categories.length, 2)
     assert.deepStrictEqual(autoAssigned(budget, "assignedLastMonth", [{ categoryId: fresh, target: null }]), budget)
+  })
+})
+
+describe("the budget screen's month from the stored rollups", () => {
+  const groceries = CategoryId.make("01900000-0000-7000-8000-000000000101")
+  const march = Month.make("2026-03")
+  const rolled = {
+    month: march,
+    inflows: dollars(3500),
+    assigned: dollars(400),
+    overspent: dollars(0),
+    readyCarried: dollars(120),
+    readyToAssign: dollars(3220),
+    categories: [
+      {
+        categoryId: groceries,
+        assigned: dollars(400),
+        activity: dollars(-90),
+        carried: dollars(30),
+        available: dollars(340)
+      }
+    ]
+  }
+
+  it("shows what was carried in as left over, this month's inflows and categories, and last month's for comparison", () => {
+    const shown = budgetMonthFrom(march, rolled, { ...rolled, month: Month.make("2026-02") }, [])
+    assert.deepStrictEqual(shown, {
+      month: march,
+      leftover: dollars(120),
+      inflows: dollars(3500),
+      categories: [{ categoryId: groceries, assigned: dollars(400), activity: dollars(-90), available: dollars(340) }],
+      lastMonth: [{ categoryId: groceries, assigned: dollars(400), activity: dollars(-90), available: dollars(340) }],
+      spending: []
+    })
+    assert.strictEqual(readyToAssign(shown), dollars(3220))
+  })
+
+  it("a month with nothing stored is empty", () => {
+    assert.deepStrictEqual(budgetMonthFrom(march, undefined, undefined, []), {
+      month: march,
+      leftover: milliunits(0),
+      inflows: milliunits(0),
+      categories: [],
+      lastMonth: [],
+      spending: []
+    })
+    assert.deepStrictEqual(
+      budgetMonthFrom(march, { ...rolled, month: Month.make("2026-04") }, undefined, []).categories,
+      []
+    )
   })
 })

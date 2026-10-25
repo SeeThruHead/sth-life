@@ -3,7 +3,7 @@ import * as fc from "fast-check"
 import { CategoryId } from "../../kernel/Ids.ts"
 import { dollars, milliunits } from "../../kernel/Money.ts"
 import { Month, addMonths } from "../../kernel/Month.ts"
-import { rollForward, rollup } from "./Rollup.ts"
+import { monthAt, rollForward, rollup } from "./Rollup.ts"
 import type { MonthEntry } from "./Rollup.ts"
 
 const groceries = CategoryId.make("01900000-0000-7000-8000-000000000001")
@@ -102,5 +102,24 @@ describe("Rollup", () => {
         assert.deepStrictEqual(rollForward(previous, edited, addMonths(january, from)), rollup(edited))
       })
     )
+  })
+})
+
+describe("a month without its own row", () => {
+  it("rolls forward from the latest month before it, carrying positive money and last month's overspending", () => {
+    const [first] = rollup([month(0, 1000, [line(groceries, 400, -450), line(rent, 300, -100)])])
+    const april = monthAt(addMonths(january, 3), first)
+
+    assert.deepStrictEqual(
+      april?.categories.map((category) => [category.categoryId, category.carried, category.available]),
+      [
+        [groceries, dollars(0), dollars(0)],
+        [rent, dollars(200), dollars(200)]
+      ]
+    )
+    assert.strictEqual(april?.readyToAssign, dollars(250))
+    assert.strictEqual(monthAt(january, first), first)
+    assert.strictEqual(monthAt(addMonths(january, -1), first), undefined)
+    assert.strictEqual(monthAt(january, undefined), undefined)
   })
 })
