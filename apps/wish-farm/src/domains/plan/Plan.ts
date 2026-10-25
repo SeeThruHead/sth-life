@@ -46,10 +46,7 @@ export type Synced = {
 
 export type NewWish = Omit<Wish, "id" | "priority">
 
-export type WishChange = Partial<Omit<Wish, "id" | "priority">> & {
-  readonly clearDeadline?: boolean
-  readonly clearTransfer?: boolean
-}
+export type WishChange = Partial<Omit<Wish, "id" | "priority">> & { readonly clearDeadline?: boolean }
 
 const refuseSecondPayoff = (wishes: ReadonlyArray<Wish>, cost: Wish["cost"], except: WishId | undefined) =>
   payoffTaken(wishes, cost, except) && cost._tag === "PaysOff"
@@ -356,10 +353,9 @@ export class Plan extends Context.Service<
       }, Effect.provideContext(context))
 
       const changeWish = Effect.fn("Plan.changeWish")(function* (userId: UserId, id: WishId, change: WishChange) {
-        const { clearDeadline, clearTransfer, ...fields } = change
+        const { clearDeadline, ...fields } = change
         const merged = { ...(yield* wishOf(userId, id)), ...fields }
-        const undated = clearDeadline === true ? Struct.omit(merged, ["deadline"]) : merged
-        const wish = clearTransfer === true ? Struct.omit(undated, ["transferTo"]) : undated
+        const wish = clearDeadline === true ? Struct.omit(merged, ["deadline"]) : merged
         yield* refuseSecondPayoff((yield* saved(userId)).wishes, wish.cost, wish.id)
         yield* repo.saveWish(userId, wish).pipe(Effect.orDie)
 

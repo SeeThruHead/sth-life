@@ -347,7 +347,7 @@ describe("traces", () => {
       yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
 
       assert.deepStrictEqual(
-        yield* traceOf(Budget.setBudgetSync.run({ payFrom: "BANK CHEQUING", keepInStep: true }).pipe(run)),
+        yield* traceOf(Budget.setBudgetSync.run({ keepInStep: true }).pipe(run)),
         under(
           "SetBudgetSync",
           inTransaction([

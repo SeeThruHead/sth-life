@@ -244,7 +244,9 @@ export class YnabClient extends Context.Service<
         ) {
           yield* send("PATCH", token, `/plans/${planId}/categories/${categoryId}`, {
             category:
-              target === null ? { goal_target: null } : { goal_target: target.amount, goal_target_date: target.date }
+              target === null
+                ? { goal_target: null }
+                : { goal_target: target.amount, goal_target_date: target.date, goal_needs_whole_amount: true }
           })
         }),
         createScheduled: Effect.fn("YnabClient.createScheduled")(function* (

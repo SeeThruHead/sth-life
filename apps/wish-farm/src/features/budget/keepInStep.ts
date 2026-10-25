@@ -14,34 +14,25 @@ export type Job = { readonly userId: UserId; readonly force: boolean }
 
 const rounds = 3
 
-type Settled = { readonly made: number; readonly left: number; readonly problems: ReadonlyArray<string> }
+type Settled = { readonly made: number; readonly left: number }
 
 const plural = (count: number, one: string): string => `${count} ${one}${count === 1 ? "" : "s"}`
 
 const outcomeOf = (settled: Settled, today: Day): string => {
-  const problems = settled.problems.length === 0 ? "" : ` ${settled.problems.join(". ")}.`
-  if (settled.left > 0)
-    return `On ${today}, ${plural(settled.left, "change")} to YNAB didn't take; trying again.${problems}`
+  if (settled.left > 0) return `On ${today}, ${plural(settled.left, "change")} to YNAB didn't take; trying again.`
   const made = settled.made === 0 ? "" : `, after ${plural(settled.made, "change")}`
 
-  return `YNAB matched the plan on ${today}${made}.${problems}`
+  return `YNAB matched the plan on ${today}${made}.`
 }
 
 const wanted = Effect.fnUntraced(function* (userId: UserId, today: Day) {
   const plan = yield* Plan
   const funding = yield* plan.funding(userId, today)
 
-  return funding.map((each): Wanted => ({
-    wishId: each.wishId,
-    name: each.name,
-    cost: each.cost,
-    date: each.fundedOn,
-    transferTo: each.transferTo,
-    since: each.since
-  }))
+  return funding.map((each): Wanted => ({ name: each.name, thisMonth: each.thisMonth }))
 })
 
-const round = Effect.fnUntraced(function* (userId: UserId, payFrom: string, today: Day) {
+const round = Effect.fnUntraced(function* (userId: UserId, today: Day) {
   const budget = yield* Budget
   const plan = yield* Plan
   const since = savingSince((yield* plan.saved(userId)).wishes, today)
@@ -49,28 +40,26 @@ const round = Effect.fnUntraced(function* (userId: UserId, payFrom: string, toda
     .snapshot(userId, since)
     .pipe(Effect.flatMap((found) => Effect.orDie(Effect.fromOption(found))))
 
-  return syncPlan(yield* wanted(userId, today), snapshot, payFrom)
+  return syncPlan(yield* wanted(userId, today), snapshot)
 })
 
 const settle: (
   userId: UserId,
-  payFrom: string,
   today: Day,
   left: number,
   made: number
 ) => Effect.Effect<Settled, BudgetUnavailable, Budget | Plan> = Effect.fnUntraced(function* (
   userId: UserId,
-  payFrom: string,
   today: Day,
   left: number,
   made: number
 ) {
   const budget = yield* Budget
-  const sync = yield* round(userId, payFrom, today)
-  if (sync.changes.length === 0 || left === 0) return { made, left: sync.changes.length, problems: sync.problems }
+  const sync = yield* round(userId, today)
+  if (sync.changes.length === 0 || left === 0) return { made, left: sync.changes.length }
   const exits = yield* Effect.forEach(sync.changes, (change) => Effect.exit(budget.apply(userId, change)))
 
-  return yield* settle(userId, payFrom, today, left - 1, made + exits.filter(Exit.isSuccess).length)
+  return yield* settle(userId, today, left - 1, made + exits.filter(Exit.isSuccess).length)
 })
 
 const run = Effect.fnUntraced(function* (job: Job) {
@@ -79,10 +68,8 @@ const run = Effect.fnUntraced(function* (job: Job) {
   const connection = Option.getOrNull(yield* budget.connection(job.userId))
   if (connection === null) return
   if (!job.force && !connection.keepInStep) return
-  if (connection.payFrom === null)
-    return yield* budget.recordSync(job.userId, "Choose the YNAB account wishes are paid from")
   const today = yield* identity.today(job.userId)
-  const settled = yield* settle(job.userId, connection.payFrom, today, rounds, 0).pipe(
+  const settled = yield* settle(job.userId, today, rounds, 0).pipe(
     Effect.tapError((error) => budget.recordSync(job.userId, `Couldn't reach YNAB on ${today}: ${error.reason}`))
   )
   yield* budget.recordSync(job.userId, outcomeOf(settled, today))

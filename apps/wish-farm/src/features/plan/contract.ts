@@ -189,15 +189,14 @@ export const AddWish = Action.command("AddWish", {
     cost: WishCost,
     deadline: Schema.optionalKey(Day),
     after: Schema.optionalKey(Schema.Array(WishId)),
-    kind: Schema.optionalKey(WishKind),
-    transferTo: Schema.optionalKey(Schema.String)
+    kind: Schema.optionalKey(WishKind)
   },
   success: Wish,
   error: PayoffTaken
 })
 
 export const ChangeWish = Action.command("ChangeWish", {
-  description: `Change a wish's name, cost, deadline, the wishes it waits for, its kind (treat or saving), or transferTo: the YNAB account its money moves to when it's funded (a tracking account such as BANK SAVINGS), which makes its scheduled transaction in YNAB a transfer there; clearTransfer makes it a plain payment again. Only the fields given change; clearDeadline takes its deadline away. ${cents}`,
+  description: `Change a wish's name, cost, deadline, the wishes it waits for, or its kind (treat or saving). Only the fields given change; clearDeadline takes its deadline away. ${cents}`,
   input: {
     wishId: WishId,
     name: Schema.optionalKey(WishName),
@@ -205,9 +204,7 @@ export const ChangeWish = Action.command("ChangeWish", {
     deadline: Schema.optionalKey(Day),
     clearDeadline: Schema.optionalKey(Schema.Boolean),
     after: Schema.optionalKey(Schema.Array(WishId)),
-    kind: Schema.optionalKey(WishKind),
-    transferTo: Schema.optionalKey(Schema.String),
-    clearTransfer: Schema.optionalKey(Schema.Boolean)
+    kind: Schema.optionalKey(WishKind)
   },
   success: Wish,
   error: Schema.Union([WishNotFound, PayoffTaken])

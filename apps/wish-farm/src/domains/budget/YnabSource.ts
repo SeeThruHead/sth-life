@@ -2,7 +2,6 @@ import { Effect, Layer, Schedule } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { YnabClient } from "@sth-life/ynab/YnabClient.ts"
 import type {
-  NewScheduled,
   Category,
   CategoryGroup,
   MonthDetail,
@@ -14,7 +13,7 @@ import { cents, signedCents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import { BudgetSource, BudgetUnavailable } from "./Budget.ts"
 import type { BudgetSchedule, BudgetTarget, MonthMoney, WishCategory, WishGroup } from "./Snapshot.ts"
-import type { Change, Scheduled } from "./Sync.ts"
+import type { Change } from "./Sync.ts"
 
 const fromMilliunits = (amount: number): Cents => cents(Math.abs(amount) / 10)
 
@@ -135,16 +134,6 @@ const patiently = <A>(effect: Effect.Effect<A, YnabError>): Effect.Effect<A, Yna
 
 const milliunits = (amount: number): number => amount * 10
 
-const newScheduled = (scheduled: Scheduled): NewScheduled => ({
-  account_id: scheduled.accountId,
-  date: scheduled.date,
-  amount: -milliunits(scheduled.amount),
-  category_id: scheduled.categoryId,
-  memo: scheduled.memo,
-  frequency: "never",
-  ...(scheduled.payee._tag === "Named" ? { payee_name: scheduled.payee.name } : { payee_id: scheduled.payee.payeeId })
-})
-
 export const YnabSource: Layer.Layer<BudgetSource, never, YnabClient> = Layer.effect(
   BudgetSource,
   Effect.gen(function* () {
@@ -190,14 +179,13 @@ export const YnabSource: Layer.Layer<BudgetSource, never, YnabClient> = Layer.ef
     const write = (token: string, planId: string, change: Change): Effect.Effect<unknown, YnabError> => {
       if (change._tag === "SetTarget")
         return patiently(
-          ynab.setTarget(token, planId, change.categoryId, {
-            amount: milliunits(change.target.amount),
-            date: change.target.by
-          })
+          ynab.setTarget(
+            token,
+            planId,
+            change.categoryId,
+            change.target === null ? null : { amount: milliunits(change.target.amount), date: change.target.by }
+          )
         )
-      if (change._tag === "Schedule") return ynab.createScheduled(token, planId, newScheduled(change.scheduled))
-      if (change._tag === "Move")
-        return patiently(ynab.updateScheduled(token, planId, change.id, newScheduled(change.scheduled)))
 
       return patiently(ynab.deleteScheduled(token, planId, change.id)).pipe(
         Effect.catchIf(

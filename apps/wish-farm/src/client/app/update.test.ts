@@ -145,7 +145,6 @@ describe("budget", () => {
       source: "ynab" as const,
       planName: "PAYEE",
       connectedAt: "2026-10-24T16:00:00.000Z",
-      payFrom: null,
       keepInStep: false,
       lastSync: null
     }

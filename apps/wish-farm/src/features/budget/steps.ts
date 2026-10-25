@@ -13,7 +13,6 @@ import type { ConnectBudget, SetBudgetSync, YnabPreview } from "./contract.ts"
 import { Outbox } from "@sth-life/framework/Outbox.ts"
 import { syncPlan } from "../../domains/budget/Sync.ts"
 import type { Change, SyncPlan, Wanted } from "../../domains/budget/Sync.ts"
-import type { Connection } from "../../domains/budget/Connection.ts"
 
 const caller = Effect.gen(function* () {
   const actor = yield* Actor
@@ -87,7 +86,7 @@ export const refreshFromBudget = Effect.fnUntraced(function* (
   )
 
   const connection = yield* budget.connection(userId)
-  const ynab = preview(syncFor(connection, snapshot.value, funding))
+  const ynab = preview(syncPlan(wantedOf(funding), snapshot.value))
   if (Option.exists(connection, (found) => found.keepInStep))
     yield* (yield* Outbox).enqueue(Budget.keepInStep, { userId, force: false })
 
@@ -100,51 +99,17 @@ export const refreshFromBudget = Effect.fnUntraced(function* (
   }
 })
 
-type Funded = {
-  readonly wishId: string
-  readonly name: string
-  readonly cost: Wanted["cost"]
-  readonly fundedOn: Wanted["date"]
-  readonly transferTo: string | null
-  readonly since: Wanted["since"]
-}
+type Funded = { readonly name: string; readonly thisMonth: Wanted["thisMonth"] }
 
 const wantedOf = (funding: ReadonlyArray<Funded>): ReadonlyArray<Wanted> =>
-  funding.map((each) => ({
-    wishId: each.wishId,
-    name: each.name,
-    cost: each.cost,
-    date: each.fundedOn,
-    transferTo: each.transferTo,
-    since: each.since
-  }))
+  funding.map((each) => ({ name: each.name, thisMonth: each.thisMonth }))
 
-const choosePayFrom = "Choose the YNAB account wishes are paid from"
+const viewOf = (change: Change): YnabPreview["changes"][number] =>
+  change._tag === "SetTarget"
+    ? { kind: "target", name: change.name, amount: change.target?.amount ?? null, date: change.target?.by ?? null }
+    : { kind: "unschedule", name: change.name, amount: null, date: null }
 
-const syncFor = (
-  connection: Option.Option<Connection>,
-  snapshot: BudgetSnapshot,
-  funding: ReadonlyArray<Funded>
-): SyncPlan => {
-  const payFrom = Option.getOrNull(Option.flatMap(connection, (found) => Option.fromNullishOr(found.payFrom)))
-
-  return payFrom === null ? { changes: [], problems: [choosePayFrom] } : syncPlan(wantedOf(funding), snapshot, payFrom)
-}
-
-const viewOf = (change: Change): YnabPreview["changes"][number] => {
-  if (change._tag === "SetTarget")
-    return { kind: "target", name: change.name, amount: change.target.amount, date: change.target.by }
-  if (change._tag === "Unschedule") return { kind: "unschedule", name: change.name, amount: null, date: null }
-
-  return {
-    kind: change._tag === "Schedule" ? "schedule" : "move",
-    name: change.name,
-    amount: change.scheduled.amount,
-    date: change.scheduled.date
-  }
-}
-
-const preview = (sync: SyncPlan): YnabPreview => ({ changes: sync.changes.map(viewOf), problems: sync.problems })
+const preview = (sync: SyncPlan): YnabPreview => ({ changes: sync.changes.map(viewOf) })
 
 export const setBudgetSync = Effect.fnUntraced(function* (input: Action.Input<typeof SetBudgetSync>) {
   const { userId, budget } = yield* caller

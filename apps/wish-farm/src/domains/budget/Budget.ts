@@ -34,7 +34,6 @@ const viewOf = (stored: StoredConnection): Connection => ({
   source: stored.source,
   planName: stored.planName,
   connectedAt: stored.connectedAt,
-  payFrom: stored.payFrom,
   keepInStep: stored.keepInStep,
   lastSync: stored.lastSync
 })
