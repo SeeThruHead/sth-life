@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
-import { Cents } from "../../kernel/Money.ts"
+import { Cents, SignedCents } from "../../kernel/Money.ts"
 import { Cash } from "../../domains/plan/Events.ts"
 import {
   Balance,
@@ -110,7 +110,7 @@ export const RemoveIncome = Action.command("RemoveIncome", {
 
 export const CountCash = Action.command("CountCash", {
   description: `Record the cash on hand today and the floor the plan never spends below. ${cents}`,
-  input: { cash: Cents, floor: Cents },
+  input: { cash: SignedCents, floor: Cents },
   success: Cash,
   error: Schema.Never
 })

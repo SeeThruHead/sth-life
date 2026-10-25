@@ -7,6 +7,13 @@ export const cents = (amount: number): Cents => Cents.make(Math.max(0, Math.roun
 
 export const dollars = (amount: number): Cents => cents(amount * 100)
 
+export const SignedCents = Schema.Int.pipe(Schema.brand("SignedCents"))
+export type SignedCents = typeof SignedCents.Type
+
+export const signedCents = (amount: number): SignedCents => SignedCents.make(Math.round(amount))
+
+export const signedDollars = (amount: number): SignedCents => signedCents(amount * 100)
+
 const MoneyText = Schema.String.check(
   Schema.isNonEmpty({ message: "Enter an amount" }),
   Schema.isPattern(/^\$?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/, { message: "Enter an amount like 1,140 or 152.50" })

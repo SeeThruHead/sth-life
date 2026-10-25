@@ -124,6 +124,12 @@ describe("the plan, worked through", () => {
     ])
   })
 
+  it("money owed from overspending comes out of the next pay before any wish gets money", () => {
+    const result = plan(input({ cash: -50000, wishes: [wish(1, "Tablet", 8000)] }))
+
+    expect(savedOn(result, "2026-10-30")).toEqual([["Tablet", dollars(4500)]])
+  })
+
   it("a treat a little short takes up to the borrow limit from savings, and savings gets it back next payday", () => {
     const result = plan(
       input({

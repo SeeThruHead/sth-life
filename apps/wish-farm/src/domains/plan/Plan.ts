@@ -6,7 +6,7 @@ import { monthStart } from "../../kernel/Calendar.ts"
 import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { cents } from "../../kernel/Money.ts"
-import type { Cents } from "../../kernel/Money.ts"
+import type { Cents, SignedCents } from "../../kernel/Money.ts"
 import type { Cash } from "./Events.ts"
 import { fundingOf } from "./Forecast.ts"
 import type { Funding } from "./Forecast.ts"
@@ -32,7 +32,7 @@ export type IncomeDetails = Omit<Income, "id" | "amounts" | "startsOn">
 
 export type FromBudget = {
   readonly savedFor: (wishName: string, since: Day | undefined) => Cents | undefined
-  readonly cash: Cents
+  readonly cash: SignedCents
   readonly incomes: ReadonlyArray<LinkedIncome>
   readonly expenses: ReadonlyArray<LinkedExpense>
 }

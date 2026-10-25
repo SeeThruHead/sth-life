@@ -2,7 +2,7 @@ import { Events, State } from "@livestore/livestore"
 import { Schema } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
-import { Cents } from "../../kernel/Money.ts"
+import { Cents, SignedCents } from "../../kernel/Money.ts"
 import { Expense } from "./Expense.ts"
 import { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { Wish } from "./Wish.ts"
@@ -27,7 +27,7 @@ export const tables = {
   wishes: record("plan_wishes")
 }
 
-export const Cash = Schema.Struct({ cash: Cents, floor: Cents, countedOn: Day })
+export const Cash = Schema.Struct({ cash: SignedCents, floor: Cents, countedOn: Day })
 export type Cash = typeof Cash.Type
 
 export const events = {

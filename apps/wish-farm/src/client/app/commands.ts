@@ -15,6 +15,7 @@ import * as Settings from "../pages/settings/update.ts"
 import { Request } from "../pages/setup/requests.ts"
 import { Message } from "./messages.ts"
 import { PlanView } from "../../features/plan/contract.ts"
+import { signedCents } from "../../kernel/Money.ts"
 
 const reason = (error: unknown): string => {
   if (Schema.is(Schema.TaggedStruct("RpcClientError", {}))(error))
@@ -205,7 +206,7 @@ export const RestoreAdminBackup = Command.define("RestoreAdminBackup", {
 const send = (request: Request) =>
   Effect.flatMap(ApiClient, (api) =>
     Match.valueTags(request, {
-      CountCash: ({ _tag, ...input }) => api.CountCash(input),
+      CountCash: ({ _tag, ...input }) => api.CountCash({ ...input, cash: signedCents(input.cash) }),
       AddIncome: ({ _tag, ...input }) => api.AddIncome(input),
       ChangeIncome: ({ _tag, ...input }) => api.ChangeIncome(input),
       RemoveIncome: ({ _tag, ...input }) => api.RemoveIncome(input),

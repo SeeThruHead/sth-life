@@ -3,7 +3,7 @@ import { TreatShare, defaultAllocation } from "../../domains/plan/Allocation.ts"
 import { Effect } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { asActor, at, signedIn, TestServices } from "../../../test/support.ts"
-import { dollars } from "../../kernel/Money.ts"
+import { dollars, signedDollars } from "../../kernel/Money.ts"
 import { ExpenseName } from "../../domains/plan/Expense.ts"
 import { DayOfMonth, IncomeName, LumpSumName } from "../../domains/plan/Income.ts"
 import { WishName } from "../../domains/plan/Wish.ts"
@@ -24,7 +24,7 @@ describe("plan actions", () => {
           amounts: [{ from: day("2026-01-01"), net: dollars(5000) }]
         })
         .pipe(run)
-      const cash = yield* Plan.countCash.run({ cash: dollars(300), floor: dollars(100) }).pipe(run)
+      const cash = yield* Plan.countCash.run({ cash: signedDollars(300), floor: dollars(100) }).pipe(run)
       const car = yield* Plan.addExpense
         .run({
           name: ExpenseName.make("Car"),

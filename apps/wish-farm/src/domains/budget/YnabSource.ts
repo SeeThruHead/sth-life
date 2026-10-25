@@ -10,7 +10,7 @@ import type {
   YnabError
 } from "@sth-life/ynab/YnabClient.ts"
 import { monthsThrough } from "../../kernel/Calendar.ts"
-import { cents } from "../../kernel/Money.ts"
+import { cents, signedCents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import { BudgetSource, BudgetUnavailable } from "./Budget.ts"
 import type { BudgetSchedule, BudgetTarget, MonthMoney, WishCategory, WishGroup } from "./Snapshot.ts"
@@ -69,6 +69,12 @@ const targetOf = (category: Category): WishCategory["target"] => {
 }
 
 const inCents = (milliunits: number): number => Math.round(milliunits / 10)
+
+const overspentIn = (groups: ReadonlyArray<CategoryGroup>): number =>
+  groups
+    .filter(live)
+    .flatMap((group) => group.categories.filter((category) => !category.hidden && !category.deleted))
+    .reduce((sum, category) => sum + Math.max(0, -category.balance), 0)
 
 const historyOf =
   (months: ReadonlyArray<MonthDetail>) =>
@@ -167,7 +173,7 @@ export const YnabSource: Layer.Layer<BudgetSource, never, YnabClient> = Layer.ef
       )
 
       return {
-        cash: cents(month.to_be_budgeted / 10),
+        cash: signedCents((month.to_be_budgeted - overspentIn(groups)) / 10),
         accounts: accounts
           .filter((account) => !account.deleted && !account.closed)
           .map((account) => ({

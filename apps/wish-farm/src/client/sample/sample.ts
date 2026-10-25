@@ -5,7 +5,7 @@ import { defaultPreferences } from "../../domains/identity/Preferences.ts"
 import type { Appearance } from "../../domains/identity/Preferences.ts"
 import { ApiTokenId, ExpenseId, LumpSumId, UserId, WishId } from "../../kernel/Ids.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { dollars } from "../../kernel/Money.ts"
+import { dollars, signedDollars } from "../../kernel/Money.ts"
 import { ExpenseName } from "../../domains/plan/Expense.ts"
 import type { Expense, ExpenseKind } from "../../domains/plan/Expense.ts"
 import { DayOfMonth, LumpSumName } from "../../domains/plan/Income.ts"
@@ -105,7 +105,7 @@ export const plan: PlanView = {
     landing: "dayBefore",
     amounts: [{ from: Day.make("2026-10-16"), net: dollars(7312.73) }]
   },
-  cash: { cash: dollars(3000), floor: dollars(1000), countedOn: plannedDay },
+  cash: { cash: signedDollars(3000), floor: dollars(1000), countedOn: plannedDay },
   lumpSums: [
     {
       id: LumpSumId.make(uuid("c", 1)),

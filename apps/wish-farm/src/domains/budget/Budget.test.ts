@@ -5,7 +5,7 @@ import { Base64Url } from "effect/encoding"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { atNow, breakTable, Infrastructure } from "../../../test/support.ts"
 import { UserId } from "../../kernel/Ids.ts"
-import { dollars } from "../../kernel/Money.ts"
+import { signedDollars } from "../../kernel/Money.ts"
 import { Budget, BudgetSource, BudgetUnavailable } from "./Budget.ts"
 import type { BudgetPlan } from "./Budget.ts"
 import { BudgetRepo } from "./BudgetRepo.ts"
@@ -13,7 +13,7 @@ import { Vault } from "./Vault.ts"
 
 const userId = UserId.make("01900000-0000-7000-8000-000000000001")
 
-const snapshot = { cash: dollars(5.26), accounts: [], schedules: [], targets: [], wishCategories: [] }
+const snapshot = { cash: signedDollars(5.26), accounts: [], schedules: [], targets: [], wishCategories: [] }
 
 const source = (plans: ReadonlyArray<BudgetPlan>) =>
   Layer.succeed(

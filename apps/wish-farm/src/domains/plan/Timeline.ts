@@ -15,7 +15,7 @@ import type { Allocation } from "./Allocation.ts"
 export type PlanInput = {
   readonly today: Day
   readonly until: Day
-  readonly cash: Cents
+  readonly cash: number
   readonly floor: Cents
   readonly schedule: PaySchedule | undefined
   readonly lumpSums: ReadonlyArray<LumpSum>

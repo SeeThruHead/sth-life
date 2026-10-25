@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { ExpenseId, WishId } from "../../kernel/Ids.ts"
-import { dollars } from "../../kernel/Money.ts"
+import { dollars, signedDollars } from "../../kernel/Money.ts"
 import { ExpenseName } from "./Expense.ts"
 import { DayOfMonth } from "./Income.ts"
 import { forecastView, fundingOf } from "./Forecast.ts"
@@ -60,7 +60,7 @@ describe("the forecast view", () => {
     const view = forecastView(
       {
         schedule: null,
-        cash: { cash: dollars(500), floor: dollars(0), countedOn: day("2026-10-23") },
+        cash: { cash: signedDollars(500), floor: dollars(0), countedOn: day("2026-10-23") },
         lumpSums: [],
         incomes: [],
         expenses: [loan, gym],
@@ -91,7 +91,7 @@ describe("the forecast view", () => {
     const funding = fundingOf(
       {
         schedule: null,
-        cash: { cash: dollars(20000), floor: dollars(0), countedOn: day("2026-10-23") },
+        cash: { cash: signedDollars(20000), floor: dollars(0), countedOn: day("2026-10-23") },
         lumpSums: [],
         incomes: [],
         expenses: [loan, gym],

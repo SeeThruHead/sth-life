@@ -1,6 +1,6 @@
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { cents } from "../../kernel/Money.ts"
-import type { Cents } from "../../kernel/Money.ts"
+import type { Cents, SignedCents } from "../../kernel/Money.ts"
 
 export type BudgetSchedule = {
   readonly id: string
@@ -43,7 +43,7 @@ export type WishCategory = {
 }
 
 export type BudgetSnapshot = {
-  readonly cash: Cents
+  readonly cash: SignedCents
   readonly accounts: ReadonlyArray<BudgetAccount>
   readonly schedules: ReadonlyArray<BudgetSchedule>
   readonly targets: ReadonlyArray<BudgetTarget>
@@ -65,7 +65,7 @@ export type Planned = {
 }
 
 export type PlanFromBudget = {
-  readonly cash: Cents
+  readonly cash: SignedCents
   readonly incomes: ReadonlyArray<Planned>
   readonly expenses: ReadonlyArray<Planned>
   readonly skipped: ReadonlyArray<string>

@@ -40,7 +40,7 @@ export const forecastView = (planned: Planned, today: Day, until: Day): Forecast
   const result = forecast({
     today,
     until,
-    cash: planned.cash?.cash ?? cents(0),
+    cash: planned.cash?.cash ?? 0,
     floor: planned.cash?.floor ?? cents(0),
     schedule: planned.schedule ?? undefined,
     lumpSums: planned.lumpSums,

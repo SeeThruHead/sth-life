@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { freshStore, rows } from "../../../test/live.ts"
 import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
-import { dollars } from "../../kernel/Money.ts"
+import { dollars, signedDollars } from "../../kernel/Money.ts"
 import { events } from "./Events.ts"
 import { TreatShare } from "./Allocation.ts"
 import { ExpenseName } from "./Expense.ts"
@@ -44,8 +44,8 @@ describe("plan events", () => {
             amounts: [{ from: day("2026-10-16"), net: dollars(7312.73) }]
           }
         }),
-        events.cashCounted({ cash: dollars(100), floor: dollars(0), countedOn: day("2026-10-23") }),
-        events.cashCounted({ cash: dollars(250), floor: dollars(500), countedOn: day("2026-10-24") }),
+        events.cashCounted({ cash: signedDollars(100), floor: dollars(0), countedOn: day("2026-10-23") }),
+        events.cashCounted({ cash: signedDollars(250), floor: dollars(500), countedOn: day("2026-10-24") }),
         events.allocationSet({ allocation: { treatShare: TreatShare.make(50), borrowLimit: dollars(100) } }),
         events.allocationSet({ allocation: { treatShare: TreatShare.make(60), borrowLimit: dollars(500) } })
       )
@@ -118,7 +118,7 @@ describe("plan events", () => {
             amounts: [{ from: day("2026-01-01"), net: dollars(6800) }]
           }
         }),
-        events.cashCounted({ cash: dollars(250), floor: dollars(500), countedOn: day("2026-10-24") }),
+        events.cashCounted({ cash: signedDollars(250), floor: dollars(500), countedOn: day("2026-10-24") }),
         events.incomeSaved({ income: gig }),
         events.incomeSaved({ income: { ...gig, endsOn: day("2027-12-31") } }),
         events.incomeSaved({ income: employer }),
