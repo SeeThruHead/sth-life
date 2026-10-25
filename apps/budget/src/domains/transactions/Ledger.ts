@@ -141,3 +141,65 @@ export const redirected = (placement: Placement, redirect: (categoryId: Category
       return placement
   }
 }
+
+export type AccountLine = {
+  readonly accountId: AccountId
+  readonly month: Month
+  readonly amount: Milliunits
+  readonly cleared: boolean
+}
+
+export type Balance = { readonly cleared: Milliunits; readonly working: Milliunits }
+
+export type AccountMonth = Balance & { readonly accountId: AccountId; readonly month: Month }
+
+export type AccountRecalculation = {
+  readonly from: Month
+  readonly seeds: ReadonlyArray<AccountMonth>
+  readonly stored: ReadonlyArray<AccountLine>
+  readonly removed: ReadonlyArray<AccountLine>
+  readonly added: ReadonlyArray<AccountLine>
+  readonly lastStored: Month | undefined
+}
+
+const without = (lines: ReadonlyArray<AccountLine>): ReadonlyArray<AccountLine> =>
+  lines.map((line) => ({ ...line, amount: milliunits(0 - line.amount) }))
+
+const changeIn = (lines: ReadonlyArray<AccountLine>, accountId: AccountId, month: Month): Balance => {
+  const own = lines.filter((line) => line.accountId === accountId && line.month === month)
+
+  return {
+    cleared: sumOf(own.filter((line) => line.cleared).map((line) => line.amount)),
+    working: sumOf(own.map((line) => line.amount))
+  }
+}
+
+export const accountsRecalculated = (change: AccountRecalculation): ReadonlyArray<AccountMonth> => {
+  const lines = [...change.stored, ...without(change.removed), ...change.added]
+  const accounts = [...new Set([...change.seeds.map((seed) => seed.accountId), ...lines.map((line) => line.accountId)])]
+  const through = latest([
+    change.from,
+    ...(change.lastStored === undefined ? [] : [change.lastStored]),
+    ...lines.map((line) => line.month)
+  ])
+
+  return accounts.flatMap((accountId) => {
+    const seed = change.seeds.find((entry) => entry.accountId === accountId)
+    const start: Balance = { cleared: seed?.cleared ?? milliunits(0), working: seed?.working ?? milliunits(0) }
+
+    return monthsBetween(change.from, through).reduce<ReadonlyArray<AccountMonth>>((done, month) => {
+      const before = done.at(-1) ?? start
+      const moved = changeIn(lines, accountId, month)
+
+      return [
+        ...done,
+        {
+          accountId,
+          month,
+          cleared: milliunits(before.cleared + moved.cleared),
+          working: milliunits(before.working + moved.working)
+        }
+      ]
+    }, [])
+  })
+}

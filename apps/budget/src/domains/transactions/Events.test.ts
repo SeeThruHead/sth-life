@@ -365,6 +365,41 @@ describe("transactions events", () => {
       })
   )
 
+  it.effect("each account keeps its cleared and working balance at the end of every month", () =>
+    Effect.gen(function* () {
+      const store = yield* freshStore
+      store.commit(
+        recorded(1, "2026-02-01", 1000, ready),
+        recorded(2, "2026-02-14", -40, category(groceries)),
+        recorded(3, "2026-03-03", -60, category(groceries)),
+        events.transactionCleared({ ids: [transactionId(1), transactionId(2)] }),
+        events.transferRecorded({
+          date: Day.make("2026-03-10"),
+          amount: dollars(200),
+          memo: Memo.make(""),
+          out: { id: transactionId(4), accountId: checking, placement: { _tag: "None" } },
+          in: { id: transactionId(5), accountId: savings, placement: { _tag: "None" } }
+        }),
+        events.transactionUncleared({ ids: [transactionId(2)] }),
+        events.transactionMoved({ ids: [transactionId(3)], accountId: savings }),
+        events.transactionDeleted({ ids: [transactionId(4)] }),
+        recorded(6, "2026-01-20", 5, ready)
+      )
+      assert.deepStrictEqual(
+        rows(
+          store,
+          "SELECT account_id, month, cleared, working FROM transactions_account_months ORDER BY account_id, month"
+        ),
+        [
+          { account_id: checking, month: "2026-01", cleared: 0, working: 5000 },
+          { account_id: checking, month: "2026-02", cleared: 1000000, working: 965000 },
+          { account_id: checking, month: "2026-03", cleared: 1000000, working: 965000 },
+          { account_id: savings, month: "2026-03", cleared: 0, working: -60000 }
+        ]
+      )
+    })
+  )
+
   it.effect("a schedule is saved and removed, and each day it is due is entered once, waiting for approval", () =>
     Effect.gen(function* () {
       const store = yield* freshStore
@@ -434,6 +469,8 @@ describe("transactions events", () => {
           fc.record({ kind: fc.constant("record" as const), n: fc.nat(6), date: day, amount, placement }),
           fc.record({ kind: fc.constant("edit" as const), n: fc.nat(6), date: day, amount, placement }),
           fc.record({ kind: fc.constant("delete" as const), n: fc.nat(6) }),
+          fc.record({ kind: fc.constant("clear" as const), n: fc.nat(6), on: fc.boolean() }),
+          fc.record({ kind: fc.constant("move" as const), n: fc.nat(6), to: fc.constantFrom(checking, savings) }),
           fc.record({
             kind: fc.constant("assign" as const),
             month: fc.integer({ min: 0, max: 5 }).map((offset) => addMonths(february, offset)),
@@ -458,6 +495,14 @@ describe("transactions events", () => {
                   )
                 case "delete":
                   return store.commit(events.transactionDeleted({ ids: [transactionId(change.n)] }))
+                case "clear":
+                  return store.commit(
+                    change.on
+                      ? events.transactionCleared({ ids: [transactionId(change.n)] })
+                      : events.transactionUncleared({ ids: [transactionId(change.n)] })
+                  )
+                case "move":
+                  return store.commit(events.transactionMoved({ ids: [transactionId(change.n)], accountId: change.to }))
                 case "assign":
                   return store.commit(
                     events.moneyAssigned({ categoryId: change.categoryId, month: change.month, amount: change.amount })
@@ -469,6 +514,13 @@ describe("transactions events", () => {
           })
         )
         checks.forEach(({ store }) => {
+          assert.deepStrictEqual(
+            rows(
+              store,
+              "SELECT a.account_id, a.month, a.working, a.cleared FROM transactions_account_months a WHERE a.working != (SELECT COALESCE(SUM(e.amount), 0) FROM transactions_entries e WHERE e.account_id = a.account_id AND e.month <= a.month) OR a.cleared != (SELECT COALESCE(SUM(e.amount), 0) FROM transactions_entries e WHERE e.account_id = a.account_id AND e.month <= a.month AND e.cleared != 'uncleared')"
+            ),
+            []
+          )
           const stored = monthsTable(store)
           const allLines = linesFrom(rows(store, "SELECT month, category_id, amount FROM transactions_lines")).map(
             (row) => ({

@@ -4,9 +4,9 @@ import { Schema } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { AccountId, CategoryId, PayeeId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../kernel/Money.ts"
-import { Month, addMonths } from "../../kernel/Month.ts"
-import { Budgeted, Placement, Recorded, linesOf, recalculated, redirected } from "./Ledger.ts"
-import type { Assigned, Line } from "./Ledger.ts"
+import { Month, addMonths, monthOf } from "../../kernel/Month.ts"
+import { Budgeted, Placement, Recorded, accountsRecalculated, linesOf, recalculated, redirected } from "./Ledger.ts"
+import type { AccountLine, AccountMonth, Assigned, Line } from "./Ledger.ts"
 import type { MonthRollup } from "./Rollup.ts"
 import { Schedule } from "./Schedule.ts"
 import { Flag, Memo, Payee } from "./Transaction.ts"
@@ -20,6 +20,7 @@ export const tables = {
       id: text({ primaryKey: true }),
       account_id: text(),
       date: text(),
+      month: text(),
       payee_id: text({ nullable: true }),
       amount: integer(),
       memo: text(),
@@ -75,6 +76,16 @@ export const tables = {
   merged: State.SQLite.table({
     name: "transactions_merged_categories",
     columns: { id: text({ primaryKey: true }), into: text() }
+  }),
+  accountMonths: State.SQLite.table({
+    name: "transactions_account_months",
+    columns: {
+      id: text({ primaryKey: true }),
+      account_id: text(),
+      month: text(),
+      cleared: integer(),
+      working: integer()
+    }
   }),
   schedules: State.SQLite.table({
     name: "transactions_schedules",
@@ -316,6 +327,77 @@ const rollupWrites = (query: MaterializerContextQuery, rewrite: Rewrite) => {
   ]
 }
 
+const AccountMonthRow = Schema.Struct({ account_id: AccountId, month: Month, cleared: Milliunits, working: Milliunits })
+const AccountSum = Schema.Struct({ month: Month, cleared: Schema.Int, amount: Milliunits })
+
+const accountLineOf = (entry: Entry): AccountLine => ({
+  accountId: AccountId.make(entry.account_id),
+  month: Month.make(entry.month),
+  amount: milliunits(entry.amount),
+  cleared: entry.cleared !== "uncleared"
+})
+
+const accountSeed = (query: MaterializerContextQuery, accountId: AccountId, from: Month): ReadonlyArray<AccountMonth> =>
+  decoded(AccountMonthRow)(
+    query({
+      query:
+        "SELECT account_id, month, cleared, working FROM transactions_account_months WHERE account_id = $accountId AND month < $from ORDER BY month DESC LIMIT 1",
+      bindValues: { accountId, from }
+    })
+  ).map((row) => ({ accountId: row.account_id, month: row.month, cleared: row.cleared, working: row.working }))
+
+const accountSums = (query: MaterializerContextQuery, accountId: AccountId, from: Month): ReadonlyArray<AccountLine> =>
+  decoded(AccountSum)(
+    query({
+      query:
+        "SELECT month, cleared != 'uncleared' AS cleared, SUM(amount) AS amount FROM transactions_entries WHERE account_id = $accountId AND month >= $from GROUP BY month, cleared != 'uncleared' ORDER BY month",
+      bindValues: { accountId, from }
+    })
+  ).map((row) => ({ accountId, month: row.month, amount: row.amount, cleared: row.cleared === 1 }))
+
+const accountLast = (query: MaterializerContextQuery, accountId: AccountId): ReadonlyArray<Month> =>
+  decoded(Latest)(
+    query({
+      query: "SELECT MAX(month) AS month FROM transactions_account_months WHERE account_id = $accountId",
+      bindValues: { accountId }
+    })
+  ).flatMap((row) => (row.month === null ? [] : [row.month]))
+
+const accountWrites = (
+  query: MaterializerContextQuery,
+  removed: ReadonlyArray<AccountLine>,
+  added: ReadonlyArray<AccountLine>
+) => {
+  const changed = [...removed, ...added]
+  if (changed.length === 0) return []
+  const from = earliest(changed.map((line) => line.month))
+  const accounts = [...new Set(changed.map((line) => line.accountId))]
+  const lasts = accounts.flatMap((accountId) => accountLast(query, accountId))
+  const months = accountsRecalculated({
+    from,
+    seeds: accounts.flatMap((accountId) => accountSeed(query, accountId, from)),
+    stored: accounts.flatMap((accountId) => accountSums(query, accountId, from)),
+    removed,
+    added,
+    lastStored: lasts.toSorted().at(-1)
+  })
+
+  return [
+    ...accounts.map((accountId) =>
+      tables.accountMonths.delete().where({ account_id: accountId, month: { op: ">=", value: from } })
+    ),
+    ...months.map((row) =>
+      tables.accountMonths.insert({
+        id: `${row.month}:${row.accountId}`,
+        account_id: row.accountId,
+        month: row.month,
+        cleared: row.cleared,
+        working: row.working
+      })
+    )
+  ]
+}
+
 const entryOf = (query: MaterializerContextQuery, id: TransactionId): Entry | undefined =>
   query(tables.entries.where({ id }))[0]
 
@@ -370,11 +452,18 @@ const entering = (query: MaterializerContextQuery, entry: Entering) => {
 
   return {
     lines,
+    account: {
+      accountId: entry.accountId,
+      month: monthOf(entry.date),
+      amount: entry.amount,
+      cleared: entry.cleared !== "uncleared"
+    },
     writes: [
       tables.entries.insert({
         id: entry.id,
         account_id: entry.accountId,
         date: entry.date,
+        month: monthOf(entry.date),
         payee_id: payeeFor(query, entry.payeeId),
         amount: entry.amount,
         memo: entry.memo,
@@ -394,7 +483,11 @@ const recording = (query: MaterializerContextQuery, transaction: Recorded) => {
   if (entryOf(query, transaction.id) !== undefined) return []
   const entered = entering(query, { ...transaction, transferId: null })
 
-  return [...entered.writes, ...rollupWrites(query, { months: [], removed: [], added: entered.lines })]
+  return [
+    ...entered.writes,
+    ...rollupWrites(query, { months: [], removed: [], added: entered.lines }),
+    ...accountWrites(query, [], [entered.account])
+  ]
 }
 
 const withPartners = (query: MaterializerContextQuery, given: ReadonlyArray<TransactionId>): ReadonlyArray<Entry> => {
@@ -414,7 +507,8 @@ const deleting = (query: MaterializerContextQuery, given: ReadonlyArray<Transact
       tables.entries.delete().where({ id: entry.id }),
       tables.lines.delete().where({ transaction_id: entry.id })
     ]),
-    ...rollupWrites(query, { months: [], removed: doomed.flatMap(linesOfEntry), added: [] })
+    ...rollupWrites(query, { months: [], removed: doomed.flatMap(linesOfEntry), added: [] }),
+    ...accountWrites(query, doomed.map(accountLineOf), [])
   ]
 }
 
@@ -423,6 +517,7 @@ type Edit = typeof Changes.Type
 const editedEntry = (entry: Entry, changes: Edit, redirect: (categoryId: CategoryId) => CategoryId): Entry => ({
   ...entry,
   date: changes.date ?? entry.date,
+  month: changes.date === undefined ? entry.month : monthOf(changes.date),
   payee_id: changes.payeeId === undefined ? entry.payee_id : changes.payeeId,
   amount: changes.amount ?? entry.amount,
   memo: changes.memo ?? entry.memo,
@@ -450,6 +545,7 @@ const editing = (query: MaterializerContextQuery, id: TransactionId, changes: Ed
       tables.entries
         .update({
           date: after.date,
+          month: after.month,
           payee_id: after.payee_id,
           amount: after.amount,
           memo: after.memo,
@@ -462,9 +558,21 @@ const editing = (query: MaterializerContextQuery, id: TransactionId, changes: Ed
       months: [],
       removed: pairs.flatMap(({ before }) => linesOfEntry(before)),
       added: pairs.flatMap(({ after }) => linesOfEntry(after))
-    })
+    }),
+    ...accountWrites(
+      query,
+      pairs.map(({ before }) => accountLineOf(before)),
+      pairs.map(({ after }) => accountLineOf(after))
+    )
   ]
 }
+
+const restating = (query: MaterializerContextQuery, before: ReadonlyArray<Entry>, change: (entry: Entry) => Entry) =>
+  accountWrites(
+    query,
+    before.map(accountLineOf),
+    before.map((entry) => accountLineOf(change(entry)))
+  )
 
 const assignedAt = (stored: ReadonlyArray<Assigned>, month: Month, categoryId: CategoryId): Milliunits =>
   stored.find((entry) => entry.month === month && entry.categoryId === categoryId)?.amount ?? milliunits(0)
@@ -602,18 +710,38 @@ export const materializers = State.SQLite.materializers(events, {
     return [
       ...leaving.writes,
       ...arriving.writes,
-      ...rollupWrites(query, { months: [], removed: [], added: [...leaving.lines, ...arriving.lines] })
+      ...rollupWrites(query, { months: [], removed: [], added: [...leaving.lines, ...arriving.lines] }),
+      ...accountWrites(query, [], [leaving.account, arriving.account])
     ]
   },
   "v1.TransactionEdited": ({ id, changes }, { query }) => editing(query, id, changes),
-  "v1.TransactionCleared": ({ ids }) =>
+  "v1.TransactionCleared": ({ ids }, { query }) => [
     tables.entries.update({ cleared: "cleared" }).where({ id: { op: "IN", value: ids }, cleared: "uncleared" }),
-  "v1.TransactionUncleared": ({ ids }) =>
+    ...restating(
+      query,
+      query(tables.entries.where({ id: { op: "IN", value: ids }, cleared: "uncleared" })),
+      (entry) => ({
+        ...entry,
+        cleared: "cleared"
+      })
+    )
+  ],
+  "v1.TransactionUncleared": ({ ids }, { query }) => [
     tables.entries.update({ cleared: "uncleared" }).where({ id: { op: "IN", value: ids }, cleared: "cleared" }),
+    ...restating(query, query(tables.entries.where({ id: { op: "IN", value: ids }, cleared: "cleared" })), (entry) => ({
+      ...entry,
+      cleared: "uncleared"
+    }))
+  ],
   "v1.TransactionFlagged": ({ ids, flag }) => tables.entries.update({ flag }).where({ id: { op: "IN", value: ids } }),
   "v1.TransactionApproved": ({ ids }) => tables.entries.update({ approved: 1 }).where({ id: { op: "IN", value: ids } }),
-  "v1.TransactionMoved": ({ ids, accountId }) =>
+  "v1.TransactionMoved": ({ ids, accountId }, { query }) => [
     tables.entries.update({ account_id: accountId }).where({ id: { op: "IN", value: ids }, transfer_id: null }),
+    ...restating(query, query(tables.entries.where({ id: { op: "IN", value: ids }, transfer_id: null })), (entry) => ({
+      ...entry,
+      account_id: accountId
+    }))
+  ],
   "v1.TransactionDeleted": ({ ids }, { query }) => deleting(query, ids),
   "v1.AccountReconciled": ({ accountId, on, adjustment }, { query }) => reconciling(query, accountId, on, adjustment),
   "v1.CategoryMerged": ({ from, into }, { query }) => merging(query, from, into),

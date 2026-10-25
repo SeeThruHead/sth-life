@@ -1,10 +1,10 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as fc from "fast-check"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { CategoryId } from "../../kernel/Ids.ts"
+import { AccountId, CategoryId } from "../../kernel/Ids.ts"
 import { dollars, milliunits } from "../../kernel/Money.ts"
 import { Month, addMonths } from "../../kernel/Month.ts"
-import { linesOf, monthEntries, negated } from "./Ledger.ts"
+import { accountsRecalculated, linesOf, monthEntries, negated } from "./Ledger.ts"
 import type { Line } from "./Ledger.ts"
 import { Memo } from "./Transaction.ts"
 
@@ -87,6 +87,48 @@ describe("Ledger", () => {
 
         assert.deepStrictEqual(nonzero(after), nonzero(before))
       })
+    )
+  })
+})
+
+describe("account balances by month", () => {
+  const checking = AccountId.make("01900000-0000-7000-8000-a00000000001")
+  const visa = AccountId.make("01900000-0000-7000-8000-a00000000002")
+  const march = Month.make("2026-03")
+
+  it("each month ends with the cleared and working balance so far, carrying from the month before", () => {
+    assert.deepStrictEqual(
+      accountsRecalculated({
+        from: february,
+        seeds: [{ accountId: checking, month: Month.make("2026-01"), cleared: dollars(100), working: dollars(120) }],
+        stored: [
+          { accountId: checking, month: february, amount: dollars(50), cleared: true },
+          { accountId: visa, month: march, amount: dollars(-30), cleared: false }
+        ],
+        removed: [{ accountId: checking, month: february, amount: dollars(50), cleared: true }],
+        added: [{ accountId: checking, month: february, amount: dollars(50), cleared: false }],
+        lastStored: march
+      }),
+      [
+        { accountId: checking, month: february, cleared: dollars(100), working: dollars(170) },
+        { accountId: checking, month: march, cleared: dollars(100), working: dollars(170) },
+        { accountId: visa, month: february, cleared: dollars(0), working: dollars(0) },
+        { accountId: visa, month: march, cleared: dollars(0), working: dollars(-30) }
+      ]
+    )
+  })
+
+  it("with nothing stored yet, the months run from the change to its own month", () => {
+    assert.deepStrictEqual(
+      accountsRecalculated({
+        from: february,
+        seeds: [],
+        stored: [],
+        removed: [],
+        added: [{ accountId: visa, month: february, amount: dollars(-5), cleared: true }],
+        lastStored: undefined
+      }),
+      [{ accountId: visa, month: february, cleared: dollars(-5), working: dollars(-5) }]
     )
   })
 })

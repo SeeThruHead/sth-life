@@ -25,3 +25,7 @@ parent: bud-i4ls
 **2026-10-25T17:34:16Z**
 
 Scheduled transactions (in the transactions domain, since entering one records a transaction): Schedule.ts with Once, every N days, every N weeks, every N months (monthly through every other year) and twice a month on two explicit days, each falling on the last day of a shorter month; dueBetween and nextOn. Events ScheduleSaved, ScheduleRemoved and ScheduledEntered (one per schedule and day, entered unapproved; a repeat is ignored). Still to do: transfer schedules, and the server job that enters what is due each day (needs framework step 3's jobs).
+
+**2026-10-25T17:38:11Z**
+
+Account balances by month (transactions_account_months, from the approved design): each account's cleared and working balance at the end of every month it has rows for, rewritten from the earliest month a record, transfer, edit, delete, clear, unclear or move touches. The starting balance is the latest stored row before that month, so a gap between rows still carries correctly. Reads take the latest row at or before a month. Transactions now store their month so SQL needs no date functions. The property test also checks every stored balance against a straight sum of the account's transactions. Payee-by-month rollups wait for the payee report (bud-7urv).
