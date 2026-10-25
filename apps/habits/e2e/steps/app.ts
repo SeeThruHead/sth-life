@@ -87,20 +87,28 @@ When("I hold {string}", async ({ page }, habit: string) => {
 When("I start a scroll on {string} and keep my finger down", async ({ page }, habit: string) => {
   const box = await row(page, habit).boundingBox()
   if (box === null) throw new Error(`${habit} is not on screen`)
-  const x = box.x + box.width / 2
-  const y = box.y + box.height / 2
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await row(page, habit).dispatchEvent("pointermove", {
-    bubbles: true,
-    isPrimary: true,
-    pointerType: "touch",
-    buttons: 1,
-    clientX: x,
-    clientY: y - 40
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  const finger = (type: string, y: number, buttons: number) => ({
+    type,
+    init: {
+      bubbles: true,
+      isPrimary: true,
+      pointerType: "touch",
+      button: 0,
+      buttons,
+      clientX: at.x,
+      clientY: y,
+      screenX: at.x,
+      screenY: y
+    }
   })
+  const send = (events: ReadonlyArray<ReturnType<typeof finger>>) =>
+    row(page, habit).evaluate((element, all) => {
+      all.forEach((event) => element.dispatchEvent(new PointerEvent(event.type, event.init)))
+    }, events)
+  await send([finger("pointerdown", at.y, 1), finger("pointermove", at.y - 40, 1)])
   await page.waitForTimeout(700)
-  await page.mouse.up()
+  await send([finger("pointerup", at.y - 40, 0)])
 })
 
 When("I reload Today", async ({ page }) => {
