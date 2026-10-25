@@ -2,13 +2,18 @@
 # Does the registry already hold IMAGE:GITHUB_SHA? If so, write image.txt the
 # way publish would and report exists=true, so the workflow can skip the
 # check and build and go straight to deploying what was built elsewhere.
+# The token reaches curl through its config on stdin, never its arguments,
+# so it can't show up in a process list or a timeout's report.
 set -euo pipefail
 : "${IMAGE:?}" "${REGISTRY_TOKEN:?}" "${GITHUB_SHA:?}"
 registry="${IMAGE%%/*}"
 repo="${IMAGE#*/}"
 accept='application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.index.v1+json'
-headers="$(curl -sS -o /dev/null -D - -u "sth:$REGISTRY_TOKEN" -H "Accept: $accept" \
-  "https://$registry/v2/$repo/manifests/$GITHUB_SHA" || true)"
+headers="$(curl -sS -o /dev/null -D - --config - -H "Accept: $accept" \
+  "https://$registry/v2/$repo/manifests/$GITHUB_SHA" <<EOF || true
+user = "sth:$REGISTRY_TOKEN"
+EOF
+)"
 status="$(printf '%s' "$headers" | head -1 | awk '{print $2}')"
 digest="$(printf '%s' "$headers" | tr -d '\r' | awk 'tolower($1)=="docker-content-digest:"{print $2}')"
 out="${GITHUB_OUTPUT:-/dev/stdout}"
