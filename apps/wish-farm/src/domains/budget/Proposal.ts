@@ -47,7 +47,7 @@ const wantOf = (wish: PlannedWish | undefined, next: Day | null): Target | null 
   return wish.fundedOn !== null && wish.fundedOn === next ? { amount: wish.cost, by: wish.fundedOn } : null
 }
 
-const savedSince = (category: WishCategory, since: Day | undefined): Cents => {
+export const savedSince = (category: WishCategory, since: Day | undefined): Cents => {
   const counted = category.months.filter((each) => since !== undefined && each.month >= since)
   const first = counted[0]
   if (first === undefined) return category.balance

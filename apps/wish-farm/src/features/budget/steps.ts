@@ -106,6 +106,7 @@ type Funded = {
   readonly cost: Wanted["cost"]
   readonly fundedOn: Wanted["date"]
   readonly transferTo: string | null
+  readonly since: Wanted["since"]
 }
 
 const wantedOf = (funding: ReadonlyArray<Funded>): ReadonlyArray<Wanted> =>
@@ -114,7 +115,8 @@ const wantedOf = (funding: ReadonlyArray<Funded>): ReadonlyArray<Wanted> =>
     name: each.name,
     cost: each.cost,
     date: each.fundedOn,
-    transferTo: each.transferTo
+    transferTo: each.transferTo,
+    since: each.since
   }))
 
 const choosePayFrom = "Choose the YNAB account wishes are paid from"

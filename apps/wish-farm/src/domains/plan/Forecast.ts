@@ -9,7 +9,7 @@ import { ExpenseName } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
 import type { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { LedgerDay, forecast } from "./Timeline.ts"
-import { WishName } from "./Wish.ts"
+import { WishName, sinceOf } from "./Wish.ts"
 import type { Wish } from "./Wish.ts"
 import { defaultAllocation } from "./Allocation.ts"
 import type { Allocation } from "./Allocation.ts"
@@ -78,6 +78,7 @@ export type Funding = {
   readonly cost: Cents | null
   readonly fundedOn: Day | null
   readonly transferTo: string | null
+  readonly since: Day | null
 }
 
 const costOf = (wish: Wish, expenses: ReadonlyArray<Expense>): Cents | null => {
@@ -93,6 +94,7 @@ export const fundingOf = (planned: Planned, today: Day): ReadonlyArray<Funding> 
   return planned.wishes.map((wish) => ({
     wishId: wish.id,
     transferTo: wish.transferTo ?? null,
+    since: sinceOf(wish) ?? null,
     name: wish.name,
     cost: costOf(wish, planned.expenses),
     fundedOn: view.funded.find((funded) => funded.wishId === wish.id)?.day ?? null

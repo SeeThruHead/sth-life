@@ -36,7 +36,8 @@ const wanted = Effect.fnUntraced(function* (userId: UserId, today: Day) {
     name: each.name,
     cost: each.cost,
     date: each.fundedOn,
-    transferTo: each.transferTo
+    transferTo: each.transferTo,
+    since: each.since
   }))
 })
 

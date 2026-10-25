@@ -1,6 +1,7 @@
 import type { Day } from "@sth-life/kernel/Day.ts"
+import { cents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
-import { keyOf } from "./Proposal.ts"
+import { keyOf, savedSince } from "./Proposal.ts"
 import type { BudgetAccount, BudgetSchedule, BudgetSnapshot, Target, WishCategory } from "./Snapshot.ts"
 
 export type Wanted = {
@@ -9,6 +10,7 @@ export type Wanted = {
   readonly cost: Cents | null
   readonly date: Day | null
   readonly transferTo: string | null
+  readonly since: Day | null
 }
 
 export type Payee =
@@ -81,6 +83,8 @@ const resolve = (
   current: Current
 ): Resolved => {
   if (wish.date === null || wish.cost === null) return { _tag: "Want", scheduled: null }
+  const left = wish.cost - Math.max(0, savedSince(category, wish.since ?? undefined) - category.balance)
+  if (left <= 0) return { _tag: "Want", scheduled: null }
   if (payFrom === undefined) return { _tag: "Leave", problems: [] }
   const payee = payeeFor(wish, current.accounts)
   if (typeof payee === "string") return { _tag: "Leave", problems: [payee] }
@@ -90,7 +94,7 @@ const resolve = (
     scheduled: {
       accountId: payFrom.id,
       date: wish.date,
-      amount: wish.cost,
+      amount: cents(left),
       categoryId: category.categoryId,
       memo: memoOf(wish.wishId),
       payee
