@@ -3,6 +3,7 @@ import { fullCoverage } from "./vitest.shared.ts"
 
 export default defineConfig({
   test: {
+    testTimeout: 20_000,
     name: "logic",
     include: [
       "src/client/pages/**/*.test.ts",

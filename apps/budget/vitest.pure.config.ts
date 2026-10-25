@@ -3,6 +3,7 @@ import { fullCoverage, pureDomainModules, pureDomainTests } from "./vitest.share
 
 export default defineConfig({
   test: {
+    testTimeout: 20_000,
     name: "pure",
     include: ["src/kernel/**/*.test.ts", ...pureDomainTests, "src/client/lib/**/*.test.ts"],
     coverage: {

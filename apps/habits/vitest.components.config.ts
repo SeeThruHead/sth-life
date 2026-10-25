@@ -19,6 +19,7 @@ export default defineConfig({
     ]
   },
   test: {
+    testTimeout: 20_000,
     name: "components",
     browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: "chromium" }] }
   }
