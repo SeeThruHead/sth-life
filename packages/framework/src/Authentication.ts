@@ -19,9 +19,16 @@ export class AgentPrivacy extends Context.Service<
   { readonly hidesFromAgents: (userId: UserId) => Effect.Effect<boolean> }
 >()("sth-life/framework/Authentication/AgentPrivacy") {}
 
-export class SessionCookie extends Context.Service<SessionCookie, { readonly name: string }>()(
-  "sth-life/framework/Authentication/SessionCookie"
-) {}
+export class SessionCookie extends Context.Service<
+  SessionCookie,
+  { readonly name: string; readonly loginAttempt: string }
+>()("sth-life/framework/Authentication/SessionCookie") {
+  static readonly named = (app: string) => {
+    const base = app.replaceAll("-", "_")
+
+    return Layer.succeed(SessionCookie)(SessionCookie.of({ name: `${base}_session`, loginAttempt: `${base}_login` }))
+  }
+}
 
 type Identify = {
   readonly resolver: ActorResolver["Service"]

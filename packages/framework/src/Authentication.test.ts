@@ -14,7 +14,7 @@ const agent = UserId.make("01900000-0000-7000-8000-0000000000bb")
 
 const cookieName = "test_session"
 
-const Cookie = Layer.succeed(Authentication.SessionCookie)(Authentication.SessionCookie.of({ name: cookieName }))
+const Cookie = Authentication.SessionCookie.named("test")
 
 const Resolver = Layer.succeed(Authentication.ActorResolver)(
   Authentication.ActorResolver.of({
