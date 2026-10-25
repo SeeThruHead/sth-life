@@ -7,7 +7,7 @@ import { Budget } from "../../domains/budget/Budget.ts"
 import { DisplayName, Subject } from "../../domains/identity/Account.ts"
 import { Identity } from "../../domains/identity/Identity.ts"
 import * as Plan from "../plan/handlers.ts"
-import { dailyRefresh, refreshEveryone } from "./daily.ts"
+import { hourlyRefresh, refreshEveryone } from "./hourly.ts"
 import * as BudgetActions from "./handlers.ts"
 
 const incomeNames = Effect.fnUntraced(function* (run: ReturnType<typeof asActor>) {
@@ -28,7 +28,7 @@ const brokenConnection = Effect.gen(function* () {
   return Actor.of({ userId })
 })
 
-describe("the daily refresh", () => {
+describe("the hourly refresh", () => {
   it.effect("refreshes the plan of everyone with a budget connected, carrying on past one that fails", () =>
     Effect.gen(function* () {
       yield* at("2026-10-24T16:00:00Z")
@@ -42,17 +42,17 @@ describe("the daily refresh", () => {
     }).pipe(Effect.provide(TestServices))
   )
 
-  it.effect("runs when the app starts and then every morning at 5", () =>
+  it.effect("runs when the app starts and then at the top of every hour", () =>
     Effect.gen(function* () {
       yield* at("2026-10-24T16:00:00Z")
       const run = asActor(yield* signedIn)
 
-      yield* Layer.build(dailyRefresh)
+      yield* Layer.build(hourlyRefresh)
       yield* TestClock.adjust("1 second")
       yield* BudgetActions.connectBudget.run({ token: goodBudgetToken }).pipe(run)
       assert.deepStrictEqual(yield* incomeNames(run), [])
 
-      yield* TestClock.adjust("1 day")
+      yield* TestClock.adjust("1 hour")
       const refreshed = yield* incomeNames(run).pipe(Effect.repeat({ until: (names) => names.length > 0, times: 1000 }))
       assert.deepStrictEqual(refreshed, ["Income Employer"])
     }).pipe(Effect.scoped, Effect.provide(TestServices))

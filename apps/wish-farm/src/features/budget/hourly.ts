@@ -7,7 +7,7 @@ import { refreshFromBudget } from "./handlers.ts"
 const refreshOne = (userId: UserId) =>
   refreshFromBudget.run({}).pipe(
     Effect.provideService(Actor, Actor.of({ userId })),
-    Effect.catchCause((cause) => Effect.logWarning("daily budget refresh failed", cause)),
+    Effect.catchCause((cause) => Effect.logWarning("hourly budget refresh failed", cause)),
     Effect.annotateLogs({ "user.id": userId })
   )
 
@@ -15,8 +15,8 @@ export const refreshEveryone = Effect.gen(function* () {
   const budget = yield* Budget
 
   yield* Effect.forEach(yield* budget.connectedUsers, refreshOne, { discard: true })
-}).pipe(Effect.withSpan("DailyBudgetRefresh"))
+}).pipe(Effect.withSpan("HourlyBudgetRefresh"))
 
-export const dailyRefresh = Layer.effectDiscard(
-  refreshEveryone.pipe(Effect.repeat(Schedule.cron("0 5 * * *")), Effect.forkScoped)
+export const hourlyRefresh = Layer.effectDiscard(
+  refreshEveryone.pipe(Effect.repeat(Schedule.cron("0 * * * *")), Effect.forkScoped)
 )
