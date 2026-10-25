@@ -15,6 +15,7 @@
   "dependencies": {
     "@effect/sql-sqlite-bun": "4.0.5",
     "@livestore/adapter-node": "0.5.0",
+    "@livestore/adapter-web": "0.5.0",
     "@livestore/common": "0.5.0",
     "@livestore/livestore": "0.5.0",
     "@sth-life/kernel": "workspace:*",

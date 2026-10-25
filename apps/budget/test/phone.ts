@@ -4,7 +4,7 @@ import { createStore, provideOtel } from "@livestore/livestore"
 import type { LiveStoreSchema } from "@livestore/livestore"
 import { Effect, Layer, Option, Ref, Scope, Stream } from "effect"
 import { schema as liveSchema } from "../src/app/LiveSchema.ts"
-import { LocalStore, NotSignedIn } from "../src/client/api/LocalStore.ts"
+import { LocalStore, NotSignedIn } from "@sth-life/framework/client/api/LocalStore.ts"
 import * as StoreCache from "@sth-life/framework/StoreCache.ts"
 import type { UserId } from "../src/kernel/Ids.ts"
 
