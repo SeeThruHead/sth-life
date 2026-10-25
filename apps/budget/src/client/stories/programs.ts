@@ -13,9 +13,11 @@ import * as Sample from "../sample/sample.ts"
 import * as SampleBudget from "../sample/budget.ts"
 import * as BudgetPage from "../pages/budget/BudgetPage.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
-import { CategoryGroup, added, renamed } from "../../domains/configuration/Category.ts"
-import { BudgetMonth, assign } from "../../domains/transactions/BudgetMonth.ts"
-import { CategoryId } from "../../kernel/Ids.ts"
+import { CategoryGroup, added, noted, renamed, targeted, withGroup } from "../../domains/configuration/Category.ts"
+import { BudgetMonth, assign, autoAssigned } from "../../domains/transactions/BudgetMonth.ts"
+import { addMonths } from "../../kernel/Month.ts"
+import * as BudgetProps from "../pages/budget/props.ts"
+import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
 import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
 import { mount } from "@sth-life/framework/client/stories/mount.ts"
 
@@ -78,22 +80,87 @@ export const app = (appearance: Appearance, width: number) => {
   )
 }
 
-const BudgetStory = Schema.Struct({ ui: BudgetUi.Model, groups: Schema.Array(CategoryGroup), month: BudgetMonth })
+const Snapshot = Schema.Struct({ groups: Schema.Array(CategoryGroup), month: BudgetMonth })
+type Snapshot = typeof Snapshot.Type
+
+const BudgetStory = Schema.Struct({
+  ui: BudgetUi.Model,
+  groups: Schema.Array(CategoryGroup),
+  month: BudgetMonth,
+  past: Schema.Array(Snapshot),
+  future: Schema.Array(Snapshot)
+})
 type BudgetStory = typeof BudgetStory.Type
 
-const newCategoryId = (story: BudgetStory) =>
-  CategoryId.make(
-    `01900000-0000-7000-8000-${String(900000000000 + story.groups.flatMap((group) => group.categories).length)}`
-  )
+const sequence = (story: BudgetStory) =>
+  String(900000000000 + story.groups.length * 100 + story.groups.flatMap((group) => group.categories).length)
+
+const snapshot = (story: BudgetStory): Snapshot => ({ groups: story.groups, month: story.month })
+
+const changed = (story: BudgetStory, next: Snapshot): BudgetStory => ({
+  ...story,
+  ...next,
+  past: [...story.past, snapshot(story)],
+  future: []
+})
+
+const undone = (story: BudgetStory): BudgetStory => {
+  const last = story.past.at(-1)
+  if (last === undefined) return story
+
+  return { ...story, ...last, past: story.past.slice(0, -1), future: [snapshot(story), ...story.future] }
+}
+
+const redone = (story: BudgetStory): BudgetStory => {
+  const next = story.future[0]
+  if (next === undefined) return story
+
+  return { ...story, ...next, past: [...story.past, snapshot(story)], future: story.future.slice(1) }
+}
 
 const applied = (story: BudgetStory, out: BudgetUi.OutMessage): BudgetStory =>
   BudgetUi.OutMessage.match(out, {
-    Assign: ({ categoryId, amount }) => ({ ...story, month: assign(story.month, categoryId, amount) }),
-    Rename: ({ categoryId, name }) => ({ ...story, groups: renamed(story.groups, categoryId, name) }),
-    AddCategory: ({ groupId, name }) => ({
-      ...story,
-      groups: added(story.groups, groupId, { id: newCategoryId(story), name, hidden: false, note: "", target: null })
-    })
+    Assign: ({ categoryId, amount }) =>
+      changed(story, { ...snapshot(story), month: assign(story.month, categoryId, amount) }),
+    Rename: ({ categoryId, name }) =>
+      changed(story, { ...snapshot(story), groups: renamed(story.groups, categoryId, name) }),
+    AddCategory: ({ groupId, name }) =>
+      changed(story, {
+        ...snapshot(story),
+        groups: added(story.groups, groupId, {
+          id: CategoryId.make(`01900000-0000-7000-8000-${sequence(story)}`),
+          name,
+          hidden: false,
+          note: "",
+          target: null
+        })
+      }),
+    AddGroup: ({ name }) =>
+      changed(story, {
+        ...snapshot(story),
+        groups: withGroup(story.groups, {
+          id: CategoryGroupId.make(`01900000-0000-7000-8000-${sequence(story)}`),
+          name,
+          hidden: false,
+          categories: []
+        })
+      }),
+    StepMonth: ({ step }) => ({ ...story, month: { ...story.month, month: addMonths(story.month.month, step) } }),
+    AutoAssign: ({ kind, categoryIds }) =>
+      changed(story, {
+        ...snapshot(story),
+        month: autoAssigned(
+          story.month,
+          kind,
+          BudgetProps.goalsOf(story.groups).filter((goal) => categoryIds.includes(goal.categoryId))
+        )
+      }),
+    SaveTarget: ({ categoryId, target }) =>
+      changed(story, { ...snapshot(story), groups: targeted(story.groups, categoryId, target) }),
+    SaveNote: ({ categoryId, note }) =>
+      changed(story, { ...snapshot(story), groups: noted(story.groups, categoryId, note) }),
+    Undo: () => undone(story),
+    Redo: () => redone(story)
   })
 
 const budgetStep = (story: BudgetStory, message: BudgetUi.Message): BudgetStory => {
@@ -103,6 +170,34 @@ const budgetStep = (story: BudgetStory, message: BudgetUi.Message): BudgetStory 
   return next.outMessage === undefined ? moved : applied(moved, next.outMessage)
 }
 
+const budgetProgram = (
+  appearance: Appearance,
+  name: string,
+  frame: "panel" | "wide",
+  view: (story: BudgetStory, h: HtmlBuilder<BudgetUi.Message>) => ReturnType<typeof BudgetPage.table>,
+  groups: ReadonlyArray<CategoryGroup>,
+  month: BudgetMonth,
+  ui: BudgetUi.Model
+) =>
+  mount<BudgetStory, BudgetUi.Message>(
+    {
+      Model: BudgetStory,
+      model: { ui, groups, month, past: [], future: [] },
+      update: (story, message) => ({ model: budgetStep(story, message) }),
+      view
+    },
+    appearance,
+    frame,
+    id(appearance, `budget-${name}`)
+  )
+
+const screenProps = (appearance: Appearance, story: BudgetStory, history = true) => ({
+  look: appearance.look,
+  data: story,
+  ui: story.ui,
+  history: history ? Option.some({ canUndo: story.past.length > 0, canRedo: story.future.length > 0 }) : Option.none()
+})
+
 export const budgetTable = (
   appearance: Appearance,
   name: string,
@@ -110,14 +205,46 @@ export const budgetTable = (
   month = SampleBudget.february,
   ui = BudgetUi.initial
 ) =>
-  mount<BudgetStory, BudgetUi.Message>(
-    {
-      Model: BudgetStory,
-      model: { ui, groups, month },
-      update: (story, message) => ({ model: budgetStep(story, message) }),
-      view: (story, h) => BudgetPage.table({ data: story, ui: story.ui }, h)
-    },
+  budgetProgram(
     appearance,
+    `table-${name}`,
     "panel",
-    id(appearance, `budget-table-${name}`)
+    (story, h) => BudgetPage.table(screenProps(appearance, story), h),
+    groups,
+    month,
+    ui
+  )
+
+export const budgetHeader = (
+  appearance: Appearance,
+  name: string,
+  month = SampleBudget.february,
+  ui = BudgetUi.initial
+) =>
+  budgetProgram(
+    appearance,
+    `header-${name}`,
+    "panel",
+    (story, h) => BudgetPage.header(screenProps(appearance, story), h),
+    SampleBudget.groups,
+    month,
+    ui
+  )
+
+export const budgetScreen = (
+  appearance: Appearance,
+  name: string,
+  groups = SampleBudget.groups,
+  month = SampleBudget.february,
+  ui = BudgetUi.initial,
+  history = true
+) =>
+  budgetProgram(
+    appearance,
+    `screen-${name}`,
+    "wide",
+    (story, h) => BudgetPage.screen(screenProps(appearance, story, history), h),
+    groups,
+    month,
+    ui
   )

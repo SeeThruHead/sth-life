@@ -3,6 +3,7 @@ import * as Private from "@sth-life/framework/Private.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
 import { Milliunits } from "../../kernel/Money.ts"
+import { MoneyInput } from "../../kernel/MoneyInput.ts"
 
 const nameChecks = [
   Schema.isNonEmpty({ message: "Enter a name" }),
@@ -37,6 +38,18 @@ export const Target = Schema.Union([
 ])
 export type Target = typeof Target.Type
 export type TargetKind = Target["_tag"]
+
+export const TargetAmountInput = MoneyInput
+
+export const TargetDateInput = Schema.Trim.pipe(
+  Schema.decodeTo(
+    Schema.String.check(
+      Schema.isNonEmpty({ message: "Pick a date" }),
+      Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/, { message: "Pick a date" })
+    )
+  ),
+  Schema.decodeTo(Day)
+)
 
 export const targetDate = (target: Target): Day | null => (target._tag === "Yearly" ? target.date : null)
 
@@ -78,3 +91,30 @@ export const added = (
   category: Category
 ): ReadonlyArray<CategoryGroup> =>
   groups.map((group) => (group.id === groupId ? { ...group, categories: [...group.categories, category] } : group))
+
+export const withGroup = (groups: ReadonlyArray<CategoryGroup>, group: CategoryGroup): ReadonlyArray<CategoryGroup> => [
+  ...groups,
+  group
+]
+
+const changing = (
+  groups: ReadonlyArray<CategoryGroup>,
+  categoryId: CategoryId,
+  change: (category: Category) => Category
+): ReadonlyArray<CategoryGroup> =>
+  inEveryGroup(groups, (category) => (category.id === categoryId ? change(category) : category))
+
+export const targeted = (
+  groups: ReadonlyArray<CategoryGroup>,
+  categoryId: CategoryId,
+  target: Target | null
+): ReadonlyArray<CategoryGroup> => changing(groups, categoryId, (category) => ({ ...category, target }))
+
+export const noted = (
+  groups: ReadonlyArray<CategoryGroup>,
+  categoryId: CategoryId,
+  note: string
+): ReadonlyArray<CategoryGroup> => changing(groups, categoryId, (category) => ({ ...category, note }))
+
+export const groupOf = (groups: ReadonlyArray<CategoryGroup>, categoryId: CategoryId): CategoryGroup | undefined =>
+  groups.find((group) => group.categories.some((category) => category.id === categoryId))

@@ -2,15 +2,31 @@ import { Option, Schema } from "effect"
 import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
 import * as Form from "@sth-life/framework/Form.ts"
-import { CategoryName, CategoryNameInput, categoriesOf } from "../../../domains/configuration/Category.ts"
+import {
+  CategoryName,
+  CategoryNameInput,
+  GroupName,
+  GroupNameInput,
+  categoriesOf
+} from "../../../domains/configuration/Category.ts"
 import type { CategoryGroup } from "../../../domains/configuration/Category.ts"
 import { assignedFrom, typedAmount } from "../../../domains/transactions/Assigning.ts"
-import { monthOf } from "../../../domains/transactions/BudgetMonth.ts"
+import { AutoAssign, monthOf } from "../../../domains/transactions/BudgetMonth.ts"
 import type { BudgetMonth } from "../../../domains/transactions/BudgetMonth.ts"
 import { CategoryGroupId, CategoryId } from "../../../kernel/Ids.ts"
 import { Milliunits } from "../../../kernel/Money.ts"
+import { Target } from "../../../domains/configuration/Category.ts"
+import { TargetDraft, TargetMessage, draftOf, edited, submitted } from "./target.ts"
 
 const nameForm = Form.make({ name: CategoryNameInput })
+
+const groupForm = Form.make({ name: GroupNameInput })
+
+export const Filter = Schema.Literals(["all", "overspent", "underfunded", "available"])
+export type Filter = typeof Filter.Type
+
+export const AssignTab = Schema.Literals(["auto", "manually"])
+export type AssignTab = typeof AssignTab.Type
 
 export const Opened = Schema.Union([
   Schema.TaggedStruct("Closed", {}),
@@ -18,19 +34,48 @@ export const Opened = Schema.Union([
   Schema.TaggedStruct("Assigning", { categoryId: CategoryId, text: Schema.String }),
   Schema.TaggedStruct("Activity", { categoryId: CategoryId }),
   Schema.TaggedStruct("Moving", { categoryId: CategoryId }),
-  Schema.TaggedStruct("Adding", { groupId: CategoryGroupId, name: Form.Text })
+  Schema.TaggedStruct("Adding", { groupId: CategoryGroupId, name: Form.Text }),
+  Schema.TaggedStruct("AddingGroup", { name: Form.Text }),
+  Schema.TaggedStruct("Breakdown", {}),
+  Schema.TaggedStruct("AssignMenu", { tab: AssignTab })
 ])
 export type Opened = typeof Opened.Type
+
+export const Section = Schema.Literals(["target", "auto", "notes"])
+export type Section = typeof Section.Type
+
+export const Inspector = Schema.Struct({
+  closed: Schema.Array(Section),
+  editing: Schema.Option(TargetDraft),
+  note: Schema.Option(Schema.String)
+})
+export type Inspector = typeof Inspector.Type
+
+const freshInspector: Inspector = { closed: ["notes"], editing: Option.none(), note: Option.none() }
+
+export const Scope = Schema.Literals(["all", "selected"])
+export type Scope = typeof Scope.Type
 
 export const Model = Schema.Struct({
   collapsed: Schema.Array(CategoryGroupId),
   selected: Schema.Array(CategoryId),
   shift: Schema.Boolean,
-  opened: Opened
+  opened: Opened,
+  filter: Filter,
+  search: Schema.String,
+  inspector: Inspector
 })
 export type Model = typeof Model.Type
 
-export const initial: Model = { collapsed: [], selected: [], shift: false, opened: { _tag: "Closed" } }
+export const initial: Model = {
+  collapsed: [],
+  selected: [],
+  shift: false,
+  opened: { _tag: "Closed" },
+  filter: "all",
+  search: "",
+  inspector: freshInspector
+}
 
 export const Message = defineMessageUnion({
   ToggledAllGroups: {},
@@ -50,14 +95,39 @@ export const Message = defineMessageUnion({
   Stayed: {},
   HeldShift: { held: Schema.Boolean },
   Focused: {},
-  ClosedInspector: {}
+  ClosedInspector: {},
+  SteppedMonth: { step: Schema.Literals([-1, 1]) },
+  ToggledBreakdown: {},
+  ToggledAssignMenu: {},
+  ChoseAssignTab: { tab: AssignTab },
+  PressedAutoAssign: { kind: AutoAssign, scope: Scope },
+  ToggledSection: { section: Section },
+  StartedTarget: {},
+  GotTarget: { message: TargetMessage },
+  SavedTarget: {},
+  CancelledTarget: {},
+  DeletedTarget: {},
+  TypedNote: { text: Schema.String },
+  LeftNote: {},
+  ChoseFilter: { filter: Filter },
+  Searched: { text: Schema.String },
+  StartedAddingGroup: {},
+  PressedUndo: {},
+  PressedRedo: {}
 })
 export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
   Assign: { categoryId: CategoryId, amount: Milliunits },
   Rename: { categoryId: CategoryId, name: CategoryName },
-  AddCategory: { groupId: CategoryGroupId, name: CategoryName }
+  AddCategory: { groupId: CategoryGroupId, name: CategoryName },
+  AddGroup: { name: GroupName },
+  StepMonth: { step: Schema.Literals([-1, 1]) },
+  AutoAssign: { kind: AutoAssign, categoryIds: Schema.Array(CategoryId) },
+  SaveTarget: { categoryId: CategoryId, target: Schema.NullOr(Target) },
+  SaveNote: { categoryId: CategoryId, note: Schema.String },
+  Undo: {},
+  Redo: {}
 })
 export type OutMessage = typeof OutMessage.Type
 
@@ -116,6 +186,8 @@ const typed = (model: Model, text: string): Model => {
       return { ...model, opened: nameForm.edit(opened, "name", text) }
     case "Adding":
       return { ...model, opened: nameForm.edit(opened, "name", text) }
+    case "AddingGroup":
+      return { ...model, opened: groupForm.edit(opened, "name", text) }
     case "Assigning":
       return { ...model, opened: { ...opened, text: typedAmount(text) } }
     default:
@@ -125,7 +197,7 @@ const typed = (model: Model, text: string): Model => {
 
 const named = (
   model: Model,
-  opened: Extract<Opened, { readonly name: Form.Text }>,
+  opened: Extract<Opened, { readonly _tag: "Renaming" | "Adding" }>,
   out: (name: CategoryName) => OutMessage
 ): Return => {
   const checked = nameForm.submit(opened)
@@ -133,6 +205,15 @@ const named = (
   return Option.match(checked.values, {
     onNone: () => ({ model: { ...model, opened: checked.draft } }),
     onSome: ({ name }) => ({ model: { ...model, opened: closed }, outMessage: out(name) })
+  })
+}
+
+const groupNamed = (model: Model, opened: Extract<Opened, { readonly _tag: "AddingGroup" }>): Return => {
+  const checked = groupForm.submit(opened)
+
+  return Option.match(checked.values, {
+    onNone: () => ({ model: { ...model, opened: checked.draft } }),
+    onSome: ({ name }) => ({ model: { ...model, opened: closed }, outMessage: OutMessage.AddGroup({ name }) })
   })
 }
 
@@ -152,6 +233,8 @@ const saved = (model: Model, data: Data): Return => {
       return named(model, opened, (name) => OutMessage.Rename({ categoryId: opened.categoryId, name }))
     case "Adding":
       return named(model, opened, (name) => OutMessage.AddCategory({ groupId: opened.groupId, name }))
+    case "AddingGroup":
+      return groupNamed(model, opened)
     case "Assigning":
       return assigned(model, data, opened)
     default:
@@ -174,7 +257,65 @@ const sameToggle = (model: Model, tag: "Activity" | "Moving", categoryId: Catego
   return opening(model, { _tag: tag, categoryId })
 }
 
+const toggledOpen = (model: Model, opened: Opened): Model =>
+  opening(model, model.opened._tag === opened._tag ? closed : opened)
+
+const out = (model: Model, message: OutMessage): Return => ({ model: opening(model, closed), outMessage: message })
+
+const withInspector = (model: Model, change: Partial<Inspector>): Model => ({
+  ...model,
+  inspector: { ...model.inspector, ...change }
+})
+
+const single = (model: Model): Option.Option<CategoryId> =>
+  model.selected.length === 1 ? Option.fromNullishOr(model.selected[0]) : Option.none()
+
+const singleTarget = (model: Model, data: Data): Target | null =>
+  Option.match(single(model), {
+    onNone: () => null,
+    onSome: (id) => categoriesOf(data.groups).find((category) => category.id === id)?.target ?? null
+  })
+
+const targetOut = (model: Model, target: Target | null): Return =>
+  Option.match(single(model), {
+    onNone: () => ({ model }),
+    onSome: (categoryId) => ({
+      model: withInspector(model, { editing: Option.none() }),
+      outMessage: OutMessage.SaveTarget({ categoryId, target })
+    })
+  })
+
+const savedTarget = (model: Model): Return =>
+  Option.match(model.inspector.editing, {
+    onNone: () => ({ model }),
+    onSome: (draft) => {
+      const checked = submitted(draft)
+
+      return Option.match(checked.target, {
+        onNone: () => ({ model: withInspector(model, { editing: Option.some(checked.draft) }) }),
+        onSome: (target) => targetOut(model, target)
+      })
+    }
+  })
+
+const leftNote = (model: Model): Return => {
+  const note = model.inspector.note
+  const categoryId = single(model)
+  if (Option.isNone(note) || Option.isNone(categoryId)) return { model }
+
+  return {
+    model: withInspector(model, { note: Option.none() }),
+    outMessage: OutMessage.SaveNote({ categoryId: categoryId.value, note: note.value })
+  }
+}
+
+const selecting = (before: Model, after: Return): Return =>
+  after.model.selected === before.selected ? after : { ...after, model: { ...after.model, inspector: freshInspector } }
+
 export const update = (model: Model, message: Message, data: Data): Return =>
+  selecting(model, respond(model, message, data))
+
+const respond = (model: Model, message: Message, data: Data): Return =>
   Message.match<Return>(message, {
     ToggledAllGroups: () => ({ model: toggledAllGroups(model, data) }),
     CheckedAll: () => ({ model: { ...model, selected: isAllSelected(model, allIds(data)) ? [] : allIds(data) } }),
@@ -193,5 +334,30 @@ export const update = (model: Model, message: Message, data: Data): Return =>
     Stayed: () => ({ model }),
     HeldShift: ({ held }) => ({ model: { ...model, shift: held } }),
     Focused: () => ({ model }),
-    ClosedInspector: () => ({ model: { ...model, selected: [] } })
+    ClosedInspector: () => ({ model: { ...model, selected: [] } }),
+    SteppedMonth: ({ step }) => ({ model, outMessage: OutMessage.StepMonth({ step }) }),
+    ToggledBreakdown: () => ({ model: toggledOpen(model, { _tag: "Breakdown" }) }),
+    ToggledAssignMenu: () => ({ model: toggledOpen(model, { _tag: "AssignMenu", tab: "auto" }) }),
+    ChoseAssignTab: ({ tab }) => ({ model: opening(model, { _tag: "AssignMenu", tab }) }),
+    PressedAutoAssign: ({ kind, scope }) =>
+      out(model, OutMessage.AutoAssign({ kind, categoryIds: scope === "all" ? allIds(data) : model.selected })),
+    ToggledSection: ({ section }) => ({
+      model: withInspector(model, { closed: toggled(model.inspector.closed, section) })
+    }),
+    StartedTarget: () => ({
+      model: withInspector(model, { editing: Option.some(draftOf(singleTarget(model, data))) })
+    }),
+    GotTarget: ({ message: child }) => ({
+      model: withInspector(model, { editing: Option.map(model.inspector.editing, (draft) => edited(draft, child)) })
+    }),
+    SavedTarget: () => savedTarget(model),
+    CancelledTarget: () => ({ model: withInspector(model, { editing: Option.none() }) }),
+    DeletedTarget: () => targetOut(model, null),
+    TypedNote: ({ text }) => ({ model: withInspector(model, { note: Option.some(text) }) }),
+    LeftNote: () => leftNote(model),
+    ChoseFilter: ({ filter }) => ({ model: { ...model, filter } }),
+    Searched: ({ text }) => ({ model: { ...model, search: text } }),
+    StartedAddingGroup: () => ({ model: opening(model, { _tag: "AddingGroup", name: Form.blank }) }),
+    PressedUndo: () => ({ model, outMessage: OutMessage.Undo() }),
+    PressedRedo: () => ({ model, outMessage: OutMessage.Redo() })
   })

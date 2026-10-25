@@ -7,6 +7,7 @@ import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts
 import { Checkbox } from "../controls/Checkbox.ts"
 import type { Checked } from "../controls/Checkbox.ts"
 import { InlineInput } from "../controls/InlineInput.ts"
+import { NameForm } from "../controls/NameForm.ts"
 import { Popover } from "../controls/Popover.ts"
 import { Icon } from "../icons/Icon.ts"
 import { AvailableBadge } from "./AvailableBadge.ts"
@@ -301,17 +302,16 @@ const newCategory = <M>(h: HtmlBuilder<M>, group: GroupLine, messages: TableMess
     children: Option.match(group.adding, {
       onNone: () => [],
       onSome: (adding) => [
-        InlineInput(h, {
+        NameForm(h, {
           label: "New category name",
-          value: adding.text,
           placeholder: "New category",
-          invalid: adding.errors.length > 0,
+          text: adding.text,
+          errors: adding.errors,
           onInput: messages.typed,
           onSave: messages.save,
           onCancel: messages.cancel,
           focus: messages.focus
-        }),
-        ...fieldErrors(h, adding.errors)
+        })
       ]
     })
   })

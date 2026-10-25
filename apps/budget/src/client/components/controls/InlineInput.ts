@@ -36,6 +36,7 @@ export type InlineInputProps<M> = {
   readonly onInput: (value: string) => M
   readonly onSave: M
   readonly onCancel: M
+  readonly blurSaves?: boolean
   readonly focus: MountAction<M>
 }
 
@@ -47,7 +48,7 @@ export const InlineInput = <M>(h: HtmlBuilder<M>, props: InlineInputProps<M>): H
     h.Value(props.value),
     h.Placeholder(props.placeholder),
     h.OnInput(props.onInput),
-    h.OnBlur(props.onSave),
+    ...(props.blurSaves === false ? [] : [h.OnBlur(props.onSave)]),
     h.OnKeyDownPreventDefault((key) => {
       if (key === "Enter") return Option.some(props.onSave)
 

@@ -1,16 +1,35 @@
 import { Option } from "effect"
 import * as Form from "@sth-life/framework/Form.ts"
 import { categoriesOf, targetDate } from "../../../domains/configuration/Category.ts"
-import type { Category, CategoryGroup } from "../../../domains/configuration/Category.ts"
-import { monthOf, spendingOf, targetFunding, totalsFor } from "../../../domains/transactions/BudgetMonth.ts"
+import type { Category, CategoryGroup, Target } from "../../../domains/configuration/Category.ts"
+import {
+  assignedLastMonth,
+  breakdownOf,
+  matches,
+  monthOf,
+  monthTotals,
+  overspentCount,
+  readyToAssign,
+  spendingOf,
+  spentLastMonth,
+  targetFunding,
+  totalsFor,
+  underfundedBy,
+  underfundedTotal
+} from "../../../domains/transactions/BudgetMonth.ts"
+import type { Goal, Totals } from "../../../domains/transactions/BudgetMonth.ts"
 import type { BudgetMonth, CategoryMonth } from "../../../domains/transactions/BudgetMonth.ts"
 import { fundingState, progressOf, statusOf } from "../../../domains/transactions/Funding.ts"
 import type { Status } from "../../../domains/transactions/Funding.ts"
 import type { CategoryId } from "../../../kernel/Ids.ts"
 import { milliunits } from "../../../kernel/Money.ts"
 import type { CategoryLine, GroupLine, Opened as OpenedLine, Tone } from "../../components/budget/BudgetTable.ts"
+import type { Breakdown } from "../../components/budget/MonthHeader.ts"
 import type { Checked } from "../../components/controls/Checkbox.ts"
-import { money, statusText } from "../../lib/format.ts"
+import type { BadgeState } from "../../components/budget/AvailableBadge.ts"
+import { typedAmount } from "./target.ts"
+import type { TargetDraft } from "./target.ts"
+import { money, monthTitle, statusText } from "../../lib/format.ts"
 import { isAllSelected } from "./update.ts"
 import type { Data, Model } from "./update.ts"
 
@@ -18,6 +37,7 @@ export type Table = {
   readonly allCollapsed: boolean
   readonly checked: Checked
   readonly groups: ReadonlyArray<GroupLine>
+  readonly empty: string
 }
 
 const toneOf = (status: Status): Tone => {
@@ -120,11 +140,272 @@ const groupLine = (ui: Model, month: BudgetMonth, group: CategoryGroup): GroupLi
   }
 }
 
+const shown = (ui: Model, month: BudgetMonth, category: Category): boolean => {
+  const query = ui.search.trim().toLowerCase()
+  if (query !== "" && !category.name.toLowerCase().includes(query)) return false
+
+  return matches(ui.filter, category.target?.amount ?? null, monthOf(month, category.id))
+}
+
+const visible = (data: Data, ui: Model): ReadonlyArray<CategoryGroup> =>
+  data.groups
+    .map((group) => ({ ...group, categories: group.categories.filter((category) => shown(ui, data.month, category)) }))
+    .filter((group) => group.categories.length > 0 || ui.filter === "all")
+
+const emptyText = (ui: Model): string =>
+  ui.filter !== "all" || ui.search !== ""
+    ? "No categories match the current filter."
+    : "No categories yet. Add a category group to get started."
+
 export const tableFrom = (data: Data, ui: Model): Table => ({
+  empty: emptyText(ui),
   allCollapsed: data.groups.length > 0 && ui.collapsed.length === data.groups.length,
   checked: checkedOf(
     ui,
     categoriesOf(data.groups).map((category) => category.id)
   ),
-  groups: data.groups.map((group) => groupLine(ui, data.month, group))
+  groups: visible(data, ui).map((group) => groupLine(ui, data.month, group))
 })
+
+const goalsFor = (categories: ReadonlyArray<Category>): ReadonlyArray<Goal> =>
+  categories.map((category) => ({ categoryId: category.id, target: category.target?.amount ?? null }))
+
+export const goalsOf = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<Goal> => goalsFor(categoriesOf(groups))
+
+const signed = (value: number): string => (value >= 0 ? `+${money(value)}` : money(value))
+
+export type Header = {
+  readonly month: string
+  readonly ready: string
+  readonly negative: boolean
+  readonly breakdown: Option.Option<Breakdown>
+  readonly assign: Option.Option<{
+    readonly tab: "auto" | "manually"
+    readonly underfunded: number
+    readonly assignedLastMonth: string
+    readonly spentLastMonth: string
+    readonly anyAssigned: boolean
+    readonly anyAvailable: boolean
+  }>
+}
+
+const breakdownFor = (month: BudgetMonth): Breakdown => {
+  const parts = breakdownOf(month)
+  const title = monthTitle(month.month)
+
+  return {
+    added: money(parts.leftover + parts.inflows),
+    leftover: signed(parts.leftover),
+    inflows: signed(parts.inflows),
+    inflowsLabel: `Inflow: Ready to Assign transactions in ${title}`,
+    taken: money(Math.abs(parts.assigned)),
+    assigned: `-${money(Math.abs(parts.assigned))}`,
+    assignedLabel: `Assigned in ${title}`,
+    total: signed(parts.ready),
+    positive: parts.ready >= 0
+  }
+}
+
+export const headerFrom = (data: Data, ui: Model): Header => {
+  const ready = readyToAssign(data.month)
+  const ids = categoriesOf(data.groups).map((category) => category.id)
+  const totals = monthTotals(data.month)
+
+  return {
+    month: monthTitle(data.month.month),
+    ready: money(ready),
+    negative: ready < 0,
+    breakdown: ui.opened._tag === "Breakdown" ? Option.some(breakdownFor(data.month)) : Option.none(),
+    assign:
+      ui.opened._tag === "AssignMenu"
+        ? Option.some({
+            tab: ui.opened.tab,
+            underfunded: underfundedTotal(data.month, goalsOf(data.groups)),
+            assignedLastMonth: money(assignedLastMonth(data.month, ids)),
+            spentLastMonth: money(spentLastMonth(data.month, ids)),
+            anyAssigned: totals.assigned !== 0,
+            anyAvailable: totals.available !== 0
+          })
+        : Option.none()
+  }
+}
+
+export const overspentOf = (data: Data): number => overspentCount(data.month)
+
+export const addingGroup = (ui: Model) =>
+  ui.opened._tag === "AddingGroup"
+    ? Option.some({ text: ui.opened.name.value, errors: Form.errors(ui.opened.name) })
+    : Option.none()
+
+const stateOf = (total: number): BadgeState => {
+  if (total > 0) return "funded"
+
+  return total < 0 ? "overspent" : "zero"
+}
+
+const totalsShown = (labels: readonly [string, string, string], totals: Totals): TotalsShown => ({
+  labels,
+  assigned: money(totals.assigned),
+  activity: money(totals.activity),
+  activityNegative: totals.activity < 0,
+  available: { state: stateOf(totals.available), amount: money(totals.available) }
+})
+
+export type TotalsShown = {
+  readonly labels: readonly [string, string, string]
+  readonly assigned: string
+  readonly activity: string
+  readonly activityNegative: boolean
+  readonly available: { readonly state: BadgeState; readonly amount: string }
+}
+
+export type TargetShown =
+  | { readonly _tag: "None" }
+  | {
+      readonly _tag: "Shown"
+      readonly label: string
+      readonly amount: string
+      readonly progress: number
+      readonly tone: "good" | "warn" | "bad"
+      readonly funded: string
+      readonly stillNeeded: Option.Option<string>
+    }
+  | { readonly _tag: "Editing"; readonly draft: TargetDraft }
+
+export type InspectorShown =
+  | {
+      readonly _tag: "Summary"
+      readonly totals: TotalsShown
+      readonly autoOpen: boolean
+      readonly underfunded: boolean
+      readonly lastMonth: boolean
+      readonly spentLastMonth: boolean
+      readonly anyAssigned: boolean
+      readonly anyAvailable: boolean
+    }
+  | {
+      readonly _tag: "Selection"
+      readonly title: string
+      readonly subtitle: string
+      readonly totals: TotalsShown
+      readonly single: Option.Option<{
+        readonly targetOpen: boolean
+        readonly hasTarget: boolean
+        readonly target: TargetShown
+        readonly notesOpen: boolean
+        readonly note: string
+      }>
+      readonly autoOpen: boolean
+      readonly underfunded: string
+      readonly assignedLastMonth: string
+      readonly spentLastMonth: string
+      readonly anyAssigned: boolean
+      readonly anyAvailable: boolean
+    }
+
+const kindLabels: { readonly [kind in Target["_tag"]]: string } = {
+  Weekly: "Weekly",
+  Monthly: "Monthly",
+  Yearly: "Yearly",
+  Custom: "Custom"
+}
+
+const toneOfShare = (share: number): "good" | "warn" | "bad" => {
+  if (share >= 1) return "good"
+
+  return share > 0.5 ? "warn" : "bad"
+}
+
+const targetShown = (ui: Model, category: Category, entry: CategoryMonth): TargetShown => {
+  if (Option.isSome(ui.inspector.editing)) return { _tag: "Editing", draft: ui.inspector.editing.value }
+  const target = category.target
+  if (target === null) return { _tag: "None" }
+  const share = target.amount > 0 ? Math.min(1, entry.assigned / target.amount) : 0
+  const short = underfundedBy(target.amount, entry)
+
+  return {
+    _tag: "Shown",
+    label: `${kindLabels[target._tag]} Target`,
+    amount: money(target.amount),
+    progress: share,
+    tone: toneOfShare(share),
+    funded: `${money(entry.assigned)} of ${money(target.amount)}`,
+    stillNeeded: short > 0 ? Option.some(money(short)) : Option.none()
+  }
+}
+
+const shownAmount = (value: number): string => (value === 0 ? "" : money(value))
+
+type Chosen = { readonly category: Category; readonly group: CategoryGroup }
+
+const selectionOf = (data: Data, ui: Model): ReadonlyArray<Chosen> =>
+  data.groups.flatMap((group) =>
+    group.categories.filter((category) => ui.selected.includes(category.id)).map((category) => ({ category, group }))
+  )
+
+const singleShown = (data: Data, ui: Model, category: Category) => ({
+  targetOpen: !ui.inspector.closed.includes("target"),
+  hasTarget: category.target !== null,
+  target: targetShown(ui, category, monthOf(data.month, category.id)),
+  notesOpen: !ui.inspector.closed.includes("notes"),
+  note: Option.getOrElse(ui.inspector.note, () => category.note)
+})
+
+const summaryOf = (data: Data, ui: Model): InspectorShown => {
+  const ids = categoriesOf(data.groups).map((category) => category.id)
+  const totals = monthTotals(data.month)
+
+  return {
+    _tag: "Summary",
+    totals: totalsShown(["Total Budgeted", "Total Activity", "Total Available"], totals),
+    autoOpen: !ui.inspector.closed.includes("auto"),
+    underfunded: underfundedTotal(data.month, goalsOf(data.groups)) > 0,
+    lastMonth: assignedLastMonth(data.month, ids) > 0,
+    spentLastMonth: spentLastMonth(data.month, ids) > 0,
+    anyAssigned: totals.assigned !== 0,
+    anyAvailable: totals.available !== 0
+  }
+}
+
+export const inspectorFrom = (data: Data, ui: Model): InspectorShown => {
+  const picked = selectionOf(data, ui)
+  const first = picked[0]
+  if (first === undefined) return summaryOf(data, ui)
+  const chosen = picked.map((entry) => entry.category)
+  const ids = chosen.map((category) => category.id)
+  const totals = totalsFor(data.month, ids)
+  const single = chosen.length === 1
+
+  return {
+    _tag: "Selection",
+    title: single ? first.category.name : `${chosen.length} Categories Selected`,
+    subtitle: single ? first.group.name : chosen.map((category) => category.name).join(", "),
+    totals: totalsShown(["Assigned", "Activity", "Available"], totals),
+    single: single ? Option.some(singleShown(data, ui, first.category)) : Option.none(),
+    autoOpen: !ui.inspector.closed.includes("auto"),
+    underfunded: shownAmount(underfundedTotal(data.month, goalsFor(chosen))),
+    assignedLastMonth: shownAmount(assignedLastMonth(data.month, ids)),
+    spentLastMonth: shownAmount(spentLastMonth(data.month, ids)),
+    anyAssigned: totals.assigned !== 0,
+    anyAvailable: totals.available !== 0
+  }
+}
+
+const per = (kind: TargetDraft["kind"]): string => (kind === "Weekly" ? "/week" : "")
+
+export const editorChoices = (draft: TargetDraft) => {
+  const typed = money(typedAmount(draft))
+
+  return {
+    nextLabel: draft.kind === "Yearly" ? "Next year I want to" : "Next month I want to",
+    nextOptions: [
+      { value: "set_aside" as const, label: `Set aside another ${typed}${per(draft.kind)}` },
+      { value: "refill" as const, label: `Refill up to ${typed}${per(draft.kind)}` }
+    ],
+    behaviorOptions: [
+      { value: "set_aside" as const, label: `Set aside ${typed}` },
+      { value: "refill" as const, label: `Fill up to ${typed}` },
+      { value: "balance" as const, label: `Have a balance of ${typed}` }
+    ]
+  }
+}

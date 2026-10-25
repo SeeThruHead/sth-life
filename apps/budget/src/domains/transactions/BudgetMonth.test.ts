@@ -3,7 +3,23 @@ import * as fc from "fast-check"
 import { CategoryId } from "../../kernel/Ids.ts"
 import { dollars, milliunits } from "../../kernel/Money.ts"
 import { Month } from "../../kernel/Month.ts"
-import { assign, totalsFor, monthOf, monthTotals, spendingOf, targetFunding, underfundedBy } from "./BudgetMonth.ts"
+import {
+  assign,
+  autoAssigned,
+  assignedLastMonth,
+  breakdownOf,
+  matches,
+  overspentCount,
+  readyToAssign,
+  spentLastMonth,
+  totalsFor,
+  underfundedTotal,
+  monthOf,
+  monthTotals,
+  spendingOf,
+  targetFunding,
+  underfundedBy
+} from "./BudgetMonth.ts"
 import type { BudgetMonth } from "./BudgetMonth.ts"
 
 const rent = CategoryId.make("01900000-0000-7000-8000-000000000001")
@@ -12,10 +28,15 @@ const fresh = CategoryId.make("01900000-0000-7000-8000-000000000003")
 
 const budget: BudgetMonth = {
   month: Month.make("2026-02"),
-  readyToAssign: dollars(500),
+  leftover: dollars(800),
+  inflows: dollars(2000),
   categories: [
     { categoryId: rent, assigned: dollars(1800), activity: dollars(-1800), available: dollars(0) },
     { categoryId: food, assigned: dollars(500), activity: dollars(-320), available: dollars(180) }
+  ],
+  lastMonth: [
+    { categoryId: rent, assigned: dollars(1800), activity: dollars(-1800), available: dollars(0) },
+    { categoryId: food, assigned: dollars(450), activity: dollars(-470), available: dollars(-20) }
   ],
   spending: [
     { categoryId: food, payee: "Loblaws", amount: dollars(-85.92) },
@@ -38,8 +59,9 @@ describe("BudgetMonth", () => {
   })
 
   it("assigning moves the difference between ready to assign and the category's available money", () => {
+    assert.strictEqual(readyToAssign(budget), dollars(500))
     const more = assign(budget, food, dollars(600))
-    assert.strictEqual(more.readyToAssign, dollars(400))
+    assert.strictEqual(readyToAssign(more), dollars(400))
     assert.deepStrictEqual(monthOf(more, food), {
       categoryId: food,
       assigned: dollars(600),
@@ -47,7 +69,7 @@ describe("BudgetMonth", () => {
       available: dollars(280)
     })
     const started = assign(budget, fresh, dollars(50))
-    assert.strictEqual(started.readyToAssign, dollars(450))
+    assert.strictEqual(readyToAssign(started), dollars(450))
     assert.strictEqual(monthOf(started, fresh).available, dollars(50))
   })
 
@@ -79,12 +101,108 @@ describe("BudgetMonth", () => {
         fc.integer({ min: -1_000_000, max: 10_000_000 }),
         fc.constantFrom(rent, food, fresh),
         (amount, id) => {
-          const before = budget.readyToAssign + monthTotals(budget).available
+          const before = readyToAssign(budget) + monthTotals(budget).available
           const after = assign(budget, id, milliunits(amount))
 
-          return after.readyToAssign + monthTotals(after).available === before
+          return readyToAssign(after) + monthTotals(after).available === before
         }
       )
     )
+  })
+
+  it("ready to assign is what was left over plus this month's inflows, less what's assigned", () => {
+    assert.deepStrictEqual(breakdownOf(budget), {
+      leftover: dollars(800),
+      inflows: dollars(2000),
+      assigned: dollars(2300),
+      ready: dollars(500)
+    })
+  })
+
+  it("auto-assign fills each underfunded target, and the resets zero what's assigned or what's available", () => {
+    const goals = [
+      { categoryId: food, target: dollars(600) },
+      { categoryId: rent, target: dollars(1800) },
+      { categoryId: fresh, target: null }
+    ]
+    assert.strictEqual(underfundedTotal(budget, goals), dollars(100))
+    const filled = autoAssigned(budget, "underfunded", goals)
+    assert.strictEqual(monthOf(filled, food).assigned, dollars(600))
+    assert.strictEqual(readyToAssign(filled), dollars(400))
+    assert.strictEqual(underfundedTotal(filled, goals), dollars(0))
+
+    const cleared = autoAssigned(budget, "resetAssigned", goals)
+    assert.deepStrictEqual(
+      cleared.categories.map((entry) => [entry.assigned, entry.available]),
+      [
+        [dollars(0), dollars(-1800)],
+        [dollars(0), dollars(-320)]
+      ]
+    )
+    const emptied = autoAssigned(budget, "resetAvailable", goals)
+    assert.deepStrictEqual(
+      emptied.categories.map((entry) => [entry.assigned, entry.available]),
+      [
+        [dollars(1800), dollars(0)],
+        [dollars(320), dollars(0)]
+      ]
+    )
+    assert.strictEqual(readyToAssign(emptied), dollars(680))
+    assert.deepStrictEqual(autoAssigned(emptied, "resetAvailable", goals), emptied)
+    assert.deepStrictEqual(autoAssigned(cleared, "resetAssigned", goals), cleared)
+  })
+
+  it("last month's assigned and spent totals count only the categories asked about", () => {
+    assert.strictEqual(assignedLastMonth(budget, [rent, food]), dollars(2250))
+    assert.strictEqual(spentLastMonth(budget, [food]), dollars(470))
+    assert.strictEqual(spentLastMonth(budget, []), dollars(0))
+  })
+
+  it("the quick filters pick overspent, underfunded or available categories, and count the overspent ones", () => {
+    const entry = (available: number, assigned = 100) => ({
+      categoryId: food,
+      assigned: dollars(assigned),
+      activity: dollars(0),
+      available: dollars(available)
+    })
+    assert.isTrue(matches("all", null, entry(0)))
+    assert.isTrue(matches("overspent", null, entry(-1)))
+    assert.isFalse(matches("overspent", null, entry(0)))
+    assert.isTrue(matches("underfunded", dollars(200), entry(0)))
+    assert.isFalse(matches("underfunded", null, entry(0)))
+    assert.isFalse(matches("underfunded", dollars(100), entry(0)))
+    assert.isTrue(matches("available", null, entry(5)))
+    assert.isFalse(matches("available", null, entry(0)))
+    assert.strictEqual(
+      overspentCount(
+        autoAssigned(budget, "resetAssigned", [
+          { categoryId: rent, target: null },
+          { categoryId: food, target: null }
+        ])
+      ),
+      2
+    )
+  })
+
+  it("last month's assigned or spent amounts can be assigned again, skipping categories with nothing then", () => {
+    const goals = [
+      { categoryId: rent, target: null },
+      { categoryId: food, target: null },
+      { categoryId: fresh, target: null }
+    ]
+    const zeroed = {
+      ...budget,
+      lastMonth: [
+        ...budget.lastMonth,
+        { categoryId: fresh, assigned: dollars(0), activity: dollars(0), available: dollars(0) }
+      ]
+    }
+    const again = autoAssigned(zeroed, "assignedLastMonth", goals)
+    assert.strictEqual(monthOf(again, food).assigned, dollars(450))
+    assert.strictEqual(monthOf(again, fresh).assigned, dollars(0))
+    const spent = autoAssigned(zeroed, "spentLastMonth", goals)
+    assert.strictEqual(monthOf(spent, food).assigned, dollars(470))
+    assert.strictEqual(spent.categories.length, 2)
+    assert.deepStrictEqual(autoAssigned(budget, "assignedLastMonth", [{ categoryId: fresh, target: null }]), budget)
   })
 })

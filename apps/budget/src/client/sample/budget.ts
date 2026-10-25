@@ -81,7 +81,8 @@ const spent = (index: number, payee: string, amount: number) => ({
 
 export const february: BudgetMonth = {
   month: Month.make("2026-02"),
-  readyToAssign: dollars(1823),
+  leftover: dollars(1250),
+  inflows: dollars(4000),
   categories: [
     entry(1, 1800, -1800, 0),
     entry(2, 80, -95, -15),
@@ -96,6 +97,20 @@ export const february: BudgetMonth = {
     entry(13, 0, 0, -40),
     entry(11, 200, 0, 800),
     entry(12, 150, 0, 450)
+  ],
+  lastMonth: [
+    entry(1, 1800, -1800, 0),
+    entry(2, 80, -82.4, -2.4),
+    entry(3, 75, -75, 0),
+    entry(4, 220, -220, 0),
+    entry(5, 480, -455.2, 24.8),
+    entry(6, 150, -132.1, 17.9),
+    entry(7, 40, -36.5, 3.5),
+    entry(8, 150, -118, 32),
+    entry(9, 50, 0, 150),
+    entry(10, 12, 0, 36),
+    entry(11, 200, 0, 600),
+    entry(12, 150, 0, 300)
   ],
   spending: [
     spent(1, "Landlord Properties", -1800),
@@ -120,7 +135,9 @@ export const february: BudgetMonth = {
 
 export const emptyMonth: BudgetMonth = {
   month: Month.make("2026-02"),
-  readyToAssign: dollars(0),
+  leftover: dollars(0),
+  inflows: dollars(0),
   categories: [],
+  lastMonth: [],
   spending: []
 }

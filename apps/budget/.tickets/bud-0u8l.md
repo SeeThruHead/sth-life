@@ -23,3 +23,7 @@ Start from Wish Farm's shell and components (framework controls such as Stepper 
 **2026-10-25T14:26:58Z**
 
 Building from scratch (not moved): pure rules in domains (Funding, Assigning, BudgetMonth, configuration/Category), page state in client/pages/budget, components in client/components/budget with stories. Stage 1 done: budget table (groups, rows, status, progress, badge, assigned cell with +-*/ math, rename/add/activity/move-money popovers, selection with shift ranges, collapse).
+
+**2026-10-25T14:47:14Z**
+
+Stage 2 done: month header (step months, Ready to Assign breakdown, Assign menu with auto-assign and resets), quick filters, category search, add group, undo/redo buttons, and the inspector (monthly summary, selection totals, target view/editor for all four kinds, auto-assign for a selection, notes). Ready to Assign is now derived: left over + inflows - assigned.

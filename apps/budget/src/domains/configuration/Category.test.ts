@@ -8,10 +8,15 @@ import {
   CategoryNameInput,
   GroupName,
   GroupNameInput,
+  TargetDateInput,
   added,
   categoriesOf,
+  groupOf,
+  noted,
   renamed,
-  targetDate
+  targetDate,
+  targeted,
+  withGroup
 } from "./Category.ts"
 
 const category = (n: number) => ({
@@ -36,6 +41,11 @@ describe("Category", () => {
     assert.throws(() => Schema.decodeSync(GroupNameInput)("x".repeat(51)))
   })
 
+  it("a target's date must be picked", () => {
+    assert.strictEqual(Schema.decodeSync(TargetDateInput)("2026-12-01"), "2026-12-01")
+    assert.throws(() => Schema.decodeSync(TargetDateInput)(""), /Pick a date/)
+  })
+
   it("only a yearly target has a date it's due by", () => {
     const date = Day.make("2026-12-01")
     assert.strictEqual(targetDate({ _tag: "Yearly", amount: dollars(600), date, next: "set_aside" }), date)
@@ -56,5 +66,14 @@ describe("Category", () => {
       added(groups, group(2, []).id, category(4)).map((entry) => entry.categories.length),
       [2, 2]
     )
+    assert.deepStrictEqual(
+      withGroup(groups, group(3, [])).map((entry) => entry.name),
+      ["G1", "G2", "G3"]
+    )
+    const target = { _tag: "Custom" as const, amount: dollars(50), behavior: "balance" as const }
+    assert.deepStrictEqual(categoriesOf(targeted(groups, category(3).id, target)).at(-1)?.target, target)
+    assert.strictEqual(categoriesOf(noted(groups, category(1).id, "Costco run")).at(0)?.note, "Costco run")
+    assert.strictEqual(groupOf(groups, category(3).id)?.name, "G2")
+    assert.isUndefined(groupOf(groups, category(4).id))
   })
 })

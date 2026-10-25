@@ -3,7 +3,11 @@ import * as Form from "@sth-life/framework/Form.ts"
 import * as Sample from "../../sample/budget.ts"
 import { dollars } from "../../../kernel/Money.ts"
 import { CategoryName } from "../../../domains/configuration/Category.ts"
-import { tableFrom } from "./props.ts"
+import { Option } from "effect"
+import { editorChoices, headerFrom, inspectorFrom, overspentOf, addingGroup, tableFrom } from "./props.ts"
+import { TargetMessage, draftOf, submitted, typedAmount } from "./target.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { GroupName } from "../../../domains/configuration/Category.ts"
 import { Message, OutMessage, initial, update } from "./update.ts"
 import type { Model, Return } from "./update.ts"
 
@@ -176,5 +180,265 @@ describe("budget page", () => {
     expect(lines[6]).toMatchObject({ target: null, status: { text: "", tone: "quiet" } })
     expect(lines[8]?.available.state).toBe("underfunded")
     expect(lines.find((line) => line.name === "🛒 Groceries")?.available.state).toBe("funded")
+  })
+
+  it("the header steps months, opens the breakdown and the assign menu, and its actions apply to every category", () => {
+    expect(run([Message.SteppedMonth({ step: 1 })]).outMessage).toEqual(OutMessage.StepMonth({ step: 1 }))
+    const breakdown = run([Message.ToggledBreakdown()]).model
+    expect(headerFrom(data, breakdown).breakdown).toEqual(
+      Option.some({
+        added: "$5,250.00",
+        leftover: "+$1,250.00",
+        inflows: "+$4,000.00",
+        inflowsLabel: "Inflow: Ready to Assign transactions in February 2026",
+        taken: "$3,427.00",
+        assigned: "-$3,427.00",
+        assignedLabel: "Assigned in February 2026",
+        total: "+$1,823.00",
+        positive: true
+      })
+    )
+    expect(run([Message.ToggledBreakdown()], breakdown).model.opened._tag).toBe("Closed")
+    const menu = run([Message.ToggledAssignMenu(), Message.ChoseAssignTab({ tab: "manually" })]).model
+    expect(headerFrom(data, menu)).toMatchObject({
+      month: "February 2026",
+      ready: "$1,823.00",
+      negative: false,
+      assign: Option.some({ tab: "manually", assignedLastMonth: "$3,407.00", spentLastMonth: "$2,919.20" })
+    })
+    const pressed = run([Message.PressedAutoAssign({ kind: "underfunded", scope: "all" })], menu)
+    expect(pressed.model.opened._tag).toBe("Closed")
+    expect(pressed.outMessage).toMatchObject({ _tag: "AutoAssign", kind: "underfunded" })
+    expect(pressed.outMessage?._tag === "AutoAssign" ? pressed.outMessage.categoryIds : []).toHaveLength(13)
+    const negative = { ...data, month: { ...data.month, inflows: dollars(0) } }
+    expect(headerFrom(negative, run([Message.ToggledBreakdown()]).model)).toMatchObject({
+      negative: true,
+      breakdown: Option.some({ total: "-$2,177.00", positive: false })
+    })
+    expect(run([Message.PressedUndo()]).outMessage).toEqual(OutMessage.Undo())
+    expect(run([Message.PressedRedo()]).outMessage).toEqual(OutMessage.Redo())
+  })
+
+  it("quick filters and the search narrow the table; an empty result says why", () => {
+    const names = (model: Model) =>
+      tableFrom(data, model).groups.flatMap((group) => group.categories.map((line) => line.name))
+    expect(overspentOf(data)).toBe(3)
+    expect(names(run([Message.ChoseFilter({ filter: "overspent" })]).model)).toEqual([
+      "⚡ Electricity",
+      "🍽️ Dining Out",
+      "🎄 Gifts"
+    ])
+    expect(names(run([Message.ChoseFilter({ filter: "available" })]).model)).toContain("☕ Coffee")
+    const searched = run([Message.Searched({ text: " GRO " })]).model
+    expect(names(searched)).toEqual(["🛒 Groceries"])
+    expect(tableFrom(data, searched).groups).toHaveLength(4)
+    const nothing = run([Message.Searched({ text: "zzz" }), Message.ChoseFilter({ filter: "underfunded" })]).model
+    expect(tableFrom(data, nothing)).toMatchObject({ groups: [], empty: "No categories match the current filter." })
+    expect(tableFrom(data, initial).empty).toBe("No categories yet. Add a category group to get started.")
+  })
+
+  it("adding a group needs a name, then sends it", () => {
+    const open = run([Message.StartedAddingGroup()]).model
+    expect(addingGroup(open)).toEqual(Option.some({ text: "", errors: [] }))
+    expect(addingGroup(initial)).toEqual(Option.none())
+    const blank = run([Message.Saved()], open)
+    expect(addingGroup(blank.model)).toEqual(Option.some({ text: "", errors: ["Enter a name"] }))
+    const named = run([Message.Typed({ text: "🐶 Pets" }), Message.Saved()], blank.model)
+    expect(named.outMessage).toEqual(OutMessage.AddGroup({ name: GroupName.make("🐶 Pets") }))
+  })
+
+  it("with nothing selected the inspector sums the month and offers what would change something", () => {
+    const shown = inspectorFrom(data, initial)
+    expect(shown).toMatchObject({
+      _tag: "Summary",
+      totals: {
+        labels: ["Total Budgeted", "Total Activity", "Total Available"],
+        assigned: "$3,427.00",
+        activity: "-$2,813.00",
+        activityNegative: true,
+        available: { state: "funded" }
+      },
+      autoOpen: true,
+      underfunded: true,
+      lastMonth: true,
+      spentLastMonth: true,
+      anyAssigned: true,
+      anyAvailable: true
+    })
+    const empty = { groups: [], month: Sample.emptyMonth }
+    expect(inspectorFrom(empty, initial)).toMatchObject({
+      totals: { available: { state: "zero" }, activityNegative: false },
+      underfunded: false,
+      anyAssigned: false
+    })
+    const owing = { ...data, month: { ...data.month, categories: data.month.categories.slice(1, 2) } }
+    expect(inspectorFrom(owing, initial)).toMatchObject({ totals: { available: { state: "overspent" } } })
+    expect(inspectorFrom(data, run([Message.ToggledSection({ section: "auto" })]).model)).toMatchObject({
+      autoOpen: false
+    })
+  })
+
+  it("one selected category shows its target, and a target can be created, checked, saved, edited or deleted", () => {
+    const gifts = Sample.categoryId(13)
+    const chosen = run([Message.CheckedRow({ categoryId: gifts })]).model
+    expect(inspectorFrom(data, chosen)).toMatchObject({
+      _tag: "Selection",
+      title: "🎄 Gifts",
+      subtitle: "📅 Annual Bills",
+      underfunded: "$400.00",
+      assignedLastMonth: "",
+      spentLastMonth: "",
+      anyAssigned: false,
+      anyAvailable: true,
+      single: Option.some({
+        targetOpen: true,
+        hasTarget: true,
+        notesOpen: false,
+        note: "",
+        target: {
+          _tag: "Shown",
+          label: "Yearly Target",
+          amount: "$400.00",
+          progress: 0,
+          tone: "bad",
+          funded: "$0.00 of $400.00",
+          stillNeeded: Option.some("$400.00")
+        }
+      })
+    })
+    const editing = run([Message.StartedTarget()], chosen).model
+    expect(inspectorFrom(data, editing)).toMatchObject({ single: Option.some({ target: { _tag: "Editing" } }) })
+    const wrong = run(
+      [Message.GotTarget({ message: TargetMessage.TypedAmount({ text: "x" }) }), Message.SavedTarget()],
+      editing
+    )
+    expect(wrong.outMessage).toBeUndefined()
+    const saved = run(
+      [Message.GotTarget({ message: TargetMessage.TypedAmount({ text: "450" }) }), Message.SavedTarget()],
+      wrong.model
+    )
+    expect(saved.outMessage).toEqual(
+      OutMessage.SaveTarget({
+        categoryId: gifts,
+        target: { _tag: "Yearly", amount: dollars(450), date: Day.make("2026-12-01"), next: "set_aside" }
+      })
+    )
+    expect(run([Message.StartedTarget(), Message.CancelledTarget()], chosen).model).toEqual(chosen)
+    expect(run([Message.DeletedTarget()], chosen).outMessage).toEqual(
+      OutMessage.SaveTarget({ categoryId: gifts, target: null })
+    )
+    expect(run([Message.SavedTarget(), Message.DeletedTarget()]).outMessage).toBeUndefined()
+    expect(run([Message.GotTarget({ message: TargetMessage.LeftAmount() })]).model).toEqual(initial)
+
+    const coffeeOnly = run([Message.CheckedRow({ categoryId: Sample.categoryId(7) })]).model
+    expect(inspectorFrom(data, coffeeOnly)).toMatchObject({
+      single: Option.some({ hasTarget: false, target: { _tag: "None" } })
+    })
+    expect(inspectorFrom(data, run([Message.StartedTarget()], coffeeOnly).model)).toMatchObject({
+      single: Option.some({ target: { _tag: "Editing", draft: { kind: "Monthly", existing: false } } })
+    })
+    const half = run([Message.CheckedRow({ categoryId: Sample.categoryId(9) })]).model
+    expect(inspectorFrom(data, half)).toMatchObject({ single: Option.some({ target: { tone: "bad" } }) })
+    const full = run([Message.CheckedRow({ categoryId: Sample.categoryId(1) })]).model
+    expect(inspectorFrom(data, full)).toMatchObject({
+      single: Option.some({ target: { tone: "good", stillNeeded: Option.none() } })
+    })
+    const nearly = {
+      ...data,
+      month: {
+        ...data.month,
+        categories: data.month.categories.map((entry) =>
+          entry.categoryId === Sample.categoryId(9) ? { ...entry, assigned: dollars(400) } : entry
+        )
+      }
+    }
+    expect(inspectorFrom(nearly, half)).toMatchObject({ single: Option.some({ target: { tone: "warn" } }) })
+    const free = {
+      ...data,
+      groups: data.groups.map((group) => ({
+        ...group,
+        categories: group.categories.map((category) =>
+          category.id === Sample.categoryId(1)
+            ? { ...category, target: { _tag: "Custom" as const, amount: dollars(0), behavior: "balance" as const } }
+            : category
+        )
+      }))
+    }
+    expect(inspectorFrom(free, full)).toMatchObject({
+      single: Option.some({ target: { progress: 0, label: "Custom Target" } })
+    })
+  })
+
+  it("a note is kept while typing and saved on leaving; changing the selection starts the inspector fresh", () => {
+    const gifts = Sample.categoryId(13)
+    const typing = run([
+      Message.CheckedRow({ categoryId: gifts }),
+      Message.ToggledSection({ section: "notes" }),
+      Message.TypedNote({ text: "Mom" })
+    ]).model
+    expect(inspectorFrom(data, typing)).toMatchObject({ single: Option.some({ notesOpen: true, note: "Mom" }) })
+    const left = run([Message.LeftNote()], typing)
+    expect(left.outMessage).toEqual(OutMessage.SaveNote({ categoryId: gifts, note: "Mom" }))
+    expect(run([Message.LeftNote()], left.model).outMessage).toBeUndefined()
+    const moved = run([Message.CheckedRow({ categoryId: rent })], typing).model
+    expect(moved.inspector).toEqual(initial.inspector)
+  })
+
+  it("several selected categories are summed, and their auto-assign rows act on just them", () => {
+    const flexibleGroup = run([Message.CheckedGroup({ groupId: flexible })]).model
+    expect(inspectorFrom(data, flexibleGroup)).toMatchObject({
+      _tag: "Selection",
+      title: "4 Categories Selected",
+      subtitle: "🛒 Groceries, 🍽️ Dining Out, ☕ Coffee, ⛽ Gas",
+      single: Option.none(),
+      underfunded: "",
+      assignedLastMonth: "$820.00",
+      spentLastMonth: "$741.80"
+    })
+    const pressed = run([Message.PressedAutoAssign({ kind: "spentLastMonth", scope: "selected" })], flexibleGroup)
+    expect(pressed.outMessage).toEqual(
+      OutMessage.AutoAssign({ kind: "spentLastMonth", categoryIds: flexibleGroup.selected })
+    )
+    expect(run([Message.StartedTarget()], flexibleGroup).model.inspector.editing).toEqual(Option.some(draftOf(null)))
+  })
+})
+
+describe("target editor", () => {
+  it("starts from the category's target or a blank monthly one, and each kind saves its own shape", () => {
+    const fromYearly = draftOf({ _tag: "Yearly", amount: dollars(600), date: Day.make("2026-09-01"), next: "refill" })
+    expect(fromYearly).toMatchObject({ kind: "Yearly", next: "refill", existing: true })
+    expect(draftOf({ _tag: "Weekly", amount: dollars(12), weekday: 5, next: "set_aside" })).toMatchObject({
+      weekday: 5
+    })
+    expect(draftOf({ _tag: "Monthly", amount: dollars(80), dueDay: 15, next: "set_aside" })).toMatchObject({
+      dueDay: 15
+    })
+    expect(draftOf({ _tag: "Custom", amount: dollars(50), behavior: "balance" })).toMatchObject({ behavior: "balance" })
+
+    const weekly = submitted({ ...draftOf(null), kind: "Weekly", weekday: 2 })
+    expect(weekly.target).toEqual(Option.some({ _tag: "Weekly", amount: dollars(0), weekday: 2, next: "set_aside" }))
+    const custom = submitted({ ...draftOf(null), kind: "Custom", behavior: "refill" })
+    expect(custom.target).toEqual(Option.some({ _tag: "Custom", amount: dollars(0), behavior: "refill" }))
+    expect(submitted(draftOf(null)).target).toEqual(
+      Option.some({ _tag: "Monthly", amount: dollars(0), dueDay: 0, next: "set_aside" })
+    )
+    const undated = submitted({ ...draftOf(null), kind: "Yearly" })
+    expect(undated.target).toEqual(Option.none())
+    expect(undated.draft.date).toMatchObject({ _tag: "Invalid", errors: ["Pick a date"] })
+  })
+
+  it("the choices read with the typed amount, per week for a weekly target and per year for a yearly one", () => {
+    const weekly = { ...draftOf(null), kind: "Weekly" as const, amount: { _tag: "Valid" as const, value: "12" } }
+    expect(typedAmount(weekly)).toBe(dollars(12))
+    expect(editorChoices(weekly).nextOptions.map((option) => option.label)).toEqual([
+      "Set aside another $12.00/week",
+      "Refill up to $12.00/week"
+    ])
+    expect(editorChoices({ ...weekly, kind: "Yearly" }).nextLabel).toBe("Next year I want to")
+    expect(
+      editorChoices({ ...weekly, amount: { _tag: "Valid", value: "oops" } }).behaviorOptions.map(
+        (option) => option.label
+      )
+    ).toEqual(["Set aside $0.00", "Fill up to $0.00", "Have a balance of $0.00"])
   })
 })

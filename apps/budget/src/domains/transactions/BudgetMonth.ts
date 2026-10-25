@@ -16,8 +16,10 @@ export type Spending = typeof Spending.Type
 
 export const BudgetMonth = Schema.Struct({
   month: Month,
-  readyToAssign: Milliunits,
+  leftover: Milliunits,
+  inflows: Milliunits,
   categories: Schema.Array(CategoryMonth),
+  lastMonth: Schema.Array(CategoryMonth),
   spending: Schema.Array(Spending)
 })
 export type BudgetMonth = typeof BudgetMonth.Type
@@ -64,15 +66,113 @@ const replaced = (budget: BudgetMonth, entry: CategoryMonth): ReadonlyArray<Cate
     ? budget.categories.map((existing) => (existing.categoryId === entry.categoryId ? entry : existing))
     : [...budget.categories, entry]
 
-export const assign = (budget: BudgetMonth, categoryId: CategoryId, amount: Milliunits): BudgetMonth => {
-  const before = monthOf(budget, categoryId)
+export const assign = (budget: BudgetMonth, categoryId: CategoryId, amount: Milliunits): BudgetMonth => ({
+  ...budget,
+  categories: replaced(budget, withAssigned(monthOf(budget, categoryId), amount))
+})
 
-  return {
-    ...budget,
-    readyToAssign: milliunits(budget.readyToAssign - (amount - before.assigned)),
-    categories: replaced(budget, withAssigned(before, amount))
+export const readyToAssign = (budget: BudgetMonth): Milliunits =>
+  milliunits(budget.leftover + budget.inflows - monthTotals(budget).assigned)
+
+export type Breakdown = {
+  readonly leftover: Milliunits
+  readonly inflows: Milliunits
+  readonly assigned: Milliunits
+  readonly ready: Milliunits
+}
+
+export const breakdownOf = (budget: BudgetMonth): Breakdown => ({
+  leftover: budget.leftover,
+  inflows: budget.inflows,
+  assigned: monthTotals(budget).assigned,
+  ready: readyToAssign(budget)
+})
+
+export type Goal = { readonly categoryId: CategoryId; readonly target: Milliunits | null }
+
+const assignEach = (
+  budget: BudgetMonth,
+  goals: ReadonlyArray<Goal>,
+  amount: (goal: Goal, entry: CategoryMonth) => Option.Option<Milliunits>
+): BudgetMonth =>
+  goals.reduce(
+    (current, goal) =>
+      Option.match(amount(goal, monthOf(current, goal.categoryId)), {
+        onNone: () => current,
+        onSome: (value) => assign(current, goal.categoryId, value)
+      }),
+    budget
+  )
+
+const lastEntry = (budget: BudgetMonth, categoryId: CategoryId): Option.Option<CategoryMonth> =>
+  Option.fromNullishOr(budget.lastMonth.find((entry) => entry.categoryId === categoryId))
+
+const nonZero = (value: number): Option.Option<Milliunits> =>
+  value === 0 ? Option.none() : Option.some(milliunits(value))
+
+export const AutoAssign = Schema.Literals([
+  "underfunded",
+  "assignedLastMonth",
+  "spentLastMonth",
+  "resetAssigned",
+  "resetAvailable"
+])
+export type AutoAssign = typeof AutoAssign.Type
+
+export const autoAssigned = (budget: BudgetMonth, kind: AutoAssign, goals: ReadonlyArray<Goal>): BudgetMonth => {
+  switch (kind) {
+    case "underfunded":
+      return assignEach(budget, goals, (goal, entry) =>
+        Option.map(nonZero(underfundedBy(goal.target, entry)), (short) => milliunits(entry.assigned + short))
+      )
+    case "assignedLastMonth":
+      return assignEach(budget, goals, (goal) =>
+        Option.flatMap(lastEntry(budget, goal.categoryId), (entry) => nonZero(entry.assigned))
+      )
+    case "spentLastMonth":
+      return assignEach(budget, goals, (goal) =>
+        Option.flatMap(lastEntry(budget, goal.categoryId), (entry) => nonZero(Math.abs(entry.activity)))
+      )
+    case "resetAssigned":
+      return assignEach(budget, goals, (_goal, entry) =>
+        entry.assigned === 0 ? Option.none() : Option.some(milliunits(0))
+      )
+    case "resetAvailable":
+      return assignEach(budget, goals, (_goal, entry) =>
+        entry.available === 0 ? Option.none() : Option.some(milliunits(entry.assigned - entry.available))
+      )
   }
 }
+
+export const underfundedTotal = (budget: BudgetMonth, goals: ReadonlyArray<Goal>): Milliunits =>
+  milliunits(goals.reduce((total, goal) => total + underfundedBy(goal.target, monthOf(budget, goal.categoryId)), 0))
+
+const lastMonthOf = (budget: BudgetMonth, categoryIds: ReadonlyArray<CategoryId>): ReadonlyArray<CategoryMonth> =>
+  budget.lastMonth.filter((entry) => categoryIds.includes(entry.categoryId))
+
+export const assignedLastMonth = (budget: BudgetMonth, categoryIds: ReadonlyArray<CategoryId>): Milliunits =>
+  milliunits(lastMonthOf(budget, categoryIds).reduce((total, entry) => total + entry.assigned, 0))
+
+export const spentLastMonth = (budget: BudgetMonth, categoryIds: ReadonlyArray<CategoryId>): Milliunits =>
+  milliunits(lastMonthOf(budget, categoryIds).reduce((total, entry) => total + Math.abs(entry.activity), 0))
+
+export type Filter = "all" | "overspent" | "underfunded" | "available"
+
+export const matches = (filter: Filter, target: Milliunits | null, entry: CategoryMonth): boolean => {
+  switch (filter) {
+    case "all":
+      return true
+    case "overspent":
+      return entry.available < 0
+    case "underfunded":
+      return target !== null && entry.assigned < target
+    case "available":
+      return entry.available > 0
+  }
+}
+
+export const overspentCount = (budget: BudgetMonth): number =>
+  budget.categories.filter((entry) => entry.available < 0).length
 
 export type TargetFunding = { readonly targetMet: boolean; readonly underfunded: boolean }
 

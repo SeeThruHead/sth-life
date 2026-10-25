@@ -6,6 +6,7 @@ import { gallery } from "@sth-life/framework/client/stories/gallery.ts"
 import { Stack } from "@sth-life/framework/client/components/layout/Stack.ts"
 import * as Programs from "../../stories/programs.ts"
 import * as SampleBudget from "../../sample/budget.ts"
+import { dollars } from "../../../kernel/Money.ts"
 import { Icon, iconNames } from "../icons/Icon.ts"
 import { AvailableBadge } from "./AvailableBadge.ts"
 import { ProgressBar } from "./ProgressBar.ts"
@@ -176,7 +177,7 @@ export const Empty: StoryObj = {
   render: (_args, { globals }: Context) =>
     Programs.budgetTable(appearanceOf(globals), "empty", [], SampleBudget.emptyMonth),
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText("No categories yet. Add a category group to start.")).toBeVisible()
+    await expect(await canvas.findByText("No categories yet. Add a category group to get started.")).toBeVisible()
   }
 }
 
@@ -196,5 +197,263 @@ export const Icons: StoryObj = {
     ),
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelectorAll("[data-icon] svg")).toHaveLength(iconNames.length))
+  }
+}
+
+export const Header: StoryObj = {
+  name: "Month header and Ready to Assign",
+  render: (_args, { globals }: Context) => Programs.budgetHeader(appearanceOf(globals), "ready"),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByRole("heading", { name: "February 2026" })).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "$1,823.00 Ready to Assign" }))
+    const breakdown = await canvas.findByRole("dialog", { name: "Ready to Assign Breakdown" })
+    await expect(breakdown).toHaveTextContent("Ready to Assign left over from last month+$1,250.00")
+    await expect(breakdown).toHaveTextContent("Inflow: Ready to Assign transactions in February 2026+$4,000.00")
+    await expect(breakdown).toHaveTextContent("Assigned in February 2026-$3,427.00")
+    await expect(breakdown).toHaveTextContent("Total Ready to Assign= +$1,823.00")
+    await userEvent.click(canvas.getByRole("button", { name: "$1,823.00 Ready to Assign" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull())
+
+    await userEvent.click(canvas.getByRole("button", { name: "Next month" }))
+    await expect(await canvas.findByRole("heading", { name: "March 2026" })).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Previous month" }))
+    await expect(await canvas.findByRole("heading", { name: "February 2026" })).toBeVisible()
+  }
+}
+
+export const AssignMenu: StoryObj = {
+  name: "Assign menu",
+  render: (_args, { globals }: Context) => Programs.budgetHeader(appearanceOf(globals), "assign"),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Assign" }))
+    const menu = await canvas.findByRole("dialog", { name: "Assign" })
+    await expect(within(menu).getByRole("button", { name: "Assigned Last Month $3,407.00" })).toBeDisabled()
+    await expect(within(menu).getByRole("button", { name: "Spent Last Month $2,919.20" })).toBeDisabled()
+    await userEvent.click(within(menu).getByRole("button", { name: "Manually" }))
+    await expect(await within(menu).findByText("Coming soon")).toBeVisible()
+    await userEvent.click(within(menu).getByRole("button", { name: "⚡ Auto" }))
+    await userEvent.click(await within(menu).findByRole("button", { name: "Underfunded $5,227.00" }))
+    await expect(await canvas.findByRole("button", { name: "-$3,404.00 Ready to Assign" })).toBeVisible()
+
+    await userEvent.click(canvas.getByRole("button", { name: "Assign" }))
+    await expect(await canvas.findByRole("button", { name: "Underfunded $0.00" })).toBeDisabled()
+    await userEvent.click(canvas.getByRole("button", { name: "Reset Assigned Amounts $0.00" }))
+    await expect(await canvas.findByRole("button", { name: "$5,250.00 Ready to Assign" })).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Assign" }))
+    await userEvent.click(await canvas.findByRole("button", { name: "Reset Available Amounts $0.00" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull())
+  }
+}
+
+export const NegativeReady: StoryObj = {
+  name: "Month header, more assigned than there is",
+  render: (_args, { globals }: Context) =>
+    Programs.budgetHeader(appearanceOf(globals), "negative", { ...SampleBudget.february, inflows: dollars(1800) }),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "-$377.00 Ready to Assign" }))
+    await expect(await canvas.findByRole("dialog", { name: "Ready to Assign Breakdown" })).toHaveTextContent(
+      "Total Ready to Assign= -$377.00"
+    )
+  }
+}
+
+export const Screen: StoryObj = {
+  name: "Budget screen",
+  render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "full"),
+  play: async ({ canvas, userEvent }) => {
+    const table = await canvas.findByRole("table", { name: "Budget" })
+    const quick = within(canvas.getByRole("group", { name: "Show categories" }))
+    await userEvent.click(quick.getByRole("button", { name: "3 Overspent" }))
+    await waitFor(() => expect(within(table).queryByText("🏠 Rent")).toBeNull())
+    await expect(within(table).getByText("⚡ Electricity")).toBeVisible()
+    await expect(within(table).queryByText("💻 New Laptop")).toBeNull()
+    await userEvent.click(quick.getByRole("button", { name: "Underfunded" }))
+    await expect(await within(table).findByText("💻 New Laptop")).toBeVisible()
+    await userEvent.click(quick.getByRole("button", { name: "Money Available" }))
+    await expect(await within(table).findByText("☕ Coffee")).toBeVisible()
+    await userEvent.click(quick.getByRole("button", { name: "All" }))
+
+    await userEvent.type(canvas.getByRole("searchbox", { name: "Filter categories" }), "gro")
+    await waitFor(() => expect(within(table).queryByText("🏠 Rent")).toBeNull())
+    await expect(within(table).getByText("🛒 Groceries")).toBeVisible()
+    await userEvent.clear(canvas.getByRole("searchbox", { name: "Filter categories" }))
+    await userEvent.type(canvas.getByRole("searchbox", { name: "Filter categories" }), "zzz")
+    await userEvent.click(quick.getByRole("button", { name: "3 Overspent" }))
+    await expect(await canvas.findByText("No categories match the current filter.")).toBeVisible()
+    await userEvent.clear(canvas.getByRole("searchbox", { name: "Filter categories" }))
+    await userEvent.click(quick.getByRole("button", { name: "All" }))
+
+    await userEvent.click(canvas.getByRole("button", { name: "Category Group" }))
+    await userEvent.click(await canvas.findByRole("button", { name: "Save" }))
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("Enter a name")
+    await userEvent.type(canvas.getByRole("textbox", { name: "New category group name" }), "🐶 Pets")
+    await userEvent.click(canvas.getByRole("button", { name: "Save" }))
+    await expect(await within(table).findByText("🐶 Pets")).toBeVisible()
+
+    await userEvent.click(canvas.getByRole("button", { name: "Undo" }))
+    await waitFor(() => expect(within(table).queryByText("🐶 Pets")).toBeNull())
+    await userEvent.click(canvas.getByRole("button", { name: "Redo" }))
+    await expect(await within(table).findByText("🐶 Pets")).toBeVisible()
+    await expect(canvas.getByRole("button", { name: "Redo" })).toBeDisabled()
+  }
+}
+
+export const EmptyScreen: StoryObj = {
+  name: "Budget screen, nothing yet",
+  render: (_args, { globals }: Context) =>
+    Programs.budgetScreen(appearanceOf(globals), "empty", [], SampleBudget.emptyMonth, undefined, false),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("No categories yet. Add a category group to get started.")).toBeVisible()
+    await expect(canvas.queryByRole("button", { name: /Overspent/ })).toBeNull()
+    await expect(canvas.queryByRole("button", { name: "Undo" })).toBeNull()
+  }
+}
+
+const inspectorOf = async (canvasElement: HTMLElement) =>
+  within(await within(canvasElement).findByRole("complementary", { name: "Inspector" }))
+
+export const SummaryInspector: StoryObj = {
+  name: "Inspector, monthly summary",
+  render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "summary"),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const inspector = await inspectorOf(canvasElement)
+    await expect(inspector.getByRole("heading", { name: "Monthly Summary" })).toBeVisible()
+    await expect(inspector.getByText("$3,427.00")).toBeVisible()
+    await expect(inspector.getByRole("button", { name: "Average Assigned" })).toBeDisabled()
+    await userEvent.click(inspector.getByRole("button", { name: "Auto-Assign" }))
+    await waitFor(() => expect(inspector.queryByRole("button", { name: "Underfunded" })).toBeNull())
+    await userEvent.click(inspector.getByRole("button", { name: "Auto-Assign" }))
+    await userEvent.click(await inspector.findByRole("button", { name: "Assigned Last Month" }))
+    await expect(await canvas.findByRole("button", { name: "$1,843.00 Ready to Assign" })).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Spent Last Month" }))
+    await userEvent.click(inspector.getByRole("button", { name: "Underfunded" }))
+    await userEvent.click(inspector.getByRole("button", { name: "Reset Available Amounts" }))
+    await userEvent.click(inspector.getByRole("button", { name: "Reset Assigned Amounts" }))
+    await expect(await canvas.findByRole("button", { name: "$5,250.00 Ready to Assign" })).toBeVisible()
+  }
+}
+
+export const CategoryInspector: StoryObj = {
+  name: "Inspector, one category and its target",
+  render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "category"),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("checkbox", { name: "Select 🎄 Gifts" }))
+    const inspector = await inspectorOf(canvasElement)
+    await expect(await inspector.findByRole("heading", { name: "🎄 Gifts" })).toBeVisible()
+    await expect(inspector.getByText("📅 Annual Bills")).toBeVisible()
+    await expect(inspector.getByText("Yearly Target")).toBeVisible()
+    await expect(inspector.getByRole("img", { name: "0% funded" })).toBeVisible()
+    await expect(inspector.getByText("Still Needed")).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Underfunded $400.00" }))
+    await expect(await inspector.findByRole("img", { name: "100% funded" })).toBeVisible()
+    await expect(inspector.queryByText("Still Needed")).toBeNull()
+
+    await userEvent.click(inspector.getByRole("button", { name: "Edit" }))
+    const amount = await inspector.findByRole("textbox", { name: "Target amount" })
+    await expect(amount).toHaveValue("400.00")
+    await expect(inspector.getByLabelText("Target date")).toHaveValue("2026-12-01")
+    await userEvent.selectOptions(
+      inspector.getByRole("combobox", { name: "Next year I want to" }),
+      "Refill up to $400.00"
+    )
+    await userEvent.clear(amount)
+    await userEvent.type(amount, "abc")
+    await userEvent.tab()
+    await expect(await inspector.findByRole("alert")).toHaveTextContent("Enter an amount like 1,140 or 152.50")
+    await userEvent.clear(amount)
+    await userEvent.type(amount, "450")
+    await userEvent.click(inspector.getByRole("button", { name: "Save Target" }))
+    await expect(await inspector.findByText("$400.00 of $450.00")).toBeVisible()
+    await expect(inspector.getByRole("img", { name: "89% funded" })).toBeVisible()
+
+    await userEvent.click(inspector.getByRole("button", { name: "Edit" }))
+    await userEvent.click(await inspector.findByRole("button", { name: "Delete" }))
+    await expect(await inspector.findByText("No target set.")).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Create Target" }))
+    await userEvent.click(await inspector.findByRole("button", { name: "Cancel" }))
+    await expect(await inspector.findByRole("button", { name: "Create Target" })).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Target" }))
+    await waitFor(() => expect(inspector.queryByText("No target set.")).toBeNull())
+
+    await userEvent.click(inspector.getByRole("button", { name: "Notes" }))
+    await userEvent.type(await inspector.findByRole("textbox", { name: "Note" }), "Mom, Dad, Leo")
+    await waitFor(() => expect(inspector.getByRole("textbox", { name: "Note" })).toHaveValue("Mom, Dad, Leo"))
+    await userEvent.click(inspector.getByRole("heading", { name: "🎄 Gifts" }))
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Select 🎄 Gifts" }))
+    await expect(await inspector.findByRole("heading", { name: "Monthly Summary" })).toBeVisible()
+    await userEvent.click(canvas.getByRole("checkbox", { name: "Select 🎄 Gifts" }))
+    await expect(await inspector.findByRole("heading", { name: "🎄 Gifts" })).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Notes" }))
+    await expect(await inspector.findByRole("textbox", { name: "Note" })).toHaveValue("Mom, Dad, Leo")
+
+    await userEvent.click(inspector.getByRole("button", { name: "Close inspector" }))
+    await expect(await inspector.findByRole("heading", { name: "Monthly Summary" })).toBeVisible()
+  }
+}
+
+export const NewTargets: StoryObj = {
+  name: "Inspector, creating each kind of target",
+  render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "targets"),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("checkbox", { name: "Select ☕ Coffee" }))
+    const inspector = await inspectorOf(canvasElement)
+    await userEvent.click(await inspector.findByRole("button", { name: "Create Target" }))
+    await expect(await inspector.findByRole("combobox", { name: "Day of month" })).toHaveValue("0")
+    await userEvent.selectOptions(inspector.getByRole("combobox", { name: "Day of month" }), "22nd")
+    await userEvent.click(inspector.getByRole("button", { name: "Weekly" }))
+    await userEvent.selectOptions(await inspector.findByRole("combobox", { name: "Day of week" }), "Friday")
+    const amount = inspector.getByRole("textbox", { name: "Target amount" })
+    await userEvent.clear(amount)
+    await userEvent.type(amount, "12")
+    await waitFor(() =>
+      expect(inspector.getByRole("combobox", { name: "Next month I want to" })).toHaveTextContent(
+        "Set aside another $12.00/week"
+      )
+    )
+    await userEvent.click(inspector.getByRole("button", { name: "Custom" }))
+    await userEvent.selectOptions(
+      await inspector.findByRole("combobox", { name: "Custom behavior" }),
+      "Have a balance of $12.00"
+    )
+    await userEvent.click(inspector.getByRole("button", { name: "Yearly" }))
+    await expect(await inspector.findByLabelText("Target date")).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Save Target" }))
+    await expect(await inspector.findByRole("alert")).toHaveTextContent("Pick a date")
+    await userEvent.type(inspector.getByLabelText("Target date"), "2026-08-01")
+    await userEvent.click(inspector.getByRole("button", { name: "Monthly" }))
+    await expect(await inspector.findByRole("combobox", { name: "Day of month" })).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Save Target" }))
+    await expect(await inspector.findByText("Monthly Target")).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Edit" }))
+    await userEvent.click(await inspector.findByRole("button", { name: "Weekly" }))
+    await expect(await inspector.findByRole("combobox", { name: "Day of week" })).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Save Target" }))
+    await expect(await inspector.findByText("Weekly Target")).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Edit" }))
+    await userEvent.click(await inspector.findByRole("button", { name: "Custom" }))
+    await expect(await inspector.findByRole("combobox", { name: "Custom behavior" })).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Save Target" }))
+    await expect(await inspector.findByText("Custom Target")).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Edit" }))
+    const behavior = await inspector.findByRole("combobox", { name: "Custom behavior" })
+    await waitFor(() => expect(behavior).toHaveValue("0"))
+  }
+}
+
+export const ManyInspector: StoryObj = {
+  name: "Inspector, several categories",
+  render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "many"),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("checkbox", { name: "Select 🍽️ Flexible Spending" }))
+    const inspector = await inspectorOf(canvasElement)
+    await expect(await inspector.findByRole("heading", { name: "4 Categories Selected" })).toBeVisible()
+    await expect(inspector.getByText("🛒 Groceries, 🍽️ Dining Out, ☕ Coffee, ⛽ Gas")).toBeVisible()
+    await expect(inspector.queryByRole("button", { name: "Create Target" })).toBeNull()
+    await expect(inspector.getByRole("button", { name: /^Underfunded/ })).toBeDisabled()
+    await userEvent.click(inspector.getByRole("button", { name: "Assigned Last Month $820.00" }))
+    await userEvent.click(inspector.getByRole("button", { name: "Spent Last Month $741.80" }))
+    await userEvent.click(inspector.getByRole("button", { name: "Reset Available to $0" }))
+    await userEvent.click(inspector.getByRole("button", { name: "Reset Assigned to $0" }))
+    await waitFor(() => expect(inspector.getByRole("button", { name: "Reset Assigned to $0" })).toBeDisabled())
   }
 }
