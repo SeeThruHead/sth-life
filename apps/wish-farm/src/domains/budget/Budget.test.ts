@@ -13,7 +13,14 @@ import { Vault } from "./Vault.ts"
 
 const userId = UserId.make("01900000-0000-7000-8000-000000000001")
 
-const snapshot = { cash: signedDollars(5.26), accounts: [], schedules: [], targets: [], wishCategories: [] }
+const snapshot = {
+  cash: signedDollars(5.26),
+  completeGroupId: null,
+  accounts: [],
+  schedules: [],
+  targets: [],
+  wishCategories: []
+}
 
 const source = (plans: ReadonlyArray<BudgetPlan>) =>
   Layer.succeed(

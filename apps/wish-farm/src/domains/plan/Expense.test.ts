@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { ExpenseId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
-import { ExpenseName, ExpenseNotFound, dueDates } from "./Expense.ts"
+import { ExpenseName, ExpenseNotFound, dueDates, isOver, lastPaymentOf } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
 import { DayOfMonth } from "./Income.ts"
 
@@ -83,5 +83,46 @@ describe("expense errors", () => {
     expect(new ExpenseNotFound({ expenseId: ExpenseId.make("01900000-0000-7000-8000-000000000009") }).message).toBe(
       "That expense isn't in the plan"
     )
+  })
+})
+
+describe("when an expense is over", () => {
+  const landlord = {
+    id: ExpenseId.make("01900000-0000-7000-8000-e00000000009"),
+    name: ExpenseName.make("Landlord"),
+    kind: "debt" as const,
+    cadence: { _tag: "Monthly" as const, day: DayOfMonth.make(1) },
+    amounts: [{ from: Day.make("2026-01-01"), amount: dollars(245) }] as const,
+    startsOn: Day.make("2026-01-01")
+  }
+
+  it("a debt's last payment is the one that clears its balance, and it's over once that day has passed", () => {
+    const owing = { ...landlord, balance: { amount: dollars(600), asOf: Day.make("2026-10-24") } }
+
+    expect(lastPaymentOf(owing)).toBe("2027-01-01")
+    expect(isOver(owing, Day.make("2027-01-01"))).toBe(false)
+    expect(isOver(owing, Day.make("2027-01-02"))).toBe(true)
+  })
+
+  it("an expense with an end date is over after its last payment before that date, whichever comes first", () => {
+    const ending = { ...landlord, endsOn: Day.make("2026-11-15") }
+
+    expect(lastPaymentOf(ending)).toBe("2026-11-01")
+    expect(lastPaymentOf({ ...ending, balance: { amount: dollars(600), asOf: Day.make("2026-10-24") } })).toBe(
+      "2026-11-01"
+    )
+    expect(lastPaymentOf({ ...landlord, endsOn: Day.make("2025-12-15") })).toBeNull()
+  })
+
+  it("an expense with no balance and no end date never ends, and neither does one whose payments can't clear it", () => {
+    expect(lastPaymentOf(landlord)).toBeNull()
+    expect(isOver(landlord, Day.make("2040-01-01"))).toBe(false)
+    expect(
+      lastPaymentOf({
+        ...landlord,
+        amounts: [{ from: Day.make("2026-01-01"), amount: dollars(1) }],
+        balance: { amount: dollars(1_000_000), asOf: Day.make("2026-10-24") }
+      })
+    ).toBeNull()
   })
 })

@@ -8,7 +8,7 @@ import type { BudgetUnavailable } from "../../domains/budget/Budget.ts"
 import { syncPlan } from "../../domains/budget/Sync.ts"
 import type { Wanted } from "../../domains/budget/Sync.ts"
 import { Identity } from "../../domains/identity/Identity.ts"
-import { Plan, savingSince } from "../../domains/plan/Plan.ts"
+import { Plan, endedSchedules, savingSince } from "../../domains/plan/Plan.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 
 export type Job = { readonly userId: UserId; readonly force: boolean }
@@ -36,12 +36,13 @@ const wanted = Effect.fnUntraced(function* (userId: UserId, today: Day) {
 const round = Effect.fnUntraced(function* (userId: UserId, today: Day) {
   const budget = yield* Budget
   const plan = yield* Plan
-  const since = savingSince((yield* plan.saved(userId)).wishes, today)
+  const saved = yield* plan.saved(userId)
+  const since = savingSince(saved.wishes, today)
   const snapshot = yield* budget
     .snapshot(userId, since)
     .pipe(Effect.flatMap((found) => Effect.orDie(Effect.fromOption(found))))
 
-  return syncPlan(yield* wanted(userId, today), snapshot, monthStart(today))
+  return syncPlan(yield* wanted(userId, today), snapshot, monthStart(today), endedSchedules(saved.expenses, today))
 })
 
 const settle: (

@@ -85,6 +85,34 @@ export const dueDates = (expense: Expense, from: Day, to: Day): ReadonlyArray<Du
     return amount !== undefined && inWindow && active(expense, day) ? [{ day, amount }] : []
   })
 
+const lastByBalance = (expense: Expense): Day | null => {
+  const balance = expense.balance
+  if (balance === undefined) return null
+  const dues = dueDates(expense, addDays(balance.asOf, 1), addDays(balance.asOf, 366 * 30))
+  const covering = dues.reduce<{ readonly paid: number; readonly last: Day | null }>(
+    (acc, due) => (acc.paid >= balance.amount ? acc : { paid: acc.paid + due.amount, last: due.day }),
+    { paid: 0, last: null }
+  )
+
+  return covering.paid >= balance.amount ? covering.last : null
+}
+
+const lastByEnd = (expense: Expense): Day | null => {
+  const endsOn = expense.endsOn
+  if (endsOn === undefined) return null
+
+  return dueDates(expense, expense.startsOn, endsOn).at(-1)?.day ?? null
+}
+
+export const lastPaymentOf = (expense: Expense): Day | null =>
+  [lastByBalance(expense), lastByEnd(expense)].filter((day): day is Day => day !== null).toSorted()[0] ?? null
+
+export const isOver = (expense: Expense, today: Day): boolean => {
+  const last = lastPaymentOf(expense)
+
+  return last !== null && last < today
+}
+
 export class ExpenseNotFound extends Schema.TaggedError<ExpenseNotFound, { readonly brand: unique symbol }>()(
   "ExpenseNotFound",
   { expenseId: ExpenseId }

@@ -44,6 +44,7 @@ export type WishCategory = {
 
 export type BudgetSnapshot = {
   readonly cash: SignedCents
+  readonly completeGroupId: string | null
   readonly accounts: ReadonlyArray<BudgetAccount>
   readonly schedules: ReadonlyArray<BudgetSchedule>
   readonly targets: ReadonlyArray<BudgetTarget>

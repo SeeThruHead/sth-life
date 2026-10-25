@@ -10,7 +10,7 @@ import type { Cents, SignedCents } from "../../kernel/Money.ts"
 import type { Cash } from "./Events.ts"
 import { fundingOf } from "./Forecast.ts"
 import type { Funding } from "./Forecast.ts"
-import { ExpenseNotFound } from "./Expense.ts"
+import { ExpenseNotFound, isOver } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
 import { IncomeNotFound, LumpSumNotFound } from "./Income.ts"
 import type { Income, LumpSum, PaySchedule } from "./Income.ts"
@@ -63,6 +63,9 @@ const savedNow = (wish: Wish, savedFor: FromBudget["savedFor"], today: Day): Wis
 
   return { ...wish, since, saved: { amount, asOf: today } }
 }
+
+export const endedSchedules = (expenses: ReadonlyArray<Expense>, today: Day): ReadonlyArray<string> =>
+  expenses.flatMap((expense) => (expense.budgetId !== undefined && isOver(expense, today) ? [expense.budgetId] : []))
 
 export const savingSince = (wishes: ReadonlyArray<Wish>, today: Day): Day | null =>
   wishes.map((wish) => startOf(wish, today)).toSorted()[0] ?? null

@@ -151,6 +151,7 @@ export class YnabClient extends Context.Service<
       id: string
     ): Effect.Effect<Option.Option<ScheduledTransaction>, YnabError>
     setTarget(token: string, planId: string, categoryId: string, target: Target | null): Effect.Effect<void, YnabError>
+    moveCategory(token: string, planId: string, categoryId: string, groupId: string): Effect.Effect<void, YnabError>
     createScheduled(
       token: string,
       planId: string,
@@ -247,6 +248,16 @@ export class YnabClient extends Context.Service<
               target === null
                 ? { goal_target: null }
                 : { goal_target: target.amount, goal_target_date: target.date, goal_needs_whole_amount: true }
+          })
+        }),
+        moveCategory: Effect.fn("YnabClient.moveCategory")(function* (
+          token: string,
+          planId: string,
+          categoryId: string,
+          groupId: string
+        ) {
+          yield* send("PATCH", token, `/plans/${planId}/categories/${categoryId}`, {
+            category: { category_group_id: groupId }
           })
         }),
         createScheduled: Effect.fn("YnabClient.createScheduled")(function* (

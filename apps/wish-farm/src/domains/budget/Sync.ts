@@ -2,13 +2,14 @@ import type { Day } from "@sth-life/kernel/Day.ts"
 import { cents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import { keyOf } from "./Proposal.ts"
-import type { BudgetSnapshot, Target, WishCategory } from "./Snapshot.ts"
+import type { BudgetSchedule, BudgetSnapshot, Target, WishCategory } from "./Snapshot.ts"
 
 export type Wanted = { readonly name: string; readonly thisMonth: Cents }
 
 export type Change =
   | { readonly _tag: "SetTarget"; readonly categoryId: string; readonly name: string; readonly target: Target | null }
   | { readonly _tag: "Unschedule"; readonly id: string; readonly name: string }
+  | { readonly _tag: "MoveCategory"; readonly categoryId: string; readonly groupId: string; readonly name: string }
 
 export type SyncPlan = { readonly changes: ReadonlyArray<Change> }
 
@@ -16,7 +17,7 @@ const prefix = "Wish Farm: "
 
 export const madeByWishFarm = (memo: string): boolean => memo.startsWith(prefix)
 
-type Current = Pick<BudgetSnapshot, "schedules" | "wishCategories">
+type Current = Pick<BudgetSnapshot, "schedules" | "wishCategories" | "completeGroupId">
 
 const sameTarget = (now: Target | null, want: Target | null): boolean => {
   if (now === null || want === null) return now === want
@@ -43,11 +44,26 @@ const targetChange =
     return [{ _tag: "SetTarget", categoryId: category.categoryId, name: wish.name, target }]
   }
 
-export const syncPlan = (wanted: ReadonlyArray<Wanted>, current: Current, month: Day): SyncPlan => ({
+const ending =
+  (groupId: string | null) =>
+  (schedule: BudgetSchedule): ReadonlyArray<Change> => [
+    ...(groupId === null || schedule.categoryId === null
+      ? []
+      : [{ _tag: "MoveCategory" as const, categoryId: schedule.categoryId, groupId, name: schedule.categoryName }]),
+    { _tag: "Unschedule", id: schedule.id, name: schedule.categoryName }
+  ]
+
+export const syncPlan = (
+  wanted: ReadonlyArray<Wanted>,
+  current: Current,
+  month: Day,
+  over: ReadonlyArray<string> = []
+): SyncPlan => ({
   changes: [
     ...wanted.flatMap(targetChange(current, month)),
     ...current.schedules
       .filter((each) => madeByWishFarm(each.memo))
-      .map((each): Change => ({ _tag: "Unschedule", id: each.id, name: each.payee }))
+      .map((each): Change => ({ _tag: "Unschedule", id: each.id, name: each.payee })),
+    ...current.schedules.filter((each) => over.includes(each.id)).flatMap(ending(current.completeGroupId))
   ]
 })

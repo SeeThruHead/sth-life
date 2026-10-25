@@ -163,6 +163,7 @@ export const YnabSource: Layer.Layer<BudgetSource, never, YnabClient> = Layer.ef
 
       return {
         cash: signedCents((month.to_be_budgeted - overspentIn(groups)) / 10),
+        completeGroupId: groups.find((group) => live(group) && wishGroups.get(group.name) === "complete")?.id ?? null,
         accounts: accounts
           .filter((account) => !account.deleted && !account.closed)
           .map((account) => ({
@@ -177,6 +178,8 @@ export const YnabSource: Layer.Layer<BudgetSource, never, YnabClient> = Layer.ef
     }, Effect.mapError(unavailable))
 
     const write = (token: string, planId: string, change: Change): Effect.Effect<unknown, YnabError> => {
+      if (change._tag === "MoveCategory")
+        return patiently(ynab.moveCategory(token, planId, change.categoryId, change.groupId))
       if (change._tag === "SetTarget")
         return patiently(
           ynab.setTarget(

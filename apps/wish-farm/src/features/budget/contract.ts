@@ -43,7 +43,7 @@ export type TargetProposals = typeof TargetProposals.Type
 export const YnabPreview = Schema.Struct({
   changes: Schema.Array(
     Schema.Struct({
-      kind: Schema.Literals(["target", "unschedule"]),
+      kind: Schema.Literals(["target", "unschedule", "complete"]),
       name: Schema.String,
       amount: Schema.NullOr(Cents),
       date: Schema.NullOr(Day)

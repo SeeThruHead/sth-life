@@ -405,7 +405,8 @@ function refreshing(): ReadonlyArray<string> {
       "Plan.syncFromBudget > PlanRepo.countCash",
       "Budget.connection",
       "Budget.connection > BudgetRepo.connection",
-      "Budget.connection > BudgetRepo.connection > sqlite"
+      "Budget.connection > BudgetRepo.connection > sqlite",
+      ...readingPlan("")
     ]),
     ...Array.from({ length: 4 }, () => "LiveStore.commit")
   ]

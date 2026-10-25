@@ -9,7 +9,7 @@ import { planFrom } from "../../domains/budget/Snapshot.ts"
 import type { BudgetSnapshot, Planned } from "../../domains/budget/Snapshot.ts"
 import { Identity } from "../../domains/identity/Identity.ts"
 import { LinkedExpense, LinkedIncome } from "../../domains/plan/Linked.ts"
-import { Plan, savingSince } from "../../domains/plan/Plan.ts"
+import { Plan, endedSchedules, savingSince } from "../../domains/plan/Plan.ts"
 import type { ConnectBudget, SetBudgetSync, YnabPreview } from "./contract.ts"
 import { Outbox } from "@sth-life/framework/Outbox.ts"
 import { syncPlan } from "../../domains/budget/Sync.ts"
@@ -87,7 +87,8 @@ export const refreshFromBudget = Effect.fnUntraced(function* (
   )
 
   const connection = yield* budget.connection(userId)
-  const ynab = preview(syncPlan(wantedOf(funding), snapshot.value, monthStart(today)))
+  const ended = endedSchedules((yield* plan.saved(userId)).expenses, today)
+  const ynab = preview(syncPlan(wantedOf(funding), snapshot.value, monthStart(today), ended))
   if (Option.exists(connection, (found) => found.keepInStep))
     yield* (yield* Outbox).enqueue(Budget.keepInStep, { userId, force: false })
 
@@ -105,10 +106,17 @@ type Funded = { readonly name: string; readonly thisMonth: Wanted["thisMonth"] }
 const wantedOf = (funding: ReadonlyArray<Funded>): ReadonlyArray<Wanted> =>
   funding.map((each) => ({ name: each.name, thisMonth: each.thisMonth }))
 
-const viewOf = (change: Change): YnabPreview["changes"][number] =>
-  change._tag === "SetTarget"
-    ? { kind: "target", name: change.name, amount: change.target?.amount ?? null, date: change.target?.by ?? null }
-    : { kind: "unschedule", name: change.name, amount: null, date: null }
+const viewOf = (change: Change): YnabPreview["changes"][number] => {
+  if (change._tag === "SetTarget")
+    return { kind: "target", name: change.name, amount: change.target?.amount ?? null, date: change.target?.by ?? null }
+
+  return {
+    kind: change._tag === "MoveCategory" ? "complete" : "unschedule",
+    name: change.name,
+    amount: null,
+    date: null
+  }
+}
 
 const preview = (sync: SyncPlan): YnabPreview => ({ changes: sync.changes.map(viewOf) })
 
