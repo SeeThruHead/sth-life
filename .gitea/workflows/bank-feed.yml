@@ -10,7 +10,10 @@ on:
       - "bun.lock"
       - ".moon/**"
       - "dagger/**"
+      - "scripts/ci/check-exists"
       - ".gitea/workflows/bank-feed.yml"
+      - "!**/.tickets/**"
+      - "!**/*.md"
   pull_request:
     paths:
       - "apps/bank-feed/**"
@@ -21,6 +24,8 @@ on:
       - ".moon/**"
       - "dagger/**"
       - ".gitea/workflows/bank-feed.yml"
+      - "!**/.tickets/**"
+      - "!**/*.md"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -34,12 +39,21 @@ jobs:
       DOCKER_HOST: tcp://172.17.0.1:2375
     steps:
       - uses: actions/checkout@v4
+      - name: Already checked elsewhere?
+        id: checked
+        if: github.event_name == 'push'
+        env:
+          APP: bank-feed
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: ./scripts/ci/check-exists
       - name: Install Dagger
+        if: steps.checked.outputs.exists != 'true'
         run: |
           curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
           mkdir -p ~/.config/dagger
           echo '{"gc":{"reservedSpace":"20GB","maxUsedSpace":"60GB","minFreeSpace":"100GB"}}' > ~/.config/dagger/engine.json
       - name: Check bank-feed
+        if: steps.checked.outputs.exists != 'true'
         env:
           MOON_CACHE_TOKEN: ${{ secrets.MOON_CACHE_TOKEN }}
         run: dagger call check --source . --app bank-feed --moon-cache-token env:MOON_CACHE_TOKEN

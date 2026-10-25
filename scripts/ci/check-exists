@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${APP:?}" "${REGISTRY_TOKEN:?}" "${GITHUB_SHA:?}"
+url="https://gitea.sthloc.vip/api/packages/sth/generic/check-$APP/$GITHUB_SHA/passed"
+status="$(curl -sS -o /dev/null -w '%{http_code}' --config - "$url" <<EOF || true
+user = "sth:$REGISTRY_TOKEN"
+EOF
+)"
+out="${GITHUB_OUTPUT:-/dev/stdout}"
+if [ "$status" = "200" ]; then
+  echo "$APP already checked for $GITHUB_SHA elsewhere"
+  echo "exists=true" >> "$out"
+else
+  echo "No check of $APP recorded for $GITHUB_SHA (HTTP ${status:-none}); checking."
+  echo "exists=false" >> "$out"
+fi

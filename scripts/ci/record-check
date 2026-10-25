@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+: "${APP:?}" "${REGISTRY_TOKEN:?}" "${GITHUB_SHA:?}"
+url="https://gitea.sthloc.vip/api/packages/sth/generic/check-$APP/$GITHUB_SHA/passed"
+status="$(printf '%s\n' "$GITHUB_SHA" | curl -sS -o /dev/null -w '%{http_code}' -X PUT -H 'Content-Type: application/octet-stream' --data-binary @- --config <(printf 'user = "sth:%s"\n' "$REGISTRY_TOKEN") "$url")"
+case "$status" in
+  201 | 409) echo "Recorded the $APP check for $GITHUB_SHA" ;;
+  *)
+    echo "Could not record the $APP check for $GITHUB_SHA (HTTP $status)" >&2
+    exit 1
+    ;;
+esac
