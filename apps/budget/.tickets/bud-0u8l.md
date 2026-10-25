@@ -1,6 +1,6 @@
 ---
 id: bud-0u8l
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-10-25T05:06:46Z
@@ -64,3 +64,7 @@ QA re-verify fixes (B2, B4, B5, B6): B5, under about 1060px of budget area (the 
 **2026-10-25T17:27:37Z**
 
 life-qa verified 9f40c89 (B2, B4, B5, B6 fixed). Its observation, taken: Escape now closes whatever is open (popover, menu) and, when nothing is, clears the selection, which closes the overlay inspector. The page attaches its Escape handler only when nothing else is open (escapeClears in props.ts), since FoldKit's key handler can't stop propagation.
+
+**2026-10-25T17:35:29Z**
+
+Closed 2026-10-25: every legacy screen built in FoldKit, the phone layout added, and life-qa's B1-B6 verified fixed; Gitea budget runs green through c345120. Wiring the screens to real data is bud-uxhn, after framework step 4.
