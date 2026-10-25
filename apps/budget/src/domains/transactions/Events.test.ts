@@ -139,6 +139,23 @@ describe("transactions events", () => {
     })
   )
 
+  it.effect("a change months after the last stored month fills in the months between, carrying what was left", () =>
+    Effect.gen(function* () {
+      const store = yield* freshStore
+      store.commit(
+        recorded(1, "2026-02-01", 1000, ready),
+        events.moneyAssigned({ categoryId: rent, month: february, amount: dollars(300) }),
+        recorded(2, "2026-05-03", -100, category(rent))
+      )
+      assert.deepStrictEqual(rows(store, "SELECT month, available FROM transactions_category_months ORDER BY month"), [
+        { month: february, available: 300000 },
+        { month: march, available: 300000 },
+        { month: "2026-04", available: 300000 },
+        { month: "2026-05", available: 200000 }
+      ])
+    })
+  )
+
   it.effect("moving money and applying several amounts change only what was assigned", () =>
     Effect.gen(function* () {
       const store = yield* freshStore
