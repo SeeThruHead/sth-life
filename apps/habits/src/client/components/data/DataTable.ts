@@ -26,6 +26,8 @@ const styles = stylex.create({
     borderBottomColor: colors.line,
     verticalAlign: "middle"
   },
+  clip: { maxWidth: "200px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  tight: { whiteSpace: "nowrap" },
   tr: { cursor: "pointer", ":hover": { backgroundColor: colors.raised } },
   on: { backgroundColor: "color-mix(in oklab, var(--accent) 10%, var(--surface))" }
 })
@@ -46,7 +48,7 @@ export const DataTable = <M>(h: HtmlBuilder<M>, props: DataTableProps<M>): Html 
       [
         h.tr(
           [],
-          props.columns.map((column) => h.th(sx(h, styles.th), [column]))
+          props.columns.map((column) => h.th(sx(h, styles.th, styles.tight), [column]))
         )
       ]
     ),
@@ -60,7 +62,9 @@ export const DataTable = <M>(h: HtmlBuilder<M>, props: DataTableProps<M>): Html 
             h.AriaSelected(row.selected),
             h.OnClick(row.onSelect)
           ],
-          row.cells.map((cell) => h.td(sx(h, styles.td), [cell]))
+          row.cells.map((cell, index) =>
+            h.td(sx(h, styles.td), [index === 0 ? h.div(sx(h, styles.clip), [cell]) : cell])
+          )
         )
       )
     )
