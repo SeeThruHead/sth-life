@@ -1,88 +1,99 @@
+import { Array } from "effect"
+import type { CategoryGroupId, CategoryId, PayeeId } from "../../kernel/Ids.ts"
 import { milliunits } from "../../kernel/Money.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
 import type { Month } from "../../kernel/Month.ts"
+import { ratioOf } from "../../kernel/Ratio.ts"
+import type { Ratio } from "../../kernel/Ratio.ts"
 
-export type Amount = { readonly month: Month; readonly key: string; readonly amount: Milliunits }
+export type Amount<K extends string> = { readonly month: Month; readonly key: K; readonly amount: Milliunits }
 
-export type GroupShape = {
-  readonly id: string
-  readonly name: string
-  readonly categories: ReadonlyArray<{ readonly id: string; readonly name: string }>
+export type GroupShape<N extends string> = {
+  readonly id: CategoryGroupId
+  readonly name: N
+  readonly categories: ReadonlyArray<{ readonly id: CategoryId; readonly name: N }>
 }
 
-export type Row = {
-  readonly key: string
-  readonly name: string
+export type Totals = {
   readonly months: ReadonlyArray<Milliunits>
   readonly average: Milliunits
   readonly total: Milliunits
 }
 
-export type ExpenseGroup = Row & { readonly categories: ReadonlyArray<Row> }
+export type Row<K extends string, N extends string> = Totals & { readonly key: K; readonly name: N }
 
-export type IncomeExpense = {
+export type ExpenseGroup<N extends string> = Row<CategoryGroupId, N> & {
+  readonly categories: ReadonlyArray<Row<CategoryId, N>>
+}
+
+export type IncomeExpense<N extends string> = {
   readonly months: ReadonlyArray<Month>
-  readonly income: ReadonlyArray<Row>
-  readonly incomeTotal: Row
-  readonly groups: ReadonlyArray<ExpenseGroup>
-  readonly expenseTotal: Row
-  readonly net: Row
-  readonly savingsRatio: ReadonlyArray<number | null>
-  readonly periodSavingsRatio: number | null
+  readonly income: ReadonlyArray<Row<PayeeId, N>>
+  readonly incomeTotal: Totals
+  readonly groups: ReadonlyArray<ExpenseGroup<N>>
+  readonly expenseTotal: Totals
+  readonly net: Totals
+  readonly savingsRatio: ReadonlyArray<Ratio | null>
+  readonly periodSavingsRatio: Ratio | null
 }
 
 const sum = (amounts: ReadonlyArray<number>): Milliunits =>
   milliunits(amounts.reduce((total, amount) => total + amount, 0))
 
-const rowOf = (key: string, name: string, months: ReadonlyArray<Milliunits>): Row => {
+const totalsOf = (months: ReadonlyArray<Milliunits>): Totals => {
   const total = sum(months)
 
-  return { key, name, months, average: milliunits(months.length === 0 ? 0 : total / months.length), total }
+  return { months, average: milliunits(months.length === 0 ? 0 : total / months.length), total }
 }
 
-const perMonth = (amounts: ReadonlyArray<Amount>, months: ReadonlyArray<Month>, keys: ReadonlyArray<string>) =>
+const perMonth = <K extends string>(amounts: ReadonlyArray<Amount<K>>, months: ReadonlyArray<Month>, key: K) =>
   months.map((month) =>
-    sum(amounts.filter((entry) => entry.month === month && keys.includes(entry.key)).map((entry) => entry.amount))
+    sum(amounts.filter((entry) => entry.month === month && entry.key === key).map((entry) => entry.amount))
   )
 
-const columnTotals = (name: string, rows: ReadonlyArray<Row>, months: ReadonlyArray<Month>): Row =>
-  rowOf(
-    name,
-    name,
-    months.map((_, index) => sum(rows.flatMap((row) => row.months.slice(index, index + 1))))
+const added = (left: ReadonlyArray<Milliunits>, right: ReadonlyArray<Milliunits>): ReadonlyArray<Milliunits> =>
+  Array.zipWith(left, right, (one, other) => milliunits(one + other))
+
+const columnTotals = (rows: ReadonlyArray<Totals>, months: ReadonlyArray<Month>): Totals =>
+  totalsOf(
+    rows.reduce<ReadonlyArray<Milliunits>>(
+      (sums, row) => added(sums, row.months),
+      months.map(() => milliunits(0))
+    )
   )
 
-const flipped = (amounts: ReadonlyArray<Amount>): ReadonlyArray<Amount> =>
+const flipped = <K extends string>(amounts: ReadonlyArray<Amount<K>>): ReadonlyArray<Amount<K>> =>
   amounts.map((entry) => ({ ...entry, amount: milliunits(0 - entry.amount) }))
 
-export const incomeExpense = (
+export const incomeExpense = <N extends string>(
   months: ReadonlyArray<Month>,
-  income: ReadonlyArray<Amount>,
-  spending: ReadonlyArray<Amount>,
-  groups: ReadonlyArray<GroupShape>,
-  sourceName: (key: string) => string
-): IncomeExpense => {
+  income: ReadonlyArray<Amount<PayeeId>>,
+  spending: ReadonlyArray<Amount<CategoryId>>,
+  groups: ReadonlyArray<GroupShape<N>>,
+  sourceName: (key: PayeeId) => N
+): IncomeExpense<N> => {
   const sources = [...new Set(income.filter((entry) => months.includes(entry.month)).map((entry) => entry.key))]
   const incomeRows = sources
-    .map((key) => rowOf(key, sourceName(key), perMonth(income, months, [key])))
+    .map((key) => ({ ...totalsOf(perMonth(income, months, key)), key, name: sourceName(key) }))
     .toSorted((left, right) => right.total - left.total)
   const spent = flipped(spending)
   const expenseGroups = groups
     .map((group) => {
       const categories = group.categories
-        .map((category) => rowOf(category.id, category.name, perMonth(spent, months, [category.id])))
+        .map((category) => ({
+          ...totalsOf(perMonth(spent, months, category.id)),
+          key: category.id,
+          name: category.name
+        }))
         .filter((row) => row.months.some((amount) => amount !== 0))
-      const totals = columnTotals(group.name, categories, months)
 
-      return { ...totals, key: group.id, categories }
+      return { ...columnTotals(categories, months), key: group.id, name: group.name, categories }
     })
     .filter((group) => group.categories.length > 0)
-  const incomeTotal = columnTotals("Total Income", incomeRows, months)
-  const expenseTotal = columnTotals("Total Expenses", expenseGroups, months)
-  const net = rowOf(
-    "Net Income",
-    "Net Income",
-    incomeTotal.months.map((earned, index) => milliunits(earned - sum(expenseTotal.months.slice(index, index + 1))))
+  const incomeTotal = columnTotals(incomeRows, months)
+  const expenseTotal = columnTotals(expenseGroups, months)
+  const net = totalsOf(
+    Array.zipWith(incomeTotal.months, expenseTotal.months, (earned, paid) => milliunits(earned - paid))
   )
 
   return {
@@ -92,11 +103,9 @@ export const incomeExpense = (
     groups: expenseGroups,
     expenseTotal,
     net,
-    periodSavingsRatio: incomeTotal.total > 0 ? net.total / incomeTotal.total : null,
-    savingsRatio: net.months.map((left, index) => {
-      const earned = sum(incomeTotal.months.slice(index, index + 1))
-
-      return earned > 0 ? left / earned : null
-    })
+    savingsRatio: Array.zipWith(net.months, incomeTotal.months, (left, earned) =>
+      earned > 0 ? ratioOf(left, earned) : null
+    ),
+    periodSavingsRatio: incomeTotal.total > 0 ? ratioOf(net.total, incomeTotal.total) : null
   }
 }

@@ -5,7 +5,7 @@ import { incomeExpenseProps } from "./props.ts"
 import { Message } from "./update.ts"
 import type { Model } from "./update.ts"
 
-export type Props = { readonly report: IncomeExpense; readonly ui: Model }
+export type Props = { readonly report: IncomeExpense<string>; readonly ui: Model }
 
 export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
   IncomeExpenseTable(h, {

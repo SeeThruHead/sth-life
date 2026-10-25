@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { AccountId } from "../../kernel/Ids.ts"
 import { dollars, milliunits } from "../../kernel/Money.ts"
 import { Month } from "../../kernel/Month.ts"
+import { Ratio } from "../../kernel/Ratio.ts"
 import { netWorth } from "./NetWorth.ts"
 
 const chequing = AccountId.make("01900000-0000-7000-8000-a00000000001")
@@ -32,7 +33,7 @@ describe("net worth", () => {
         assets: dollars(1000),
         debts: dollars(4000),
         net: dollars(-3000),
-        debtRatio: 4,
+        debtRatio: Ratio.make(4),
         change: dollars(-3000)
       },
       {
@@ -40,7 +41,7 @@ describe("net worth", () => {
         assets: dollars(1000),
         debts: dollars(3500),
         net: dollars(-2500),
-        debtRatio: 3.5,
+        debtRatio: Ratio.make(3.5),
         change: dollars(500)
       },
       {
@@ -48,7 +49,7 @@ describe("net worth", () => {
         assets: dollars(2500),
         debts: dollars(3500),
         net: dollars(-1000),
-        debtRatio: 1.4,
+        debtRatio: Ratio.make(1.4),
         change: dollars(1500)
       }
     ])

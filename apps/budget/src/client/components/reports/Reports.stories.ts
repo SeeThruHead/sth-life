@@ -10,6 +10,13 @@ export default meta
 
 type Context = { readonly globals: Globals }
 
+const rowNamed = (canvasElement: HTMLElement, name: string) => {
+  const found = within(canvasElement).getByRole("rowheader", { name }).closest("tr")
+  if (!(found instanceof HTMLElement)) throw new Error(`no row ${name}`)
+
+  return within(found)
+}
+
 const lineOf = (canvasElement: HTMLElement, key: string) => {
   const found = canvasElement.querySelector(`[data-line="${key}"]`)
   if (!(found instanceof HTMLElement)) throw new Error(`no line ${key}`)
@@ -25,8 +32,8 @@ export const IncomeExpense: StoryObj = {
     await expect(table.getByRole("columnheader", { name: "Mar 2025" })).toBeVisible()
     await expect(table.getByRole("columnheader", { name: "Feb 2026" })).toBeVisible()
     await expect(table.getByRole("columnheader", { name: "Average" })).toBeVisible()
-    await expect(lineOf(canvasElement, "acme").getByText("$84,000.00")).toBeInTheDocument()
-    await expect(lineOf(canvasElement, "refund").getAllByText("$1,240.00")).toHaveLength(2)
+    await expect(rowNamed(canvasElement, "ACME Corp").getByText("$84,000.00")).toBeInTheDocument()
+    await expect(rowNamed(canvasElement, "Tax Refund").getAllByText("$1,240.00")).toHaveLength(2)
 
     await expect(table.getByText("🛒 Groceries")).toBeVisible()
     await userEvent.click(table.getByRole("button", { name: "🍽️ Flexible Spending" }))

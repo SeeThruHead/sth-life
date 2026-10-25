@@ -64,5 +64,7 @@ describe("balance over time page", () => {
       "H "
     )
     expect(balanceProps(series, [], initial).from).toBe("")
+    const none = balanceProps(balanceSeries([], [], [{ id: chequing, name: "Chequing" }]), [], initial)
+    expect(none.lines.map((line) => line.last)).toEqual(["$0.00"])
   })
 })

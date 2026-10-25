@@ -47,5 +47,6 @@ describe("net worth page", () => {
     const empty = netWorth([], [Month.make("2026-01")])
     expect(netWorthProps(empty, initial).header.ratio).toBe("–")
     expect(netWorthProps(empty, initial).header.change).toEqual({ text: "$0.00", negative: false })
+    expect(netWorthProps([], initial).header.month).toBe("")
   })
 })

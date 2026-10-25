@@ -1,6 +1,7 @@
 import { Option } from "effect"
 import { describe, expect, it } from "vitest"
 import { dollars } from "../../../kernel/Money.ts"
+import { categoryId, groupId } from "../../sample/budget.ts"
 import { Month } from "../../../kernel/Month.ts"
 import { incomeExpense } from "../../../domains/transactions/IncomeExpense.ts"
 import { spendingReport } from "../../../domains/transactions/Spending.ts"
@@ -8,19 +9,23 @@ import { spendingProps } from "./props.ts"
 import { Message, initial, update } from "./update.ts"
 
 const january = Month.make("2026-01")
+const rent = categoryId(1)
+const groceries = categoryId(2)
+const bills = groupId(1)
+const living = groupId(2)
 const report = spendingReport(
   incomeExpense(
     [january],
     [],
     [
-      { month: january, key: "rent", amount: dollars(-750) },
-      { month: january, key: "groceries", amount: dollars(-250) }
+      { month: january, key: rent, amount: dollars(-750) },
+      { month: january, key: groceries, amount: dollars(-250) }
     ],
     [
-      { id: "bills", name: "Bills", categories: [{ id: "rent", name: "Rent" }] },
-      { id: "living", name: "Living", categories: [{ id: "groceries", name: "Groceries" }] }
+      { id: bills, name: "Bills", categories: [{ id: rent, name: "Rent" }] },
+      { id: living, name: "Living", categories: [{ id: groceries, name: "Groceries" }] }
     ],
-    (key) => key
+    () => "nobody"
   )
 )
 
@@ -32,17 +37,17 @@ describe("spending page", () => {
       ["Bills", "$750.00", "75%", "75%"],
       ["Living", "$250.00", "25%", "25%"]
     ])
-    expect(all.slices[0]?.onPress).toEqual(Option.some(Message.Opened({ key: "bills" })))
+    expect(all.slices[0]?.onPress).toEqual(Option.some(Message.Opened({ key: bills })))
     expect(all.back).toEqual(Option.none())
     expect(all.show("bars")).toEqual(Message.Showed({ view: "bars" }))
 
-    const opened = update(initial, Message.Opened({ key: "living" })).model
-    const living = spendingProps(report, opened)
-    expect([living.title, living.total, living.perMonth]).toEqual(["Living", "$250.00", "$250.00"])
-    expect(living.slices.map((slice) => [slice.name, slice.percent, slice.onPress])).toEqual([
+    const opened = update(initial, Message.Opened({ key: living })).model
+    const livingShown = spendingProps(report, opened)
+    expect([livingShown.title, livingShown.total, livingShown.perMonth]).toEqual(["Living", "$250.00", "$250.00"])
+    expect(livingShown.slices.map((slice) => [slice.name, slice.percent, slice.onPress])).toEqual([
       ["Groceries", "100%", Option.none()]
     ])
-    expect(living.back).toEqual(Option.some(Message.WentBack()))
+    expect(livingShown.back).toEqual(Option.some(Message.WentBack()))
     expect(update(opened, Message.WentBack()).model.group).toBeNull()
     expect(update(initial, Message.Showed({ view: "bars" })).model.view).toBe("bars")
     expect(spendingProps(report, { group: "gone", view: "donut" }).title).toBe("All groups")

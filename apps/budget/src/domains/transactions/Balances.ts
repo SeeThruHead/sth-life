@@ -1,39 +1,44 @@
+import { Array, Option } from "effect"
+import type { AccountId } from "../../kernel/Ids.ts"
 import { milliunits } from "../../kernel/Money.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
 import type { Month } from "../../kernel/Month.ts"
 import type { AccountMonth } from "./Ledger.ts"
 
-export type Series = { readonly key: string; readonly name: string; readonly values: ReadonlyArray<Milliunits> }
+export type Line<N extends string> = { readonly name: N; readonly values: ReadonlyArray<Milliunits> }
 
-const balanceAt = (balances: ReadonlyArray<AccountMonth>, accountId: string, month: Month): Milliunits =>
-  balances
-    .filter((row) => row.accountId === accountId && row.month <= month)
-    .toSorted((left, right) => right.month.localeCompare(left.month))
-    .slice(0, 1)
-    .reduce((_, row) => row.working, milliunits(0))
+export type Series<N extends string> = Line<N> & { readonly key: AccountId }
 
-export const balanceSeries = (
+const balanceAt = (balances: ReadonlyArray<AccountMonth>, accountId: AccountId, month: Month): Milliunits =>
+  Option.match(
+    Array.last(
+      balances
+        .filter((row) => row.accountId === accountId && row.month <= month)
+        .toSorted((left, right) => left.month.localeCompare(right.month))
+    ),
+    { onNone: () => milliunits(0), onSome: (row) => row.working }
+  )
+
+export const balanceSeries = <N extends string>(
   balances: ReadonlyArray<AccountMonth>,
   months: ReadonlyArray<Month>,
-  accounts: ReadonlyArray<{ readonly id: string; readonly name: string }>
-): ReadonlyArray<Series> =>
+  accounts: ReadonlyArray<{ readonly id: AccountId; readonly name: N }>
+): ReadonlyArray<Series<N>> =>
   accounts.map((account) => ({
     key: account.id,
     name: account.name,
     values: months.map((month) => balanceAt(balances, account.id, month))
   }))
 
-export const combined = (series: ReadonlyArray<Series>, name: string): Series => ({
-  key: "combined",
+export const combined = <N extends string>(series: ReadonlyArray<Line<string>>, name: N): Line<N> => ({
   name,
-  values: (series[0]?.values ?? []).map((_, index) =>
-    milliunits(
-      series.reduce(
-        (total, line) => total + line.values.slice(index, index + 1).reduce((sum, value) => sum + value, 0),
-        0
-      )
-    )
-  )
+  values: Option.match(Array.head(series), {
+    onNone: () => [],
+    onSome: (first) =>
+      series
+        .slice(1)
+        .reduce((sums, line) => Array.zipWith(sums, line.values, (one, other) => milliunits(one + other)), first.values)
+  })
 })
 
 export const trend = (values: ReadonlyArray<number>): ReadonlyArray<number> => {

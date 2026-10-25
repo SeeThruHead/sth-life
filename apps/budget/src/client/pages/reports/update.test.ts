@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
+import { PayeeId } from "../../../kernel/Ids.ts"
 import { dollars } from "../../../kernel/Money.ts"
+import { categoryId, groupId } from "../../sample/budget.ts"
 import { Month } from "../../../kernel/Month.ts"
 import { incomeExpense } from "../../../domains/transactions/IncomeExpense.ts"
 import { incomeExpenseProps, shortMonth } from "./props.ts"
@@ -7,6 +9,10 @@ import { Message, initial, update } from "./update.ts"
 
 const run = (messages: ReadonlyArray<Message>) =>
   messages.reduce((model, message) => update(model, message).model, initial)
+
+const acme = PayeeId.make("01900000-0000-7000-8000-d00000000001")
+const rent = categoryId(1)
+const bills = groupId(1)
 
 describe("income vs expense page", () => {
   it("groups fold one at a time, all at once, and all open again", () => {
@@ -21,12 +27,12 @@ describe("income vs expense page", () => {
     const february = Month.make("2026-02")
     const report = incomeExpense(
       [january, february],
-      [{ month: january, key: "acme", amount: dollars(1000) }],
-      [{ month: february, key: "rent", amount: dollars(-500) }],
-      [{ id: "bills", name: "Bills", categories: [{ id: "rent", name: "Rent" }] }],
-      (key) => key
+      [{ month: january, key: acme, amount: dollars(1000) }],
+      [{ month: february, key: rent, amount: dollars(-500) }],
+      [{ id: bills, name: "Bills", categories: [{ id: rent, name: "Rent" }] }],
+      () => "ACME"
     )
-    const shown = incomeExpenseProps(report, { collapsed: ["bills"] })
+    const shown = incomeExpenseProps(report, { collapsed: [bills] })
 
     expect(shown.months).toEqual(["Jan 2026", "Feb 2026"])
     expect(shown.net.months).toEqual([

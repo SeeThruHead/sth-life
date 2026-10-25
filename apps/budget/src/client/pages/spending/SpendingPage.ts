@@ -4,7 +4,7 @@ import type { SpendingReport as Report } from "../../../domains/transactions/Spe
 import { spendingProps } from "./props.ts"
 import type { Message, Model } from "./update.ts"
 
-export type Props = { readonly report: Report; readonly ui: Model }
+export type Props = { readonly report: Report<string>; readonly ui: Model }
 
 export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
   SpendingReport(h, spendingProps(props.report, props.ui))

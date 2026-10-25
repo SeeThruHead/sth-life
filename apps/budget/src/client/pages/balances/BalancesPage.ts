@@ -6,7 +6,7 @@ import { balanceProps } from "./props.ts"
 import type { Message, Model } from "./update.ts"
 
 export type Props = {
-  readonly series: ReadonlyArray<Series>
+  readonly series: ReadonlyArray<Series<string>>
   readonly months: ReadonlyArray<Month>
   readonly ui: Model
 }
