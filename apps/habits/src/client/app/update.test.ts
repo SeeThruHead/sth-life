@@ -15,7 +15,7 @@ import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import { BrowserPush } from "../api/BrowserPush.ts"
 import { Phone } from "../../../test/phone.ts"
-import * as Auth from "../pages/auth/update.ts"
+import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Dashboard from "../pages/dashboard/update.ts"
 import * as Editor from "../pages/habits/editor/draft.ts"
 import * as Habits from "../pages/habits/update.ts"
@@ -231,7 +231,7 @@ describe("today", () => {
 
     const hidden = update(loadedOn(phone), Message.Hidden())
 
-    assert.deepStrictEqual(names(hidden), ["FlushTelemetry"])
+    assert.deepStrictEqual(names(hidden), ["FlushAndUpdate"])
     assert.deepStrictEqual(hidden.model, loadedOn(phone))
     assert.deepStrictEqual(update(hidden.model, Message.TelemetryFlushed()).model, hidden.model)
   })

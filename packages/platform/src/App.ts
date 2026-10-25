@@ -1,6 +1,5 @@
 import { BunHttpServer, BunServices } from "@effect/platform-bun"
-import { Config, Deferred, Effect, FileSystem, Layer, Option } from "effect"
-import type { Duration } from "effect"
+import { Config, Deferred, Duration, Effect, FileSystem, Layer, Option } from "effect"
 import { FetchHttpClient } from "effect/http"
 import type { Bus } from "@sth-life/framework/Bus.ts"
 import { BusRepo } from "@sth-life/framework/BusRepo.ts"
@@ -21,6 +20,8 @@ export type Settings = {
 }
 
 const ClientDir = Config.option(Config.String("CLIENT_DIR"))
+
+const shutdownGrace = Duration.seconds(1)
 
 const files = (folder: string) =>
   Layer.effect(
@@ -46,7 +47,7 @@ const services = (name: string, migrations: Database.Migrations, settings: Setti
     database,
     bus,
     snapshots,
-    BunHttpServer.layer({ port: settings.port }),
+    BunHttpServer.layer({ port: settings.port, gracefulShutdownTimeout: shutdownGrace }),
     BunServices.layer,
     FetchHttpClient.layer,
     files(settings.folder)

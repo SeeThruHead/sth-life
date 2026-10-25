@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { ApiTokenSummary } from "@sth-life/framework/identity/ApiToken.ts"
 import { Preferences } from "@sth-life/framework/identity/Preferences.ts"
 import { defineMessageUnion } from "foldkit/message"
-import * as Auth from "../pages/auth/update.ts"
+import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { Data, Page } from "./model.ts"
 

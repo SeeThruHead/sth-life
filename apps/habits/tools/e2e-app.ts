@@ -1,0 +1,58 @@
+import { BunCrypto, BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
+import { Config, Console, Context, Duration, Effect, Layer, Option } from "effect"
+import { FetchHttpClient, HttpServer } from "effect/http"
+import { migrations as own } from "../src/app/migrations.ts"
+import { withPlatform } from "@sth-life/platform/Migrations.ts"
+import { declaration, version } from "../src/app/Definition.ts"
+import * as Life from "@sth-life/framework/Life.ts"
+import * as Database from "@sth-life/framework/Database.ts"
+import * as Snapshot from "@sth-life/framework/Snapshot.ts"
+import * as Observability from "@sth-life/framework/Observability.ts"
+
+const migrations = withPlatform(own)
+
+const settings = Config.all({
+  port: Config.Int("PORT"),
+  dataDir: Config.String("DATA_DIR"),
+  collector: Config.URL("COLLECTOR_URL"),
+  clientRoot: Config.String("CLIENT_DIR")
+})
+
+const App = Effect.gen(function* () {
+  const { port, dataDir, collector, clientRoot } = yield* settings
+
+  const built = yield* Layer.build(
+    Life.assemble(declaration, {
+      cookie: { secure: false },
+      clientRoot: Option.some(clientRoot),
+      oidc: Option.none(),
+      collector: Option.some(collector)
+    }).pipe(
+      Layer.provideMerge(
+        BunHttpServer.layer({ port, hostname: "127.0.0.1", gracefulShutdownTimeout: Duration.seconds(1) })
+      ),
+      Layer.provide(
+        Snapshot.layer("habits", Effect.void).pipe(
+          Layer.provideMerge(Database.layer({ filename: `${dataDir}/habits.db`, migrations }))
+        )
+      ),
+      Layer.provide([BunCrypto.layer, FetchHttpClient.layer]),
+      Layer.provide(
+        Observability.layer({
+          endpoint: Option.some(collector),
+          serviceName: "habits",
+          serviceVersion: version,
+          tracerExportInterval: "200 millis"
+        })
+      )
+    )
+  )
+
+  yield* Console.log(
+    JSON.stringify({ baseUrl: HttpServer.formatAddress(Context.get(built, HttpServer.HttpServer).address) })
+  )
+
+  return yield* Effect.never
+})
+
+BunRuntime.runMain(App.pipe(Effect.scoped, Effect.provide(BunServices.layer)))

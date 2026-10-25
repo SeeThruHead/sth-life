@@ -22,7 +22,7 @@ import type { Day } from "@sth-life/kernel/Day.ts"
 import type { Crypto } from "effect"
 import { adjust, countOn } from "../../domains/tracking/DayCount.ts"
 import * as Log from "../../domains/tracking/Log.ts"
-import * as Auth from "../pages/auth/update.ts"
+import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Dashboard from "../pages/dashboard/update.ts"
 import * as Habits from "../pages/habits/update.ts"
 import * as Progress from "../pages/progress/update.ts"
@@ -271,7 +271,7 @@ export const update = (model: Model, message: Message): Return =>
     Resized: ({ width }) => ({ model: { ...model, width } }),
     Loaded: ({ data }) => loaded(model, data),
     SignedOut: () => signedOut(model),
-    Hidden: () => ({ model, commands: [Commands.FlushTelemetry()] }),
+    Hidden: () => ({ model, commands: [Commands.FlushAndUpdate()] }),
     TelemetryFlushed: () => ({ model }),
     Resumed: () => ({
       model,

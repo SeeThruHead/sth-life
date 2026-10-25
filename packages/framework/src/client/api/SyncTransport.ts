@@ -3,7 +3,7 @@ import { Effect, Layer, Stream, Tracer } from "effect"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import type { RpcClientError } from "effect/rpc"
 import type { Unauthenticated } from "../../Auth.ts"
-import { backend, offline } from "../../SyncBackend.ts"
+import { backend, offline, quietIsOffline } from "../../SyncBackend.ts"
 import { Sync } from "../../SyncProtocol.ts"
 import type { SyncRejected } from "../../SyncProtocol.ts"
 
@@ -19,7 +19,7 @@ export const rpcSync = (url: string) =>
         Effect.provide(RpcClient.layerProtocolHttp({ url }).pipe(Layer.provide(RpcSerialization.layerNdjson)))
       )
 
-      return {
+      return quietIsOffline({
         pull: (storeId: string, after: number, live: boolean) =>
           client
             .Pull({ storeId, after, live })
@@ -28,6 +28,6 @@ export const rpcSync = (url: string) =>
           client
             .Push({ storeId, batch })
             .pipe(Effect.mapError(unreachable), Effect.provideService(Tracer.DisablePropagation, true))
-      }
+      })
     })
   )

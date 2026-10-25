@@ -1,17 +1,17 @@
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineView } from "foldkit/submodel"
-import { Button } from "@sth-life/framework/client/components/controls/Button.ts"
-import { Field, FieldError } from "@sth-life/framework/client/components/controls/Field.ts"
-import { Segmented } from "@sth-life/framework/client/components/controls/Segmented.ts"
-import { TextField } from "@sth-life/framework/client/components/controls/TextField.ts"
-import { Centered } from "@sth-life/framework/client/components/layout/Centered.ts"
-import { Form } from "@sth-life/framework/client/components/layout/Form.ts"
-import type { Look } from "@sth-life/framework/client/theme/themes.ts"
+import { Button } from "../components/controls/Button.ts"
+import { Field, FieldError } from "../components/controls/Field.ts"
+import { Segmented } from "../components/controls/Segmented.ts"
+import { TextField } from "../components/controls/TextField.ts"
+import { Centered } from "../components/layout/Centered.ts"
+import { Form } from "../components/layout/Form.ts"
+import type { Look } from "../theme/themes.ts"
 import { Message } from "./update.ts"
 import type { Model } from "./update.ts"
 
-export type Props = { readonly ui: Model; readonly look: Look }
+export type Props = { readonly ui: Model; readonly look: Look; readonly title: string }
 
 const signUpFields = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> =>
   props.ui.mode === "signup"
@@ -30,7 +30,7 @@ const signUpFields = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html
 
 export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
   Centered(h, {
-    title: "Budget",
+    title: props.title,
     children: [
       Form(h, {
         label: props.ui.mode === "signup" ? "Create an account" : "Log in",

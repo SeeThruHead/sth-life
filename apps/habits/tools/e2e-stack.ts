@@ -1,19 +1,29 @@
-import { BunCrypto, BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
-import { Console, Context, Effect, FileSystem, Layer, Option, Ref } from "effect"
-import { FetchHttpClient, HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { migrations as own } from "../src/app/migrations.ts"
-import { withPlatform } from "@sth-life/platform/Migrations.ts"
+import { BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
+import {
+  Console,
+  Context,
+  Deferred,
+  Effect,
+  Exit,
+  FileSystem,
+  Layer,
+  Option,
+  Queue,
+  Ref,
+  Schema,
+  Scope,
+  Stream
+} from "effect"
+import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { ChildProcess } from "effect/process"
 
-const migrations = withPlatform(own)
-import { declaration, version } from "../src/app/Definition.ts"
-import * as Life from "@sth-life/framework/Life.ts"
-import * as Database from "@sth-life/framework/Database.ts"
-import * as Snapshot from "@sth-life/framework/Snapshot.ts"
-import * as Observability from "@sth-life/framework/Observability.ts"
+const clientRoot = "dist/client"
 
 const ignored = HttpServerResponse.jsonUnsafe({})
 
-const Collector = (batches: Ref.Ref<ReadonlyArray<unknown>>) =>
+const Started = Schema.fromJsonString(Schema.Struct({ baseUrl: Schema.String }))
+
+const Collector = (batches: Ref.Ref<ReadonlyArray<unknown>>, restart: (newBuild: boolean) => Effect.Effect<void>) =>
   HttpRouter.serve(
     Layer.mergeAll(
       HttpRouter.add(
@@ -34,7 +44,9 @@ const Collector = (batches: Ref.Ref<ReadonlyArray<unknown>>) =>
         "GET",
         "/batches",
         Effect.map(Ref.get(batches), (received) => HttpServerResponse.jsonUnsafe(received))
-      )
+      ),
+      HttpRouter.add("POST", "/restart", Effect.as(restart(false), ignored)),
+      HttpRouter.add("POST", "/deploy", Effect.as(restart(true), ignored))
     ),
     { disableLogger: true }
   ).pipe(Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" })))
@@ -42,40 +54,78 @@ const Collector = (batches: Ref.Ref<ReadonlyArray<unknown>>) =>
 const addressOf = (context: Context.Context<HttpServer.HttpServer>) =>
   HttpServer.formatAddress(Context.get(context, HttpServer.HttpServer).address)
 
+type Request = { readonly done: Deferred.Deferred<void>; readonly newBuild: boolean }
+
 const Stack = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const dataDir = yield* fs.makeTempDirectoryScoped({ prefix: "habits-e2e-" })
   const batches = yield* Ref.make<ReadonlyArray<unknown>>([])
-  const collectorUrl = new URL(addressOf(yield* Layer.build(Collector(batches))))
+  const requests = yield* Queue.unbounded<Request>()
+  const running = yield* Ref.make(Option.none<Scope.Closeable>())
+  const port = yield* Ref.make(0)
 
-  const app = yield* Layer.build(
-    Life.assemble(declaration, {
-      cookie: { secure: false },
-      clientRoot: Option.some("dist/client"),
-      oidc: Option.none(),
-      collector: Option.some(collectorUrl)
-    }).pipe(
-      Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" })),
-      Layer.provide(
-        Snapshot.layer("habits", Effect.void).pipe(
-          Layer.provideMerge(Database.layer({ filename: `${dataDir}/habits.db`, migrations }))
-        )
-      ),
-      Layer.provide([BunCrypto.layer, FetchHttpClient.layer]),
-      Layer.provide(
-        Observability.layer({
-          endpoint: Option.some(collectorUrl),
-          serviceName: "habits",
-          serviceVersion: version,
-          tracerExportInterval: "200 millis"
-        })
-      )
+  const restart = Effect.fnUntraced(function* (newBuild: boolean) {
+    const done = yield* Deferred.make<void>()
+    yield* Queue.offer(requests, { done, newBuild })
+    yield* Deferred.await(done)
+  })
+
+  const collectorUrl = new URL(addressOf(yield* Layer.build(Collector(batches, restart))))
+
+  const start = Effect.gen(function* () {
+    const scope = yield* Scope.make()
+    const child = yield* ChildProcess.make("bun", ["tools/e2e-app.ts"], {
+      env: {
+        PORT: String(yield* Ref.get(port)),
+        DATA_DIR: dataDir,
+        COLLECTOR_URL: collectorUrl.href,
+        CLIENT_DIR: clientRoot
+      },
+      extendEnv: true,
+      stderr: "inherit"
+    }).pipe(Scope.provide(scope))
+    const line = yield* child.stdout.pipe(
+      Stream.decodeText(),
+      Stream.splitLines,
+      Stream.filter((text) => text.startsWith("{")),
+      Stream.runHead,
+      Effect.flatMap((found) => Effect.fromOption(found)),
+      Effect.flatMap(Schema.decodeEffect(Started))
     )
+    yield* Ref.set(port, Number(new URL(line.baseUrl).port))
+    yield* Ref.set(running, Option.some(scope))
+
+    return line.baseUrl
+  })
+
+  const stop = Effect.flatMap(Ref.get(running), (scope) =>
+    Option.match(scope, { onNone: () => Effect.void, onSome: (open) => Scope.close(open, Exit.void) })
   )
 
-  yield* Console.log(JSON.stringify({ baseUrl: addressOf(app), collectorUrl: collectorUrl.href }))
+  const nextBuild = Effect.gen(function* () {
+    const page = yield* fs.readFileString(`${clientRoot}/index.html`)
+    const entry = /src="(\/assets\/[^"]+)\.js"/.exec(page)?.[1]
+    if (entry === undefined) return
+    const next = `${entry}-next`
+    yield* fs.copyFile(`${clientRoot}${entry}.js`, `${clientRoot}${next}.js`)
+    yield* fs.writeFileString(`${clientRoot}/index.html`, page.replace(`${entry}.js`, `${next}.js`))
+  })
 
-  return yield* Effect.never
+  const baseUrl = yield* start
+  yield* Effect.addFinalizer(() => stop)
+
+  yield* Console.log(JSON.stringify({ baseUrl, collectorUrl: collectorUrl.href }))
+
+  const restarted = Effect.gen(function* () {
+    const request = yield* Queue.take(requests)
+    yield* stop
+    if (request.newBuild) yield* nextBuild
+    yield* Effect.sleep("2 seconds")
+    yield* start
+    yield* Deferred.succeed(request.done, undefined)
+  })
+
+  return yield* Effect.forever(restarted)
 })
 
-BunRuntime.runMain(Stack.pipe(Effect.scoped, Effect.provide(BunServices.layer)))
+BunRuntime.runMain(Stack.pipe(Effect.orDie, Effect.scoped, Effect.provide(BunServices.layer)))

@@ -11,7 +11,7 @@ import { ApiClient } from "../api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
-import * as Auth from "../pages/auth/update.ts"
+import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { Message } from "./messages.ts"
 
@@ -89,17 +89,18 @@ export const RevokeToken = Command.define("RevokeToken", {
     )
 })
 
-export const FlushTelemetry = Command.define("FlushTelemetry", {
+export const FlushAndUpdate = Command.define("FlushAndUpdate", {
   messages: [Message.TelemetryFlushed],
   execute: Effect.flatMap(OtlpExporter.Flusher, (flusher) => flusher.flush).pipe(
     Effect.timeoutOption(Duration.seconds(2)),
+    Effect.andThen(Effect.flatMap(AppVersion, (version) => version.takeUpdate)),
     Effect.as(Message.TelemetryFlushed())
   )
 })
 
 export const CheckVersion = Command.define("CheckVersion", {
   messages: [Message.VersionChecked],
-  execute: Effect.flatMap(AppVersion, (version) => version.reloadIfStale).pipe(Effect.as(Message.VersionChecked()))
+  execute: Effect.flatMap(AppVersion, (version) => version.check).pipe(Effect.as(Message.VersionChecked()))
 })
 
 const toAdmin = (message: AdminBackup.Message) => Message.GotSettings({ message: Settings.Message.Admin({ message }) })

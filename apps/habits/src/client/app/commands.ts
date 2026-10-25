@@ -27,7 +27,7 @@ import * as HabitSteps from "../../features/habits/steps.ts"
 import * as LogSteps from "../../features/log/steps.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import type { PushState } from "../api/BrowserPush.ts"
-import * as Auth from "../pages/auth/update.ts"
+import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { Message } from "./messages.ts"
 
@@ -327,10 +327,11 @@ export const SaveBoard = Command.define("SaveBoard", {
     )
 })
 
-export const FlushTelemetry = Command.define("FlushTelemetry", {
+export const FlushAndUpdate = Command.define("FlushAndUpdate", {
   messages: [Message.TelemetryFlushed],
   execute: Effect.flatMap(OtlpExporter.Flusher, (flusher) => flusher.flush).pipe(
     Effect.timeoutOption(Duration.seconds(2)),
+    Effect.andThen(Effect.flatMap(AppVersion, (version) => version.takeUpdate)),
     Effect.as(Message.TelemetryFlushed())
   )
 })
@@ -404,5 +405,5 @@ export const SendTestPush = Command.define("SendTestPush", {
 
 export const CheckVersion = Command.define("CheckVersion", {
   messages: [Message.VersionChecked],
-  execute: Effect.flatMap(AppVersion, (version) => version.reloadIfStale).pipe(Effect.as(Message.VersionChecked()))
+  execute: Effect.flatMap(AppVersion, (version) => version.check).pipe(Effect.as(Message.VersionChecked()))
 })

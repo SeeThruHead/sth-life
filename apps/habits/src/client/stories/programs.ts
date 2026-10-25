@@ -3,8 +3,8 @@ import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { ready } from "../app/model.ts"
 import type { Ready } from "../app/model.ts"
-import * as AuthPage from "../pages/auth/AuthPage.ts"
-import * as AuthUpdate from "../pages/auth/update.ts"
+import * as AuthPage from "@sth-life/framework/client/signin/SignInPage.ts"
+import * as AuthUpdate from "@sth-life/framework/client/signin/update.ts"
 import * as DashboardPage from "../pages/dashboard/DashboardPage.ts"
 import * as DashboardProps from "../pages/dashboard/props.ts"
 import * as DashboardUpdate from "../pages/dashboard/update.ts"
@@ -136,7 +136,8 @@ export const auth = (appearance: Appearance, mode: AuthUpdate.Mode, error: strin
       Model: AuthUpdate.Model,
       model: { ...AuthUpdate.initial, mode, failure: Option.fromNullishOr(error) },
       update: (model, message) => ({ model: AuthUpdate.update(model, message).model }),
-      view: (ui, h: HtmlBuilder<AuthUpdate.Message>) => AuthPage.page({ ui, look: appearance.look, pocketId }, h)
+      view: (ui, h: HtmlBuilder<AuthUpdate.Message>) =>
+        AuthPage.page({ ui, look: appearance.look, pocketId, title: "habits" }, h)
     },
     appearance,
     "phone",

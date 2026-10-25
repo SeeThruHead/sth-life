@@ -5,7 +5,7 @@ import { Effect, Exit, Fiber, Layer, Option, Ref, Stream, SubscriptionRef } from
 import { FetchHttpClient } from "effect/http"
 import { KeyValueStore } from "effect/persistence"
 import { TestClock } from "effect/testing"
-import { backend, behind, offline } from "./SyncBackend.ts"
+import { backend, behind, offline, quietIsOffline } from "./SyncBackend.ts"
 import type { Transport } from "./SyncBackend.ts"
 import { SyncRejected } from "./SyncProtocol.ts"
 
@@ -108,6 +108,36 @@ describe("SyncBackend", () => {
       assert.isFalse(meanwhile)
       assert.strictEqual(yield* Ref.get(attempts), 3)
       assert.isTrue(yield* SubscriptionRef.get(sync.isConnected))
+    }).pipe(Effect.scoped, Effect.provide(Env))
+  )
+
+  it.effect("a server that goes quiet counts as offline: a live pull with no heartbeat, a push with no answer", () =>
+    Effect.gen(function* () {
+      const attempts = yield* Ref.make(0)
+      const sync = yield* connected(
+        quietIsOffline({
+          pull: () => Stream.concat(Stream.make({ batch: [], remaining: 0, backendId: server }), Stream.never),
+          send: () =>
+            Effect.flatMap(
+              Ref.updateAndGet(attempts, (count) => count + 1),
+              (count) => (count < 2 ? Effect.never : Effect.succeed({ backendId: server }))
+            )
+        })
+      )
+
+      const pulling = yield* Effect.forkChild(
+        Stream.runDrain(sync.pull(Option.none(), { live: true })).pipe(Effect.exit)
+      )
+      const { push } = sync
+      const pushing = yield* Effect.forkChild(push([event(1)]))
+      yield* Effect.yieldNow
+      yield* TestClock.adjust("16 seconds")
+      const quiet = yield* Fiber.join(pulling)
+      yield* TestClock.adjust("3 seconds")
+      yield* Fiber.join(pushing)
+
+      assert.isTrue(Exit.isFailure(quiet))
+      assert.strictEqual(yield* Ref.get(attempts), 2)
     }).pipe(Effect.scoped, Effect.provide(Env))
   )
 

@@ -5,7 +5,7 @@ import { DeskShell } from "../components/layout/DeskShell.ts"
 import { Notice } from "@sth-life/framework/client/components/layout/Notice.ts"
 import { PhoneShell } from "../components/layout/PhoneShell.ts"
 import { Themed } from "@sth-life/framework/client/components/layout/Themed.ts"
-import * as AuthPage from "../pages/auth/AuthPage.ts"
+import * as SignInPage from "@sth-life/framework/client/signin/SignInPage.ts"
 import * as PlanPage from "../pages/plan/PlanPage.ts"
 import * as PlanProps from "../pages/plan/props.ts"
 import * as SettingsPage from "../pages/settings/SettingsPage.ts"
@@ -93,8 +93,8 @@ export const body = (model: Model, h: HtmlBuilder<Message>): Html => {
   if (session._tag === "SignedOut")
     return h.submodel({
       slotId: "auth",
-      view: AuthPage.view,
-      model: { ui: session.auth, look: defaultAppearance.look, pocketId: model.pocketId },
+      view: SignInPage.view,
+      model: { ui: session.auth, look: defaultAppearance.look, pocketId: model.pocketId, title },
       toParentMessage: (message) => Message.GotAuth({ message })
     })
 

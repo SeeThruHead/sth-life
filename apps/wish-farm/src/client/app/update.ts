@@ -10,7 +10,7 @@ import type { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import type { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import type { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
 import type { Crypto } from "effect"
-import * as Auth from "../pages/auth/update.ts"
+import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as PlanUi from "../pages/plan/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { requestOf } from "../pages/setup/requests.ts"
@@ -141,7 +141,7 @@ export const update = (model: Model, message: Message): Return =>
     Resized: ({ width }) => ({ model: { ...model, width } }),
     Loaded: ({ data }) => loaded(model, data),
     SignedOut: () => signedOut(model),
-    Hidden: () => ({ model, commands: [Commands.FlushTelemetry()] }),
+    Hidden: () => ({ model, commands: [Commands.FlushAndUpdate()] }),
     TelemetryFlushed: () => ({ model }),
     Resumed: () => ({
       model,

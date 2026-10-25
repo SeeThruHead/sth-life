@@ -4,8 +4,8 @@ import * as AppView from "../app/AppView.ts"
 import * as AppMessages from "../app/messages.ts"
 import * as AppModel from "../app/model.ts"
 import * as AppUpdate from "../app/update.ts"
-import * as AuthPage from "../pages/auth/AuthPage.ts"
-import * as AuthUpdate from "../pages/auth/update.ts"
+import * as AuthPage from "@sth-life/framework/client/signin/SignInPage.ts"
+import * as AuthUpdate from "@sth-life/framework/client/signin/update.ts"
 import * as PlanPage from "../pages/plan/PlanPage.ts"
 import * as PlanProps from "../pages/plan/props.ts"
 import * as PlanUi from "../pages/plan/update.ts"
@@ -85,7 +85,8 @@ export const auth = (appearance: Appearance, mode: AuthUpdate.Mode, error: strin
       Model: AuthUpdate.Model,
       model: { ...AuthUpdate.initial, mode, failure: Option.fromNullishOr(error) },
       update: (model, message) => ({ model: AuthUpdate.update(model, message).model }),
-      view: (ui, h: HtmlBuilder<AuthUpdate.Message>) => AuthPage.page({ ui, look: appearance.look, pocketId }, h)
+      view: (ui, h: HtmlBuilder<AuthUpdate.Message>) =>
+        AuthPage.page({ ui, look: appearance.look, pocketId, title: AppView.title }, h)
     },
     appearance,
     "phone",

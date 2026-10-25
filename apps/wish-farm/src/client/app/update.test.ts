@@ -11,7 +11,7 @@ import { ApiClient } from "../api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import { Phone } from "../../../test/phone.ts"
-import * as Auth from "../pages/auth/update.ts"
+import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import * as PlanUi from "../pages/plan/update.ts"
 import * as Settings from "../pages/settings/update.ts"
@@ -281,7 +281,7 @@ describe("the shell", () => {
     assert.isFalse(update(offline, Message.DismissedOffline()).model.offline)
     assert.isFalse(update(offline, Message.ConnectionChanged({ online: true })).model.offline)
 
-    assert.deepStrictEqual(names(update(phone, Message.Hidden())), ["FlushTelemetry"])
+    assert.deepStrictEqual(names(update(phone, Message.Hidden())), ["FlushAndUpdate"])
     assert.deepStrictEqual(names(update(phone, Message.TelemetryFlushed())), [])
     assert.deepStrictEqual(names(update(phone, Message.Resumed())), ["CheckVersion"])
     assert.deepStrictEqual(names(update(loadedOn(phone), Message.Resumed())), ["CheckVersion", "LoadAll"])

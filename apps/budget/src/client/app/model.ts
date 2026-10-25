@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect"
 import { ProfileView } from "@sth-life/framework/account/contract.ts"
-import * as Auth from "../pages/auth/update.ts"
+import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 
 export const wideAt = 960

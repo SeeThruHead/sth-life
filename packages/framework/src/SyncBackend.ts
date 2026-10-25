@@ -49,6 +49,21 @@ const mismatch = (known: Option.Option<string>, received: string) =>
 
 const retryEvery = Schedule.spaced("2 seconds")
 
+const quietFor = "15 seconds"
+
+const silent = (what: string) => offline(`the server sent nothing for ${quietFor} during a ${what}`)
+
+export const quietIsOffline = (transport: Transport): Transport => ({
+  pull: (storeId, after, live) =>
+    transport
+      .pull(storeId, after, live)
+      .pipe(Stream.timeoutOrElse({ duration: quietFor, orElse: () => Stream.fail(silent("pull")) })),
+  send: (storeId, batch) =>
+    transport
+      .send(storeId, batch)
+      .pipe(Effect.timeoutOrElse({ duration: quietFor, orElse: () => Effect.fail(silent("push")) }))
+})
+
 export const backend = (
   connect: Effect.Effect<Transport, never, Scope.Scope | HttpClient.HttpClient>
 ): SyncBackend.SyncBackendConstructor =>
