@@ -401,6 +401,70 @@ describe("budget page", () => {
     )
     expect(run([Message.StartedTarget()], flexibleGroup).model.inspector.editing).toEqual(Option.some(draftOf(null)))
   })
+
+  it("dragging moves a category before another, to the top of a group, or moves a whole group, and dims what's dragged", () => {
+    const startedCategory = run([Message.StartedDrag({ drag: { _tag: "Category", categoryId: coffee } })]).model
+    const over = run(
+      [Message.DraggedOver({ drop: { _tag: "Category", categoryId: groceries, groupId: flexible } })],
+      startedCategory
+    ).model
+    expect(
+      run([Message.DraggedOver({ drop: { _tag: "Category", categoryId: groceries, groupId: flexible } })], over).model
+    ).toBe(over)
+    expect(lineOf(over, 6)).toMatchObject({ dragging: true, dropBefore: false })
+    expect(lineOf(over, 4)).toMatchObject({ dragging: false, dropBefore: true })
+    const dropped = run([Message.Dropped()], over)
+    expect(dropped.outMessage).toEqual(
+      OutMessage.MoveCategory({ categoryId: coffee, groupId: flexible, before: groceries })
+    )
+    expect(dropped.model.dragging).toEqual(Option.none())
+    const toGroup = run(
+      [Message.DraggedOver({ drop: { _tag: "Group", groupId: bills } }), Message.Dropped()],
+      startedCategory
+    )
+    expect(toGroup.outMessage).toEqual(OutMessage.MoveCategory({ categoryId: coffee, groupId: bills, before: rent }))
+    const emptyGroup = {
+      groups: [...data.groups, { id: Sample.groupId(9), name: GroupName.make("Empty"), hidden: false, categories: [] }],
+      month: data.month
+    }
+    expect(
+      update(
+        update(
+          startedCategory,
+          Message.DraggedOver({ drop: { _tag: "Group", groupId: Sample.groupId(9) } }),
+          emptyGroup
+        ).model,
+        Message.Dropped(),
+        emptyGroup
+      ).outMessage
+    ).toEqual(OutMessage.MoveCategory({ categoryId: coffee, groupId: Sample.groupId(9), before: null }))
+    expect(
+      run(
+        [Message.DraggedOver({ drop: { _tag: "Category", categoryId: coffee, groupId: flexible } }), Message.Dropped()],
+        startedCategory
+      ).outMessage
+    ).toBeUndefined()
+
+    const startedGroup = run([Message.StartedDrag({ drag: { _tag: "Group", groupId: flexible } })]).model
+    expect(tableFrom(data, startedGroup).groups.every((line) => line.collapsed)).toBe(true)
+    expect(tableFrom(data, startedGroup).groups[1]).toMatchObject({ dragging: true })
+    const groupOver = run([Message.DraggedOver({ drop: { _tag: "Group", groupId: bills } })], startedGroup).model
+    expect(tableFrom(data, groupOver).groups[0]).toMatchObject({ dropBefore: true })
+    expect(run([Message.Dropped()], groupOver).outMessage).toEqual(
+      OutMessage.MoveGroup({ groupId: flexible, before: bills })
+    )
+    expect(
+      run(
+        [
+          Message.DraggedOver({ drop: { _tag: "Category", categoryId: groceries, groupId: flexible } }),
+          Message.Dropped()
+        ],
+        startedGroup
+      ).outMessage
+    ).toBeUndefined()
+    expect(run([Message.EndedDrag()], groupOver).model.over).toEqual(Option.none())
+    expect(run([Message.Dropped()]).outMessage).toBeUndefined()
+  })
 })
 
 describe("target editor", () => {

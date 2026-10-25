@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/html-vite"
-import { expect, waitFor, within } from "storybook/test"
+import { expect, fireEvent, waitFor, within } from "storybook/test"
 import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
 import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
 import { gallery } from "@sth-life/framework/client/stories/gallery.ts"
@@ -455,5 +455,79 @@ export const ManyInspector: StoryObj = {
     await userEvent.click(inspector.getByRole("button", { name: "Reset Available to $0" }))
     await userEvent.click(inspector.getByRole("button", { name: "Reset Assigned to $0" }))
     await waitFor(() => expect(inspector.getByRole("button", { name: "Reset Assigned to $0" })).toBeDisabled())
+  }
+}
+
+const rowNamed = (canvasElement: HTMLElement, text: string): HTMLElement => {
+  const found = within(canvasElement).getByText(text).closest("tr")
+  if (!(found instanceof HTMLElement)) throw new Error(`no row for ${text}`)
+
+  return found
+}
+
+const drag = async (canvasElement: HTMLElement, from: string, to: string) => {
+  await fireEvent.dragStart(rowNamed(canvasElement, from))
+  await waitFor(() => expect(getComputedStyle(rowNamed(canvasElement, from)).opacity).toBe("0.4"))
+  await fireEvent.dragOver(rowNamed(canvasElement, to))
+  await fireEvent.dragOver(rowNamed(canvasElement, to))
+  await waitFor(() => expect(getComputedStyle(rowNamed(canvasElement, to)).boxShadow).toContain("0px 2px 0px"))
+  await fireEvent.drop(rowNamed(canvasElement, to))
+  await fireEvent.dragEnd(rowNamed(canvasElement, from))
+}
+
+const order = (canvasElement: HTMLElement): ReadonlyArray<string> =>
+  [...canvasElement.querySelectorAll("tbody")].map((body) => body.getAttribute("aria-label") ?? "")
+
+export const Reordering: StoryObj = {
+  name: "Budget table, dragging to reorder",
+  render: (_args, { globals }: Context) => Programs.budgetTable(appearanceOf(globals), "reorder"),
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole("table", { name: "Budget" })
+    await drag(canvasElement, "☕ Coffee", "🛒 Groceries")
+    await waitFor(() =>
+      expect(
+        within(canvas.getByRole("rowgroup", { name: "🍽️ Flexible Spending" })).getAllByRole("button", {
+          name: /^Rename/
+        })[0]
+      ).toHaveAccessibleName("Rename ☕ Coffee")
+    )
+    await drag(canvasElement, "☕ Coffee", "📅 Annual Bills")
+    await waitFor(() =>
+      expect(
+        within(canvas.getByRole("rowgroup", { name: "📅 Annual Bills" })).getAllByRole("button", { name: /^Rename/ })[0]
+      ).toHaveAccessibleName("Rename ☕ Coffee")
+    )
+    await fireEvent.dragStart(rowNamed(canvasElement, "☕ Coffee"))
+    await fireEvent.dragOver(rowNamed(canvasElement, "☕ Coffee"))
+    await fireEvent.drop(rowNamed(canvasElement, "☕ Coffee"))
+    await drag(canvasElement, "🎁 Saving For", "🏠 Fixed Bills")
+    await waitFor(() => expect(order(canvasElement)[0]).toBe("🎁 Saving For"))
+    await fireEvent.dragStart(rowNamed(canvasElement, "🎁 Saving For"))
+    await fireEvent.dragOver(rowNamed(canvasElement, "🎁 Saving For"))
+    await fireEvent.drop(rowNamed(canvasElement, "🎁 Saving For"))
+    await expect(order(canvasElement)[0]).toBe("🎁 Saving For")
+    const source = rowNamed(canvasElement, "🏠 Fixed Bills")
+    await fireEvent.dragStart(source)
+    await waitFor(() => expect(canvas.queryByText("🏠 Rent")).toBeNull())
+    await fireEvent.dragEnd(source)
+    await expect(await canvas.findByText("🏠 Rent")).toBeVisible()
+  }
+}
+
+export const Loading: StoryObj = {
+  name: "Budget screen, loading",
+  render: (_args, { globals }: Context) =>
+    Programs.budgetScreen(
+      appearanceOf(globals),
+      "loading",
+      SampleBudget.groups,
+      SampleBudget.february,
+      undefined,
+      true,
+      true
+    ),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("status", { name: "Loading the budget" })).toBeVisible()
+    await expect(canvas.queryByRole("table", { name: "Budget" })).toBeNull()
   }
 }

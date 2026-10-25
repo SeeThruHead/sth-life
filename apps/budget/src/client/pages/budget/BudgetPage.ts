@@ -10,6 +10,7 @@ import { CategoryBar, QuickFilters } from "../../components/budget/FilterBar.ts"
 import { MonthHeader } from "../../components/budget/MonthHeader.ts"
 import type { AssignOption } from "../../components/budget/MonthHeader.ts"
 import { BudgetShell } from "../../components/budget/BudgetShell.ts"
+import { BudgetSkeleton } from "../../components/budget/Skeleton.ts"
 import { money } from "../../lib/format.ts"
 import type { TableMessages } from "../../components/budget/BudgetTable.ts"
 import { CategoryGroupId, CategoryId } from "../../../kernel/Ids.ts"
@@ -57,6 +58,13 @@ const messages: TableMessages<Message> = {
   cancel: Message.Cancelled(),
   stay: Message.Stayed(),
   holdShift: (held) => Message.HeldShift({ held }),
+  dragGroup: (id) => Message.StartedDrag({ drag: { _tag: "Group", groupId: group(id) } }),
+  dragCategory: (id) => Message.StartedDrag({ drag: { _tag: "Category", categoryId: category(id) } }),
+  overGroup: (id) => Message.DraggedOver({ drop: { _tag: "Group", groupId: group(id) } }),
+  overCategory: (id, groupId) =>
+    Message.DraggedOver({ drop: { _tag: "Category", categoryId: category(id), groupId: group(groupId) } }),
+  drop: Message.Dropped(),
+  endDrag: Message.EndedDrag(),
   focus: FocusInput()
 }
 
@@ -65,6 +73,7 @@ export type ScreenProps = {
   readonly data: Data
   readonly ui: Model
   readonly history: Option.Option<{ readonly canUndo: boolean; readonly canRedo: boolean }>
+  readonly loading?: boolean
 }
 
 export const table = (props: ScreenProps, h: HtmlBuilder<Message>): Html =>
@@ -157,7 +166,7 @@ export const screen = (props: ScreenProps, h: HtmlBuilder<Message>): Html =>
     header: header(props, h),
     filters: filters(props, h),
     bar: categoryBar(props, h),
-    table: table(props, h),
+    table: props.loading === true ? BudgetSkeleton(h) : table(props, h),
     inspector: inspector(props, h)
   })
 

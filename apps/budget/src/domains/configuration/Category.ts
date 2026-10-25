@@ -118,3 +118,42 @@ export const noted = (
 
 export const groupOf = (groups: ReadonlyArray<CategoryGroup>, categoryId: CategoryId): CategoryGroup | undefined =>
   groups.find((group) => group.categories.some((category) => category.id === categoryId))
+
+const placed = <A extends { readonly id: string }>(
+  items: ReadonlyArray<A>,
+  item: A,
+  before: string | null
+): ReadonlyArray<A> => {
+  const rest = items.filter((entry) => entry.id !== item.id)
+  const at = before === null ? -1 : rest.findIndex((entry) => entry.id === before)
+
+  return at === -1 ? [...rest, item] : [...rest.slice(0, at), item, ...rest.slice(at)]
+}
+
+export const movedGroup = (
+  groups: ReadonlyArray<CategoryGroup>,
+  groupId: CategoryGroupId,
+  before: CategoryGroupId | null
+): ReadonlyArray<CategoryGroup> => {
+  const group = groups.find((entry) => entry.id === groupId)
+
+  return group === undefined ? groups : placed(groups, group, before)
+}
+
+export const movedCategory = (
+  groups: ReadonlyArray<CategoryGroup>,
+  categoryId: CategoryId,
+  groupId: CategoryGroupId,
+  before: CategoryId | null
+): ReadonlyArray<CategoryGroup> => {
+  const category = categoriesOf(groups).find((entry) => entry.id === categoryId)
+  if (category === undefined) return groups
+
+  return groups.map((group) => {
+    const without = group.categories.filter((entry) => entry.id !== categoryId)
+
+    return group.id === groupId
+      ? { ...group, categories: placed(without, category, before) }
+      : { ...group, categories: without }
+  })
+}

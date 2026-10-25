@@ -56,6 +56,18 @@ const freshInspector: Inspector = { closed: ["notes"], editing: Option.none(), n
 export const Scope = Schema.Literals(["all", "selected"])
 export type Scope = typeof Scope.Type
 
+export const Drag = Schema.Union([
+  Schema.TaggedStruct("Group", { groupId: CategoryGroupId }),
+  Schema.TaggedStruct("Category", { categoryId: CategoryId })
+])
+export type Drag = typeof Drag.Type
+
+export const Drop = Schema.Union([
+  Schema.TaggedStruct("Group", { groupId: CategoryGroupId }),
+  Schema.TaggedStruct("Category", { categoryId: CategoryId, groupId: CategoryGroupId })
+])
+export type Drop = typeof Drop.Type
+
 export const Model = Schema.Struct({
   collapsed: Schema.Array(CategoryGroupId),
   selected: Schema.Array(CategoryId),
@@ -63,7 +75,9 @@ export const Model = Schema.Struct({
   opened: Opened,
   filter: Filter,
   search: Schema.String,
-  inspector: Inspector
+  inspector: Inspector,
+  dragging: Schema.Option(Drag),
+  over: Schema.Option(Drop)
 })
 export type Model = typeof Model.Type
 
@@ -74,7 +88,9 @@ export const initial: Model = {
   opened: { _tag: "Closed" },
   filter: "all",
   search: "",
-  inspector: freshInspector
+  inspector: freshInspector,
+  dragging: Option.none(),
+  over: Option.none()
 }
 
 export const Message = defineMessageUnion({
@@ -113,7 +129,11 @@ export const Message = defineMessageUnion({
   Searched: { text: Schema.String },
   StartedAddingGroup: {},
   PressedUndo: {},
-  PressedRedo: {}
+  PressedRedo: {},
+  StartedDrag: { drag: Drag },
+  DraggedOver: { drop: Drop },
+  Dropped: {},
+  EndedDrag: {}
 })
 export type Message = typeof Message.Type
 
@@ -127,7 +147,9 @@ export const OutMessage = defineMessageUnion({
   SaveTarget: { categoryId: CategoryId, target: Schema.NullOr(Target) },
   SaveNote: { categoryId: CategoryId, note: Schema.String },
   Undo: {},
-  Redo: {}
+  Redo: {},
+  MoveGroup: { groupId: CategoryGroupId, before: Schema.NullOr(CategoryGroupId) },
+  MoveCategory: { categoryId: CategoryId, groupId: CategoryGroupId, before: Schema.NullOr(CategoryId) }
 })
 export type OutMessage = typeof OutMessage.Type
 
@@ -312,6 +334,45 @@ const leftNote = (model: Model): Return => {
 const selecting = (before: Model, after: Return): Return =>
   after.model.selected === before.selected ? after : { ...after, model: { ...after.model, inspector: freshInspector } }
 
+const dropEquivalence = Schema.toEquivalence(Drop)
+
+const firstIn = (data: Data, groupId: CategoryGroupId): CategoryId | null =>
+  data.groups.find((group) => group.id === groupId)?.categories[0]?.id ?? null
+
+const movement = (data: Data, drag: Drag, drop: Drop): Option.Option<OutMessage> => {
+  if (drag._tag === "Group") {
+    const target = drop.groupId
+
+    return target === drag.groupId
+      ? Option.none()
+      : Option.some(OutMessage.MoveGroup({ groupId: drag.groupId, before: target }))
+  }
+  if (drop._tag === "Group")
+    return Option.some(
+      OutMessage.MoveCategory({
+        categoryId: drag.categoryId,
+        groupId: drop.groupId,
+        before: firstIn(data, drop.groupId)
+      })
+    )
+
+  return drop.categoryId === drag.categoryId
+    ? Option.none()
+    : Option.some(
+        OutMessage.MoveCategory({ categoryId: drag.categoryId, groupId: drop.groupId, before: drop.categoryId })
+      )
+}
+
+const dropped = (model: Model, data: Data): Return => {
+  const done = { ...model, dragging: Option.none(), over: Option.none() }
+  const move = Option.flatMap(Option.all([model.dragging, model.over]), ([drag, drop]) => movement(data, drag, drop))
+
+  return Option.match(move, { onNone: () => ({ model: done }), onSome: (outMessage) => ({ model: done, outMessage }) })
+}
+
+const sameDrop = (left: Option.Option<Drop>, right: Drop): boolean =>
+  Option.exists(left, (drop) => dropEquivalence(drop, right))
+
 export const update = (model: Model, message: Message, data: Data): Return =>
   selecting(model, respond(model, message, data))
 
@@ -359,5 +420,10 @@ const respond = (model: Model, message: Message, data: Data): Return =>
     Searched: ({ text }) => ({ model: { ...model, search: text } }),
     StartedAddingGroup: () => ({ model: opening(model, { _tag: "AddingGroup", name: Form.blank }) }),
     PressedUndo: () => ({ model, outMessage: OutMessage.Undo() }),
-    PressedRedo: () => ({ model, outMessage: OutMessage.Redo() })
+    PressedRedo: () => ({ model, outMessage: OutMessage.Redo() }),
+    StartedDrag: ({ drag }) => ({ model: { ...model, dragging: Option.some(drag), over: Option.none() } }),
+    DraggedOver: ({ drop }) =>
+      sameDrop(model.over, drop) ? { model } : { model: { ...model, over: Option.some(drop) } },
+    Dropped: () => dropped(model, data),
+    EndedDrag: () => ({ model: { ...model, dragging: Option.none(), over: Option.none() } })
   })

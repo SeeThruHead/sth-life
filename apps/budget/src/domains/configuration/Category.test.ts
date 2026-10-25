@@ -12,6 +12,8 @@ import {
   added,
   categoriesOf,
   groupOf,
+  movedCategory,
+  movedGroup,
   noted,
   renamed,
   targetDate,
@@ -32,6 +34,11 @@ const group = (n: number, categories: ReadonlyArray<ReturnType<typeof category>>
   hidden: false,
   categories
 })
+
+const names = (moved: ReadonlyArray<{ readonly name: string }>) => moved.map((entry) => entry.name)
+
+const layout = (moved: ReadonlyArray<{ readonly categories: ReadonlyArray<{ readonly name: string }> }>) =>
+  moved.map((entry) => entry.categories.map((item) => item.name))
 
 describe("Category", () => {
   it("a category or group name is trimmed, and must be there and short", () => {
@@ -75,5 +82,23 @@ describe("Category", () => {
     assert.strictEqual(categoriesOf(noted(groups, category(1).id, "Costco run")).at(0)?.note, "Costco run")
     assert.strictEqual(groupOf(groups, category(3).id)?.name, "G2")
     assert.isUndefined(groupOf(groups, category(4).id))
+  })
+
+  it("a group moves before another group, or to the end", () => {
+    const groups = [group(1, []), group(2, []), group(3, [])]
+    assert.deepStrictEqual(names(movedGroup(groups, group(3, []).id, group(1, []).id)), ["G3", "G1", "G2"])
+    assert.deepStrictEqual(names(movedGroup(groups, group(1, []).id, null)), ["G2", "G3", "G1"])
+    assert.deepStrictEqual(names(movedGroup(groups, group(1, []).id, group(9, []).id)), ["G2", "G3", "G1"])
+    assert.strictEqual(movedGroup(groups, group(9, []).id, null), groups)
+  })
+
+  it("a category moves before another category in any group, or to the end of a group", () => {
+    const groups = [group(1, [category(1), category(2)]), group(2, [category(3)])]
+    assert.deepStrictEqual(layout(movedCategory(groups, category(2).id, group(1, []).id, category(1).id)), [
+      ["C2", "C1"],
+      ["C3"]
+    ])
+    assert.deepStrictEqual(layout(movedCategory(groups, category(1).id, group(2, []).id, null)), [["C2"], ["C3", "C1"]])
+    assert.strictEqual(movedCategory(groups, category(9).id, group(2, []).id, null), groups)
   })
 })

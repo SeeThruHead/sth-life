@@ -35,3 +35,7 @@ Stage 3 done: sidebar (budget name, Budget and All Accounts links, cash/tracking
 **2026-10-25T15:13:09Z**
 
 Stage 4 done: account register (header with cleared + uncleared = working balance, Reconcile, toolbar with add/undo/redo/search, rows with flags, needs-a-category pill, transfers, cleared/reconciled icons), selection with shift ranges and cmd/ctrl toggles, inline add/edit with date check, payee list with transfers, category select, outflow/inflow with +-*/, Save / Save and add another, Enter/Escape, and the right-click menu (cleared, uncleared, duplicate, flag, categorize, memo, move, delete). All Accounts shows every account.
+
+**2026-10-25T15:20:52Z**
+
+Stage 5 done: drag and drop to reorder categories (before another, or to the top of a group) and groups (groups fold while one is dragged), and the loading skeleton. Not built, on purpose: the date range picker, which legacy only had in Storybook for future reports (bud-tsu6).

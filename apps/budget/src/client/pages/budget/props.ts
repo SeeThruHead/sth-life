@@ -103,7 +103,9 @@ export const categoryLine = (ui: Model, month: BudgetMonth, category: Category):
       amount: money(entry.available)
     },
     selected: ui.selected.includes(category.id),
-    opened: openedFor(ui, month, category, entry)
+    opened: openedFor(ui, month, category, entry),
+    dragging: Option.exists(ui.dragging, (drag) => drag._tag === "Category" && drag.categoryId === category.id),
+    dropBefore: Option.exists(ui.over, (drop) => drop._tag === "Category" && drop.categoryId === category.id)
   }
 }
 
@@ -118,6 +120,8 @@ const addingIn = (ui: Model, group: CategoryGroup) =>
     ? Option.some({ text: ui.opened.name.value, errors: Form.errors(ui.opened.name) })
     : Option.none()
 
+const draggingGroup = (ui: Model): boolean => Option.exists(ui.dragging, (drag) => drag._tag === "Group")
+
 const groupLine = (ui: Model, month: BudgetMonth, group: CategoryGroup): GroupLine => {
   const totals = totalsFor(
     month,
@@ -127,7 +131,7 @@ const groupLine = (ui: Model, month: BudgetMonth, group: CategoryGroup): GroupLi
   return {
     id: group.id,
     name: group.name,
-    collapsed: ui.collapsed.includes(group.id),
+    collapsed: ui.collapsed.includes(group.id) || draggingGroup(ui),
     checked: checkedOf(
       ui,
       group.categories.map((category) => category.id)
@@ -136,6 +140,8 @@ const groupLine = (ui: Model, month: BudgetMonth, group: CategoryGroup): GroupLi
     activity: money(totals.activity),
     available: money(totals.available),
     adding: addingIn(ui, group),
+    dragging: Option.exists(ui.dragging, (drag) => drag._tag === "Group" && drag.groupId === group.id),
+    dropBefore: Option.exists(ui.over, (drop) => drop._tag === "Group" && drop.groupId === group.id),
     categories: group.categories.map((category) => categoryLine(ui, month, category))
   }
 }

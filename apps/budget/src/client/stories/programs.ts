@@ -38,7 +38,16 @@ import * as Sample from "../sample/sample.ts"
 import * as SampleBudget from "../sample/budget.ts"
 import * as BudgetPage from "../pages/budget/BudgetPage.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
-import { CategoryGroup, added, noted, renamed, targeted, withGroup } from "../../domains/configuration/Category.ts"
+import {
+  CategoryGroup,
+  added,
+  movedCategory,
+  movedGroup,
+  noted,
+  renamed,
+  targeted,
+  withGroup
+} from "../../domains/configuration/Category.ts"
 import { BudgetMonth, assign, autoAssigned } from "../../domains/transactions/BudgetMonth.ts"
 import { addMonths } from "../../kernel/Month.ts"
 import * as BudgetProps from "../pages/budget/props.ts"
@@ -185,7 +194,11 @@ const applied = (story: BudgetStory, out: BudgetUi.OutMessage): BudgetStory =>
     SaveNote: ({ categoryId, note }) =>
       changed(story, { ...snapshot(story), groups: noted(story.groups, categoryId, note) }),
     Undo: () => undone(story),
-    Redo: () => redone(story)
+    Redo: () => redone(story),
+    MoveGroup: ({ groupId, before }) =>
+      changed(story, { ...snapshot(story), groups: movedGroup(story.groups, groupId, before) }),
+    MoveCategory: ({ categoryId, groupId, before }) =>
+      changed(story, { ...snapshot(story), groups: movedCategory(story.groups, categoryId, groupId, before) })
   })
 
 const budgetStep = (story: BudgetStory, message: BudgetUi.Message): BudgetStory => {
@@ -262,13 +275,14 @@ export const budgetScreen = (
   groups = SampleBudget.groups,
   month = SampleBudget.february,
   ui = BudgetUi.initial,
-  history = true
+  history = true,
+  loading = false
 ) =>
   budgetProgram(
     appearance,
     `screen-${name}`,
     "wide",
-    (story, h) => BudgetPage.screen(screenProps(appearance, story, history), h),
+    (story, h) => BudgetPage.screen({ ...screenProps(appearance, story, history), loading }, h),
     groups,
     month,
     ui

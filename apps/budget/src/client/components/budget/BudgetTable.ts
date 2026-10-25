@@ -173,6 +173,8 @@ const styles = stylex.create({
   inflow: { color: colors.sage, fontWeight: 650 },
   outflow: { color: colors.clay, fontWeight: 650 },
   fieldError: { margin: 0, marginTop: "6px", fontSize: "12px", color: colors.clay },
+  dragged: { opacity: 0.4 },
+  dropBefore: { boxShadow: `inset 0 2px 0 ${colors.accent}, inset 0 -1px 0 ${colors.line}` },
   emptyCell: { padding: "40px", textAlign: "center", color: colors.inkSoft }
 })
 
@@ -200,6 +202,8 @@ export type CategoryLine = {
   readonly available: { readonly state: BadgeState; readonly amount: string }
   readonly selected: boolean
   readonly opened: Opened
+  readonly dragging: boolean
+  readonly dropBefore: boolean
 }
 
 export type GroupLine = {
@@ -212,6 +216,8 @@ export type GroupLine = {
   readonly available: string
   readonly adding: Option.Option<{ readonly text: string; readonly errors: ReadonlyArray<string> }>
   readonly categories: ReadonlyArray<CategoryLine>
+  readonly dragging: boolean
+  readonly dropBefore: boolean
 }
 
 export type TableMessages<M> = {
@@ -231,6 +237,12 @@ export type TableMessages<M> = {
   readonly cancel: M
   readonly stay: M
   readonly holdShift: (held: boolean) => M
+  readonly dragGroup: (id: string) => M
+  readonly dragCategory: (id: string) => M
+  readonly overGroup: (id: string) => M
+  readonly overCategory: (id: string, groupId: string) => M
+  readonly drop: M
+  readonly endDrag: M
   readonly focus: MountAction<M>
 }
 
@@ -318,7 +330,16 @@ const newCategory = <M>(h: HtmlBuilder<M>, group: GroupLine, messages: TableMess
 
 const groupRow = <M>(h: HtmlBuilder<M>, group: GroupLine, messages: TableMessages<M>): Html =>
   h.tr(
-    [...sx(h, styles.groupRow), h.DataAttribute("group", group.id), h.OnClick(messages.toggleGroup(group.id))],
+    [
+      ...sx(h, styles.groupRow, group.dragging && styles.dragged, group.dropBefore && styles.dropBefore),
+      h.DataAttribute("group", group.id),
+      h.Draggable(true),
+      h.OnDragStart(messages.dragGroup(group.id)),
+      h.OnDragOver(messages.overGroup(group.id)),
+      h.OnDrop(messages.drop),
+      h.OnDragEnd(messages.endDrag),
+      h.OnClick(messages.toggleGroup(group.id))
+    ],
     [
       h.td(
         [],
@@ -513,13 +534,24 @@ const availableCell = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: Table
     })
   ])
 
-const categoryRow = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableMessages<M>): Html =>
+const categoryRow = <M>(h: HtmlBuilder<M>, groupId: string, line: CategoryLine, messages: TableMessages<M>): Html =>
   h.tr(
     [
-      ...sx(h, styles.row, line.selected && styles.selected),
+      ...sx(
+        h,
+        styles.row,
+        line.selected && styles.selected,
+        line.dragging && styles.dragged,
+        line.dropBefore && styles.dropBefore
+      ),
       h.DataAttribute("category", line.id),
       h.AriaSelected(line.selected),
       h.Tabindex(-1),
+      h.Draggable(true),
+      h.OnDragStart(messages.dragCategory(line.id)),
+      h.OnDragOver(messages.overCategory(line.id, groupId)),
+      h.OnDrop(messages.drop),
+      h.OnDragEnd(messages.endDrag),
       h.OnClick(messages.clickRow(line.id))
     ],
     [
@@ -548,7 +580,7 @@ const groupBody = <M>(h: HtmlBuilder<M>, group: GroupLine, messages: TableMessag
     [h.AriaLabel(group.name)],
     [
       groupRow(h, group, messages),
-      ...(group.collapsed ? [] : group.categories.map((line) => categoryRow(h, line, messages)))
+      ...(group.collapsed ? [] : group.categories.map((line) => categoryRow(h, group.id, line, messages)))
     ]
   )
 
