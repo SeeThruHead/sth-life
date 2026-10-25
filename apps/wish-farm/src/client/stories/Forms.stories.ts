@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/html-vite"
 import * as Form from "@sth-life/framework/Form.ts"
-import { ApiTokenNameInput } from "../../domains/identity/ApiToken.ts"
+import { ApiTokenNameInput } from "@sth-life/framework/identity/ApiToken.ts"
 import { TextField } from "@sth-life/framework/client/components/controls/TextField.ts"
 import { Stack } from "@sth-life/framework/client/components/layout/Stack.ts"
 import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"

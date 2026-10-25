@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { atNow, credentials, TestServices } from "../../../test/support.ts"
-import { Password } from "../../domains/identity/Account.ts"
+import { Password } from "@sth-life/framework/identity/Account.ts"
 import { ActorResolver } from "@sth-life/framework/Authentication.ts"
 import { logIn, logOut, signUp } from "./sessions.ts"
 

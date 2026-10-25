@@ -7,7 +7,7 @@ import { Budget } from "../../domains/budget/Budget.ts"
 import type { BudgetUnavailable } from "../../domains/budget/Budget.ts"
 import { syncPlan } from "../../domains/budget/Sync.ts"
 import type { Wanted } from "../../domains/budget/Sync.ts"
-import { Identity } from "../../domains/identity/Identity.ts"
+import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import { Plan, endedSchedules, savingSince } from "../../domains/plan/Plan.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 

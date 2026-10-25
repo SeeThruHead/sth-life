@@ -1,6 +1,6 @@
 import { Schema } from "effect"
-import { ApiTokenSummary } from "../../domains/identity/ApiToken.ts"
-import { Preferences } from "../../domains/identity/Preferences.ts"
+import { ApiTokenSummary } from "@sth-life/framework/identity/ApiToken.ts"
+import { Preferences } from "@sth-life/framework/identity/Preferences.ts"
 import { defineMessageUnion } from "foldkit/message"
 import * as Auth from "../pages/auth/update.ts"
 import * as PlanUi from "../pages/plan/update.ts"

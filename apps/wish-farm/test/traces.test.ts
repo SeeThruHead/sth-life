@@ -3,9 +3,9 @@ import { TreatShare } from "../src/domains/plan/Allocation.ts"
 import { Effect, Layer } from "effect"
 import { ActorResolver } from "@sth-life/framework/Authentication.ts"
 import { Traces } from "@sth-life/framework/Traces.ts"
-import { DisplayName, Subject } from "../src/domains/identity/Account.ts"
-import { ApiTokenName } from "../src/domains/identity/ApiToken.ts"
-import { Identity } from "../src/domains/identity/Identity.ts"
+import { DisplayName, Subject } from "@sth-life/framework/identity/Account.ts"
+import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
+import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import { createApiToken, getProfile, revokeApiToken, updatePreferences } from "../src/features/account/handlers.ts"
 import { logIn, logOut, oidcLogin, signUp } from "../src/features/account/sessions.ts"
 import * as Plan from "../src/features/plan/handlers.ts"
@@ -46,8 +46,9 @@ const sessionIssued = [
 
 const findingToday = [
   "Identity.today",
-  "Identity.today > IdentityRepo.findUser",
-  "Identity.today > IdentityRepo.findUser > sqlite"
+  "Identity.today > Identity.dayClock",
+  "Identity.today > Identity.dayClock > IdentityRepo.findUser",
+  "Identity.today > Identity.dayClock > IdentityRepo.findUser > sqlite"
 ]
 
 const readingPlan = (prefix: string) => [
@@ -89,7 +90,7 @@ describe("traces", () => {
           ])
         )
       )
-      assert.deepInclude(yield* traces.attributesOf("Identity.signUp"), { "wish-farm.username": "shane" })
+      assert.deepInclude(yield* traces.attributesOf("Identity.signUp"), { "identity.username": "shane" })
     }).pipe(Effect.provide(Traced))
   )
 
@@ -112,7 +113,7 @@ describe("traces", () => {
           ])
         )
       )
-      assert.deepInclude(yield* traces.attributesOf("Identity.logIn"), { "wish-farm.username": "shane" })
+      assert.deepInclude(yield* traces.attributesOf("Identity.logIn"), { "identity.username": "shane" })
     }).pipe(Effect.provide(Traced))
   )
 

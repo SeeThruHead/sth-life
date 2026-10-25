@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { Identity } from "../../domains/identity/Identity.ts"
+import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import * as Handler from "@sth-life/framework/Handler.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { CreateApiToken, GetProfile, RevokeApiToken, UpdatePreferences } from "./contract.ts"

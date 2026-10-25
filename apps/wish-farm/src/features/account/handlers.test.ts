@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { asActor, atNow, signedIn, TestServices } from "../../../test/support.ts"
-import { ApiTokenName } from "../../domains/identity/ApiToken.ts"
+import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
 import { createApiToken, getProfile, revokeApiToken, updatePreferences } from "./handlers.ts"
 
 describe("account handlers", () => {
