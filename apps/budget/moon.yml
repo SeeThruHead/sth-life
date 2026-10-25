@@ -22,9 +22,6 @@ fileGroups:
     - "!src/domains/*/migrations.ts"
     - "!src/domains/*/migrations.test.ts"
     - "!src/domains/*/*Repo.ts"
-    - "!src/domains/identity/Identity*.ts"
-    - "!src/domains/identity/Passwords*.ts"
-    - "!src/domains/identity/Secrets*.ts"
 tasks:
   check:
     command: bun run check

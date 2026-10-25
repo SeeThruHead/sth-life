@@ -4,9 +4,10 @@ import { HttpRouter, HttpServerResponse, HttpStaticServer } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import { Catalogue } from "../domains/catalogue/Catalogue.ts"
 import { Dashboards } from "../domains/dashboards/Dashboards.ts"
-import { Identity } from "../domains/identity/Identity.ts"
-import { IdentityRepo } from "../domains/identity/IdentityRepo.ts"
-import { Passwords } from "../domains/identity/Passwords.ts"
+import { Identity } from "@sth-life/framework/identity/Identity.ts"
+import { IdentityRepo } from "@sth-life/framework/identity/IdentityRepo.ts"
+import { Settings } from "../domains/settings/Settings.ts"
+import { Passwords } from "@sth-life/framework/identity/Passwords.ts"
 import { Notifications } from "../domains/notifications/Notifications.ts"
 import { Tracking } from "../domains/tracking/Tracking.ts"
 import * as Authentication from "@sth-life/framework/Authentication.ts"
@@ -57,7 +58,7 @@ export const Live = ServerStores.layer(schema).pipe(
   Layer.provide(EventLogRepo.layer)
 )
 
-const Days = Identity.today.pipe(Layer.provideMerge(Identity.layerNoDeps))
+const Days = Identity.today.pipe(Layer.provideMerge(Identity.layerNoDeps), Layer.provide(Settings.newUser))
 
 const Domains = Layer.mergeAll(
   ReminderSignal.layer,
@@ -66,6 +67,7 @@ const Domains = Layer.mergeAll(
   Dashboards.layer,
   Notifications.layer,
   Days,
+  Settings.layer,
   Identity.actorResolverNoDeps,
   Admins.layer.pipe(Layer.provide(Identity.actorResolverNoDeps)),
   Session.layer
@@ -78,7 +80,7 @@ const Framework = Layer.unwrap(
 
     return Outbox.layer([
       deliverer(Notifications.push, notifications.deliver),
-      deliverer(Identity.remindersChanged, () => reminders.wake)
+      deliverer(Settings.remindersChanged, () => reminders.wake)
     ])
   })
 ).pipe(Layer.provide(OutboxRepo.layer))

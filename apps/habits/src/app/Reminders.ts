@@ -1,7 +1,7 @@
 import { Context, DateTime, Duration, Effect, Layer, Option, Queue, Ref } from "effect"
-import { Identity } from "../domains/identity/Identity.ts"
-import * as ReminderTimes from "../domains/identity/ReminderTimes.ts"
-import type { Due } from "../domains/identity/ReminderTimes.ts"
+import { Settings } from "../domains/settings/Settings.ts"
+import * as ReminderTimes from "../domains/settings/ReminderTimes.ts"
+import type { Due } from "../domains/settings/ReminderTimes.ts"
 import { sendReminder } from "../features/progress/handlers.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import type { UserId } from "../kernel/Ids.ts"
@@ -39,8 +39,7 @@ export class ReminderSignal extends Context.Service<
 }
 
 const nextAfter = Effect.fnUntraced(function* (after: DateTime.Utc) {
-  const identity = yield* Identity
-  const schedules = yield* identity.schedules.pipe(Effect.withTracerEnabled(false))
+  const schedules = yield* Settings.schedules.pipe(Effect.withTracerEnabled(false))
 
   return soonest(
     schedules.flatMap(({ userId, schedule }) =>

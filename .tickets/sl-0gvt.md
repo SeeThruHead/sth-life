@@ -21,3 +21,7 @@ Plan (life-architect, 2026-10-25). Data stays in each app's own database: identi
 **2026-10-25T17:11:18Z**
 
 Verified on a copy of production's wish-farm database (2026-10-25): booting wish-farm on it ran 2026102801_framework_identity, which added day_cutoff_hour = 0; the user, both sessions and the settings are intact.
+
+**2026-10-25T17:24:54Z**
+
+Habits moved (step D): its own settings (away, awayShare, reminders) live in domains/settings, stored by the framework's AppSettings beside the core preferences; reminder schedules and the reminders-changed topic (stored name kept: identity.reminders-changed) moved with them; new people's day ends at 2 a.m. via NewUserPreferences. Booted on a copy of production's habits database: 2026102801 is a no-op there and the settings row reads unchanged.

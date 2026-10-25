@@ -15,7 +15,7 @@ import * as Progress from "./progress/update.ts"
 import * as Today from "./today/update.ts"
 import { categories, habits, boards, data, today } from "../sample/sample.ts"
 import { TileKey, TileRef } from "../../domains/dashboards/Board.ts"
-import { defaultPreferences } from "../../domains/identity/Preferences.ts"
+import { defaultPreferences } from "../../domains/settings/Preferences.ts"
 
 const required = <A>(value: A | undefined): A => {
   if (value === undefined) throw new Error("sample fixture is missing")

@@ -23,8 +23,8 @@ import {
   SettingText,
   SettingValue
 } from "@sth-life/framework/client/components/settings/SettingRow.ts"
-import type { ApiTokenSummary } from "../../../domains/identity/ApiToken.ts"
-import type { Preferences, Reminder } from "../../../domains/identity/Preferences.ts"
+import type { ApiTokenSummary } from "@sth-life/framework/identity/ApiToken.ts"
+import type { Preferences, Reminder } from "../../../domains/settings/Preferences.ts"
 import type { PushState } from "../../api/BrowserPush.ts"
 import { slotLabels } from "../../lib/wording.ts"
 import { looks, palettes } from "@sth-life/framework/client/theme/themes.ts"

@@ -1,6 +1,7 @@
 import { Effect } from "effect"
-import { Identity } from "../../domains/identity/Identity.ts"
-import { changesReminders } from "../../domains/identity/Preferences.ts"
+import { Identity } from "@sth-life/framework/identity/Identity.ts"
+import { changesReminders, combine, split } from "../../domains/settings/Preferences.ts"
+import { Settings } from "../../domains/settings/Settings.ts"
 import { Outbox } from "@sth-life/framework/Outbox.ts"
 import * as Handler from "@sth-life/framework/Handler.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
@@ -11,12 +12,14 @@ export const getProfile = Handler.make(
   Effect.fnUntraced(function* (input) {
     const actor = yield* Actor
     const identity = yield* Identity
+    const settings = yield* Settings
 
     const profile = yield* identity.profile(actor.userId)
+    const own = yield* settings.of(actor.userId)
     const today = yield* identity.today(actor.userId)
     const tokens = input.withTokens === true ? yield* identity.listApiTokens(actor.userId) : []
 
-    return { profile, today, tokens }
+    return { profile: { ...profile, preferences: combine(profile.preferences, own) }, today, tokens }
   })
 )
 
@@ -25,12 +28,15 @@ export const updatePreferences = Handler.make(
   Effect.fnUntraced(function* (patch) {
     const actor = yield* Actor
     const identity = yield* Identity
+    const settings = yield* Settings
     const outbox = yield* Outbox
+    const parts = split(patch)
 
-    const preferences = yield* identity.updatePreferences(actor.userId, patch)
-    if (changesReminders(patch)) yield* outbox.enqueue(Identity.remindersChanged, { userId: actor.userId })
+    const core = yield* identity.updatePreferences(actor.userId, parts.core)
+    const own = yield* settings.update(actor.userId, parts.settings)
+    if (changesReminders(patch)) yield* outbox.enqueue(Settings.remindersChanged, { userId: actor.userId })
 
-    return preferences
+    return combine(core, own)
   })
 )
 

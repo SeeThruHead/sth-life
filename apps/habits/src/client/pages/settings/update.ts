@@ -3,7 +3,7 @@ import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import * as Form from "@sth-life/framework/Form.ts"
-import { ApiTokenName, ApiTokenNameInput } from "../../../domains/identity/ApiToken.ts"
+import { ApiTokenName, ApiTokenNameInput } from "@sth-life/framework/identity/ApiToken.ts"
 import {
   Look,
   MinuteOfDay,
@@ -12,8 +12,8 @@ import {
   Percent,
   PreferencesPatch,
   ReminderSlot
-} from "../../../domains/identity/Preferences.ts"
-import type { Preferences } from "../../../domains/identity/Preferences.ts"
+} from "../../../domains/settings/Preferences.ts"
+import type { Preferences } from "../../../domains/settings/Preferences.ts"
 import { DayCutoffHour } from "@sth-life/kernel/Day.ts"
 import { PushState } from "../../api/BrowserPush.ts"
 import { ApiTokenId } from "../../../kernel/Ids.ts"

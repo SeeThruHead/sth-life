@@ -2,7 +2,7 @@ import { Option, Schema } from "effect"
 import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
 import * as Form from "@sth-life/framework/Form.ts"
-import { DisplayNameInput, Password, UsernameInput } from "../../../domains/identity/Account.ts"
+import { DisplayNameInput, Password, UsernameInput } from "@sth-life/framework/identity/Account.ts"
 
 export const Mode = Schema.Literals(["login", "signup"])
 export type Mode = typeof Mode.Type

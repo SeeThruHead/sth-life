@@ -8,8 +8,9 @@ import { Group } from "../../domains/catalogue/Group.ts"
 import { Habit } from "../../domains/catalogue/Habit.ts"
 import { Board } from "../../domains/dashboards/Board.ts"
 import { Dashboards } from "../../domains/dashboards/Dashboards.ts"
-import { Identity } from "../../domains/identity/Identity.ts"
-import { PreferencesPatch } from "../../domains/identity/Preferences.ts"
+import { Identity } from "@sth-life/framework/identity/Identity.ts"
+import { PreferencesPatch, combine, split } from "../../domains/settings/Preferences.ts"
+import { Settings } from "../../domains/settings/Settings.ts"
 import { Entry } from "../../domains/tracking/Entry.ts"
 import { Tracking } from "../../domains/tracking/Tracking.ts"
 import { AccountNotEmpty } from "./contract.ts"
@@ -23,6 +24,7 @@ const services = Effect.gen(function* () {
   return {
     userId: actor.userId,
     identity: yield* Identity,
+    settings: yield* Settings,
     catalogue: yield* Catalogue,
     tracking: yield* Tracking,
     dashboards: yield* Dashboards
@@ -30,13 +32,14 @@ const services = Effect.gen(function* () {
 })
 
 export const exportData = Effect.fnUntraced(function* (input: Action.Input<typeof ExportData>) {
-  const { userId, identity, catalogue, tracking, dashboards } = yield* services
+  const { userId, identity, settings, catalogue, tracking, dashboards } = yield* services
   const profile = yield* identity.profile(userId)
+  const own = yield* settings.of(userId)
   const saved = yield* catalogue.backup(userId)
   const entries = yield* tracking.backup(userId)
   const boards = yield* dashboards.backup(userId)
   const data: HabitsBackup = {
-    preferences: profile.preferences,
+    preferences: combine(profile.preferences, own),
     categories: saved.categories.map(({ category, createdAt }) => ({ ...category, createdAt })),
     habits: saved.habits.map(({ habit: { archived: _archived, ...habit }, createdAt, archivedAt }) => ({
       ...habit,
@@ -98,12 +101,14 @@ export const importData = Effect.fnUntraced(function* (
   _input: Action.Input<typeof ImportData>,
   restored: Effect.Success<ReturnType<typeof readBackup>>
 ) {
-  const { userId, identity, catalogue, tracking, dashboards } = yield* services
+  const { userId, identity, settings, catalogue, tracking, dashboards } = yield* services
   const existing = yield* catalogue.backup(userId)
   const logged = yield* tracking.backup(userId)
   if (existing.habits.length + existing.categories.length + logged.length > 0) return yield* new AccountNotEmpty()
+  const parts = split(restored.preferences)
 
-  yield* identity.updatePreferences(userId, restored.preferences)
+  yield* identity.updatePreferences(userId, parts.core)
+  yield* settings.update(userId, parts.settings)
   yield* catalogue.restore(userId, restored.catalogue)
   yield* tracking.restore(userId, restored.entries)
   yield* dashboards.restore(userId, restored.boards)

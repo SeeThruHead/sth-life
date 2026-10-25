@@ -2,9 +2,9 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { ActorResolver } from "@sth-life/framework/Authentication.ts"
 import { Traces } from "@sth-life/framework/Traces.ts"
-import { DisplayName, Subject } from "../src/domains/identity/Account.ts"
-import { ApiTokenName } from "../src/domains/identity/ApiToken.ts"
-import { Identity } from "../src/domains/identity/Identity.ts"
+import { DisplayName, Subject } from "@sth-life/framework/identity/Account.ts"
+import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
+import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import { createApiToken, getProfile, revokeApiToken, updatePreferences } from "../src/features/account/handlers.ts"
 import { logIn, logOut, oidcLogin, signUp } from "../src/features/account/sessions.ts"
 import { asActor, atNow, credentials, TestServices } from "./support.ts"
@@ -81,7 +81,7 @@ describe("traces", () => {
             ])
           )
         )
-        assert.deepInclude(yield* traces.attributesOf("Identity.signUp"), { "habits.username": "shane" })
+        assert.deepInclude(yield* traces.attributesOf("Identity.signUp"), { "identity.username": "shane" })
       }).pipe(Effect.provide(Traced))
   )
 
@@ -104,7 +104,7 @@ describe("traces", () => {
           ])
         )
       )
-      assert.deepInclude(yield* traces.attributesOf("Identity.logIn"), { "habits.username": "shane" })
+      assert.deepInclude(yield* traces.attributesOf("Identity.logIn"), { "identity.username": "shane" })
     }).pipe(Effect.provide(Traced))
   )
 
@@ -190,6 +190,9 @@ describe("traces", () => {
             "Identity.profile > IdentityRepo.findUser > sqlite",
             "Identity.profile > IdentityRepo.findUsername",
             "Identity.profile > IdentityRepo.findUsername > sqlite",
+            "AppSettings.of",
+            "AppSettings.of > IdentityRepo.settingsOf",
+            "AppSettings.of > IdentityRepo.settingsOf > sqlite",
             "Identity.today",
             "Identity.today > Identity.dayClock",
             "Identity.today > Identity.dayClock > IdentityRepo.findUser",
@@ -210,7 +213,13 @@ describe("traces", () => {
             "Identity.updatePreferences > IdentityRepo.findUser",
             "Identity.updatePreferences > IdentityRepo.findUser > sqlite",
             "Identity.updatePreferences > IdentityRepo.savePreferences",
-            "Identity.updatePreferences > IdentityRepo.savePreferences > sqlite"
+            "Identity.updatePreferences > IdentityRepo.savePreferences > sqlite",
+            "AppSettings.update",
+            "AppSettings.update > AppSettings.of",
+            "AppSettings.update > AppSettings.of > IdentityRepo.settingsOf",
+            "AppSettings.update > AppSettings.of > IdentityRepo.settingsOf > sqlite",
+            "AppSettings.update > IdentityRepo.mergeSettings",
+            "AppSettings.update > IdentityRepo.mergeSettings > sqlite"
           ])
         )
       )
