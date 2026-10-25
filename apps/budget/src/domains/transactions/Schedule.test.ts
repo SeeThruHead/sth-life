@@ -1,9 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as fc from "fast-check"
 import { Day, addDays } from "@sth-life/kernel/Day.ts"
-import { AccountId, ScheduledTransactionId } from "../../kernel/Ids.ts"
+import { AccountId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
-import { DayOfMonth, Every, dueBetween, nextOn } from "./Schedule.ts"
+import { DayOfMonth, Every, dueBetween, entriesDue, nextOn } from "./Schedule.ts"
 import type { Repeat, Schedule } from "./Schedule.ts"
 import { Memo } from "./Transaction.ts"
 
@@ -109,5 +109,27 @@ describe("Schedule", () => {
         })
       })
     )
+  })
+})
+
+const id = (on: Day) => TransactionId.make(`01900000-0000-7000-8000-${on.replaceAll("-", "").padStart(12, "9")}`)
+
+describe("entering what is due", () => {
+  it("every day due since the last entry, up to today, becomes an unapproved transaction with its own id", () => {
+    const rent = schedule({ _tag: "Months", every: Every.make(1) }, "2026-01-01")
+    const due = entriesDue(rent, day("2026-01-01"), day("2026-03-15"), id)
+
+    assert.deepStrictEqual(
+      due.map((entry) => [entry.on, entry.transaction.date, entry.transaction.approved, entry.transaction.cleared]),
+      [
+        [day("2026-02-01"), day("2026-02-01"), false, "uncleared"],
+        [day("2026-03-01"), day("2026-03-01"), false, "uncleared"]
+      ]
+    )
+    assert.deepStrictEqual(
+      due.map((entry) => entry.transaction.id),
+      [id(day("2026-02-01")), id(day("2026-03-01"))]
+    )
+    assert.deepStrictEqual(entriesDue(rent, day("2026-03-01"), day("2026-03-15"), id), [])
   })
 })

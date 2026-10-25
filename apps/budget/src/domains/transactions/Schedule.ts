@@ -1,9 +1,10 @@
 import { Schema } from "effect"
 import { Day, addDays, daysBetween } from "@sth-life/kernel/Day.ts"
-import { AccountId, PayeeId, ScheduledTransactionId } from "../../kernel/Ids.ts"
+import { AccountId, PayeeId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
 import { Milliunits } from "../../kernel/Money.ts"
 import { Month, addMonths, monthOf } from "../../kernel/Month.ts"
 import { Placement } from "./Ledger.ts"
+import type { Recorded } from "./Ledger.ts"
 import { Flag, Memo } from "./Transaction.ts"
 
 export const Every = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 366 })).pipe(Schema.brand("Every"))
@@ -82,3 +83,29 @@ export const dueBetween = (schedule: Schedule, after: Day | null, through: Day):
 
 export const nextOn = (schedule: Schedule, after: Day | null): Day | undefined =>
   dueBetween(schedule, after, addDays(after ?? schedule.start, 800))[0]
+
+export type Due = { readonly scheduleId: ScheduledTransactionId; readonly on: Day; readonly transaction: Recorded }
+
+export const entriesDue = (
+  schedule: Schedule,
+  lastEntered: Day | null,
+  today: Day,
+  newId: (on: Day) => TransactionId
+): ReadonlyArray<Due> =>
+  dueBetween(schedule, lastEntered, today).map((on) => ({
+    scheduleId: schedule.id,
+    on,
+    transaction: {
+      id: newId(on),
+      accountId: schedule.accountId,
+      date: on,
+      payeeId: schedule.payeeId,
+      amount: schedule.amount,
+      memo: schedule.memo,
+      flag: schedule.flag,
+      cleared: "uncleared",
+      approved: false,
+      externalId: null,
+      placement: schedule.placement
+    }
+  }))
