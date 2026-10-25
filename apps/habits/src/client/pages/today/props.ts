@@ -1,3 +1,4 @@
+import { counted } from "../../lib/wording.ts"
 import type { Habit } from "../../../domains/catalogue/Habit.ts"
 import { longDate, weekdayOf } from "../../lib/derive.ts"
 import { progressFor } from "../../lib/progress.ts"
@@ -16,7 +17,7 @@ const rowKind = (habit: Habit): RowKind => {
   return "check"
 }
 
-const days = (count: number) => (count === 1 ? "1 day" : `${count} days`)
+const days = (count: number) => counted(count, "day")
 
 const avoidNote = (habit: Habit, progress: HabitProgress): string => {
   if (progress.count > 0) return "Hold to take it back"

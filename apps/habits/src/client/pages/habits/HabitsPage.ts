@@ -24,7 +24,7 @@ import { CategoryEditor } from "./editor/CategoryEditor.ts"
 import { GroupEditor } from "./editor/GroupEditor.ts"
 import { HabitEditor } from "./editor/HabitEditor.ts"
 import type { Draft } from "./editor/draft.ts"
-import { slotLabels } from "../../lib/wording.ts"
+import { counted, slotLabels } from "../../lib/wording.ts"
 import { groupHabits, groupNote, groupOf, groupSlot, restBetween, summary } from "./habit.ts"
 import { Message } from "./update.ts"
 import type { Model } from "./update.ts"
@@ -304,7 +304,7 @@ export const deskPage = (props: Props, h: HtmlBuilder<Message>): Html =>
           PageHeader(h, {
             look: props.look,
             title: "Habits",
-            subtitle: `${props.habits.length} habits in ${props.categories.length} categories`,
+            subtitle: `${counted(props.habits.length, "habit")} in ${counted(props.categories.length, "category", "categories")}`,
             actions: actions(h)
           }),
           ...(props.categories.length === 0 ? [empty(h)] : [table(h, props), groupTable(h, props)])

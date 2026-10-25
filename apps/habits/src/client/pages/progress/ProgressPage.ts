@@ -1,3 +1,4 @@
+import { counted } from "../../lib/wording.ts"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineView } from "foldkit/submodel"
 import { Segmented } from "@sth-life/framework/client/components/controls/Segmented.ts"
@@ -63,7 +64,7 @@ const laneOf = (model: Props, hue: string, values: ReadonlyArray<DayScore>, big 
   big
 })
 
-const dayCount = (days: number) => `${days} ${days === 1 ? "day" : "days"}`
+const dayCount = (days: number) => counted(days, "day")
 
 const caption = (model: Props, values: ReadonlyArray<DayScore>): string => {
   const window = daysShown(model)

@@ -1,3 +1,4 @@
+import { counted } from "../../../lib/wording.ts"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { TrendChart } from "../../../components/data/Charts.ts"
 import { BigNumber, Stat, StatRow } from "../../../components/data/Stat.ts"
@@ -48,7 +49,7 @@ export const ScoreTile = <M>(h: HtmlBuilder<M>, view: View): ReadonlyArray<Html>
   return [
     TileHeader(h, {
       title: "Score",
-      note: tracked < window ? `since tracking began, ${tracked} days` : `last ${view.weeks} weeks`
+      note: tracked < window ? `since tracking began, ${counted(tracked, "day")}` : `last ${view.weeks} weeks`
     }),
     StatRow(h, {
       children: [

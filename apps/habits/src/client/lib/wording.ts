@@ -6,3 +6,5 @@ export const slotLabels: { readonly [slot in Slot]: string } = {
   evening: "Evening",
   anytime: "Any time"
 }
+
+export const counted = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`
