@@ -75,6 +75,9 @@ export const NetWorth: StoryObj = {
     await userEvent.click(months.getByRole("button", { name: "Sep 2025" }))
     await expect(await report.findByText("Net worth, September 2025")).toBeVisible()
     await expect(months.getByRole("button", { name: "Sep 2025" })).toHaveAttribute("aria-pressed", "true")
+    await userEvent.click(months.getByRole("button", { name: "Mar 2025" }))
+    await expect(await report.findByText("Net worth, March 2025")).toBeVisible()
+    await expect(report.getAllByText(/^-\$/).length).toBeGreaterThanOrEqual(2)
 
     const flip = report.getByRole("button", { name: "Flip debt" })
     await expect(flip).toHaveAttribute("aria-pressed", "false")
