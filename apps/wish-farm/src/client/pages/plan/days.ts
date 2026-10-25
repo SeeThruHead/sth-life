@@ -108,18 +108,6 @@ const names = [
 
 export const monthName = (month: Day): string => `${names[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`
 
-export type MonthGroup = { readonly month: Day; readonly days: ReadonlyArray<PlanDay> }
-
-export const byMonth = (days: ReadonlyArray<PlanDay>): ReadonlyArray<MonthGroup> =>
-  days.reduce<ReadonlyArray<MonthGroup>>((groups, entry) => {
-    const month = Day.make(`${entry.day.slice(0, 7)}-01`)
-    const current = groups.at(-1)
-
-    return current?.month === month
-      ? [...groups.slice(0, -1), { month, days: [...current.days, entry] }]
-      : [...groups, { month, days: [entry] }]
-  }, [])
-
 export type Totals = { readonly in: number; readonly out: number; readonly saved: number }
 
 const counted: { readonly [kind in EventKind]: keyof Totals | null } = {

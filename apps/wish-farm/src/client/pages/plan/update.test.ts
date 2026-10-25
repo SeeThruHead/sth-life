@@ -11,10 +11,10 @@ describe("plan page state", () => {
     expect(initial).toEqual({ view: "timeline", selected: Option.none(), together: false })
   })
 
-  it("large screens have no overview, the timeline beside it covers it", () => {
-    expect([shownView("overview", true), shownView("overview", false), shownView("calendar", true)]).toEqual([
+  it("there are two views, the timeline and the calendar; the old overview opens the timeline", () => {
+    expect([shownView("overview"), shownView("timeline"), shownView("calendar")]).toEqual([
       "timeline",
-      "overview",
+      "timeline",
       "calendar"
     ])
   })

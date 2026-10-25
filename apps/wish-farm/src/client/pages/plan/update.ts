@@ -17,4 +17,4 @@ export const update = (model: Model, message: Message): Return =>
     Revealed: () => ({ model })
   })
 
-export const shownView = (view: View, wide: boolean): View => (wide && view === "overview" ? "timeline" : view)
+export const shownView = (view: View): View => (view === "calendar" ? "calendar" : "timeline")
