@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { isPureDomainModule, isServerOnlyDomainFile } from "./layout.ts"
+import { isPureDomainModule, isServerOnlyDomainFile, isSharedService } from "./layout.ts"
 
 describe("layout", () => {
   it("a domain's service, repository, migrations and named extra services are server-only", () => {
@@ -17,5 +17,13 @@ describe("layout", () => {
     assert.isFalse(isPureDomainModule("domains/tracking/Tracking.ts"))
     assert.isFalse(isPureDomainModule("domains/tracking/Entry.test.ts"))
     assert.isFalse(isPureDomainModule("client/lib/derive.ts"))
+  })
+
+  it("services of the shared domains other than their migrations may be used across features", () => {
+    assert.isTrue(isSharedService("domains/catalogue/Catalogue.ts"))
+    assert.isTrue(isSharedService("domains/tracking/TrackingRepo.ts"))
+    assert.isFalse(isSharedService("domains/catalogue/migrations.ts"))
+    assert.isFalse(isSharedService("domains/identity/Identity.ts"))
+    assert.isFalse(isSharedService("features/log/handlers.ts"))
   })
 })

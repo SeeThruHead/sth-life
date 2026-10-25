@@ -7,7 +7,7 @@ export default defineConfig({
     coverage: {
       enabled: true,
       provider: "istanbul",
-      include: ["duplicates.ts", "typeOnly.ts"],
+      include: ["duplicates.ts", "typeOnly.ts", "fanIn.ts", "layout.ts"],
       reporter: ["text-summary", "json-summary"],
       thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 }
     }

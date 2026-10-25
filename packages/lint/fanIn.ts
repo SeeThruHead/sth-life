@@ -6,9 +6,7 @@ export type Source = { readonly path: string; readonly text: string }
 export const newModuleLimit = 2
 
 const importPaths = (text: string): ReadonlyArray<string> =>
-  [...text.matchAll(/^\s*(?:import|export)\s[^"']*?from\s+["']([^"']+)["']/gm)].flatMap((match) =>
-    match[1] === undefined ? [] : [match[1]]
-  )
+  [...text.matchAll(/^\s*(?:import|export)\s[^"']*?from\s+["']([^"']+)["']/gm)].flatMap((match) => match.slice(1, 2))
 
 const ignored = (path: string): boolean => {
   if (path.endsWith(".test.ts")) return true

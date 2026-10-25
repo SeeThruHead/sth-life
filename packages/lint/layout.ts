@@ -1,4 +1,4 @@
-const domainFile = /^domains\/([^/]+)\/([^/.]+)\.ts$/
+const domainFile = /^domains\/[^/]+\/[^/.]+\.ts$/
 
 const extraServices = new Set([
   "identity/Passwords",
@@ -8,7 +8,17 @@ const extraServices = new Set([
   "budget/YnabSource"
 ])
 
-const isServiceName = (domain: string, name: string): boolean => {
+type DomainFile = { readonly domain: string; readonly name: string }
+
+const domainFileOf = (path: string): DomainFile | undefined => {
+  if (!domainFile.test(path)) return undefined
+  const key = path.slice("domains/".length, -".ts".length)
+  const slash = key.indexOf("/")
+
+  return { domain: key.slice(0, slash), name: key.slice(slash + 1) }
+}
+
+const isServiceName = ({ domain, name }: DomainFile): boolean => {
   if (name.endsWith("Repo")) return true
   if (name === "migrations") return true
   if (name.toLowerCase() === domain) return true
@@ -17,10 +27,10 @@ const isServiceName = (domain: string, name: string): boolean => {
 }
 
 export const isServerOnlyDomainFile = (path: string): boolean => {
-  const match = domainFile.exec(path)
-  if (match === null) return false
+  const file = domainFileOf(path)
+  if (file === undefined) return false
 
-  return isServiceName(match[1] ?? "", match[2] ?? "")
+  return isServiceName(file)
 }
 
 export const isPureDomainModule = (path: string): boolean => domainFile.test(path) && !isServerOnlyDomainFile(path)
@@ -28,9 +38,9 @@ export const isPureDomainModule = (path: string): boolean => domainFile.test(pat
 const sharedDomains = new Set(["catalogue", "tracking", "dashboards"])
 
 export const isSharedService = (path: string): boolean => {
-  const match = domainFile.exec(path)
-  if (match === null) return false
-  if (!sharedDomains.has(match[1] ?? "")) return false
+  const file = domainFileOf(path)
+  if (file === undefined) return false
+  if (!sharedDomains.has(file.domain)) return false
 
-  return match[2] !== "migrations"
+  return file.name !== "migrations"
 }
