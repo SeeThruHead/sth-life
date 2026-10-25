@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { PushDeviceId } from "../../kernel/Ids.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 
 const Base64UrlText = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]+=*$/), Schema.isMaxLength(256))
 
@@ -40,14 +41,26 @@ export const NoticeBody = Schema.String.check(Schema.isTrimmed(), Schema.isMaxLe
 
 export type NoticeBody = typeof NoticeBody.Type
 
-export const Notice = Schema.Struct({ title: NoticeTitle, body: NoticeBody, path: Schema.String })
+export const NoticeTag = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{1,32}$/)).pipe(Schema.brand("NoticeTag"))
+
+export type NoticeTag = typeof NoticeTag.Type
+
+export const reminderTag = (day: Day, slot: string): NoticeTag => NoticeTag.make(`reminder-${day}-${slot}`)
+
+export const Notice = Schema.Struct({
+  title: NoticeTitle,
+  body: NoticeBody,
+  path: Schema.String,
+  tag: Schema.optionalKey(NoticeTag)
+})
 
 export type Notice = typeof Notice.Type
 
 export const testNotice = (body: NoticeBody | undefined): Notice => ({
   title: NoticeTitle.make("habits"),
   body: body ?? NoticeBody.make("Notifications are on. Reminders will show up like this."),
-  path: "/"
+  path: "/",
+  tag: NoticeTag.make("test")
 })
 
 export class NoPushDevices extends Schema.TaggedError<NoPushDevices, { readonly brand: unique symbol }>()(

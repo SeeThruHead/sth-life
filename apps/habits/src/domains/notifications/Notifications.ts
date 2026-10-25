@@ -7,8 +7,8 @@ import type { Day } from "@sth-life/kernel/Day.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { NotificationsRepo } from "./NotificationsRepo.ts"
-import { Notice, NoticeBody, NoticeTitle, isGone } from "./Push.ts"
-import type { InvalidPushKeys, PushDevice, PushEndpoint, PushSubscription, VapidPublicKey } from "./Push.ts"
+import { Notice, NoticeBody, NoticeTitle, isGone, reminderTag } from "./Push.ts"
+import type { InvalidPushKeys, NoticeTag, PushDevice, PushEndpoint, PushSubscription, VapidPublicKey } from "./Push.ts"
 import * as WebPush from "./WebPush.ts"
 
 export const PushPayload = Schema.Struct({ deviceId: PushDeviceId, notice: Notice })
@@ -32,10 +32,13 @@ export class Notifications extends Context.Service<
 >()("habits/domains/notifications/Notifications") {
   static readonly push = defineTopic("notifications.push", PushPayload)
 
-  static readonly notice = (title: string, body: string): Notice => ({
+  static readonly reminderTag = reminderTag
+
+  static readonly notice = (title: string, body: string, tag: NoticeTag): Notice => ({
     title: NoticeTitle.make(title.trim().slice(0, 80) || "habits"),
     body: NoticeBody.make(body.trim().slice(0, 240).trim()),
-    path: "/"
+    path: "/",
+    tag
   })
 
   static readonly layerNoDeps: Layer.Layer<
@@ -80,7 +83,9 @@ export class Notifications extends Context.Service<
 
       const send = Effect.fn("Notifications.send")(function* (device: PushDevice, payload: PushPayload) {
         const body = yield* Schema.encodeEffect(NoticeJson)(payload.notice).pipe(Effect.orDie)
-        const push = yield* WebPush.request(keys, subject, device.subscription, body).pipe(Effect.orDie)
+        const push = yield* WebPush.request(keys, subject, device.subscription, body, payload.notice.tag).pipe(
+          Effect.orDie
+        )
         const response = yield* HttpClientRequest.post(push.url).pipe(
           HttpClientRequest.setHeaders(push.headers),
           HttpClientRequest.bodyUint8Array(push.body, "application/octet-stream"),

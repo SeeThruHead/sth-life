@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { DateTime, Effect, Result } from "effect"
 import { Base64Url } from "effect/encoding"
 import { Crypto, aBrowser, atNow } from "../../../test/support.ts"
-import { PushKey } from "./Push.ts"
+import { NoticeTag, PushKey } from "./Push.ts"
 import * as WebPush from "./WebPush.ts"
 
 const subtle = globalThis.crypto.subtle
@@ -88,6 +88,25 @@ describe("WebPush", () => {
       assert.strictEqual(opened.idLength, 65)
       assert.strictEqual(opened.last, 2)
       assert.strictEqual(opened.text, '{"title":"habits"}')
+      assert.notProperty(push.headers, "topic")
+    }).pipe(Effect.provide(Crypto))
+  )
+
+  it.effect("names the push's topic, so the push service replaces a waiting push with the same one (RFC 8030)", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const browser = yield* aBrowser
+      const keys = yield* WebPush.generateKeys
+
+      const push = yield* WebPush.request(
+        keys,
+        "https://habits.example",
+        browser.subscription,
+        "{}",
+        NoticeTag.make("reminder-2026-10-18-evening")
+      )
+
+      assert.strictEqual(push.headers["topic"], "reminder-2026-10-18-evening")
     }).pipe(Effect.provide(Crypto))
   )
 

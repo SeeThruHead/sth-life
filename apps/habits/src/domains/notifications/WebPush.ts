@@ -1,7 +1,7 @@
 import { Crypto, DateTime, Effect, Result, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
 import { InvalidPushKeys, VapidPublicKey } from "./Push.ts"
-import type { PushSubscription } from "./Push.ts"
+import type { NoticeTag, PushSubscription } from "./Push.ts"
 
 export const SigningKey = Schema.Struct({
   kty: Schema.Literal("EC"),
@@ -126,7 +126,8 @@ export const request = Effect.fnUntraced(function* (
   keys: VapidKeys,
   subject: string,
   subscription: PushSubscription,
-  payload: string
+  payload: string,
+  topic?: NoticeTag
 ) {
   const body = yield* encrypt(subscription, utf8(payload))
   const auth = yield* authorization(keys, subject, subscription.endpoint)
@@ -137,7 +138,8 @@ export const request = Effect.fnUntraced(function* (
       "content-encoding": "aes128gcm",
       "content-type": "application/octet-stream",
       ttl: "86400",
-      urgency: "high"
+      urgency: "high",
+      ...(topic === undefined ? {} : { topic })
     },
     body
   }

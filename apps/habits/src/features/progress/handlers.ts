@@ -93,7 +93,11 @@ export const sendReminder = Handler.make(
     })
     if (left.length === 0) return notSent
     const devices = yield* notifications.devices(actor.userId)
-    const notice = Notifications.notice("Still to do today", left.map((habit) => habit.name).join(", "))
+    const notice = Notifications.notice(
+      "Still to do today",
+      left.map((habit) => habit.name).join(", "),
+      Notifications.reminderTag(day, input.slot)
+    )
 
     yield* Effect.forEach(devices, (device) => outbox.enqueue(Notifications.push, { deviceId: device.id, notice }), {
       discard: true

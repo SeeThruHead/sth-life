@@ -1,6 +1,15 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect } from "effect"
-import { asActor, atNow, browserAt, givenCategory, givenHabit, signedIn, TestServices } from "../../../test/support.ts"
+import { Effect, Ref } from "effect"
+import {
+  PushService,
+  asActor,
+  atNow,
+  browserAt,
+  givenCategory,
+  givenHabit,
+  signedIn,
+  TestServices
+} from "../../../test/support.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { logHabit } from "../log/handlers.ts"
 import { updateHabit } from "../habits/handlers.ts"
@@ -65,6 +74,10 @@ describe("progress handlers", () => {
         assert.deepStrictEqual(again, { sent: false, devices: 0, habits: [] })
         assert.deepStrictEqual(evening.habits, ["Vitamins", "Water", "Read"])
         assert.strictEqual(pushed, 2)
+        assert.deepStrictEqual(
+          (yield* Ref.get((yield* PushService).received)).map((request) => request.headers["topic"]),
+          ["reminder-2026-10-18-afternoon", "reminder-2026-10-18-evening"]
+        )
       }).pipe(Effect.provide(TestServices))
   )
 

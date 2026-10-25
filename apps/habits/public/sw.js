@@ -92,6 +92,7 @@ self.addEventListener("push", (event) => {
       body: notice.body,
       icon: "/icon-180.png",
       badge: "/icon-180.png",
+      ...(notice.tag ? { tag: notice.tag } : {}),
       data: { path: notice.path }
     })
   )

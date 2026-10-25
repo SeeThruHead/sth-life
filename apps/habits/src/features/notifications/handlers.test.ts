@@ -13,7 +13,7 @@ import {
   signedIn
 } from "../../../test/support.ts"
 import { Notifications } from "../../domains/notifications/Notifications.ts"
-import { NoticeBody, PushKey, testNotice } from "../../domains/notifications/Push.ts"
+import { NoticeBody, NoticeTag, PushKey, testNotice } from "../../domains/notifications/Push.ts"
 import { Outbox } from "@sth-life/framework/Outbox.ts"
 import { PushDeviceId } from "../../kernel/Ids.ts"
 import { disablePush, enablePush, getPushKey, sendTestNotification } from "./handlers.ts"
@@ -55,6 +55,24 @@ describe("notifications handlers", () => {
       assert.deepStrictEqual(yield* sentTo, [phone.endpoint, laptop.endpoint])
       assert.strictEqual(first?.headers["content-encoding"], "aes128gcm")
       assert.match(first?.headers["authorization"] ?? "", /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=[\w-]+$/)
+      assert.strictEqual(first?.headers["topic"], "test")
+    }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("delivering the same push again sends it under the same topic, so it replaces itself", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const actor = yield* signedIn
+      const notifications = yield* Notifications
+      yield* enablePush.run(yield* browserAt("https://web.push.apple.com/phone")).pipe(asActor(actor))
+      const devices = yield* notifications.devices(actor.userId)
+      const pushes = devices.map((device) => ({ deviceId: device.id, notice: testNotice(undefined) }))
+
+      yield* Effect.forEach([...pushes, ...pushes], notifications.deliver, { discard: true })
+      const service = yield* PushService
+      const topics = (yield* Ref.get(service.received)).map((request) => request.headers["topic"])
+
+      assert.deepStrictEqual(topics, ["test", "test"])
     }).pipe(Effect.provide(TestServices))
   )
 
@@ -169,7 +187,9 @@ describe("notifications handlers", () => {
   )
 
   it("a notice is trimmed to fit, and is never left without a title", () => {
-    assert.strictEqual(Notifications.notice("  ", "x").title, "habits")
-    assert.lengthOf(Notifications.notice("Still to do today", "a".repeat(300)).body, 240)
+    const tag = NoticeTag.make("test")
+
+    assert.strictEqual(Notifications.notice("  ", "x", tag).title, "habits")
+    assert.lengthOf(Notifications.notice("Still to do today", "a".repeat(300), tag).body, 240)
   })
 })
