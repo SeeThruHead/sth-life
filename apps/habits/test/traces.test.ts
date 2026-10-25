@@ -5,8 +5,9 @@ import { Traces } from "@sth-life/framework/Traces.ts"
 import { DisplayName, Subject } from "@sth-life/framework/identity/Account.ts"
 import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
-import { createApiToken, getProfile, revokeApiToken, updatePreferences } from "../src/features/account/handlers.ts"
-import { logIn, logOut, oidcLogin, signUp } from "../src/features/account/sessions.ts"
+import { createApiToken, revokeApiToken } from "@sth-life/framework/account/handlers.ts"
+import { getProfile, updatePreferences } from "../src/features/account/handlers.ts"
+import { logIn, logOut, oidcLogin, signUp } from "@sth-life/framework/account/sessions.ts"
 import { asActor, atNow, credentials, TestServices } from "./support.ts"
 
 const Traced = TestServices.pipe(Layer.provideMerge(Traces.layer))

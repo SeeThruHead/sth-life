@@ -5,7 +5,8 @@ import { migrations as own } from "../src/app/migrations.ts"
 import { withPlatform } from "@sth-life/platform/Migrations.ts"
 
 const migrations = withPlatform(own)
-import { App, version } from "../src/app/Routes.ts"
+import { declaration, version } from "../src/app/Definition.ts"
+import * as Life from "@sth-life/framework/Life.ts"
 import * as Database from "@sth-life/framework/Database.ts"
 import * as Snapshot from "@sth-life/framework/Snapshot.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
@@ -48,7 +49,12 @@ const Stack = Effect.gen(function* () {
   const collectorUrl = new URL(addressOf(yield* Layer.build(Collector(batches))))
 
   const app = yield* Layer.build(
-    App({ cookie: { secure: false }, clientRoot: Option.some("dist/client"), collector: collectorUrl }).pipe(
+    Life.assemble(declaration, {
+      cookie: { secure: false },
+      clientRoot: Option.some("dist/client"),
+      oidc: Option.none(),
+      collector: Option.some(collectorUrl)
+    }).pipe(
       Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" })),
       Layer.provide(
         Snapshot.layer("habits", Effect.void).pipe(

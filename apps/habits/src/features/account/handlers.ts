@@ -5,7 +5,8 @@ import { Settings } from "../../domains/settings/Settings.ts"
 import { Outbox } from "@sth-life/framework/Outbox.ts"
 import * as Handler from "@sth-life/framework/Handler.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
-import { CreateApiToken, GetProfile, RevokeApiToken, UpdatePreferences } from "./contract.ts"
+import * as Transport from "@sth-life/framework/Transport.ts"
+import { GetProfile, ProfileApi, ProfileTools, UpdatePreferences } from "./contract.ts"
 
 export const getProfile = Handler.make(
   GetProfile,
@@ -40,22 +41,11 @@ export const updatePreferences = Handler.make(
   })
 )
 
-export const createApiToken = Handler.make(
-  CreateApiToken,
-  Effect.fnUntraced(function* (input) {
-    const actor = yield* Actor
-    const identity = yield* Identity
+export const ProfileHandlers = ProfileApi.toLayer({
+  GetProfile: getProfile.run,
+  UpdatePreferences: updatePreferences.run
+})
 
-    return yield* identity.issueApiToken(actor.userId, input.name)
-  })
-)
-
-export const revokeApiToken = Handler.make(
-  RevokeApiToken,
-  Effect.fnUntraced(function* (input) {
-    const actor = yield* Actor
-    const identity = yield* Identity
-
-    yield* identity.revokeApiToken(actor.userId, input.tokenId)
-  })
+export const ProfileToolHandlers = ProfileTools.toLayer(
+  Effect.all({ GetProfile: Transport.tool(getProfile), UpdatePreferences: Transport.tool(updatePreferences) })
 )

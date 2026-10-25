@@ -1,10 +1,10 @@
 import { Schema } from "effect"
-
-import { ApiTokenName, ApiTokenNotFound, ApiTokenSummary, Secret } from "@sth-life/framework/identity/ApiToken.ts"
+import { Toolkit } from "effect/ai"
+import { RpcGroup } from "effect/rpc"
+import { ApiTokenSummary } from "@sth-life/framework/identity/ApiToken.ts"
 import { Preferences, PreferencesPatch, Profile } from "../../domains/settings/Preferences.ts"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { ApiTokenId } from "../../kernel/Ids.ts"
 
 export const ProfileView = Schema.Struct({
   profile: Profile,
@@ -29,17 +29,6 @@ export const UpdatePreferences = Action.command("UpdatePreferences", {
   error: Schema.Never
 })
 
-export const CreateApiToken = Action.command("CreateApiToken", {
-  description:
-    "Create a token an agent (Claude Code, Codex, Claude Desktop) uses to call the MCP endpoint. The secret is shown once.",
-  input: { name: ApiTokenName },
-  success: Schema.Struct({ secret: Secret, token: ApiTokenSummary }),
-  error: Schema.Never
-})
+export const ProfileApi = RpcGroup.make(GetProfile.rpc, UpdatePreferences.rpc)
 
-export const RevokeApiToken = Action.command("RevokeApiToken", {
-  description: "Revoke an agent token so it stops working.",
-  input: { tokenId: ApiTokenId },
-  success: Schema.Void,
-  error: ApiTokenNotFound
-})
+export const ProfileTools = Toolkit.make(GetProfile.tool, UpdatePreferences.tool)

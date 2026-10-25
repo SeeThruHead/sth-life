@@ -1,7 +1,6 @@
-import { Context, Effect, Layer, Schema } from "effect"
+import { Context, Effect, Schema } from "effect"
 import * as AppSettings from "@sth-life/framework/identity/AppSettings.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
-import { NewUserPreferences } from "@sth-life/framework/identity/Preferences.ts"
 import { defineTopic } from "@sth-life/framework/Outbox.ts"
 import { UserId } from "@sth-life/kernel/Ids.ts"
 import { StoredSettings, newUserPreferences } from "./Preferences.ts"
@@ -15,7 +14,7 @@ export class Settings extends Context.Service<Settings, AppSettings.AppSettings<
 
   static readonly layer = AppSettings.layer(Settings, StoredSettings)
 
-  static readonly newUser = Layer.succeed(NewUserPreferences, newUserPreferences)
+  static readonly newUserPreferences = newUserPreferences
 
   static readonly schedules: Effect.Effect<
     ReadonlyArray<{ readonly userId: UserId; readonly schedule: Schedule }>,

@@ -3,7 +3,8 @@ import { Effect } from "effect"
 import { asActor, atNow, signedIn, TestServices } from "../../../test/support.ts"
 import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
 import { Percent } from "../../domains/settings/Preferences.ts"
-import { createApiToken, getProfile, revokeApiToken, updatePreferences } from "./handlers.ts"
+import { createApiToken, revokeApiToken } from "@sth-life/framework/account/handlers.ts"
+import { getProfile, updatePreferences } from "./handlers.ts"
 
 describe("account handlers", () => {
   it.effect("return the profile with today, and tokens only when asked", () =>

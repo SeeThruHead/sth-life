@@ -1,3 +1,5 @@
+import { Toolkit } from "effect/ai"
+import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
 import * as Action from "@sth-life/framework/Action.ts"
 import { BackupUnreadable } from "@sth-life/framework/Backup.ts"
@@ -33,3 +35,7 @@ export const ImportData = Action.command("ImportData", {
   success: Restored,
   error: Schema.Union([BackupUnreadable, AccountNotEmpty])
 })
+
+export const BackupApi = RpcGroup.make(ExportData.rpc, ImportData.rpc)
+
+export const BackupTools = Toolkit.make(ExportData.tool, ImportData.tool)

@@ -1,3 +1,5 @@
+import { Toolkit } from "effect/ai"
+import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
 import { Category, CategoryName, CategoryNotFound } from "../../domains/catalogue/Category.ts"
 import { Habit, HabitKind, HabitName, HabitNotFound, HabitOptions, HabitPatch } from "../../domains/catalogue/Habit.ts"
@@ -71,3 +73,25 @@ export const RemoveGroup = Action.command("RemoveGroup", {
   success: Schema.Void,
   error: GroupNotFound
 })
+
+export const HabitsApi = RpcGroup.make(
+  CreateCategory.rpc,
+  UpdateCategory.rpc,
+  CreateHabit.rpc,
+  UpdateHabit.rpc,
+  ArchiveHabit.rpc,
+  ListHabits.rpc,
+  SaveGroup.rpc,
+  RemoveGroup.rpc
+)
+
+export const HabitsTools = Toolkit.make(
+  CreateCategory.tool,
+  UpdateCategory.tool,
+  CreateHabit.tool,
+  UpdateHabit.tool,
+  ArchiveHabit.tool,
+  ListHabits.tool,
+  SaveGroup.tool,
+  RemoveGroup.tool
+)

@@ -1,3 +1,5 @@
+import * as Transport from "@sth-life/framework/Transport.ts"
+import { LogApi, LogTools } from "./contract.ts"
 import { Effect } from "effect"
 import * as Handler from "@sth-life/framework/Handler.ts"
 import { afterSuccess } from "@sth-life/framework/Live.ts"
@@ -33,5 +35,22 @@ export const syncEntries = Handler.make(
     const counts = yield* countsFor({})
 
     return { results, counts }
+  })
+)
+
+export const LogHandlers = LogApi.toLayer({
+  LogHabit: logHabit.run,
+  UndoEntry: undoEntry.run,
+  UndoLast: undoLast.run,
+  GetCounts: getCounts.run,
+  SyncEntries: syncEntries.run
+})
+
+export const LogToolHandlers = LogTools.toLayer(
+  Effect.all({
+    LogHabit: Transport.tool(logHabit),
+    UndoEntry: Transport.tool(undoEntry),
+    UndoLast: Transport.tool(undoLast),
+    GetCounts: Transport.tool(getCounts)
   })
 )

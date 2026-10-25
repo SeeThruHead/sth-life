@@ -1,3 +1,5 @@
+import * as Transport from "@sth-life/framework/Transport.ts"
+import { NotificationsApi, NotificationsTools } from "./contract.ts"
 import { Effect } from "effect"
 import { Notifications } from "../../domains/notifications/Notifications.ts"
 import { NoPushDevices, testNotice } from "../../domains/notifications/Push.ts"
@@ -56,5 +58,18 @@ export const sendTestNotification = Handler.make(
     })
 
     return { devices: devices.length }
+  })
+)
+
+export const NotificationsHandlers = NotificationsApi.toLayer({
+  GetPushKey: getPushKey.run,
+  EnablePush: enablePush.run,
+  DisablePush: disablePush.run,
+  SendTestNotification: sendTestNotification.run
+})
+
+export const NotificationsToolHandlers = NotificationsTools.toLayer(
+  Effect.all({
+    SendTestNotification: Transport.tool(sendTestNotification)
   })
 )

@@ -1,37 +1,102 @@
-import { Config, Effect, Layer, Option } from "effect"
+import { Effect, Layer } from "effect"
+import { Toolkit } from "effect/ai"
+import { TokenHandlers } from "@sth-life/framework/account/handlers.ts"
+import { AdminHandlers, AdminToolHandlers } from "@sth-life/framework/AdminBackup.ts"
+import { AdminTools } from "@sth-life/framework/AdminBackupContract.ts"
+import * as Life from "@sth-life/framework/Life.ts"
+import { deliverer } from "@sth-life/framework/Outbox.ts"
 import * as App from "@sth-life/platform/App.ts"
+import { Catalogue } from "../domains/catalogue/Catalogue.ts"
+import { Dashboards } from "../domains/dashboards/Dashboards.ts"
+import { Notifications } from "../domains/notifications/Notifications.ts"
+import { Settings } from "../domains/settings/Settings.ts"
+import { Tracking } from "../domains/tracking/Tracking.ts"
+import { ProfileTools } from "../features/account/contract.ts"
+import { ProfileHandlers, ProfileToolHandlers } from "../features/account/handlers.ts"
+import { BackupTools } from "../features/backup/contract.ts"
+import { BackupHandlers, BackupToolHandlers } from "../features/backup/handlers.ts"
+import { DashboardsTools } from "../features/dashboards/contract.ts"
+import { DashboardsHandlers, DashboardsToolHandlers } from "../features/dashboards/handlers.ts"
+import { HabitsTools } from "../features/habits/contract.ts"
+import { HabitsHandlers, HabitsToolHandlers } from "../features/habits/handlers.ts"
+import { LogTools } from "../features/log/contract.ts"
+import { LogHandlers, LogToolHandlers } from "../features/log/handlers.ts"
+import { NotificationsTools } from "../features/notifications/contract.ts"
+import { NotificationsHandlers, NotificationsToolHandlers } from "../features/notifications/handlers.ts"
+import { ProgressTools } from "../features/progress/contract.ts"
+import { ProgressHandlers, ProgressToolHandlers } from "../features/progress/handlers.ts"
+import { Api } from "./Api.ts"
+import { schema } from "./LiveSchema.ts"
 import { migrations } from "./migrations.ts"
-import { App as Routes, version } from "./Routes.ts"
+import * as Reminders from "./Reminders.ts"
+import { ReminderSignal } from "./Reminders.ts"
 
-const OidcConfig = Config.all({
-  issuer: Config.URL("OIDC_ISSUER"),
-  clientId: Config.NonEmptyString("OIDC_CLIENT_ID"),
-  clientSecret: Config.Redacted("OIDC_CLIENT_SECRET"),
-  redirectUri: Config.URL("OIDC_REDIRECT_URI")
+export const version = "0.1.0"
+
+const seedingDashboards = Life.welcome(
+  Effect.map(Dashboards, (dashboards) => (userId) => Effect.asVoid(dashboards.seedDefaults(userId)))
+).pipe(Layer.provideMerge(Dashboards.layer))
+
+const domains = Layer.mergeAll(
+  ReminderSignal.layer,
+  Catalogue.layer,
+  Tracking.layer,
+  Notifications.layer,
+  Settings.layer,
+  seedingDashboards
+)
+
+const delivering = Effect.gen(function* () {
+  const notifications = yield* Notifications
+  const reminders = yield* ReminderSignal
+
+  return [
+    deliverer(Notifications.push, notifications.deliver),
+    deliverer(Settings.remindersChanged, () => reminders.wake)
+  ]
 })
 
-const AppConfig = Config.all({
-  clientRoot: Config.option(Config.String("CLIENT_DIR")),
-  secureCookies: Config.Boolean("SECURE_COOKIES").pipe(Config.withDefault(false)),
-  oidcEnabled: Config.Boolean("OIDC_ENABLED").pipe(Config.withDefault(false)),
-  collector: Config.option(Config.URL("OTEL_EXPORTER_OTLP_ENDPOINT"))
-})
-
-export const definition = App.make({
+export const declaration = {
   name: "habits",
   version,
   migrations,
-  layer: Layer.unwrap(
-    Effect.gen(function* () {
-      const config = yield* AppConfig
-      const oidc = yield* config.oidcEnabled ? Effect.asSome(OidcConfig) : Effect.succeedNone
+  live: schema,
+  api: Api,
+  handlers: Layer.mergeAll(
+    ProfileHandlers,
+    TokenHandlers,
+    AdminHandlers,
+    BackupHandlers,
+    DashboardsHandlers,
+    HabitsHandlers,
+    LogHandlers,
+    NotificationsHandlers,
+    ProgressHandlers
+  ),
+  tools: Toolkit.merge(
+    ProfileTools,
+    AdminTools,
+    BackupTools,
+    DashboardsTools,
+    HabitsTools,
+    LogTools,
+    NotificationsTools,
+    ProgressTools
+  ),
+  toolHandlers: Layer.mergeAll(
+    ProfileToolHandlers,
+    AdminToolHandlers,
+    BackupToolHandlers,
+    DashboardsToolHandlers,
+    HabitsToolHandlers,
+    LogToolHandlers,
+    NotificationsToolHandlers,
+    ProgressToolHandlers
+  ),
+  domains,
+  deliverers: delivering,
+  jobs: Reminders.worker,
+  newUserPreferences: Settings.newUserPreferences
+}
 
-      return Routes({
-        cookie: { secure: config.secureCookies },
-        clientRoot: config.clientRoot,
-        ...(Option.isSome(config.collector) ? { collector: config.collector.value } : {}),
-        ...(Option.isSome(oidc) ? { oidc: oidc.value } : {})
-      })
-    })
-  )
-})
+export const definition = App.make(Life.app(declaration))

@@ -1,3 +1,5 @@
+import * as Transport from "@sth-life/framework/Transport.ts"
+import { ProgressApi, ProgressTools } from "./contract.ts"
 import { Effect } from "effect"
 import { Catalogue } from "../../domains/catalogue/Catalogue.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
@@ -104,5 +106,17 @@ export const sendReminder = Handler.make(
     })
 
     return { sent: devices.length > 0, devices: devices.length, habits: left.map((habit) => habit.name) }
+  })
+)
+
+export const ProgressHandlers = ProgressApi.toLayer({
+  GetProgress: getProgress.run,
+  SendReminder: sendReminder.run
+})
+
+export const ProgressToolHandlers = ProgressTools.toLayer(
+  Effect.all({
+    GetProgress: Transport.tool(getProgress),
+    SendReminder: Transport.tool(sendReminder)
   })
 )

@@ -1,53 +1,20 @@
-import { RpcGroup } from "effect/rpc"
-import { CreateApiToken, GetProfile, RevokeApiToken, UpdatePreferences } from "../features/account/contract.ts"
-import { AdminStatus, BackUpNow, RestoreBackup } from "@sth-life/framework/AdminBackupContract.ts"
-import { ExportData, ImportData } from "../features/backup/contract.ts"
-import { CreateBoard, DeleteBoard, ListBoards, SaveBoard } from "../features/dashboards/contract.ts"
-import {
-  ArchiveHabit,
-  RemoveGroup,
-  SaveGroup,
-  CreateCategory,
-  CreateHabit,
-  ListHabits,
-  UpdateCategory,
-  UpdateHabit
-} from "../features/habits/contract.ts"
-import { GetCounts, LogHabit, SyncEntries, UndoEntry, UndoLast } from "../features/log/contract.ts"
-import { DisablePush, EnablePush, GetPushKey, SendTestNotification } from "../features/notifications/contract.ts"
-import { GetProgress, SendReminder } from "../features/progress/contract.ts"
+import { TokenApi } from "@sth-life/framework/account/contract.ts"
+import { AdminApi } from "@sth-life/framework/AdminBackupContract.ts"
+import { ProfileApi } from "../features/account/contract.ts"
+import { BackupApi } from "../features/backup/contract.ts"
+import { DashboardsApi } from "../features/dashboards/contract.ts"
+import { HabitsApi } from "../features/habits/contract.ts"
+import { LogApi } from "../features/log/contract.ts"
+import { NotificationsApi } from "../features/notifications/contract.ts"
+import { ProgressApi } from "../features/progress/contract.ts"
 
-export const Api = RpcGroup.make(
-  GetProfile.rpc,
-  UpdatePreferences.rpc,
-  CreateApiToken.rpc,
-  RevokeApiToken.rpc,
-  CreateCategory.rpc,
-  UpdateCategory.rpc,
-  CreateHabit.rpc,
-  UpdateHabit.rpc,
-  ArchiveHabit.rpc,
-  SaveGroup.rpc,
-  RemoveGroup.rpc,
-  ListHabits.rpc,
-  LogHabit.rpc,
-  UndoEntry.rpc,
-  UndoLast.rpc,
-  GetCounts.rpc,
-  GetProgress.rpc,
-  ListBoards.rpc,
-  CreateBoard.rpc,
-  SaveBoard.rpc,
-  DeleteBoard.rpc,
-  GetPushKey.rpc,
-  EnablePush.rpc,
-  DisablePush.rpc,
-  SendTestNotification.rpc,
-  SendReminder.rpc,
-  SyncEntries.rpc,
-  ExportData.rpc,
-  AdminStatus.rpc,
-  BackUpNow.rpc,
-  RestoreBackup.rpc,
-  ImportData.rpc
+export const Api = ProfileApi.merge(
+  TokenApi,
+  AdminApi,
+  BackupApi,
+  DashboardsApi,
+  HabitsApi,
+  LogApi,
+  NotificationsApi,
+  ProgressApi
 )

@@ -1,3 +1,5 @@
+import { Toolkit } from "effect/ai"
+import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
 import { ReminderSlot } from "../../domains/settings/ReminderTimes.ts"
 import * as Action from "@sth-life/framework/Action.ts"
@@ -46,3 +48,7 @@ export const SendReminder = Action.command("SendReminder", {
   success: Schema.Struct({ sent: Schema.Boolean, devices: Schema.Int, habits: Schema.Array(Schema.String) }),
   error: Schema.Never
 })
+
+export const ProgressApi = RpcGroup.make(GetProgress.rpc, SendReminder.rpc)
+
+export const ProgressTools = Toolkit.make(GetProgress.tool, SendReminder.tool)
