@@ -1,0 +1,300 @@
+import { describe, expect, it } from "vitest"
+import { Option } from "effect"
+import * as Form from "@sth-life/framework/Form.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { Memo, Payee } from "../../../domains/transactions/Transaction.ts"
+import type { Transaction } from "../../../domains/transactions/Transaction.ts"
+import { dollars } from "../../../kernel/Money.ts"
+import { TransactionId } from "../../../kernel/Ids.ts"
+import * as SampleAccounts from "../../sample/accounts.ts"
+import * as SampleBudget from "../../sample/budget.ts"
+import { EditorMessage, categoryKey, draftOf, edited, newDraft, submitted } from "./editor.ts"
+import { accountName, editorView, moveTargets, rowsOf, shownFrom } from "./props.ts"
+import { Message, OutMessage, initial, update } from "./update.ts"
+import type { Model, Return } from "./update.ts"
+
+const today = Day.make("2026-02-15")
+const checking = SampleAccounts.accountId(1)
+
+const page = {
+  accountId: Option.some(checking),
+  accounts: SampleAccounts.accounts,
+  groups: SampleBudget.groups,
+  transactions: SampleAccounts.transactions,
+  today
+}
+
+const rows = rowsOf(page, initial)
+const data = { rows, accounts: SampleAccounts.accounts, today }
+
+const run = (messages: ReadonlyArray<Message>, model: Model = initial): Return =>
+  messages.reduce<Return>((state, message) => update(state.model, message, data), { model })
+
+const byPayee = (payee: string): Transaction => {
+  const found = rows.find((row) => row.payee === payee)
+  if (found === undefined) throw new Error(`no ${payee}`)
+
+  return found
+}
+
+const netflix = byPayee("Netflix")
+const shell = byPayee("Shell Gas")
+const hydro = byPayee("Hydro One")
+
+describe("account page", () => {
+  it("a click selects one row, a second click edits it, shift adds a range and cmd toggles", () => {
+    const one = run([Message.ClickedRow({ transactionId: netflix.id })]).model
+    expect(one.selected).toEqual([netflix.id])
+    expect(Option.isSome(run([Message.ClickedRow({ transactionId: netflix.id })], one).model.editing)).toBe(true)
+    const range = run(
+      [Message.HeldKey({ key: "shift", held: true }), Message.ClickedRow({ transactionId: shell.id })],
+      one
+    ).model
+    expect(range.selected).toHaveLength(2)
+    const toggled = run(
+      [
+        Message.HeldKey({ key: "shift", held: false }),
+        Message.HeldKey({ key: "toggle", held: true }),
+        Message.ClickedRow({ transactionId: netflix.id })
+      ],
+      range
+    ).model
+    expect(toggled.selected).toEqual([shell.id])
+    const plain = run(
+      [Message.HeldKey({ key: "toggle", held: false }), Message.ClickedRow({ transactionId: hydro.id })],
+      toggled
+    )
+    expect(plain.model.selected).toEqual([hydro.id])
+    expect(run([Message.CheckedRow({ transactionId: hydro.id })], plain.model).model.selected).toEqual([])
+    expect(run([Message.CheckedAll()]).model.selected).toHaveLength(rows.length)
+    expect(run([Message.CheckedAll(), Message.CheckedAll()]).model.selected).toEqual([])
+    expect(run([Message.ClickedRow({ transactionId: hydro.id }), Message.PressedEscape()]).model).toEqual({
+      ...initial,
+      anchor: Option.none()
+    })
+    const missing = TransactionId.make("01900000-0000-7000-8000-000000000999")
+    const gone = { ...initial, selected: [missing] }
+    expect(run([Message.ClickedRow({ transactionId: missing })], gone).model.editing).toEqual(Option.none())
+  })
+
+  it("the right-click menu keeps a selection that includes the row, and each action applies to the selection", () => {
+    const selected = run([
+      Message.CheckedRow({ transactionId: netflix.id }),
+      Message.CheckedRow({ transactionId: shell.id })
+    ]).model
+    const open = run([Message.OpenedMenu({ transactionId: shell.id, x: 10, y: 20 })], selected).model
+    expect(open.selected).toEqual([netflix.id, shell.id])
+    const elsewhere = run([Message.OpenedMenu({ transactionId: hydro.id, x: 1, y: 2 })], selected).model
+    expect(elsewhere.selected).toEqual([hydro.id])
+    const ids = [netflix.id, shell.id]
+    const press = (action: Parameters<typeof Message.PressedMenu>[0]["action"]) =>
+      run([Message.PressedMenu({ action })], open)
+    expect(press({ _tag: "Cleared" }).outMessage).toEqual(
+      OutMessage.SetCleared({ transactionIds: ids, cleared: "cleared" })
+    )
+    expect(press({ _tag: "Uncleared" }).outMessage).toEqual(
+      OutMessage.SetCleared({ transactionIds: ids, cleared: "uncleared" })
+    )
+    expect(press({ _tag: "Duplicate" }).outMessage).toEqual(OutMessage.Duplicate({ transactionIds: ids }))
+    expect(press({ _tag: "Flag", flag: "blue" }).outMessage).toEqual(
+      OutMessage.Flag({ transactionIds: ids, flag: "blue" })
+    )
+    expect(press({ _tag: "Categorize", assignment: { _tag: "ReadyToAssign" } }).outMessage).toEqual(
+      OutMessage.Categorize({ transactionIds: ids, assignment: { _tag: "ReadyToAssign" } })
+    )
+    expect(press({ _tag: "Move", accountId: SampleAccounts.accountId(2) }).outMessage).toEqual(
+      OutMessage.Move({ transactionIds: ids, accountId: SampleAccounts.accountId(2) })
+    )
+    const deleted = press({ _tag: "Delete" })
+    expect(deleted.outMessage).toEqual(OutMessage.Delete({ transactionIds: ids }))
+    expect(deleted.model.selected).toEqual([])
+    expect(press({ _tag: "Memo" }).outMessage).toBeUndefined()
+    const memo = run(
+      [
+        Message.ChoseSubmenu({ submenu: "memo" }),
+        Message.TypedMenuMemo({ text: " Hi " }),
+        Message.PressedMenu({ action: { _tag: "Memo" } })
+      ],
+      open
+    )
+    expect(memo.outMessage).toEqual(OutMessage.EditMemo({ transactionIds: ids, memo: Memo.make("Hi") }))
+    expect(memo.model.menu).toEqual(Option.none())
+    expect(run([Message.ClosedMenu()], open).model.menu).toEqual(Option.none())
+    expect(
+      run([Message.TypedMenuMemo({ text: "x" }), Message.PressedMenu({ action: { _tag: "Memo" } })]).outMessage
+    ).toBeUndefined()
+  })
+
+  it("adding and editing a transaction checks the date, and saving another starts a fresh row", () => {
+    const adding = run([Message.StartedAdding()]).model
+    const bad = run(
+      [Message.GotEditor({ message: EditorMessage.TypedDate({ text: "" }) }), Message.SavedEdit({ andAnother: false })],
+      adding
+    )
+    expect(bad.outMessage).toBeUndefined()
+    expect(Option.map(bad.model.editing, (draft) => draft.date._tag)).toEqual(Option.some("Invalid"))
+    const good = run(
+      [
+        Message.GotEditor({ message: EditorMessage.TypedDate({ text: "2026-02-16" }) }),
+        Message.GotEditor({ message: EditorMessage.TypedPayee({ text: " Indigo " }) }),
+        Message.GotEditor({ message: EditorMessage.ChoseCategory({ key: `category:${SampleBudget.categoryId(7)}` }) }),
+        Message.GotEditor({ message: EditorMessage.TypedMemo({ text: " Book " }) }),
+        Message.GotEditor({ message: EditorMessage.TypedOutflow({ text: "$24.99" }) }),
+        Message.SavedEdit({ andAnother: true })
+      ],
+      bad.model
+    )
+    expect(good.outMessage).toEqual(
+      OutMessage.Save({
+        transactionId: Option.none(),
+        date: "2026-02-16",
+        payee: "Indigo",
+        assignment: { _tag: "Category", categoryId: SampleBudget.categoryId(7) },
+        memo: "Book",
+        amount: dollars(-24.99)
+      })
+    )
+    expect(good.model.editing).toEqual(Option.some(newDraft(today)))
+    const once = run([Message.StartedAdding(), Message.SavedEdit({ andAnother: false })])
+    expect(once.outMessage?._tag).toBe("Save")
+    expect(once.model.editing).toEqual(Option.none())
+    expect(run([Message.CancelledEdit()], good.model).model.editing).toEqual(Option.none())
+    expect(run([Message.SavedEdit({ andAnother: false })]).outMessage).toBeUndefined()
+    expect(run([Message.GotEditor({ message: EditorMessage.TypedMemo({ text: "x" }) })]).model).toEqual(initial)
+  })
+
+  it("the cleared icon toggles one transaction, and the toolbar asks for search, reconcile, undo and redo", () => {
+    expect(run([Message.ToggledCleared({ transactionId: shell.id })]).outMessage).toEqual(
+      OutMessage.SetCleared({ transactionIds: [shell.id], cleared: "cleared" })
+    )
+    expect(
+      run([Message.ToggledCleared({ transactionId: TransactionId.make("01900000-0000-7000-8000-000000000999") })])
+        .outMessage
+    ).toBeUndefined()
+    expect(run([Message.Searched({ text: "gro" })]).model.search).toBe("gro")
+    expect(run([Message.PressedReconcile()]).outMessage).toEqual(OutMessage.Reconcile())
+    expect(run([Message.PressedUndo()]).outMessage).toEqual(OutMessage.Undo())
+    expect(run([Message.PressedRedo()]).outMessage).toEqual(OutMessage.Redo())
+    expect(run([Message.Stayed(), Message.Focused()]).model).toEqual(initial)
+  })
+})
+
+describe("account props", () => {
+  it("the header sums the account, and all accounts sum every account", () => {
+    expect(shownFrom(page, initial)).toMatchObject({
+      name: "Main Checking",
+      cleared: "$3,959.51",
+      uncleared: "$83.99",
+      working: "$3,875.52",
+      checked: "none",
+      warnings: true
+    })
+    const everything = { ...page, accountId: Option.none() }
+    expect(accountName(everything)).toBe("All Accounts")
+    expect(shownFrom(everything, initial).working).toBe("$12,675.52")
+    expect(rowsOf(everything, initial)).toHaveLength(SampleAccounts.transactions.length)
+    expect(accountName({ ...page, accountId: Option.some(SampleAccounts.accountId(9)) })).toBe("Account")
+    expect(moveTargets(page).map((target) => target.name)).toEqual(["Savings", "Visa", "RRSP"])
+    expect(moveTargets(everything)).toHaveLength(4)
+  })
+
+  it("rows read as the register shows them, and the search looks at payee, memo and category", () => {
+    const lines = shownFrom(page, initial).lines
+    const first = lines[0]
+    expect(first).toMatchObject({
+      _tag: "Row",
+      row: {
+        payee: "ACME Corp",
+        category: { _tag: "Name", text: "Inflow: Ready to Assign" },
+        inflow: "$3,500.00",
+        outflow: ""
+      }
+    })
+    expect(rowsOf(page, { ...initial, search: "GROCERIES" }).map((row) => row.payee)).toEqual(["Loblaws", "Costco"])
+    expect(rowsOf(page, { ...initial, search: "rent" }).map((row) => row.payee)).toEqual(["Landlord Properties"])
+    const unknown = {
+      ...page,
+      transactions: [
+        {
+          ...netflix,
+          payee: Payee.make(""),
+          assignment: { _tag: "Category" as const, categoryId: SampleBudget.categoryId(99) }
+        }
+      ]
+    }
+    expect(shownFrom(unknown, initial).lines[0]).toMatchObject({
+      row: { payee: "—", category: { _tag: "Name", text: "Unknown Category" } }
+    })
+    const some = shownFrom(page, { ...initial, selected: [netflix.id] })
+    expect(some.checked).toBe("some")
+    expect(shownFrom(page, { ...initial, selected: rows.map((row) => row.id) }).checked).toBe("all")
+  })
+
+  it("an edited row shows the editor in place, and a new one shows above the list", () => {
+    const editing = { ...initial, editing: Option.some(draftOf(netflix, SampleAccounts.accounts)) }
+    expect(shownFrom(page, editing).lines.find((line) => line._tag === "Editing")).toMatchObject({
+      editor: {
+        payee: "Netflix",
+        outflow: "15.99",
+        inflow: "",
+        outflowPlaceholder: "$15.99",
+        inflowPlaceholder: "Inflow",
+        adding: false
+      }
+    })
+    const adding = shownFrom(page, { ...initial, editing: Option.some(newDraft(today)) })
+    expect(Option.map(adding.adding, (editor) => [editor.adding, editor.outflowPlaceholder])).toEqual(
+      Option.some([true, "Outflow"])
+    )
+    expect(Option.getOrThrow(adding.adding).payees).toContain("Transfer: Savings")
+    expect(Option.getOrThrow(adding.adding).payees).not.toContain("Transfer: Main Checking")
+    expect(editorView({ ...page, accountId: Option.none() }, newDraft(today)).payees).toContain(
+      "Transfer: Main Checking"
+    )
+  })
+})
+
+describe("transaction editor", () => {
+  it("starts from a transaction, showing a transfer as its account and money in its own column", () => {
+    const transfer = byPayee("Transfer: Savings")
+    expect(draftOf(transfer, SampleAccounts.accounts)).toMatchObject({
+      payee: "Transfer: Savings",
+      outflow: "500.00",
+      inflow: ""
+    })
+    expect(
+      draftOf(
+        { ...transfer, assignment: { _tag: "Transfer", accountId: SampleAccounts.accountId(9) } },
+        SampleAccounts.accounts
+      ).payee
+    ).toBe("Transfer: Savings")
+    expect(draftOf(byPayee("ACME Corp"), SampleAccounts.accounts)).toMatchObject({
+      inflow: "3500.00",
+      outflow: "",
+      category: "ready"
+    })
+    expect(categoryKey({ _tag: "None" })).toBe("")
+  })
+
+  it("typing in one money column clears the other, a transfer payee becomes a transfer, and amounts can be relative", () => {
+    const draft = draftOf(netflix, SampleAccounts.accounts)
+    const inflow = edited(draft, EditorMessage.TypedInflow({ text: "5" }))
+    expect([inflow.inflow, inflow.outflow]).toEqual(["5", ""])
+    const transfer = submitted(
+      edited(draft, EditorMessage.TypedPayee({ text: "Transfer: Visa" })),
+      SampleAccounts.accounts
+    )
+    expect(Option.map(transfer.saving, (saving) => saving.assignment)).toEqual(
+      Option.some({ _tag: "Transfer", accountId: SampleAccounts.accountId(3) })
+    )
+    const relative = submitted(edited(draft, EditorMessage.TypedOutflow({ text: "+2" })), SampleAccounts.accounts)
+    expect(Option.map(relative.saving, (saving) => saving.amount)).toEqual(Option.some(dollars(-17.99)))
+    const nonsense = submitted({ ...draft, outflow: "/0" }, SampleAccounts.accounts)
+    expect(Option.map(nonsense.saving, (saving) => saving.amount)).toEqual(Option.some(dollars(-15.99)))
+    const plain = submitted({ ...draft, category: "" }, SampleAccounts.accounts)
+    expect(Option.map(plain.saving, (saving) => saving.assignment)).toEqual(Option.some({ _tag: "None" }))
+    const ready = submitted({ ...draft, category: "ready" }, SampleAccounts.accounts)
+    expect(Option.map(ready.saving, (saving) => saving.assignment)).toEqual(Option.some({ _tag: "ReadyToAssign" }))
+    expect(submitted({ ...draft, date: Form.filled("") }, SampleAccounts.accounts).saving).toEqual(Option.none())
+  })
+})

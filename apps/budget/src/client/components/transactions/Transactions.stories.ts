@@ -1,0 +1,262 @@
+import type { Meta, StoryObj } from "@storybook/html-vite"
+import { expect, waitFor, within } from "storybook/test"
+import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
+import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
+import * as Programs from "../../stories/programs.ts"
+import * as SampleAccounts from "../../sample/accounts.ts"
+
+const meta: Meta = { title: "Transactions", parameters: { layout: "fullscreen" } }
+
+export default meta
+
+type Context = { readonly globals: Globals }
+
+const checking = { _tag: "Account" as const, accountId: SampleAccounts.accountId(1) }
+
+const registerOf = async (canvasElement: HTMLElement) =>
+  within(await within(canvasElement).findByRole("table", { name: "Transactions" }))
+
+const rowOf = (register: ReturnType<typeof within>, payee: string, date: string) =>
+  register.getByRole("checkbox", { name: `Select ${payee} on ${date}` }).closest('[role="row"]')
+
+const element = (found: Element | null): HTMLElement => {
+  if (!(found instanceof HTMLElement)) throw new Error("no such row")
+
+  return found
+}
+
+export const AccountRegister: StoryObj = {
+  name: "Account register",
+  render: (_args, { globals }: Context) =>
+    Programs.appLayout(appearanceOf(globals), "register", SampleAccounts.accounts, checking),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(await canvas.findByRole("heading", { name: "Main Checking" })).toBeVisible()
+    const header = canvas.getByRole("banner")
+    await expect(header).toHaveTextContent("$3,959.51Cleared+$83.99Uncleared")
+    await expect(header).toHaveTextContent("$3,875.52Working Balance")
+    const register = await registerOf(canvasElement)
+    await expect(register.getByText("Needs a Category")).toBeVisible()
+    await expect(register.getByRole("img", { name: "red flag" })).toBeVisible()
+    await expect(register.getAllByText("Transfer")).toHaveLength(1)
+    await expect(register.getAllByText("Inflow: Ready to Assign")).toHaveLength(2)
+
+    const shell = element(rowOf(register, "Shell Gas", "02/12/2026"))
+    await userEvent.click(within(shell).getByRole("button", { name: "Uncleared" }))
+    await expect(await within(shell).findByRole("button", { name: "Cleared" })).toBeVisible()
+    await userEvent.click(within(shell).getByRole("button", { name: "Cleared" }))
+    await expect(await within(shell).findByRole("button", { name: "Uncleared" })).toBeVisible()
+    await userEvent.click(
+      within(element(rowOf(register, "Hydro One", "02/01/2026"))).getByRole("button", { name: "Reconciled" })
+    )
+    await userEvent.click(canvas.getByRole("button", { name: "Reconcile" }))
+  }
+}
+
+export const Selecting: StoryObj = {
+  name: "Selecting transactions",
+  render: (_args, { globals }: Context) =>
+    Programs.appLayout(appearanceOf(globals), "selecting", SampleAccounts.accounts, checking),
+  play: async ({ canvasElement, userEvent }) => {
+    const register = await registerOf(canvasElement)
+    const chosen = () => canvasElement.querySelectorAll('[role="row"][aria-selected="true"]')
+    await userEvent.click(element(rowOf(register, "Loblaws", "02/13/2026")))
+    await waitFor(() => expect(chosen()).toHaveLength(1))
+    await userEvent.keyboard("{Shift>}")
+    await userEvent.click(element(rowOf(register, "Tim Hortons", "02/10/2026")))
+    await userEvent.keyboard("{/Shift}")
+    await waitFor(() => expect(chosen()).toHaveLength(4))
+    await userEvent.keyboard("{Meta>}")
+    await userEvent.click(element(rowOf(register, "Shell Gas", "02/12/2026")))
+    await userEvent.keyboard("{/Meta}")
+    await waitFor(() => expect(chosen()).toHaveLength(3))
+    await userEvent.keyboard("{Control>}")
+    await userEvent.click(element(rowOf(register, "Costco", "02/07/2026")))
+    await userEvent.keyboard("{/Control}")
+    await waitFor(() => expect(chosen()).toHaveLength(4))
+    await userEvent.click(register.getByRole("checkbox", { name: "Select all transactions" }))
+    await waitFor(() => expect(chosen()).toHaveLength(16))
+    await userEvent.click(register.getByRole("checkbox", { name: "Select all transactions" }))
+    await waitFor(() => expect(chosen()).toHaveLength(0))
+    await userEvent.click(register.getByRole("checkbox", { name: "Select Netflix on 02/11/2026" }))
+    await waitFor(() => expect(chosen()).toHaveLength(1))
+    await expect(register.getByRole("checkbox", { name: "Select all transactions" })).toHaveAttribute(
+      "aria-checked",
+      "mixed"
+    )
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(chosen()).toHaveLength(0))
+  }
+}
+
+export const Editing: StoryObj = {
+  name: "Adding and editing transactions",
+  render: (_args, { globals }: Context) =>
+    Programs.appLayout(appearanceOf(globals), "editing", SampleAccounts.accounts, checking),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const register = await registerOf(canvasElement)
+    await userEvent.click(canvas.getByRole("button", { name: "Add Transaction" }))
+    const date = await register.findByLabelText("Date")
+    await waitFor(() => expect(date).toHaveFocus())
+    await expect(canvas.queryByRole("button", { name: "Add Transaction" })).toBeNull()
+    await userEvent.clear(date)
+    await userEvent.click(register.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(register.getByLabelText("Date")).toHaveAttribute("aria-invalid", "true"))
+    await userEvent.type(register.getByLabelText("Date"), "2026-02-16")
+    await userEvent.type(register.getByRole("combobox", { name: "Payee" }), "Indigo")
+    await userEvent.selectOptions(register.getByRole("combobox", { name: "Category" }), "☕ Coffee")
+    await userEvent.type(register.getByRole("textbox", { name: "Memo" }), "Book")
+    await userEvent.type(register.getByRole("textbox", { name: "Inflow" }), "5")
+    await userEvent.type(register.getByRole("textbox", { name: "Outflow" }), "24.99")
+    await waitFor(() => expect(register.getByRole("textbox", { name: "Inflow" })).toHaveValue(""))
+    await userEvent.click(register.getByRole("button", { name: "Save and add another" }))
+    await expect(await register.findByRole("checkbox", { name: "Select Indigo on 02/16/2026" })).toBeVisible()
+    await waitFor(() => expect(register.getByRole("combobox", { name: "Payee" })).toHaveValue(""))
+    await userEvent.type(register.getByRole("combobox", { name: "Payee" }), "Transfer: Visa")
+    await userEvent.type(register.getByRole("textbox", { name: "Outflow" }), "200")
+    await userEvent.keyboard("{Enter}")
+    await expect(await register.findByRole("checkbox", { name: "Select Transfer: Visa on 02/15/2026" })).toBeVisible()
+    await expect(await canvas.findByRole("button", { name: "Add Transaction" })).toBeVisible()
+
+    const netflix = element(rowOf(register, "Netflix", "02/11/2026"))
+    await userEvent.click(netflix)
+    await userEvent.click(element(rowOf(register, "Netflix", "02/11/2026")))
+    const outflow = await register.findByRole("textbox", { name: "Outflow" })
+    await expect(outflow).toHaveValue("15.99")
+    await userEvent.clear(outflow)
+    await userEvent.type(outflow, "+2")
+    await userEvent.keyboard("{Enter}")
+    await expect(await register.findByText("$17.99")).toBeVisible()
+
+    await userEvent.click(element(rowOf(register, "Netflix", "02/11/2026")))
+    const editingBox = await register.findByRole("checkbox", { name: "Select the transaction being edited" })
+    await userEvent.click(editingBox)
+    await waitFor(() =>
+      expect(register.getByRole("checkbox", { name: "Select the transaction being edited" })).toHaveAttribute(
+        "aria-checked",
+        "false"
+      )
+    )
+    await userEvent.type(register.getByRole("textbox", { name: "Memo" }), " changed")
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(register.queryByRole("textbox", { name: "Memo" })).toBeNull())
+    await userEvent.click(canvas.getByRole("button", { name: "Add Transaction" }))
+    await userEvent.click(await register.findByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(register.queryByRole("combobox", { name: "Payee" })).toBeNull())
+
+    await userEvent.click(canvas.getByRole("button", { name: "Undo" }))
+    await expect(await register.findByText("$15.99")).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Redo" }))
+    await expect(await register.findByText("$17.99")).toBeVisible()
+  }
+}
+
+const rightClick = async (target: HTMLElement, userEvent: { pointer: (input: object) => Promise<void> }) =>
+  userEvent.pointer({ keys: "[MouseRight]", target })
+
+export const Menu: StoryObj = {
+  name: "Right-click menu",
+  render: (_args, { globals }: Context) =>
+    Programs.appLayout(appearanceOf(globals), "menu", SampleAccounts.accounts, checking),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const register = await registerOf(canvasElement)
+    const walmart = () => element(rowOf(register, "Walmart", "02/06/2026"))
+    await rightClick(walmart(), userEvent)
+    const menu = within(await canvas.findByRole("menu", { name: "Transaction actions" }))
+    await userEvent.click(menu.getByRole("menuitem", { name: "Categorize" }))
+    await userEvent.click(
+      within(await canvas.findByRole("menu", { name: "Categorize" })).getByRole("menuitem", { name: "🛒 Groceries" })
+    )
+    await waitFor(() => expect(canvas.queryByRole("menu")).toBeNull())
+    await expect(within(walmart()).getByText("🛒 Groceries")).toBeVisible()
+
+    await rightClick(walmart(), userEvent)
+    await userEvent.hover(await canvas.findByRole("menuitem", { name: "Flag" }))
+    await userEvent.click(
+      within(await canvas.findByRole("menu", { name: "Flag" })).getByRole("menuitem", { name: "Purple" })
+    )
+    await expect(await within(walmart()).findByRole("img", { name: "purple flag" })).toBeVisible()
+    await rightClick(walmart(), userEvent)
+    await userEvent.click(await canvas.findByRole("menuitem", { name: "Flag" }))
+    await userEvent.click(
+      within(await canvas.findByRole("menu", { name: "Flag" })).getByRole("menuitem", { name: "Clear Flag" })
+    )
+    await waitFor(() => expect(within(walmart()).queryByRole("img", { name: "purple flag" })).toBeNull())
+
+    await rightClick(walmart(), userEvent)
+    await userEvent.click(await canvas.findByRole("menuitem", { name: "Edit Memo" }))
+    const memo = await canvas.findByRole("textbox", { name: "Memo for the selected transactions" })
+    await userEvent.keyboard("{Enter}")
+    await expect(canvas.getByRole("menu", { name: "Edit Memo" })).toBeVisible()
+    await userEvent.type(memo, "Paper towels{Enter}")
+    await rightClick(walmart(), userEvent)
+    await userEvent.click(await canvas.findByRole("menuitem", { name: "Edit Memo" }))
+    await userEvent.type(
+      await canvas.findByRole("textbox", { name: "Memo for the selected transactions" }),
+      "x{Escape}"
+    )
+    await waitFor(() => expect(canvas.queryByRole("menu")).toBeNull())
+    await expect(await within(walmart()).findByText("Paper towels")).toBeVisible()
+
+    await rightClick(walmart(), userEvent)
+    await userEvent.click(await canvas.findByRole("menuitem", { name: "Mark as Cleared" }))
+    await expect(await within(walmart()).findByRole("button", { name: "Cleared" })).toBeVisible()
+    await rightClick(walmart(), userEvent)
+    await userEvent.click(await canvas.findByRole("menuitem", { name: "Mark as Uncleared" }))
+    await expect(await within(walmart()).findByRole("button", { name: "Uncleared" })).toBeVisible()
+    await rightClick(walmart(), userEvent)
+    await userEvent.click(await canvas.findByRole("menuitem", { name: "Duplicate" }))
+    await waitFor(() =>
+      expect(register.getAllByRole("checkbox", { name: "Select Walmart on 02/06/2026" })).toHaveLength(2)
+    )
+
+    await rightClick(element(rowOf(register, "Netflix", "02/11/2026")), userEvent)
+    await userEvent.click(await canvas.findByRole("menuitem", { name: "Move to Account" }))
+    await userEvent.click(
+      within(await canvas.findByRole("menu", { name: "Move to Account" })).getByRole("menuitem", { name: "Visa" })
+    )
+    await waitFor(() => expect(register.queryByText("Netflix")).toBeNull())
+
+    await rightClick(element(rowOf(register, "Costco", "02/07/2026")), userEvent)
+    await userEvent.click(await canvas.findByRole("menuitem", { name: "Delete" }))
+    await waitFor(() => expect(register.queryByText("Costco")).toBeNull())
+
+    await rightClick(element(rowOf(register, "Bell Canada", "02/05/2026")), userEvent)
+    await canvas.findByRole("menu", { name: "Transaction actions" })
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(canvas.queryByRole("menu")).toBeNull())
+    await rightClick(element(rowOf(register, "Bell Canada", "02/05/2026")), userEvent)
+    await userEvent.click(canvasElement.querySelector("[data-backdrop]") ?? canvasElement)
+    await waitFor(() => expect(canvas.queryByRole("menu")).toBeNull())
+  }
+}
+
+export const Search: StoryObj = {
+  name: "Searching and other accounts",
+  render: (_args, { globals }: Context) =>
+    Programs.appLayout(appearanceOf(globals), "search", SampleAccounts.accounts, checking),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const register = await registerOf(canvasElement)
+    await userEvent.type(canvas.getByRole("searchbox", { name: "Search Main Checking" }), "groceries")
+    await waitFor(() => expect(register.queryByText("Netflix")).toBeNull())
+    await expect(register.getByText("Loblaws")).toBeVisible()
+    await expect(register.getByText("Costco")).toBeVisible()
+    await userEvent.clear(canvas.getByRole("searchbox", { name: "Search Main Checking" }))
+    await userEvent.type(canvas.getByRole("searchbox", { name: "Search Main Checking" }), "zzz")
+    await expect(await register.findByText("No transactions yet.")).toBeVisible()
+
+    await userEvent.click(canvas.getByRole("button", { name: "Savings $10,000.00" }))
+    await expect(await canvas.findByRole("heading", { name: "Savings" })).toBeVisible()
+    await expect(await register.findByText("Starting Balance")).toBeVisible()
+    await waitFor(() => expect(register.queryByText("Needs a Category")).toBeNull())
+    await userEvent.click(canvas.getByRole("button", { name: "Add Transaction" }))
+    await userEvent.type(await register.findByRole("combobox", { name: "Payee" }), "Interest")
+    await userEvent.keyboard("{Shift>}{Enter}{/Shift}")
+    await expect(register.getByRole("combobox", { name: "Payee" })).toHaveValue("Interest")
+    await userEvent.click(register.getByRole("button", { name: "Cancel" }))
+    await userEvent.click(canvas.getByRole("button", { name: "All Accounts" }))
+    await expect(await canvas.findByRole("heading", { name: "All Accounts" })).toBeVisible()
+    await expect(await register.findByText("Air Canada")).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "RRSP $0.00" }))
+    await expect(await canvas.findByText("No transactions yet.")).toBeVisible()
+  }
+}

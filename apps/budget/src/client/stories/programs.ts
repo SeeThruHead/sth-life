@@ -2,11 +2,25 @@ import { Option, Schema } from "effect"
 import { defineMessageUnion } from "foldkit/message"
 import * as ShellView from "../pages/shell/ShellPage.ts"
 import * as ShellUi from "../pages/shell/update.ts"
+import * as AccountPage from "../pages/account/AccountPage.ts"
+import * as AccountUi from "../pages/account/update.ts"
+import {
+  categorized,
+  duplicated,
+  flagged,
+  memoed,
+  moved as movedTo,
+  removed,
+  saved,
+  withCleared
+} from "../../domains/transactions/Register.ts"
 import * as SampleAccounts from "../sample/accounts.ts"
 import { Account } from "../../domains/configuration/Account.ts"
 import { Memo, Payee, Transaction } from "../../domains/transactions/Transaction.ts"
 import { AccountId, TransactionId } from "../../kernel/Ids.ts"
+import { milliunits } from "../../kernel/Money.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
+import * as AccountProps from "../pages/account/props.ts"
 import { BudgetLayout } from "../components/layout/BudgetLayout.ts"
 import { EmptyState } from "@sth-life/framework/client/components/layout/EmptyState.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
@@ -265,13 +279,17 @@ const AppStory = Schema.Struct({
   at: ShellUi.Destination,
   accounts: Schema.Array(Account),
   transactions: Schema.Array(Transaction),
+  account: AccountUi.Model,
+  earlier: Schema.Array(Schema.Array(Transaction)),
+  later: Schema.Array(Schema.Array(Transaction)),
   budget: BudgetStory
 })
 type AppStory = typeof AppStory.Type
 
 const AppMessage = defineMessageUnion({
   GotShell: { message: ShellUi.Message },
-  GotBudget: { message: BudgetUi.Message }
+  GotBudget: { message: BudgetUi.Message },
+  GotAccount: { message: AccountUi.Message }
 })
 type AppMessage = typeof AppMessage.Type
 
@@ -305,23 +323,158 @@ const shellStep = (story: AppStory, message: ShellUi.Message): AppStory => {
   if (next.outMessage === undefined) return moved
 
   return ShellUi.OutMessage.match(next.outMessage, {
-    Navigate: ({ destination }) => ({ ...moved, at: destination }),
+    Navigate: ({ destination }) => ({ ...moved, at: destination, account: AccountUi.initial }),
     AddAccount: ({ name, balance }) => opening(moved, name, balance)
   })
 }
 
-const elsewhere = (h: HtmlBuilder<AppMessage>, at: ShellUi.Destination) =>
-  EmptyState(h, { title: at._tag === "Settings" ? "Settings" : "Accounts", text: "This page comes next." })
+const elsewhere = (h: HtmlBuilder<AppMessage>) => EmptyState(h, { title: "Settings", text: "This page comes next." })
 
-export const appLayout = (appearance: Appearance, name: string, accounts = SampleAccounts.accounts) =>
+const today = Day.make("2026-02-15")
+
+const pageOf = (story: AppStory) => ({
+  accountId: story.at._tag === "Account" ? Option.some(story.at.accountId) : Option.none<AccountId>(),
+  accounts: story.accounts,
+  groups: story.budget.groups,
+  transactions: story.transactions,
+  today
+})
+
+const accountProps = (story: AppStory) => ({
+  page: pageOf(story),
+  ui: story.account,
+  history: { canUndo: story.earlier.length > 0, canRedo: story.later.length > 0 }
+})
+
+const newTransactionId = (story: AppStory, offset = 0) =>
+  TransactionId.make(`01900000-0000-7000-8000-${String(820000000000 + story.transactions.length + offset)}`)
+
+const recorded = (story: AppStory, transactions: ReadonlyArray<Transaction>): AppStory => ({
+  ...story,
+  transactions,
+  earlier: [...story.earlier, story.transactions],
+  later: []
+})
+
+const savedTransaction = (
+  story: AppStory,
+  save: Extract<AccountUi.OutMessage, { readonly _tag: "Save" }>
+): AppStory => {
+  const existing = Option.flatMap(save.transactionId, (transactionId) =>
+    Option.fromNullishOr(story.transactions.find((entry) => entry.id === transactionId))
+  )
+  const fallback =
+    story.at._tag === "Account" ? story.at.accountId : (story.accounts[0]?.id ?? SampleAccounts.accountId(1))
+  const base = Option.getOrElse(existing, () => ({
+    id: newTransactionId(story),
+    accountId: fallback,
+    cleared: "uncleared" as const,
+    flag: "none" as const
+  }))
+
+  return recorded(
+    story,
+    saved(story.transactions, {
+      ...base,
+      date: Day.make(save.date),
+      payee: Payee.make(save.payee),
+      assignment: save.assignment,
+      memo: Memo.make(save.memo),
+      amount: milliunits(save.amount)
+    })
+  )
+}
+
+const accountApplied = (story: AppStory, out: AccountUi.OutMessage): AppStory =>
+  AccountUi.OutMessage.match(out, {
+    Save: (save) => savedTransaction(story, save),
+    SetCleared: ({ transactionIds, cleared }) =>
+      recorded(story, withCleared(story.transactions, transactionIds, cleared)),
+    Duplicate: ({ transactionIds }) =>
+      recorded(
+        story,
+        duplicated(story.transactions, transactionIds, (index) => newTransactionId(story, index))
+      ),
+    Flag: ({ transactionIds, flag }) => recorded(story, flagged(story.transactions, transactionIds, flag)),
+    Categorize: ({ transactionIds, assignment }) =>
+      recorded(story, categorized(story.transactions, transactionIds, assignment)),
+    EditMemo: ({ transactionIds, memo }) => recorded(story, memoed(story.transactions, transactionIds, memo)),
+    Move: ({ transactionIds, accountId }) => recorded(story, movedTo(story.transactions, transactionIds, accountId)),
+    Delete: ({ transactionIds }) => recorded(story, removed(story.transactions, transactionIds)),
+    Reconcile: () => story,
+    Undo: () => {
+      const last = story.earlier.at(-1)
+      if (last === undefined) return story
+
+      return {
+        ...story,
+        transactions: last,
+        earlier: story.earlier.slice(0, -1),
+        later: [story.transactions, ...story.later]
+      }
+    },
+    Redo: () => {
+      const next = story.later[0]
+      if (next === undefined) return story
+
+      return {
+        ...story,
+        transactions: next,
+        earlier: [...story.earlier, story.transactions],
+        later: story.later.slice(1)
+      }
+    }
+  })
+
+const accountStep = (story: AppStory, message: AccountUi.Message): AppStory => {
+  const next = AccountUi.update(story.account, message, {
+    rows: AccountProps.rowsOf(pageOf(story), story.account),
+    accounts: story.accounts,
+    today
+  })
+  const updated = { ...story, account: next.model }
+
+  return next.outMessage === undefined ? updated : accountApplied(updated, next.outMessage)
+}
+
+const mainView = (appearance: Appearance, story: AppStory, h: HtmlBuilder<AppMessage>) => {
+  switch (story.at._tag) {
+    case "Budget":
+      return h.submodel({
+        slotId: "budget",
+        view: BudgetPage.screenView,
+        model: screenProps(appearance, story.budget),
+        toParentMessage: (message) => AppMessage.GotBudget({ message })
+      })
+    case "Settings":
+      return elsewhere(h)
+    default:
+      return h.submodel({
+        slotId: "account",
+        view: AccountPage.view,
+        model: accountProps(story),
+        toParentMessage: (message) => AppMessage.GotAccount({ message })
+      })
+  }
+}
+
+export const appLayout = (
+  appearance: Appearance,
+  name: string,
+  accounts = SampleAccounts.accounts,
+  at: ShellUi.Destination = { _tag: "Budget" }
+) =>
   mount<AppStory, AppMessage>(
     {
       Model: AppStory,
       model: {
         shell: ShellUi.initial,
-        at: { _tag: "Budget" },
+        at,
         accounts,
         transactions: SampleAccounts.transactions,
+        account: AccountUi.initial,
+        earlier: [],
+        later: [],
         budget: {
           ui: BudgetUi.initial,
           groups: SampleBudget.groups,
@@ -333,7 +486,8 @@ export const appLayout = (appearance: Appearance, name: string, accounts = Sampl
       update: (story, message) => ({
         model: AppMessage.match(message, {
           GotShell: ({ message: child }) => shellStep(story, child),
-          GotBudget: ({ message: child }) => ({ ...story, budget: budgetStep(story.budget, child) })
+          GotBudget: ({ message: child }) => ({ ...story, budget: budgetStep(story.budget, child) }),
+          GotAccount: ({ message: child }) => accountStep(story, child)
         })
       }),
       view: (story, h) =>
@@ -350,15 +504,7 @@ export const appLayout = (appearance: Appearance, name: string, accounts = Sampl
             },
             toParentMessage: (message) => AppMessage.GotShell({ message })
           }),
-          main:
-            story.at._tag === "Budget"
-              ? h.submodel({
-                  slotId: "budget",
-                  view: BudgetPage.screenView,
-                  model: screenProps(appearance, story.budget),
-                  toParentMessage: (message) => AppMessage.GotBudget({ message })
-                })
-              : elsewhere(h, story.at)
+          main: mainView(appearance, story, h)
         })
     },
     appearance,

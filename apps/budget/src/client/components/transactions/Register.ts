@@ -1,0 +1,491 @@
+import * as stylex from "@stylexjs/stylex"
+import { Option } from "effect"
+import type { Html, HtmlBuilder } from "foldkit/html"
+import type { MountAction } from "foldkit/mount"
+import * as Form from "@sth-life/framework/Form.ts"
+import { sx, sxv } from "@sth-life/framework/client/theme/sx.ts"
+import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
+import { Checkbox } from "../controls/Checkbox.ts"
+import type { Checked } from "../controls/Checkbox.ts"
+import { SmallButton } from "../controls/SmallButton.ts"
+import { Icon } from "../icons/Icon.ts"
+
+const columns = "40px 26px 132px minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.5fr) 112px 112px 40px"
+const warningColumns = "40px 26px 26px 132px minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.5fr) 112px 112px 40px"
+
+export const flagColors = {
+  red: "#E5534B",
+  orange: "#E8873A",
+  yellow: "#D9B23B",
+  green: "#57A55A",
+  blue: "#4A86C9",
+  purple: "#8B6BC4"
+} as const
+
+export type FlagColor = keyof typeof flagColors
+
+const styles = stylex.create({
+  register: {
+    flex: 1,
+    minHeight: 0,
+    overflow: "auto",
+    backgroundColor: colors.surface,
+    color: colors.ink,
+    fontFamily: shape.fontBody,
+    fontSize: "14px",
+    fontVariantNumeric: "tabular-nums",
+    outline: "none"
+  },
+  grid: { display: "grid", gridTemplateColumns: "var(--columns)", alignItems: "center" },
+  head: {
+    position: "sticky",
+    top: 0,
+    zIndex: 2,
+    minHeight: "36px",
+    backgroundColor: colors.bg,
+    boxShadow: `inset 0 -1px 0 ${colors.line}`,
+    fontSize: "12px",
+    fontWeight: 700,
+    letterSpacing: "0.04em",
+    textTransform: "uppercase",
+    color: colors.inkFaint
+  },
+  row: {
+    minHeight: "36px",
+    boxShadow: `inset 0 -1px 0 ${colors.line}`,
+    cursor: "pointer",
+    userSelect: "none",
+    backgroundColor: {
+      default: colors.surface,
+      ":hover": `color-mix(in srgb, ${colors.accent} 5%, ${colors.surface})`
+    },
+    outline: "none"
+  },
+  selected: {
+    backgroundColor: {
+      default: `color-mix(in srgb, ${colors.accent} 13%, ${colors.surface})`,
+      ":hover": `color-mix(in srgb, ${colors.accent} 16%, ${colors.surface})`
+    }
+  },
+  cell: { paddingInline: "6px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  center: { display: "flex", justifyContent: "center" },
+  right: { textAlign: "right" },
+  muted: { color: colors.inkSoft },
+  memo: { fontSize: "12px", color: colors.inkFaint },
+  outflow: { color: colors.clay, fontWeight: 600 },
+  inflow: { color: colors.sage, fontWeight: 600 },
+  warning: { color: colors.sand, display: "flex", justifyContent: "center" },
+  needs: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "4px",
+    paddingBlock: "2px",
+    paddingInline: "8px",
+    borderRadius: "999px",
+    backgroundColor: `color-mix(in srgb, ${colors.sand} 24%, transparent)`,
+    color: colors.sand,
+    fontSize: "13px",
+    fontWeight: 650
+  },
+  flag: { display: "flex", justifyContent: "center", color: "var(--flag)" },
+  clear: {
+    display: "inline-flex",
+    padding: "2px",
+    borderWidth: 0,
+    borderRadius: "999px",
+    backgroundColor: "transparent",
+    cursor: "pointer"
+  },
+  cleared: { color: colors.sage },
+  uncleared: { color: colors.inkFaint },
+  reconciled: { color: colors.sage },
+  editing: { backgroundColor: `color-mix(in srgb, ${colors.accent} 8%, ${colors.surface})`, paddingBlock: "4px" },
+  actions: {
+    display: "flex",
+    justifyContent: "flex-end",
+    gap: "6px",
+    paddingBlock: "6px",
+    paddingInline: "10px",
+    backgroundColor: `color-mix(in srgb, ${colors.accent} 8%, ${colors.surface})`,
+    borderBottom: `2px solid ${colors.accent}`
+  },
+  input: {
+    width: "100%",
+    height: "30px",
+    paddingInline: "8px",
+    boxSizing: "border-box",
+    borderRadius: "8px",
+    borderWidth: "1.5px",
+    borderStyle: "solid",
+    borderColor: colors.line,
+    backgroundColor: colors.raised,
+    color: colors.ink,
+    fontFamily: shape.fontBody,
+    fontSize: "13px",
+    ":focus-visible": { outline: "none", borderColor: colors.accent }
+  },
+  invalid: { borderColor: colors.clay },
+  money: { textAlign: "right", fontVariantNumeric: "tabular-nums" },
+  hidden: {
+    position: "absolute",
+    width: "1px",
+    height: "1px",
+    overflow: "hidden",
+    clipPath: "inset(50%)",
+    whiteSpace: "nowrap"
+  },
+  empty: { padding: "40px", textAlign: "center", color: colors.inkSoft, fontSize: "14px" }
+})
+
+export type CategoryCell =
+  | { readonly _tag: "Name"; readonly text: string }
+  | { readonly _tag: "Needs" }
+  | { readonly _tag: "Transfer" }
+
+export type RowView = {
+  readonly id: string
+  readonly selected: boolean
+  readonly flag: FlagColor | null
+  readonly needsCategory: boolean
+  readonly date: string
+  readonly payee: string
+  readonly category: CategoryCell
+  readonly memo: string
+  readonly outflow: string
+  readonly inflow: string
+  readonly cleared: "uncleared" | "cleared" | "reconciled"
+}
+
+export type CategoryOptions = ReadonlyArray<{
+  readonly group: string
+  readonly items: ReadonlyArray<{ readonly value: string; readonly label: string }>
+}>
+
+export type EditorView = {
+  readonly date: Form.Text
+  readonly payee: string
+  readonly payees: ReadonlyArray<string>
+  readonly category: string
+  readonly categories: CategoryOptions
+  readonly memo: string
+  readonly outflow: string
+  readonly inflow: string
+  readonly outflowPlaceholder: string
+  readonly inflowPlaceholder: string
+  readonly adding: boolean
+}
+
+export type Line =
+  | { readonly _tag: "Row"; readonly row: RowView }
+  | { readonly _tag: "Editing"; readonly id: string; readonly selected: boolean; readonly editor: EditorView }
+
+export type RegisterMessages<M> = {
+  readonly clickRow: (id: string) => M
+  readonly checkRow: (id: string) => M
+  readonly checkAll: M
+  readonly holdKey: (key: "shift" | "toggle", held: boolean) => M
+  readonly openMenu: (id: string, x: number, y: number) => M
+  readonly toggleCleared: (id: string) => M
+  readonly escape: M
+  readonly stay: M
+  readonly editor: {
+    readonly date: (text: string) => M
+    readonly payee: (text: string) => M
+    readonly category: (key: string) => M
+    readonly memo: (text: string) => M
+    readonly outflow: (text: string) => M
+    readonly inflow: (text: string) => M
+    readonly save: M
+    readonly saveAnother: M
+    readonly cancel: M
+    readonly focus: MountAction<M>
+  }
+}
+
+export type RegisterProps<M> = {
+  readonly checked: Checked
+  readonly warnings: boolean
+  readonly adding: Option.Option<EditorView>
+  readonly lines: ReadonlyArray<Line>
+  readonly messages: RegisterMessages<M>
+}
+
+const gridOf = <M>(h: HtmlBuilder<M>, warnings: boolean, ...extra: ReadonlyArray<stylex.StyleXStyles | false>) =>
+  sxv(h, { "--columns": warnings ? warningColumns : columns }, styles.grid, ...extra)
+
+const headCell = <M>(h: HtmlBuilder<M>, text: string, right = false): Html =>
+  h.div([...sx(h, styles.cell, right && styles.right), h.Role("columnheader")], [text])
+
+const header = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>): Html =>
+  h.div(
+    [...gridOf(h, props.warnings, styles.head), h.Role("row")],
+    [
+      h.div(
+        [...sx(h, styles.center), h.Role("columnheader")],
+        [Checkbox(h, { label: "Select all transactions", checked: props.checked, onToggle: props.messages.checkAll })]
+      ),
+      ...(props.warnings
+        ? [h.div([h.Role("columnheader")], [h.span(sx(h, styles.hidden), ["Needs a category"])])]
+        : []),
+      h.div([h.Role("columnheader")], [h.span(sx(h, styles.hidden), ["Flag"])]),
+      headCell(h, "Date"),
+      headCell(h, "Payee"),
+      headCell(h, "Category"),
+      headCell(h, "Memo"),
+      headCell(h, "Outflow", true),
+      headCell(h, "Inflow", true),
+      h.div([h.Role("columnheader")], [h.span(sx(h, styles.hidden), ["Cleared"])])
+    ]
+  )
+
+const categoryCell = <M>(h: HtmlBuilder<M>, category: CategoryCell): Html => {
+  switch (category._tag) {
+    case "Needs":
+      return h.span(sx(h, styles.needs), [Icon(h, { name: "alertTriangle", size: 14 }), "Needs a Category"])
+    case "Transfer":
+      return h.span(sx(h, styles.muted), ["Transfer"])
+    case "Name":
+      return h.span(sx(h, styles.muted), [category.text])
+  }
+}
+
+const clearedLooks = {
+  uncleared: { label: "Uncleared", icon: "circle" },
+  cleared: { label: "Cleared", icon: "circleCheck" },
+  reconciled: { label: "Reconciled", icon: "lock" }
+} as const
+
+const clearedIcon = <M>(h: HtmlBuilder<M>, row: RowView, onPress: M): Html =>
+  h.button(
+    [
+      ...sx(h, styles.clear, styles[row.cleared]),
+      h.Type("button"),
+      h.AriaLabel(clearedLooks[row.cleared].label),
+      h.OnClick(onPress, { propagation: "Stop" })
+    ],
+    [Icon(h, { name: clearedLooks[row.cleared].icon, size: 16 })]
+  )
+
+const rightClick =
+  <M>(messages: RegisterMessages<M>, id: string) =>
+  (_type: string, button: number, _sx: number, _sy: number, _time: number, x: number, y: number): Option.Option<M> =>
+    button === 2 ? Option.some(messages.openMenu(id, x, y)) : Option.none()
+
+const row = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: RowView): Html =>
+  h.div(
+    [
+      ...gridOf(h, props.warnings, styles.row, view.selected && styles.selected),
+      h.Role("row"),
+      h.AriaSelected(view.selected),
+      h.Tabindex(-1),
+      h.DataAttribute("transaction", view.id),
+      h.OnClick(props.messages.clickRow(view.id)),
+      h.OnPointerDown(rightClick(props.messages, view.id)),
+      h.OnContextMenu(props.messages.stay)
+    ],
+    [
+      h.div(
+        [...sx(h, styles.center), h.Role("cell")],
+        [
+          Checkbox(h, {
+            label: `Select ${view.payee} on ${view.date}`,
+            checked: view.selected ? "all" : "none",
+            onToggle: props.messages.checkRow(view.id)
+          })
+        ]
+      ),
+      ...(props.warnings
+        ? [
+            h.div(
+              [...sx(h, styles.warning), h.Role("cell")],
+              view.needsCategory
+                ? [
+                    h.span(
+                      [h.Role("img"), h.AriaLabel("Needs a category")],
+                      [Icon(h, { name: "alertTriangle", size: 14 })]
+                    )
+                  ]
+                : []
+            )
+          ]
+        : []),
+      h.div(
+        [
+          ...sxv(h, { "--flag": view.flag === null ? "transparent" : flagColors[view.flag] }, styles.flag),
+          h.Role("cell")
+        ],
+        view.flag === null
+          ? []
+          : [h.span([h.Role("img"), h.AriaLabel(`${view.flag} flag`)], [Icon(h, { name: "flag", size: 14 })])]
+      ),
+      h.div([...sx(h, styles.cell), h.Role("cell")], [view.date]),
+      h.div([...sx(h, styles.cell), h.Role("cell")], [view.payee]),
+      h.div([...sx(h, styles.cell), h.Role("cell")], [categoryCell(h, view.category)]),
+      h.div([...sx(h, styles.cell, styles.memo), h.Role("cell")], [view.memo]),
+      h.div([...sx(h, styles.cell, styles.right, styles.outflow), h.Role("cell")], [view.outflow]),
+      h.div([...sx(h, styles.cell, styles.right, styles.inflow), h.Role("cell")], [view.inflow]),
+      h.div([...sx(h, styles.center), h.Role("cell")], [clearedIcon(h, view, props.messages.toggleCleared(view.id))])
+    ]
+  )
+
+const toggleKeys = new Set(["Meta", "Control"])
+
+const keys =
+  <M>(messages: RegisterMessages<M>, held: boolean) =>
+  (key: string): Option.Option<M> => {
+    if (key === "Shift") return Option.some(messages.holdKey("shift", held))
+    if (toggleKeys.has(key)) return Option.some(messages.holdKey("toggle", held))
+
+    return key === "Escape" && held ? Option.some(messages.escape) : Option.none()
+  }
+
+const input = <M>(
+  h: HtmlBuilder<M>,
+  label: string,
+  value: string,
+  placeholder: string,
+  onInput: (text: string) => M,
+  ...extra: ReadonlyArray<stylex.StyleXStyles | false>
+): Html =>
+  h.input([
+    ...sx(h, styles.input, ...extra),
+    h.AriaLabel(label),
+    h.Value(value),
+    h.Placeholder(placeholder),
+    h.OnInput(onInput)
+  ])
+
+const editorKeys =
+  <M>(messages: RegisterMessages<M>) =>
+  (key: string, modifiers: { readonly shiftKey: boolean }): Option.Option<M> => {
+    if (key === "Escape") return Option.some(messages.editor.cancel)
+    if (key !== "Enter") return Option.none()
+
+    return modifiers.shiftKey ? Option.none() : Option.some(messages.editor.save)
+  }
+
+const editorRows = <M>(
+  h: HtmlBuilder<M>,
+  props: RegisterProps<M>,
+  editor: EditorView,
+  checkbox: ReadonlyArray<Html>
+): ReadonlyArray<Html> => {
+  const messages = props.messages.editor
+  const listId = "register-payees"
+
+  return [
+    h.div(
+      [
+        ...gridOf(h, props.warnings, styles.editing),
+        h.Role("row"),
+        h.AriaLabel("Transaction being edited"),
+        h.OnKeyDownPreventDefault(editorKeys(props.messages))
+      ],
+      [
+        h.div([...sx(h, styles.center), h.Role("cell")], checkbox),
+        ...(props.warnings ? [h.div([h.Role("cell")], [])] : []),
+        h.div([h.Role("cell")], []),
+        h.div(
+          [...sx(h, styles.cell), h.Role("cell")],
+          [
+            h.input([
+              ...sx(h, styles.input, editor.date._tag === "Invalid" && styles.invalid),
+              h.Type("date"),
+              h.AriaLabel("Date"),
+              ...(editor.date._tag === "Invalid"
+                ? [h.AriaInvalid(true), h.Title(Form.errors(editor.date).join(" "))]
+                : []),
+              h.Value(editor.date.value),
+              h.OnInput(messages.date),
+              h.OnMount(messages.focus)
+            ])
+          ]
+        ),
+        h.div(
+          [...sx(h, styles.cell), h.Role("cell")],
+          [
+            h.input([
+              ...sx(h, styles.input),
+              h.AriaLabel("Payee"),
+              h.List(listId),
+              h.Value(editor.payee),
+              h.Placeholder("Payee"),
+              h.OnInput(messages.payee)
+            ]),
+            h.datalist(
+              [h.Id(listId)],
+              editor.payees.map((payee) => h.option([h.Value(payee)], []))
+            )
+          ]
+        ),
+        h.div(
+          [...sx(h, styles.cell), h.Role("cell")],
+          [
+            h.select(
+              [...sx(h, styles.input), h.AriaLabel("Category"), h.OnChange(messages.category)],
+              [
+                h.option([h.Value(""), h.Selected(editor.category === "")], ["Category"]),
+                ...editor.categories.map((group) =>
+                  h.optgroup(
+                    [h.LabelAttr(group.group)],
+                    group.items.map((item) =>
+                      h.option([h.Value(item.value), h.Selected(item.value === editor.category)], [item.label])
+                    )
+                  )
+                )
+              ]
+            )
+          ]
+        ),
+        h.div([...sx(h, styles.cell), h.Role("cell")], [input(h, "Memo", editor.memo, "Memo", messages.memo)]),
+        h.div(
+          [...sx(h, styles.cell), h.Role("cell")],
+          [input(h, "Outflow", editor.outflow, editor.outflowPlaceholder, messages.outflow, styles.money)]
+        ),
+        h.div(
+          [...sx(h, styles.cell), h.Role("cell")],
+          [input(h, "Inflow", editor.inflow, editor.inflowPlaceholder, messages.inflow, styles.money)]
+        ),
+        h.div([h.Role("cell")], [])
+      ]
+    ),
+    h.div(sx(h, styles.actions), [
+      SmallButton(h, { label: "Cancel", tone: "quiet", onPress: messages.cancel }),
+      SmallButton(h, { label: "Save", tone: "primary", onPress: messages.save }),
+      ...(editor.adding
+        ? [SmallButton(h, { label: "Save and add another", tone: "link", onPress: messages.saveAnother })]
+        : [])
+    ])
+  ]
+}
+
+const line = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, entry: Line): ReadonlyArray<Html> =>
+  entry._tag === "Row"
+    ? [row(h, props, entry.row)]
+    : editorRows(h, props, entry.editor, [
+        Checkbox(h, {
+          label: "Select the transaction being edited",
+          checked: entry.selected ? "all" : "none",
+          onToggle: props.messages.checkRow(entry.id)
+        })
+      ])
+
+export const Register = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>): Html =>
+  h.div(
+    [
+      ...sx(h, styles.register),
+      h.Role("table"),
+      h.AriaLabel("Transactions"),
+      h.Tabindex(-1),
+      h.OnKeyDownPreventDefault(keys(props.messages, true)),
+      h.OnKeyUpPreventDefault(keys(props.messages, false))
+    ],
+    [
+      header(h, props),
+      ...Option.match(props.adding, { onNone: () => [], onSome: (editor) => editorRows(h, props, editor, []) }),
+      ...props.lines.flatMap((entry) => line(h, props, entry)),
+      ...(props.lines.length === 0 && Option.isNone(props.adding)
+        ? [h.div(sx(h, styles.empty), ["No transactions yet."])]
+        : [])
+    ]
+  )

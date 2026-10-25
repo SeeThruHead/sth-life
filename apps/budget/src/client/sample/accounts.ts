@@ -111,7 +111,8 @@ const lines: ReadonlyArray<Line> = [
     memo: "",
     amount: 9500,
     account: 2,
-    cleared: "reconciled"
+    cleared: "reconciled",
+    inflow: true
   },
   {
     date: "2026-02-10",

@@ -1,0 +1,189 @@
+import { Option } from "effect"
+import type { Day } from "@sth-life/kernel/Day.ts"
+import { categoriesOf } from "../../../domains/configuration/Category.ts"
+import type { CategoryGroup } from "../../../domains/configuration/Category.ts"
+import type { Account } from "../../../domains/configuration/Account.ts"
+import { balancesOf, needsCategory, newestFirst } from "../../../domains/transactions/Transaction.ts"
+import type { Transaction } from "../../../domains/transactions/Transaction.ts"
+import type { AccountId } from "../../../kernel/Ids.ts"
+import { milliunits } from "../../../kernel/Money.ts"
+import type { Checked } from "../../components/controls/Checkbox.ts"
+import type {
+  CategoryCell,
+  CategoryOptions,
+  EditorView,
+  Line,
+  RowView
+} from "../../components/transactions/Register.ts"
+import { money, slashDate, unsignedMoney } from "../../lib/format.ts"
+import { transferPrefix } from "./editor.ts"
+import type { Draft } from "./editor.ts"
+import type { Model } from "./update.ts"
+
+export type Page = {
+  readonly accountId: Option.Option<AccountId>
+  readonly accounts: ReadonlyArray<Account>
+  readonly groups: ReadonlyArray<CategoryGroup>
+  readonly transactions: ReadonlyArray<Transaction>
+  readonly today: Day
+}
+
+const nameOf = (page: Page, transaction: Transaction): CategoryCell => {
+  const assignment = transaction.assignment
+  switch (assignment._tag) {
+    case "None":
+      return { _tag: "Needs" }
+    case "Transfer":
+      return { _tag: "Transfer" }
+    case "ReadyToAssign":
+      return { _tag: "Name", text: "Inflow: Ready to Assign" }
+    case "Category":
+      return {
+        _tag: "Name",
+        text:
+          categoriesOf(page.groups).find((category) => category.id === assignment.categoryId)?.name ??
+          "Unknown Category"
+      }
+  }
+}
+
+const textOf = (cell: CategoryCell): string => (cell._tag === "Name" ? cell.text : "")
+
+const matches = (page: Page, query: string, transaction: Transaction): boolean =>
+  [transaction.payee, transaction.memo, textOf(nameOf(page, transaction))].some((text) =>
+    text.toLowerCase().includes(query)
+  )
+
+export const rowsOf = (page: Page, ui: Model): ReadonlyArray<Transaction> => {
+  const query = ui.search.trim().toLowerCase()
+  const own = Option.match(page.accountId, {
+    onNone: () => page.transactions,
+    onSome: (accountId) => page.transactions.filter((transaction) => transaction.accountId === accountId)
+  })
+
+  return newestFirst(own).filter((transaction) => query === "" || matches(page, query, transaction))
+}
+
+export const accountName = (page: Page): string =>
+  Option.match(page.accountId, {
+    onNone: () => "All Accounts",
+    onSome: (accountId) => page.accounts.find((account) => account.id === accountId)?.name ?? "Account"
+  })
+
+const flagOf = (transaction: Transaction): RowView["flag"] => (transaction.flag === "none" ? null : transaction.flag)
+
+const rowView = (page: Page, ui: Model, transaction: Transaction): RowView => ({
+  id: transaction.id,
+  selected: ui.selected.includes(transaction.id),
+  flag: flagOf(transaction),
+  needsCategory: needsCategory(transaction),
+  date: slashDate(transaction.date),
+  payee: transaction.payee === "" ? "—" : transaction.payee,
+  category: nameOf(page, transaction),
+  memo: transaction.memo,
+  outflow: transaction.amount < 0 ? unsignedMoney(transaction.amount) : "",
+  inflow: transaction.amount >= 0 ? unsignedMoney(transaction.amount) : "",
+  cleared: transaction.cleared
+})
+
+export const categoryOptions = (groups: ReadonlyArray<CategoryGroup>): CategoryOptions => [
+  { group: "Inflow", items: [{ value: "ready", label: "Inflow: Ready to Assign" }] },
+  ...groups.map((group) => ({
+    group: group.name,
+    items: group.categories.map((category) => ({ value: `category:${category.id}`, label: category.name }))
+  }))
+]
+
+const payeesOf = (page: Page): ReadonlyArray<string> => [
+  ...new Set(
+    page.transactions.map((transaction) => transaction.payee).filter((payee) => !payee.startsWith(transferPrefix))
+  ),
+  ...page.accounts
+    .filter((account) => Option.match(page.accountId, { onNone: () => true, onSome: (id) => id !== account.id }))
+    .map((account) => `${transferPrefix}${account.name}`)
+]
+
+const placeholder = (was: number, label: string): string => (was > 0 ? money(was) : label)
+
+export const editorView = (page: Page, draft: Draft): EditorView => ({
+  date: draft.date,
+  payee: draft.payee,
+  payees: payeesOf(page),
+  category: draft.category,
+  categories: categoryOptions(page.groups),
+  memo: draft.memo,
+  outflow: draft.outflow,
+  inflow: draft.inflow,
+  outflowPlaceholder: placeholder(draft.outflowWas, "Outflow"),
+  inflowPlaceholder: placeholder(draft.inflowWas, "Inflow"),
+  adding: Option.isNone(draft.transactionId)
+})
+
+const lineOf = (page: Page, ui: Model, transaction: Transaction): Line =>
+  Option.match(
+    Option.filter(ui.editing, (draft) => Option.contains(draft.transactionId, transaction.id)),
+    {
+      onNone: () => ({ _tag: "Row", row: rowView(page, ui, transaction) }),
+      onSome: (draft) => ({
+        _tag: "Editing",
+        id: transaction.id,
+        selected: ui.selected.includes(transaction.id),
+        editor: editorView(page, draft)
+      })
+    }
+  )
+
+const checkedOf = (ui: Model, rows: ReadonlyArray<Transaction>): Checked => {
+  if (ui.selected.length === 0) return "none"
+
+  return ui.selected.length === rows.length ? "all" : "some"
+}
+
+export type Shown = {
+  readonly name: string
+  readonly cleared: string
+  readonly uncleared: string
+  readonly working: string
+  readonly checked: Checked
+  readonly warnings: boolean
+  readonly adding: Option.Option<EditorView>
+  readonly lines: ReadonlyArray<Line>
+}
+
+const balanceOf = (page: Page) => {
+  const ids = Option.match(page.accountId, {
+    onNone: () => page.accounts.map((account) => account.id),
+    onSome: (accountId) => [accountId]
+  })
+  const each = ids.map((accountId) => balancesOf(page.transactions, accountId))
+
+  return {
+    cleared: milliunits(each.reduce((total, balance) => total + balance.cleared, 0)),
+    uncleared: milliunits(each.reduce((total, balance) => total + balance.uncleared, 0)),
+    working: milliunits(each.reduce((total, balance) => total + balance.working, 0))
+  }
+}
+
+export const shownFrom = (page: Page, ui: Model): Shown => {
+  const rows = rowsOf(page, ui)
+  const balances = balanceOf(page)
+
+  return {
+    name: accountName(page),
+    cleared: unsignedMoney(balances.cleared),
+    uncleared: unsignedMoney(balances.uncleared),
+    working: unsignedMoney(balances.working),
+    checked: checkedOf(ui, rows),
+    warnings: rows.some(needsCategory),
+    adding: Option.flatMap(ui.editing, (draft) =>
+      Option.isNone(draft.transactionId) ? Option.some(editorView(page, draft)) : Option.none()
+    ),
+    lines: rows.map((transaction) => lineOf(page, ui, transaction))
+  }
+}
+
+export const moveTargets = (page: Page): ReadonlyArray<{ readonly id: string; readonly name: string }> =>
+  page.accounts
+    .filter((account) => !account.closed)
+    .filter((account) => Option.match(page.accountId, { onNone: () => true, onSome: (id) => id !== account.id }))
+    .map((account) => ({ id: account.id, name: account.name }))

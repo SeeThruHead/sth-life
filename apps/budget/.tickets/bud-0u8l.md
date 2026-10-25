@@ -31,3 +31,7 @@ Stage 2 done: month header (step months, Ready to Assign breakdown, Assign menu 
 **2026-10-25T14:56:31Z**
 
 Stage 3 done: sidebar (budget name, Budget and All Accounts links, cash/tracking/closed account groups with balances, Settings), the add-account modal (name and a signed starting balance), the account and transaction models (an explicit assignment: category, Ready to Assign, transfer, or none), and a layout story that navigates between pages.
+
+**2026-10-25T15:13:09Z**
+
+Stage 4 done: account register (header with cleared + uncleared = working balance, Reconcile, toolbar with add/undo/redo/search, rows with flags, needs-a-category pill, transfers, cleared/reconciled icons), selection with shift ranges and cmd/ctrl toggles, inline add/edit with date check, payee list with transfers, category select, outflow/inflow with +-*/, Save / Save and add another, Enter/Escape, and the right-click menu (cleared, uncleared, duplicate, flag, categorize, memo, move, delete). All Accounts shows every account.

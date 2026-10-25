@@ -1,0 +1,113 @@
+import { Option } from "effect"
+import type { Html, HtmlBuilder } from "foldkit/html"
+import { defineView } from "foldkit/submodel"
+import { CategoryId, AccountId, TransactionId } from "../../../kernel/Ids.ts"
+import type { Assignment } from "../../../domains/transactions/Transaction.ts"
+import { AccountHeader } from "../../components/transactions/AccountHeader.ts"
+import { AccountShell } from "../../components/transactions/AccountShell.ts"
+import { ContextMenu } from "../../components/transactions/ContextMenu.ts"
+import { Register } from "../../components/transactions/Register.ts"
+import { Toolbar } from "../../components/transactions/Toolbar.ts"
+import { EditorMessage } from "./editor.ts"
+import { FocusEditor } from "./mounts.ts"
+import { categoryOptions, moveTargets, shownFrom } from "./props.ts"
+import type { Page } from "./props.ts"
+import { Message } from "./update.ts"
+import type { MenuAction, Model } from "./update.ts"
+
+export type Props = {
+  readonly page: Page
+  readonly ui: Model
+  readonly history: { readonly canUndo: boolean; readonly canRedo: boolean }
+}
+
+const transaction = (id: string) => TransactionId.make(id)
+
+const editor = (message: EditorMessage) => Message.GotEditor({ message })
+
+const press = (action: MenuAction) => Message.PressedMenu({ action })
+
+const assignmentOf = (key: string): Assignment =>
+  key === "ready"
+    ? { _tag: "ReadyToAssign" }
+    : { _tag: "Category", categoryId: CategoryId.make(key.slice("category:".length)) }
+
+const menu = (props: Props, h: HtmlBuilder<Message>): ReadonlyArray<Html> =>
+  Option.match(props.ui.menu, {
+    onNone: () => [],
+    onSome: (open) =>
+      ContextMenu(h, {
+        x: open.x,
+        y: open.y,
+        submenu: open.submenu,
+        memo: open.memo,
+        categories: categoryOptions(props.page.groups).slice(1),
+        accounts: moveTargets(props.page),
+        messages: {
+          open: (submenu) => Message.ChoseSubmenu({ submenu }),
+          typedMemo: (text) => Message.TypedMenuMemo({ text }),
+          saveMemo: press({ _tag: "Memo" }),
+          cleared: press({ _tag: "Cleared" }),
+          uncleared: press({ _tag: "Uncleared" }),
+          duplicate: press({ _tag: "Duplicate" }),
+          flag: (flag) => press({ _tag: "Flag", flag }),
+          categorize: (key) => press({ _tag: "Categorize", assignment: assignmentOf(key) }),
+          move: (accountId) => press({ _tag: "Move", accountId: AccountId.make(accountId) }),
+          remove: press({ _tag: "Delete" }),
+          close: Message.ClosedMenu(),
+          stay: Message.Stayed()
+        }
+      })
+  })
+
+export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
+  const shown = shownFrom(props.page, props.ui)
+
+  return AccountShell(h, {
+    menu: menu(props, h),
+    header: AccountHeader(h, {
+      name: shown.name,
+      cleared: shown.cleared,
+      uncleared: shown.uncleared,
+      working: shown.working,
+      onReconcile: Message.PressedReconcile()
+    }),
+    toolbar: Toolbar(h, {
+      accountName: shown.name,
+      search: props.ui.search,
+      onSearch: (text) => Message.Searched({ text }),
+      onAdd: Option.isSome(shown.adding) ? Option.none() : Option.some(Message.StartedAdding()),
+      history: { ...props.history, undo: Message.PressedUndo(), redo: Message.PressedRedo() }
+    }),
+    register: Register(h, {
+      checked: shown.checked,
+      warnings: shown.warnings,
+      adding: shown.adding,
+      lines: shown.lines,
+      messages: {
+        clickRow: (id) => Message.ClickedRow({ transactionId: transaction(id) }),
+        checkRow: (id) => Message.CheckedRow({ transactionId: transaction(id) }),
+        checkAll: Message.CheckedAll(),
+        holdKey: (key, held) => Message.HeldKey({ key, held }),
+        openMenu: (id, x, y) => Message.OpenedMenu({ transactionId: transaction(id), x, y }),
+        toggleCleared: (id) => Message.ToggledCleared({ transactionId: transaction(id) }),
+        escape: Message.PressedEscape(),
+        stay: Message.Stayed(),
+        editor: {
+          date: (text) => editor(EditorMessage.TypedDate({ text })),
+          payee: (text) => editor(EditorMessage.TypedPayee({ text })),
+          category: (key) => editor(EditorMessage.ChoseCategory({ key })),
+          memo: (text) => editor(EditorMessage.TypedMemo({ text })),
+          outflow: (text) => editor(EditorMessage.TypedOutflow({ text })),
+          inflow: (text) => editor(EditorMessage.TypedInflow({ text })),
+          save: Message.SavedEdit({ andAnother: false }),
+          saveAnother: Message.SavedEdit({ andAnother: true }),
+          cancel: Message.CancelledEdit(),
+          focus: FocusEditor()
+        }
+      }
+    })
+  })
+}
+
+export const view = defineView<Props, Message>(page)

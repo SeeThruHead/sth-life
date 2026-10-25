@@ -32,11 +32,11 @@ export const AppLayout: StoryObj = {
     await waitFor(() =>
       expect(nav.getByRole("button", { name: /^Main Checking/ })).toHaveAttribute("aria-current", "page")
     )
-    await expect(canvas.getByText("This page comes next.")).toBeVisible()
+    await expect(await canvas.findByRole("heading", { name: "Main Checking" })).toBeVisible()
     await userEvent.click(nav.getByRole("button", { name: "Settings" }))
     await expect(await canvas.findByRole("heading", { name: "Settings" })).toBeVisible()
     await userEvent.click(nav.getByRole("button", { name: "All Accounts" }))
-    await expect(await canvas.findByRole("heading", { name: "Accounts" })).toBeVisible()
+    await expect(await canvas.findByRole("heading", { name: "All Accounts" })).toBeVisible()
     await userEvent.click(nav.getByRole("button", { name: "Budget" }))
     await expect(await canvas.findByRole("table", { name: "Budget" })).toBeVisible()
   }
