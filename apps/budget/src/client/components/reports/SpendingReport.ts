@@ -4,8 +4,8 @@ import type { Html, HtmlBuilder } from "foldkit/html"
 import { sx, sxv } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 import { SmallButton } from "../controls/SmallButton.ts"
-
-const palette = ["#6f9a6b", "#c46a4f", "#d9a441", "#5b86b5", "#9a6fb0", "#4fa3a0", "#b5735b", "#8a8f5a"]
+import { coloured } from "./palette.ts"
+import type { Coloured } from "./palette.ts"
 
 const styles = stylex.create({
   report: {
@@ -97,23 +97,16 @@ export type SpendingProps<M> = {
   readonly show: (view: SpendingView) => M
 }
 
-const colourOf = (index: number): string => palette.slice(index % palette.length, (index % palette.length) + 1).join("")
-
-const track = <M>(h: HtmlBuilder<M>, slice: SpendingSlice<M>, index: number): Html =>
+const track = <M>(h: HtmlBuilder<M>, slice: SpendingSlice<M>, colour: string): Html =>
   h.span(
     [...sx(h, styles.track), h.DataAttribute("bar", slice.key)],
-    [h.span(sxv(h, { "--swatch": colourOf(index), "--width": slice.width }, styles.bar), [])]
+    [h.span(sxv(h, { "--swatch": colour, "--width": slice.width }, styles.bar), [])]
   )
 
-const listRow = <M>(h: HtmlBuilder<M>, slice: SpendingSlice<M>, index: number, view: SpendingView): Html =>
+const listRow = <M>(h: HtmlBuilder<M>, { item: slice, colour }: Coloured<SpendingSlice<M>>, view: SpendingView): Html =>
   h.button(
     [
-      ...sxv(
-        h,
-        { "--swatch": colourOf(index) },
-        styles.row,
-        Option.isSome(slice.onPress) ? styles.clickable : styles.still
-      ),
+      ...sxv(h, { "--swatch": colour }, styles.row, Option.isSome(slice.onPress) ? styles.clickable : styles.still),
       h.Type("button"),
       ...Option.match(slice.onPress, {
         onNone: () => [h.AriaDisabled(true)],
@@ -125,7 +118,7 @@ const listRow = <M>(h: HtmlBuilder<M>, slice: SpendingSlice<M>, index: number, v
       h.span(sx(h, styles.name), [slice.name]),
       h.span(sx(h, styles.amount), [slice.amount]),
       h.span(sx(h, styles.percent), [slice.percent]),
-      ...(view === "bars" ? [track(h, slice, index)] : [])
+      ...(view === "bars" ? [track(h, slice, colour)] : [])
     ]
   )
 
@@ -137,12 +130,12 @@ const donut = <M>(h: HtmlBuilder<M>, props: SpendingProps<M>): Html =>
       h.Role("img"),
       h.AriaLabel(`${props.title}: ${props.total} spent`)
     ],
-    props.slices.map((slice, index) =>
+    coloured(props.slices).map(({ item: slice, colour }) =>
       h.path(
         [
           ...sx(h, styles.slice),
           h.D(slice.path),
-          h.Fill(colourOf(index)),
+          h.Fill(colour),
           ...Option.match(slice.onPress, { onNone: () => [], onSome: (message) => [h.OnClick(message)] })
         ],
         []
@@ -193,7 +186,7 @@ export const SpendingReport = <M>(h: HtmlBuilder<M>, props: SpendingProps<M>): H
         ...(props.view === "donut" ? [donut(h, props)] : []),
         h.div(
           [...sx(h, styles.list), h.Role("list")],
-          props.slices.map((slice, index) => h.div([h.Role("listitem")], [listRow(h, slice, index, props.view)]))
+          coloured(props.slices).map((entry) => h.div([h.Role("listitem")], [listRow(h, entry, props.view)]))
         )
       ])
     ]

@@ -31,12 +31,27 @@ const styles = stylex.create({
     fontWeight: 650,
     cursor: "pointer"
   },
-  on: { borderColor: colors.accent, color: colors.ink },
-  swatch: { width: "10px", height: "10px", borderRadius: "3px", backgroundColor: "var(--swatch)" },
+  on: { borderColor: colors.accent, backgroundColor: colors.accent, color: colors.surface },
+  swatch: {
+    width: "10px",
+    height: "10px",
+    borderRadius: "3px",
+    backgroundColor: "var(--swatch)",
+    boxShadow: `0 0 0 1.5px ${colors.surface}`
+  },
   spacer: { flex: 1 },
   chart: { width: "100%", height: "260px", display: "block", overflow: "visible" },
   axis: { display: "flex", justifyContent: "space-between", fontSize: "11px", color: colors.inkFaint },
-  legend: { display: "flex", flexWrap: "wrap", gap: "6px 16px", fontSize: "13px", fontVariantNumeric: "tabular-nums" },
+  legend: {
+    margin: 0,
+    padding: 0,
+    listStyle: "none",
+    display: "flex",
+    flexWrap: "wrap",
+    gap: "6px 16px",
+    fontSize: "13px",
+    fontVariantNumeric: "tabular-nums"
+  },
   entry: { display: "inline-flex", alignItems: "center", gap: "6px" }
 })
 

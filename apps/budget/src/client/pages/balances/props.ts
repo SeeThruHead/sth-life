@@ -6,22 +6,11 @@ import { money, monthTitle } from "../../lib/format.ts"
 import { lines } from "../../lib/lineChart.ts"
 import { milliunits } from "../../../kernel/Money.ts"
 import type { Month } from "../../../kernel/Month.ts"
+import { coloured, combinedColour, trendColour } from "../../components/reports/palette.ts"
 import { Message } from "./update.ts"
 import type { Model, Option } from "./update.ts"
 
-const palette = ["#5b86b5", "#6f9a6b", "#d9a441", "#c46a4f", "#9a6fb0", "#4fa3a0"]
-
-type Coloured = { readonly series: Series<string>; readonly colour: string }
-
-const coloured = (all: ReadonlyArray<Series<string>>): ReadonlyArray<Coloured> =>
-  Array.zipWith(
-    all,
-    Array.flatten(Array.replicate(palette, Math.ceil(all.length / palette.length))),
-    (series, colour) => ({
-      series,
-      colour
-    })
-  )
+type Coloured = { readonly item: Series<string>; readonly colour: string }
 
 const size = { width: 720, height: 260 }
 
@@ -34,11 +23,11 @@ const options: ReadonlyArray<readonly [Option, string]> = [
 type Drawn = { readonly key: string; readonly line: Line<string>; readonly colour: string; readonly dashed: boolean }
 
 const drawn = (all: ReadonlyArray<Coloured>, ui: Model): ReadonlyArray<Drawn> => {
-  const shown = all.filter((entry) => !ui.hidden.includes(entry.series.key))
-  const visible = shown.map((entry) => entry.series)
+  const shown = all.filter((entry) => !ui.hidden.includes(entry.item.key))
+  const visible = shown.map((entry) => entry.item)
   const base = ui.on.includes("combine")
-    ? [{ key: "combined", line: combined(visible, "Combined"), colour: "#2f3b33", dashed: false }]
-    : shown.map((entry) => ({ key: entry.series.key, line: entry.series, colour: entry.colour, dashed: false }))
+    ? [{ key: "combined", line: combined(visible, "Combined"), colour: combinedColour, dashed: false }]
+    : shown.map((entry) => ({ key: entry.item.key, line: entry.item, colour: entry.colour, dashed: false }))
   const total = combined(visible, "Trend")
 
   return ui.on.includes("trend")
@@ -47,7 +36,7 @@ const drawn = (all: ReadonlyArray<Coloured>, ui: Model): ReadonlyArray<Drawn> =>
         {
           key: "trend",
           line: { ...total, values: trend(total.values).map((value) => milliunits(value)) },
-          colour: "#8a8f5a",
+          colour: trendColour,
           dashed: true
         }
       ]
@@ -71,10 +60,10 @@ export const balanceProps = (
 
   return {
     accounts: accounts.map((entry) => ({
-      name: entry.series.name,
+      name: entry.item.name,
       colour: entry.colour,
-      shown: !ui.hidden.includes(entry.series.key),
-      onPress: Message.ToggledAccount({ key: entry.series.key })
+      shown: !ui.hidden.includes(entry.item.key),
+      onPress: Message.ToggledAccount({ key: entry.item.key })
     })),
     options: options.map(([option, name]) => ({
       name,
