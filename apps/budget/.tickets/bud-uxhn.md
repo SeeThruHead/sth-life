@@ -11,3 +11,9 @@ parent: bud-i4ls
 ---
 # Client: pages connect the components to LiveStore queries and actions; offline shell
 
+
+## Notes
+
+**2026-10-25T05:06:46Z**
+
+2026-10-25: pages are FoldKit now (bud-0u8l), not React components on LiveStore queries.

@@ -4,7 +4,7 @@ A self-hosted, local-first budgeting app in the style of You Need a Budget: give
 
 - Effect v4. Before writing Effect code read `~/code/reference/effect/LLMS.md` and check the API against the source in `~/code/reference/effect/packages`. Never from memory.
 - LiveStore 0.5 holds the budget data on every device and syncs it. One store per budget. Check LiveStore's API against `node_modules/@livestore/*/dist/**/*.d.ts`, never from memory.
-- The UI is React with Mantine. LiveStore is the front-end state: components read from LiveStore queries and commit events through the app's actions. There is no Redux, no React Query, no hand-written cache.
+- The UI is being rewritten in FoldKit (decided 2026-10-25, `bud-0u8l`): it looks like Wish Farm and stays dense like YNAB. The React and Mantine code here is what that replaces. LiveStore is the front-end state: views read from LiveStore queries and commit events through the app's actions. There is no Redux, no React Query, no hand-written cache.
 - Run things only through package.json scripts (`bun run typecheck`, `lint`, `format`, `test`, `test:e2e`, `check`, `storybook`) or the moon tasks that wrap them. Tests are split so caching is fine grained: `test:pure` (kernel, pure domain modules, `client/lib`), `test:logic` (app updates, lint rules, tools), `test:server`, `test:components` (React components in jsdom), `test:e2e`. The moon `pure` file group must match `packages/lint/layout.ts`, checked by `lint/moonInputs.test.ts`.
 - Money is an integer number of milliunits (1000 = one unit of currency) everywhere: events, tables, domain modules. Never a float, never a string. Only the UI formats it.
 - Events are forever. Once an event has shipped, its name and the meaning of its fields never change; add a new event or an optional field instead. Every event name is versioned (`v1.TransactionRecorded`).
@@ -30,7 +30,7 @@ Start with few, and split only when a boundary is real.
 
 The shared rules and the reviewers' checklist are in the root `AGENTS.md`.
 
-The components copied from the earlier budget app (`src/client/components`, `theme`, `types`, `lib`) are exempt from the style rules and from the strictest compiler options (`tsconfig.ui.json`) until they are brought in line; that work is ticketed. Anything new is held to the full rules.
+The components copied from the earlier budget app (`src/client/components`, `theme`, `types`, `lib`) are exempt from the style rules and from the strictest compiler options (`tsconfig.ui.json`) until the FoldKit rewrite (`bud-0u8l`) removes them. Anything new is held to the full rules.
 
 ## Reviewers also check, for budget
 

@@ -24,6 +24,7 @@ Read [Suite architecture](architecture.md) for how the apps run and talk to each
 - **No bank password ever leaves Shane, and no bank's website is automated.** Sharing credentials breaks the bank's terms and its fraud protection (Wealthsimple's terms, section 3), and its terms also forbid scraping (section 7.3). A source may only use data the bank hands Shane through a sanctioned channel: his own downloads, a bank's official API, or an aggregator connection the bank authorizes through OAuth.
 - **The ledger knows nothing about banks.** Neither YNAB's file or direct import and matching nor any CSV import in budget is used: budget offers only a plain integration API (create a transaction with an external id so retries never duplicate it, change it, mark it cleared or reconciled, list changes since a point), and Bank Feed is the tool that uses it.
 - **Wish Farm refreshes from YNAB every hour** by itself and takes cash from YNAB's balances, so the plan never drifts from what happened.
+- **Budget is the YNAB alternative, in FoldKit** (2026-10-25): budget is rewritten in FoldKit and looks like Wish Farm, but dense, the way a budget screen needs to be. It does what YNAB does (the monthly plan with targets, progress and overspending, Ready to Assign and auto-assign, accounts and the register, scheduled transactions, reconciling) and brings in the reports Shane uses from Toolkit for YNAB (income vs expense, net worth, spending by category, income breakdown), a home dashboard and a FIRE projection. FIRE is a sibling of Wish Farm's forecast and works with it. Tickets are under `bud-i4ls` in `apps/budget/.tickets`.
 - **Habits and wish-farm are in production**, each still built and deployed by its own workflow (`.gitea/workflows/<app>.yml`) into its own homelab stack until the suite deploy replaces them.
 
 ## Open
@@ -32,5 +33,6 @@ Read [Suite architecture](architecture.md) for how the apps run and talk to each
 - When an app keeps failing, whether the runner restarts it forever or gives up after a number of tries.
 - The name of each app's public contract package (`packages/<app>-rpc` was the plan when it held only RPC).
 - Concrete generator APIs and protected framework and feature authoring boundaries, established through representative features.
-- One UI technology eventually (habits and wish-farm are FoldKit; budget and meals are React and Mantine).
+- One UI technology eventually: habits, wish-farm and now budget are FoldKit; meals is still React and Mantine.
+- Wish Farm becoming part of budget, and budget (with Wish Farm) later leaving sth-life as its own product. The apps don't import each other, so Wish Farm can move in as a module; leaving means bringing `kernel`, `framework`, `platform` and `lint` along, copied or published. Inside budget, what Wish Farm now does to YNAB over its API (targets, moving a purchase, archiving categories) becomes ordinary actions on budget's own data, and YNAB stays one budget source for people who keep it. Money units differ (Wish Farm cents, budget milliunits) and would be settled by the move.
 - Trimming each app's AGENTS.md to what is specific to it.
