@@ -62,7 +62,7 @@ export const DayHeaderSoft = <M>(h: HtmlBuilder<M>, props: DayHeaderProps): Html
     [
       h.header(sx(h, styles.header), [
         h.div([], [h.p(sx(h, styles.weekday), [props.weekday]), h.h1(sx(h, styles.date), [props.date])]),
-        h.div(sx(h, styles.pill), [`${props.done} of ${props.due}`])
+        ...(props.due === 0 ? [] : [h.div(sx(h, styles.pill), [`${props.done} of ${props.due}`])])
       ]),
       h.div(sx(h, styles.bar), [h.div(sxv(h, { "--pct": pct(props) }, styles.barFill), [])])
     ]

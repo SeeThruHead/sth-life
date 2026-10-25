@@ -15,6 +15,7 @@ export type HabitProgress = {
   readonly done: boolean
   readonly due: boolean
   readonly asked: boolean
+  readonly tracked: boolean
   readonly makeUpFor: Day | null
   readonly count: number
   readonly streak: number
@@ -37,6 +38,7 @@ export const of = (rules: Rules, history: History.History): HabitProgress => {
     done: Summary.isDoneToday(summary),
     due: Summary.isDue(summary),
     asked: Summary.isAskedToday(summary),
+    tracked: summary.today._tag !== "Untracked",
     makeUpFor: summary.today._tag === "MakeUp" ? summary.today.for : null,
     count: summary.count,
     streak: summary.streak,

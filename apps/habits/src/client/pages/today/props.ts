@@ -28,6 +28,7 @@ const avoidNote = (habit: Habit, progress: HabitProgress): string => {
 const thisWeek = (habit: Habit, progress: HabitProgress) => `${progress.doneThisWeek} of ${habit.perWeek} this week`
 
 const noteFor = (habit: Habit, progress: HabitProgress): string => {
+  if (!progress.tracked) return "Before tracking began · logging starts it here"
   if (habit.kind === "avoid") return avoidNote(habit, progress)
   if (progress.makeUpFor !== null) return `Make up ${weekdayOf(progress.makeUpFor)} · ${thisWeek(habit, progress)}`
   if (habit.perWeek < 7) return thisWeek(habit, progress)

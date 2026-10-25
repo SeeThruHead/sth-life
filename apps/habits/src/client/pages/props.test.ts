@@ -213,6 +213,20 @@ describe("progress and dashboard", () => {
     assert.strictEqual(labels.elapsedInWeek, 1)
   })
 
+  it("a habit not tracked yet on the day shown is listed with a note that logging starts it there", () => {
+    const vitamins = habit("Vitamins")
+    const later: Data = {
+      ...data,
+      habits: data.habits.map((candidate) =>
+        candidate.id === vitamins.id ? { ...candidate, trackedSince: addDays(data.counts.today, 1) } : candidate
+      )
+    }
+    const listed = required(todayRows(later).find((candidate) => candidate.id === vitamins.id))
+
+    assert.strictEqual(listed.note, "Before tracking began · logging starts it here")
+    assert.isFalse(listed.due)
+  })
+
   it("rates are the percentage of the last four weeks a habit was done, and none before it is tracked", () => {
     const vitamins = habit("Vitamins")
     const later: Data = {
