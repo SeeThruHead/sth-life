@@ -58,11 +58,13 @@ describe("income vs expense", () => {
     assert.deepStrictEqual(report.net.months, [dollars(1300), dollars(1600)])
     assert.deepStrictEqual(report.net.total, dollars(2900))
     assert.deepStrictEqual(report.savingsRatio, [1300 / 3500, 1600 / 3700])
+    assert.strictEqual(report.periodSavingsRatio, 2900 / 7200)
   })
 
   it("a month with no income has no savings ratio, and no months at all averages to nothing", () => {
     const report = incomeExpense([march, Month.make("2026-04")], [], spending, groups, nameOf)
     assert.deepStrictEqual(report.savingsRatio, [null, null])
+    assert.strictEqual(report.periodSavingsRatio, null)
     assert.deepStrictEqual(report.groups, [])
     assert.strictEqual(incomeExpense([], income, spending, groups, nameOf).net.average, milliunits(0))
     assert.deepStrictEqual(

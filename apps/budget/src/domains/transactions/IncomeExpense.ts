@@ -28,6 +28,7 @@ export type IncomeExpense = {
   readonly expenseTotal: Row
   readonly net: Row
   readonly savingsRatio: ReadonlyArray<number | null>
+  readonly periodSavingsRatio: number | null
 }
 
 const sum = (amounts: ReadonlyArray<number>): Milliunits =>
@@ -91,6 +92,7 @@ export const incomeExpense = (
     groups: expenseGroups,
     expenseTotal,
     net,
+    periodSavingsRatio: incomeTotal.total > 0 ? net.total / incomeTotal.total : null,
     savingsRatio: net.months.map((left, index) => {
       const earned = sum(incomeTotal.months.slice(index, index + 1))
 

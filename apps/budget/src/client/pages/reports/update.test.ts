@@ -33,7 +33,7 @@ describe("income vs expense page", () => {
       { text: "$1,000.00", negative: false },
       { text: "-$500.00", negative: true }
     ])
-    expect(shown.savings).toEqual(["100%", ""])
+    expect(shown.savings).toEqual(["100%", "", "50%", "50%"])
     expect(shown.groups.map((group) => [group.name, group.collapsed, group.categories.length])).toEqual([
       ["Bills", true, 1]
     ])

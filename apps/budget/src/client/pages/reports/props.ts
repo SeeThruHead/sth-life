@@ -28,5 +28,5 @@ export const incomeExpenseProps = (report: IncomeExpense, ui: Model): Omit<Incom
   })),
   expenseTotal: lineOf(report.expenseTotal),
   net: lineOf(report.net),
-  savings: report.savingsRatio.map(percent)
+  savings: [...report.savingsRatio, report.periodSavingsRatio, report.periodSavingsRatio].map(percent)
 })
