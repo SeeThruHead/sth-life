@@ -22,5 +22,8 @@
     "oxlint": "1.88.0",
     "oxlint-tsgolint": "7.0.2004",
     "typescript": "7.0.2"
+  },
+  "patchedDependencies": {
+    "foldkit@0.168.0": "patches/foldkit@0.168.0.patch"
   }
 }
