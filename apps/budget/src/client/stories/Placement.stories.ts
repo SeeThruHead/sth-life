@@ -82,6 +82,7 @@ const checkDesk = async (canvas: Canvas, canvasElement: HTMLElement, userEvent: 
   await canvas.findByRole("dialog", { name: `Move money for ${last}` })
   await userEvent.keyboard("{Escape}")
   await userEvent.click(canvas.getByRole("checkbox", { name: `Select ${last}` }))
+  await waitFor(() => expect(canvas.getByRole("checkbox", { name: `Select ${last}` })).toBeChecked())
   await waitFor(() => expect(element(inspector(canvasElement))).toBeVisible())
   await staysInside(element(inspector(canvasElement)))
   await expect(placedWell(canvasElement)).toBe(true)
