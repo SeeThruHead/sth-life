@@ -4,7 +4,7 @@ import * as Sample from "../../sample/budget.ts"
 import { dollars } from "../../../kernel/Money.ts"
 import { CategoryName } from "../../../domains/configuration/Category.ts"
 import { Option } from "effect"
-import { editorChoices, headerFrom, inspectorFrom, overspentOf, addingGroup, tableFrom } from "./props.ts"
+import { editorChoices, escapeClears, headerFrom, inspectorFrom, overspentOf, addingGroup, tableFrom } from "./props.ts"
 import { TargetMessage, draftOf, submitted, typedAmount } from "./target.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { GroupName } from "../../../domains/configuration/Category.ts"
@@ -504,5 +504,14 @@ describe("target editor", () => {
         (option) => option.label
       )
     ).toEqual(["Set aside $0.00", "Fill up to $0.00", "Have a balance of $0.00"])
+  })
+
+  it("Escape clears the selection only when nothing else is open", () => {
+    const one = { ...initial, selected: [Sample.categoryId(1)] }
+    expect(escapeClears(initial)).toBe(false)
+    expect(escapeClears(one)).toBe(true)
+    expect(escapeClears({ ...one, opened: { _tag: "Breakdown" } })).toBe(false)
+    expect(escapeClears({ ...one, inspector: { ...one.inspector, note: Option.some("x") } })).toBe(false)
+    expect(escapeClears(run([Message.StartedTarget()], one).model)).toBe(false)
   })
 })

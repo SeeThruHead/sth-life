@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex"
+import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { sx } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
@@ -37,7 +38,7 @@ const styles = stylex.create({
   sheet: { position: "absolute", inset: 0, zIndex: 20, overflow: "auto", backgroundColor: colors.bg }
 })
 
-export type BudgetShellProps = {
+export type BudgetShellProps<M> = {
   readonly header: Html
   readonly filters: Html
   readonly bar: Html
@@ -45,9 +46,10 @@ export type BudgetShellProps = {
   readonly inspector: Html
   readonly phone: boolean
   readonly selecting: boolean
+  readonly onEscape: Option.Option<M>
 }
 
-const side = <M>(h: HtmlBuilder<M>, props: BudgetShellProps): ReadonlyArray<Html> => {
+const side = <M>(h: HtmlBuilder<M>, props: BudgetShellProps<M>): ReadonlyArray<Html> => {
   if (!props.phone)
     return [
       h.aside([...sx(h, styles.side, props.selecting && styles.sideOpen), h.AriaLabel("Inspector")], [props.inspector])
@@ -59,8 +61,19 @@ const side = <M>(h: HtmlBuilder<M>, props: BudgetShellProps): ReadonlyArray<Html
   ]
 }
 
-export const BudgetShell = <M>(h: HtmlBuilder<M>, props: BudgetShellProps): Html =>
-  h.div(sx(h, styles.page), [
-    h.div(sx(h, styles.top), [props.header, props.filters]),
-    h.div(sx(h, styles.body), [h.div(sx(h, styles.main), [props.bar, props.table]), ...side(h, props)])
-  ])
+const escaping = <M>(h: HtmlBuilder<M>, onEscape: Option.Option<M>) =>
+  Option.match(onEscape, {
+    onNone: () => [],
+    onSome: (message) => [
+      h.OnKeyDownPreventDefault((key: string) => (key === "Escape" ? Option.some(message) : Option.none()))
+    ]
+  })
+
+export const BudgetShell = <M>(h: HtmlBuilder<M>, props: BudgetShellProps<M>): Html =>
+  h.div(
+    [...sx(h, styles.page), ...escaping(h, props.onEscape)],
+    [
+      h.div(sx(h, styles.top), [props.header, props.filters]),
+      h.div(sx(h, styles.body), [h.div(sx(h, styles.main), [props.bar, props.table]), ...side(h, props)])
+    ]
+  )

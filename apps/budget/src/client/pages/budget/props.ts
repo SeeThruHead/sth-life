@@ -415,3 +415,11 @@ export const editorChoices = (draft: TargetDraft) => {
     ]
   }
 }
+
+export const escapeClears = (ui: Model): boolean => {
+  if (ui.selected.length === 0) return false
+  if (ui.opened._tag !== "Closed") return false
+  if (Option.isSome(ui.inspector.editing)) return false
+
+  return Option.isNone(ui.inspector.note)
+}

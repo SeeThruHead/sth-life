@@ -639,3 +639,22 @@ export const PhoneEdges: StoryObj = {
     await waitFor(() => expect(insideWindow(breakdown)).toBe(true))
   }
 }
+
+export const EscapeClears: StoryObj = {
+  name: "Budget screen, Escape closes what is open, then clears the selection",
+  render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "escape"),
+  play: async ({ canvas, userEvent }) => {
+    const gifts = await canvas.findByRole("checkbox", { name: "Select 🎄 Gifts" })
+    await userEvent.click(gifts)
+    await waitFor(() => expect(gifts).toBeChecked())
+    await userEvent.click(canvas.getByRole("button", { name: /^Available in 🎄 Gifts/ }))
+    await canvas.findByRole("dialog", { name: "Move money for 🎄 Gifts" })
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: "Move money for 🎄 Gifts" })).toBeNull())
+    await expect(gifts).toBeChecked()
+    await userEvent.click(gifts.closest("tr") ?? gifts)
+    await expect(canvas.getByRole("checkbox", { name: "Select 🎄 Gifts" })).toBeChecked()
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(canvas.getByRole("checkbox", { name: "Select 🎄 Gifts" })).not.toBeChecked())
+  }
+}

@@ -15,7 +15,7 @@ import { money } from "../../lib/format.ts"
 import type { TableMessages } from "../../components/budget/BudgetTable.ts"
 import { CategoryGroupId, CategoryId } from "../../../kernel/Ids.ts"
 import { FocusInput, KeepOnScreen } from "./mounts.ts"
-import { addingGroup, editorChoices, headerFrom, inspectorFrom, overspentOf, tableFrom } from "./props.ts"
+import { addingGroup, editorChoices, escapeClears, headerFrom, inspectorFrom, overspentOf, tableFrom } from "./props.ts"
 import type { Header, InspectorShown, TargetShown } from "./props.ts"
 import { Inspector } from "../../components/budget/Inspector.ts"
 import type { ActionRow, InspectorProps, TargetBody } from "../../components/budget/Inspector.ts"
@@ -173,7 +173,8 @@ export const screen = (props: ScreenProps, h: HtmlBuilder<Message>): Html =>
     table: props.loading === true ? BudgetSkeleton(h) : table(props, h),
     inspector: inspector(props, h),
     phone: props.phone === true,
-    selecting: inspectorFrom(props.data, props.ui)._tag === "Selection"
+    selecting: inspectorFrom(props.data, props.ui)._tag === "Selection",
+    onEscape: escapeClears(props.ui) ? Option.some(Message.ClosedInspector()) : Option.none()
   })
 
 const target = (message: TargetMessage) => Message.GotTarget({ message })

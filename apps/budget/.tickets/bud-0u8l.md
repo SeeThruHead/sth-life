@@ -60,3 +60,7 @@ Stories: Budget screen on a phone (and empty), popovers stay inside the window (
 **2026-10-25T17:16:49Z**
 
 QA re-verify fixes (B2, B4, B5, B6): B5, under about 1060px of budget area (the container, not the window) the inspector stops being a fixed column and opens as an overlay on the right only while categories are selected, so names keep their width at 960-1280 with the sidebar. B4, the popover wrapper around a category name can shrink, so the name truncates instead of pushing the target icon over the status. B2, placement and the story both measure the window with innerWidth/innerHeight, which don't change when a horizontal scrollbar comes and goes (that was the 16px). B6, phone stories are centred. budget--edges also checks no category name is under 20px wide.
+
+**2026-10-25T17:27:37Z**
+
+life-qa verified 9f40c89 (B2, B4, B5, B6 fixed). Its observation, taken: Escape now closes whatever is open (popover, menu) and, when nothing is, clears the selection, which closes the overlay inspector. The page attaches its Escape handler only when nothing else is open (escapeClears in props.ts), since FoldKit's key handler can't stop propagation.
