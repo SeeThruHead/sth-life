@@ -4,8 +4,8 @@ import { sx } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 import type { Geometry, Size } from "../../lib/barChart.ts"
 import type { Cell } from "./IncomeExpenseTable.ts"
-import { MonthStrip } from "./MonthStrip.ts"
-import type { MonthChoice } from "./MonthStrip.ts"
+import { MonthStepper, MonthStrip } from "./MonthStrip.ts"
+import type { MonthChoice, MonthSteps } from "./MonthStrip.ts"
 import { Stat, Stats } from "./Stat.ts"
 
 const styles = stylex.create({
@@ -48,6 +48,7 @@ export type NetWorthHeader = {
 export type NetWorthProps<M> = {
   readonly header: NetWorthHeader
   readonly months: ReadonlyArray<MonthChoice>
+  readonly steps: MonthSteps
   readonly geometry: Geometry
   readonly size: Size
   readonly flipped: boolean
@@ -115,6 +116,7 @@ export const NetWorthReport = <M>(h: HtmlBuilder<M>, props: NetWorthProps<M>): H
           headline: true,
           tone: props.header.net.negative ? "negative" : "plain"
         }),
+        MonthStepper(h, props.steps, props.messages.select),
         Stat(h, {
           label: "Change",
           value: props.header.change.text,

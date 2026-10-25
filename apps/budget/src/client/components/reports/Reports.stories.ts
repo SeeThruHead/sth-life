@@ -220,8 +220,12 @@ export const NetWorthTwoYearsPhone: StoryObj = {
   parameters: { layout: "centered" },
   render: (_args, { globals }: Context) =>
     Programs.netWorthReport(appearanceOf(globals), "two-years-phone", "phone", "twoYears"),
-  play: async ({ canvas }) => {
-    await monthLabelsFit(await canvas.findByRole("region", { name: "Net worth" }))
+  play: async ({ canvas, userEvent }) => {
+    const report = await canvas.findByRole("region", { name: "Net worth" })
+    await monthLabelsFit(report)
+    await expect(within(report).getByRole("button", { name: "Next month" })).toBeDisabled()
+    await userEvent.click(within(report).getByRole("button", { name: "Previous month" }))
+    await expect(await within(report).findByText("Net worth, January 2026")).toBeVisible()
   }
 }
 
@@ -236,5 +240,8 @@ export const BalancesTwoYearsPhone: StoryObj = {
     await userEvent.click(within(report).getByRole("button", { name: "Mar 2024" }))
     await expect(await within(report).findByText("Balance, March 2024")).toBeVisible()
     await expect(within(report).getByText("–")).toBeVisible()
+    await expect(within(report).getByRole("button", { name: "Previous month" })).toBeDisabled()
+    await userEvent.click(within(report).getByRole("button", { name: "Next month" }))
+    await expect(await within(report).findByText("Balance, April 2024")).toBeVisible()
   }
 }

@@ -8,7 +8,7 @@ import { milliunits } from "../../../kernel/Money.ts"
 import type { Month } from "../../../kernel/Month.ts"
 import { colouredApart, combinedColour, trendColour } from "../../components/reports/palette.ts"
 import type { Coloured } from "../../components/reports/palette.ts"
-import { chosenIndex, monthChoices, signed } from "../months.ts"
+import { chosenIndex, monthChoices, signed, stepsAround } from "../months.ts"
 import { Message } from "./update.ts"
 import type { Model, Option } from "./update.ts"
 
@@ -95,6 +95,7 @@ export const balanceProps = (
     marker: Array.get(geometry.across, index),
     size,
     months: monthChoices(months, index),
+    steps: stepsAround(months.length, index),
     select: (at) => Message.Selected({ index: at })
   }
 }

@@ -1,5 +1,5 @@
 import { Array, Option } from "effect"
-import type { MonthChoice } from "../components/reports/MonthStrip.ts"
+import type { MonthChoice, MonthSteps } from "../components/reports/MonthStrip.ts"
 import type { Cell } from "../components/reports/IncomeExpenseTable.ts"
 import { money, monthTitle } from "../lib/format.ts"
 import type { Month } from "../../kernel/Month.ts"
@@ -34,4 +34,9 @@ export const monthChoices = (months: ReadonlyArray<Month>, index: number): Reado
 export const signed = (amount: number): Cell => ({
   text: `${amount > 0 ? "+" : ""}${money(amount)}`,
   negative: amount < 0
+})
+
+export const stepsAround = (count: number, index: number): MonthSteps => ({
+  previous: index > 0 ? Option.some(index - 1) : Option.none(),
+  next: index < count - 1 ? Option.some(index + 1) : Option.none()
 })

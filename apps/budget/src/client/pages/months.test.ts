@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { Month, addMonths } from "../../kernel/Month.ts"
-import { chosenIndex, monthChoices, signed } from "./months.ts"
+import { Option } from "effect"
+import { chosenIndex, monthChoices, signed, stepsAround } from "./months.ts"
 
 const from = (start: string, count: number) =>
   Array.from({ length: count }, (_, at) => addMonths(Month.make(start), at))
@@ -42,5 +43,11 @@ describe("month strip", () => {
   it("the latest month is chosen until one is picked, and a pick past the end reads the latest", () => {
     expect([chosenIndex(12, null), chosenIndex(12, 3), chosenIndex(12, 40)]).toEqual([11, 3, 11])
     expect([signed(500).text, signed(-500).negative, signed(0).text]).toEqual(["+$0.50", true, "$0.00"])
+  })
+
+  it("the step buttons go one month back or forward, and stop at either end", () => {
+    expect(stepsAround(24, 5)).toEqual({ previous: Option.some(4), next: Option.some(6) })
+    expect(stepsAround(24, 0)).toEqual({ previous: Option.none(), next: Option.some(1) })
+    expect(stepsAround(24, 23)).toEqual({ previous: Option.some(22), next: Option.none() })
   })
 })

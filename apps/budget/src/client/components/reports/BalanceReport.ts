@@ -5,8 +5,8 @@ import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts
 import { Option } from "effect"
 import type { Size } from "../../lib/barChart.ts"
 import type { Cell } from "./IncomeExpenseTable.ts"
-import { MonthStrip } from "./MonthStrip.ts"
-import type { MonthChoice } from "./MonthStrip.ts"
+import { MonthStepper, MonthStrip } from "./MonthStrip.ts"
+import type { MonthChoice, MonthSteps } from "./MonthStrip.ts"
 import { Stat, Stats } from "./Stat.ts"
 
 const styles = stylex.create({
@@ -93,6 +93,7 @@ export type BalanceProps<M> = {
   readonly marker: Option.Option<number>
   readonly size: Size
   readonly months: ReadonlyArray<MonthChoice>
+  readonly steps: MonthSteps
   readonly select: (index: number) => M
 }
 
@@ -161,6 +162,7 @@ export const BalanceReport = <M>(h: HtmlBuilder<M>, props: BalanceProps<M>): Htm
           headline: true,
           tone: props.header.total.negative ? "negative" : "plain"
         }),
+        MonthStepper(h, props.steps, props.select),
         Stat(
           h,
           Option.match(props.header.change, {

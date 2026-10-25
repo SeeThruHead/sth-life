@@ -3,7 +3,7 @@ import type { NetWorthHeader, NetWorthProps } from "../../components/reports/Net
 import type { NetWorthMonth } from "../../../domains/transactions/NetWorth.ts"
 import { chart } from "../../lib/barChart.ts"
 import { money, monthTitle } from "../../lib/format.ts"
-import { chosenIndex, monthChoices, signed } from "../months.ts"
+import { chosenIndex, monthChoices, signed, stepsAround } from "../months.ts"
 import type { Model } from "./update.ts"
 
 export const size = { width: 720, height: 260 }
@@ -38,6 +38,7 @@ export const netWorthProps = (
       months.map((month) => month.month),
       index
     ),
+    steps: stepsAround(months.length, index),
     geometry: chart(
       months.map((month) => ({ assets: month.assets, debts: month.debts, net: month.net })),
       size,
