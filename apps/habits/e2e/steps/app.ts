@@ -269,3 +269,57 @@ When("I leave its group", async ({ page }) => {
   await page.getByRole("dialog", { name: "Habit" }).getByRole("button", { name: "Remove group" }).click()
   await expect(page.getByText("Keep it off the same day as other habits")).toBeVisible()
 })
+
+Given(
+  "I count {string} in {string} with a target of {int} {string} a day",
+  async ({ page }, habit: string, category: string, target: number, unit: string) => {
+    await go(page, "Habits")
+    await page.getByRole("button", { name: "New habit" }).click()
+    await page.getByLabel("Name", { exact: true }).fill(habit)
+    await page.getByRole("button", { name: "Count", exact: true }).click()
+    const more = page.getByRole("button", { name: "More target" })
+    await Array.from({ length: target - 1 }).reduce<Promise<void>>(async (before) => {
+      await before
+      await more.click()
+    }, Promise.resolve())
+    await page.getByLabel("Unit").fill(unit)
+    await page.getByRole("group", { name: "Category" }).getByRole("button", { name: category }).click()
+    await page.getByRole("button", { name: "Add habit" }).click()
+    await expect(page.getByText(habit, { exact: true }).first()).toBeVisible()
+    await go(page, "Today")
+  }
+)
+
+When("I go to the day before", async ({ page }) => {
+  await page.getByRole("button", { name: "Day before" }).click()
+})
+
+When("I go to the day after", async ({ page }) => {
+  await page.getByRole("button", { name: "Day after" }).click()
+})
+
+When("I log out", async ({ page }) => {
+  await go(page, "Settings")
+  await page.getByRole("button", { name: "Log out" }).click()
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible()
+})
+
+When("I log in with the wrong password", async ({ page, user }) => {
+  await page.getByLabel("Username").fill(user.username)
+  await page.getByLabel("Password").fill(`${user.password} wrong`)
+  await page.getByRole("button", { name: "Continue" }).click()
+})
+
+When("I log in", async ({ page, user }) => {
+  await page.getByLabel("Username").fill(user.username)
+  await page.getByLabel("Password").fill(user.password)
+  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByRole("button", { name: "Today", exact: true }).first()).toBeVisible()
+})
+
+When("I try to add the habit {string} without a category", async ({ page }, habit: string) => {
+  await go(page, "Habits")
+  await page.getByRole("button", { name: "New habit" }).click()
+  await page.getByLabel("Name", { exact: true }).fill(habit)
+  await page.getByRole("button", { name: "Add habit" }).click()
+})
