@@ -4,7 +4,7 @@ const onCalendar = (text: string): boolean =>
   Option.exists(DateTime.make(`${text}T00:00:00Z`), (instant) => DateTime.formatIsoDate(instant) === text)
 
 export const Day = Schema.String.check(
-  Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/),
+  Schema.isPattern(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, { message: "Use a real date" }),
   Schema.makeFilter((text: string) => onCalendar(text) || "Use a real date")
 ).pipe(Schema.brand("Day"))
 export type Day = typeof Day.Type
