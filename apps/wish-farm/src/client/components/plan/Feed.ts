@@ -65,6 +65,7 @@ const styles = stylex.create({
     color: colors.inkSoft,
     fontVariantNumeric: "tabular-nums"
   },
+  rowAmount: { whiteSpace: "nowrap", flexShrink: 0 },
   note: { fontSize: "14px", color: colors.inkSoft },
   shares: {
     display: "grid",
@@ -146,7 +147,7 @@ export const FeedHead = <M>(h: HtmlBuilder<M>, props: FeedHeadProps): Html =>
   ])
 
 export const FeedLine = <M>(h: HtmlBuilder<M>, props: { readonly label: string; readonly amount: string }): Html =>
-  h.div(sx(h, styles.row), [h.span([], [props.label]), h.span([], [props.amount])])
+  h.div(sx(h, styles.row), [h.span([], [props.label]), h.span(sx(h, styles.rowAmount), [props.amount])])
 
 export const FeedNote = <M>(h: HtmlBuilder<M>, props: { readonly text: string }): Html =>
   h.div(sx(h, styles.note), [props.text])
