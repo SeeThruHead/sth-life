@@ -47,3 +47,29 @@ Then("the {string} trace reaches the database through {string}", async ({ traces
   expect(span?.attributes["outcome"]).toBe("ok")
   expect(trace.spans.map((candidate) => candidate.service)).toContain("wish-farm-web")
 })
+
+When("I log out", async ({ page }) => {
+  await go(page, "Settings")
+  await page.getByRole("button", { name: "Log out" }).click()
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible()
+})
+
+When("I log in with the wrong password", async ({ page, user }) => {
+  await page.getByLabel("Username").fill(user.username)
+  await page.getByLabel("Password").fill(`${user.password} wrong`)
+  await page.getByRole("button", { name: "Continue" }).click()
+})
+
+When("I log in", async ({ page, user }) => {
+  await page.getByLabel("Username").fill(user.username)
+  await page.getByLabel("Password").fill(user.password)
+  await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByRole("button", { name: "Plan", exact: true }).first()).toBeVisible()
+})
+
+Then("the {string} theme is chosen", async ({ page }, theme: string) => {
+  await expect(page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  )
+})
