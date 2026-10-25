@@ -1,4 +1,6 @@
+import { Effect } from "effect"
 import * as Handler from "@sth-life/framework/Handler.ts"
+import * as Transport from "@sth-life/framework/Transport.ts"
 import * as Contract from "./contract.ts"
 import * as Steps from "./steps.ts"
 
@@ -22,3 +24,49 @@ export const addWish = Handler.make(Contract.AddWish, Steps.addWish)
 export const changeWish = Handler.make(Contract.ChangeWish, Steps.changeWish)
 export const reorderWishes = Handler.make(Contract.ReorderWishes, Steps.reorderWishes)
 export const closeWish = Handler.make(Contract.CloseWish, Steps.closeWish)
+
+export const PlanHandlers = Contract.PlanApi.toLayer({
+  GetPlan: getPlan.run,
+  GetForecast: getForecast.run,
+  SetAllocation: setAllocation.run,
+  SetPaySchedule: setPaySchedule.run,
+  AddIncome: addIncome.run,
+  ChangeIncome: changeIncome.run,
+  RemoveIncome: removeIncome.run,
+  CountCash: countCash.run,
+  AddLumpSum: addLumpSum.run,
+  RemoveLumpSum: removeLumpSum.run,
+  AddExpense: addExpense.run,
+  ChangeExpense: changeExpense.run,
+  ChangeExpenseAmount: changeExpenseAmount.run,
+  EndExpense: endExpense.run,
+  RemoveExpense: removeExpense.run,
+  AddWish: addWish.run,
+  ChangeWish: changeWish.run,
+  ReorderWishes: reorderWishes.run,
+  CloseWish: closeWish.run
+})
+
+export const PlanToolHandlers = Contract.PlanTools.toLayer(
+  Effect.all({
+    GetPlan: Transport.tool(getPlan),
+    GetForecast: Transport.tool(getForecast),
+    SetAllocation: Transport.tool(setAllocation),
+    SetPaySchedule: Transport.tool(setPaySchedule),
+    AddIncome: Transport.tool(addIncome),
+    ChangeIncome: Transport.tool(changeIncome),
+    RemoveIncome: Transport.tool(removeIncome),
+    CountCash: Transport.tool(countCash),
+    AddLumpSum: Transport.tool(addLumpSum),
+    RemoveLumpSum: Transport.tool(removeLumpSum),
+    AddExpense: Transport.tool(addExpense),
+    ChangeExpense: Transport.tool(changeExpense),
+    ChangeExpenseAmount: Transport.tool(changeExpenseAmount),
+    EndExpense: Transport.tool(endExpense),
+    RemoveExpense: Transport.tool(removeExpense),
+    AddWish: Transport.tool(addWish),
+    ChangeWish: Transport.tool(changeWish),
+    ReorderWishes: Transport.tool(reorderWishes),
+    CloseWish: Transport.tool(closeWish)
+  })
+)

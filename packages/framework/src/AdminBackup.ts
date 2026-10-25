@@ -1,7 +1,8 @@
 import { DateTime, Effect } from "effect"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import type * as Action from "./Action.ts"
-import { AdminStatus, BackUpNow, NotAdmin, RestoreBackup } from "./AdminBackupContract.ts"
+import { AdminApi, AdminStatus, AdminTools, BackUpNow, NotAdmin, RestoreBackup } from "./AdminBackupContract.ts"
+import * as Transport from "./Transport.ts"
 import { Admins } from "./Admins.ts"
 import * as Handler from "./Handler.ts"
 import { Snapshots } from "./Snapshot.ts"
@@ -40,5 +41,19 @@ export const restoreBackup = Handler.prepared(
     const snapshots = yield* Snapshots
 
     return yield* snapshots.restore(input.file)
+  })
+)
+
+export const AdminHandlers = AdminApi.toLayer({
+  AdminStatus: adminStatus.run,
+  BackUpNow: backUpNow.run,
+  RestoreBackup: restoreBackup.run
+})
+
+export const AdminToolHandlers = AdminTools.toLayer(
+  Effect.all({
+    AdminStatus: Transport.tool(adminStatus),
+    BackUpNow: Transport.tool(backUpNow),
+    RestoreBackup: Transport.tool(restoreBackup)
   })
 )

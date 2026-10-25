@@ -6,7 +6,8 @@ import { migrations as own } from "../src/app/migrations.ts"
 import { withPlatform } from "@sth-life/platform/Migrations.ts"
 
 const migrations = withPlatform(own)
-import { App, version } from "../src/app/Routes.ts"
+import { declaration, version } from "../src/app/Definition.ts"
+import * as Life from "@sth-life/framework/Life.ts"
 import * as Database from "@sth-life/framework/Database.ts"
 import * as Snapshot from "@sth-life/framework/Snapshot.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
@@ -31,7 +32,12 @@ const collector = Effect.acquireRelease(
 )
 
 const boot = (endpoint: Option.Option<URL>) =>
-  App({ cookie: { secure: false }, clientRoot: Option.none() }).pipe(
+  Life.assemble(declaration, {
+    cookie: { secure: false },
+    clientRoot: Option.none(),
+    oidc: Option.none(),
+    collector: Option.none()
+  }).pipe(
     Layer.provideMerge(BunHttpServer.layer({ port: 0 })),
     Layer.provideMerge(
       Snapshot.layer("wish-farm", Effect.void).pipe(

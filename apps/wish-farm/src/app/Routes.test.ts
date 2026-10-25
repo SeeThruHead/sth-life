@@ -11,12 +11,13 @@ import { EventSequenceNumber } from "@livestore/common/schema"
 import { Sync } from "@sth-life/framework/SyncProtocol.ts"
 import { Traces } from "@sth-life/framework/Traces.ts"
 import type { SqlClient } from "effect/sql"
-import { atNow, Budgeting, credentials, signedIn, TestServices } from "../../test/support.ts"
+import { atNow, credentials, signedIn, testDeclaration, TestServices } from "../../test/support.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
-import { sessionCookie } from "./Session.ts"
+import * as Life from "@sth-life/framework/Life.ts"
+import { Passwords } from "@sth-life/framework/identity/Passwords.ts"
 import { Api } from "./Api.ts"
-import { RoutesWith } from "./Routes.ts"
+const sessionCookie = "wish_farm_session"
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
@@ -59,12 +60,17 @@ const serverWith = (options: { readonly oidc?: typeof pocketId; readonly collect
       const context = yield* Effect.context<SqlClient.SqlClient | Crypto.Crypto | Collector | Snapshots>()
 
       return HttpRouter.toWebHandler(
-        RoutesWith({
-          cookie: { secure: true },
-          clientRoot: Option.some("test/fixtures/client"),
-          ...options
-        }).pipe(
-          Layer.provide([BunServices.layer, BunHttpPlatform.layer, collectorClient, Budgeting]),
+        Life.routes(
+          testDeclaration,
+          {
+            cookie: { secure: true },
+            clientRoot: Option.some("test/fixtures/client"),
+            oidc: Option.fromNullishOr(options.oidc),
+            collector: Option.fromNullishOr(options.collector)
+          },
+          Passwords.bun
+        ).pipe(
+          Layer.provide([BunServices.layer, BunHttpPlatform.layer, collectorClient]),
           Layer.provide(Layer.succeedContext(context))
         ),
         {

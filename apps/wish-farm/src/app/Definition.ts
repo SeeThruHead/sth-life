@@ -1,37 +1,59 @@
-import { Config, Effect, Layer, Option } from "effect"
+import { Effect, Layer } from "effect"
+import { Toolkit } from "effect/ai"
+import { AccountTools } from "@sth-life/framework/account/contract.ts"
+import { AccountHandlers, AccountToolHandlers } from "@sth-life/framework/account/handlers.ts"
+import { AdminHandlers, AdminToolHandlers } from "@sth-life/framework/AdminBackup.ts"
+import { AdminTools } from "@sth-life/framework/AdminBackupContract.ts"
+import { Identity } from "@sth-life/framework/identity/Identity.ts"
+import * as Life from "@sth-life/framework/Life.ts"
+import { deliverer } from "@sth-life/framework/Outbox.ts"
 import * as App from "@sth-life/platform/App.ts"
+import { YnabClient } from "@sth-life/ynab/YnabClient.ts"
+import { Budget } from "../domains/budget/Budget.ts"
+import { BudgetRepo } from "../domains/budget/BudgetRepo.ts"
+import { Vault } from "../domains/budget/Vault.ts"
+import { YnabSource } from "../domains/budget/YnabSource.ts"
+import { Plan } from "../domains/plan/Plan.ts"
+import { PlanRepo } from "../domains/plan/PlanRepo.ts"
+import { BudgetTools } from "../features/budget/contract.ts"
+import { BudgetHandlers, BudgetToolHandlers } from "../features/budget/handlers.ts"
+import { keepInStep } from "../features/budget/keepInStep.ts"
+import { scheduledRefresh } from "../features/budget/scheduled.ts"
+import { PlanTools } from "../features/plan/contract.ts"
+import { PlanHandlers, PlanToolHandlers } from "../features/plan/handlers.ts"
+import { Api } from "./Api.ts"
+import { schema } from "./LiveSchema.ts"
 import { migrations } from "./migrations.ts"
-import { App as Routes, version } from "./Routes.ts"
 
-const OidcConfig = Config.all({
-  issuer: Config.URL("OIDC_ISSUER"),
-  clientId: Config.NonEmptyString("OIDC_CLIENT_ID"),
-  clientSecret: Config.Redacted("OIDC_CLIENT_SECRET"),
-  redirectUri: Config.URL("OIDC_REDIRECT_URI")
-})
+export const version = "0.1.0"
 
-const AppConfig = Config.all({
-  clientRoot: Config.option(Config.String("CLIENT_DIR")),
-  secureCookies: Config.Boolean("SECURE_COOKIES").pipe(Config.withDefault(false)),
-  oidcEnabled: Config.Boolean("OIDC_ENABLED").pipe(Config.withDefault(false)),
-  collector: Config.option(Config.URL("OTEL_EXPORTER_OTLP_ENDPOINT"))
-})
+const sources = Layer.mergeAll(YnabSource.pipe(Layer.provide(YnabClient.layer)), Vault.fromConfig)
 
-export const definition = App.make({
+export const domainsWith = <E, R>(budgetSources: Layer.Layer<Layer.Success<typeof sources>, E, R>) =>
+  Layer.mergeAll(Plan.layerNoDeps, Budget.layerNoDeps).pipe(
+    Layer.provide([PlanRepo.layer, BudgetRepo.layer]),
+    Layer.provideMerge(budgetSources)
+  )
+
+const keepingInStep = Effect.map(Effect.context<Budget | Plan | Identity>(), (context) => [
+  deliverer(Budget.keepInStep, (job) => keepInStep(job).pipe(Effect.provideContext(context)))
+])
+
+export const declarationWith = <E, R>(budgetSources: Layer.Layer<Layer.Success<typeof sources>, E, R>) => ({
   name: "wish-farm",
   version,
   migrations,
-  layer: Layer.unwrap(
-    Effect.gen(function* () {
-      const config = yield* AppConfig
-      const oidc = yield* config.oidcEnabled ? Effect.asSome(OidcConfig) : Effect.succeedNone
-
-      return Routes({
-        cookie: { secure: config.secureCookies },
-        clientRoot: config.clientRoot,
-        ...(Option.isSome(config.collector) ? { collector: config.collector.value } : {}),
-        ...(Option.isSome(oidc) ? { oidc: oidc.value } : {})
-      })
-    })
-  )
+  live: schema,
+  api: Api,
+  handlers: Layer.mergeAll(AccountHandlers, AdminHandlers, BudgetHandlers, PlanHandlers),
+  tools: Toolkit.merge(AccountTools, AdminTools, BudgetTools, PlanTools),
+  toolHandlers: Layer.mergeAll(AccountToolHandlers, AdminToolHandlers, BudgetToolHandlers, PlanToolHandlers),
+  domains: domainsWith(budgetSources),
+  deliverers: keepingInStep,
+  jobs: scheduledRefresh,
+  newUserPreferences: Life.standardPreferences
 })
+
+export const declaration = declarationWith(sources)
+
+export const definition = App.make(Life.app(declaration))

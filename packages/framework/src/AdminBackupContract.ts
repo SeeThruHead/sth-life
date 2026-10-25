@@ -1,4 +1,6 @@
 import { Schema } from "effect"
+import { Toolkit } from "effect/ai"
+import { RpcGroup } from "effect/rpc"
 import * as Action from "./Action.ts"
 import { BackupUnreadable } from "./Backup.ts"
 import { Restored } from "./SnapshotFormat.ts"
@@ -32,3 +34,7 @@ export const RestoreBackup = Action.command("RestoreBackup", {
   success: Restored,
   error: Schema.Union([NotAdmin, BackupUnreadable])
 })
+
+export const AdminApi = RpcGroup.make(AdminStatus.rpc, BackUpNow.rpc, RestoreBackup.rpc)
+
+export const AdminTools = Toolkit.make(AdminStatus.tool, BackUpNow.tool, RestoreBackup.tool)

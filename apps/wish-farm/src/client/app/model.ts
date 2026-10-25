@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect"
 import { Connection } from "../../features/budget/contract.ts"
-import { ProfileView } from "../../features/account/contract.ts"
+import { ProfileView } from "@sth-life/framework/account/contract.ts"
 import { ForecastView, PlanView } from "../../features/plan/contract.ts"
 import * as Auth from "../pages/auth/update.ts"
 import * as PlanUi from "../pages/plan/update.ts"
