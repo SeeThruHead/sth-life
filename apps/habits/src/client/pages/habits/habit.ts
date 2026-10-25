@@ -1,4 +1,5 @@
 import type { Habit } from "../../../domains/catalogue/Habit.ts"
+import { counted } from "../../lib/wording.ts"
 import type { Catalogue } from "../../../features/habits/contract.ts"
 
 const often = (habit: Habit): string => (habit.perWeek === 7 ? "Every day" : `${habit.perWeek}× a week`)
@@ -6,21 +7,22 @@ const often = (habit: Habit): string => (habit.perWeek === 7 ? "Every day" : `${
 const amount = (habit: Habit): string => {
   if (habit.kind === "avoid") return "Avoid"
   if (habit.measure === "health") return `${habit.target.toLocaleString("en-CA")} ${habit.unit} from Health`
-  if (habit.measure === "count") return `${habit.target} ${habit.unit}`
+  if (habit.measure !== "count") return ""
+  if (habit.unit === "") return counted(habit.target, "time")
 
-  return ""
+  return `${habit.target} ${habit.unit}`
 }
 
 const rest = (habit: Habit): string => {
   if (habit.restDays === 0) return ""
 
-  return habit.restDays === 1 ? "1 rest day" : `${habit.restDays} rest days`
+  return counted(habit.restDays, "rest day")
 }
 
 export const summary = (habit: Habit): string =>
   [amount(habit), habit.kind === "avoid" ? "" : often(habit), rest(habit)].filter((part) => part !== "").join(" · ")
 
-const days = (count: number): string => (count === 1 ? "1 rest day" : `${count} rest days`)
+const days = (count: number): string => counted(count, "rest day")
 
 type Groups = Pick<Catalogue, "habits" | "groups">
 

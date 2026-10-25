@@ -2,8 +2,18 @@ import { assert, describe, it } from "@effect/vitest"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { CategoryId, GroupId, HabitId } from "../../../kernel/Ids.ts"
 import { GroupName } from "../../../domains/catalogue/Group.ts"
-import { HabitName, PerWeek, RestDays, withDefaults } from "../../../domains/catalogue/Habit.ts"
-import { apart, crowded, restBetween, groupHabits, groupNote, groupSlot, listed, scheduledWith } from "./habit.ts"
+import { HabitName, PerWeek, RestDays, Target, Unit, withDefaults } from "../../../domains/catalogue/Habit.ts"
+import {
+  apart,
+  crowded,
+  restBetween,
+  groupHabits,
+  groupNote,
+  groupSlot,
+  listed,
+  scheduledWith,
+  summary
+} from "./habit.ts"
 
 const habit = (id: string, name: string) => ({
   id: HabitId.make(id),
@@ -113,5 +123,25 @@ describe("groups, in words", () => {
       choosing: true,
       groups: [{ id: group(1).id, name: "Workouts", note: "Gym, Fitness · never on the same day, minimum 1 rest day" }]
     })
+  })
+})
+
+describe("a habit's summary", () => {
+  it("a count reads with its unit, or as times when it has none, and rest days read as one or many", () => {
+    const counted = (target: number, unit: string) => ({
+      ...gym,
+      measure: "count" as const,
+      target: Target.make(target),
+      unit: Unit.make(unit)
+    })
+
+    assert.strictEqual(summary(counted(1, "")), "1 time · Every day")
+    assert.strictEqual(summary(counted(3, "")), "3 times · Every day")
+    assert.strictEqual(summary(counted(8, "glasses")), "8 glasses · Every day")
+    assert.strictEqual(
+      summary({ ...gym, restDays: RestDays.make(1), perWeek: PerWeek.make(3) }),
+      "3× a week · 1 rest day"
+    )
+    assert.strictEqual(summary({ ...gym, restDays: RestDays.make(2) }), "Every day · 2 rest days")
   })
 })
