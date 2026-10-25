@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { TreatShare } from "../src/domains/plan/Allocation.ts"
 import { Effect, Layer } from "effect"
 import { ActorResolver } from "@sth-life/framework/Authentication.ts"
 import { Traces } from "@sth-life/framework/Traces.ts"
@@ -52,7 +53,7 @@ const findingToday = [
 const readingPlan = (prefix: string) => [
   `${prefix}Plan.saved`,
   `${prefix}Plan.saved > PlanRepo.saved`,
-  ...Array.from({ length: 6 }, () => `${prefix}Plan.saved > PlanRepo.saved > LiveStore.query`)
+  ...Array.from({ length: 7 }, () => `${prefix}Plan.saved > PlanRepo.saved > LiveStore.query`)
 ]
 
 const inTransaction = (steps: ReadonlyArray<string>) => under("sql.transaction", steps)
@@ -301,6 +302,18 @@ describe("traces", () => {
             ])
           ),
           "ChangeExpense > LiveStore.commit"
+        ]
+      )
+      assert.deepStrictEqual(
+        yield* traceOf(
+          Plan.setAllocation.run({ treatShare: TreatShare.make(70), borrowLimit: dollars(300) }).pipe(run)
+        ),
+        [
+          ...under(
+            "SetAllocation",
+            inTransaction([...findingToday, "Plan.setAllocation", "Plan.setAllocation > PlanRepo.setAllocation"])
+          ),
+          "SetAllocation > LiveStore.commit"
         ]
       )
       assert.deepStrictEqual(

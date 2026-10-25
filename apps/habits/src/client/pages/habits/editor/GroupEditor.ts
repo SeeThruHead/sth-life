@@ -6,7 +6,7 @@ import { TextField } from "@sth-life/framework/client/components/controls/TextFi
 import { PageHeader } from "@sth-life/framework/client/components/layout/PageHeader.ts"
 import { Stack } from "@sth-life/framework/client/components/layout/Stack.ts"
 import type { Look } from "@sth-life/framework/client/theme/themes.ts"
-import { Stepper } from "../../../components/controls/Stepper.ts"
+import { Stepper } from "@sth-life/framework/client/components/controls/Stepper.ts"
 import { PickList } from "../../../components/habits/PickList.ts"
 import type { Catalogue } from "../../../../features/habits/contract.ts"
 import type { Habit } from "../../../../domains/catalogue/Habit.ts"

@@ -127,6 +127,10 @@ const settings = (session: Ready, message: Settings.Message): Step => {
     ConnectBudget: ({ token }) => ({ session: base, commands: [Commands.ConnectBudget({ token })] }),
     RefreshBudget: () => ({ session: base, commands: [Commands.RefreshBudget()] }),
     DisconnectBudget: () => ({ session: base, commands: [Commands.DisconnectBudget()] }),
+    SetAllocation: ({ allocation }) => ({
+      session: withData(base, (data) => ({ ...data, plan: { ...data.plan, allocation } })),
+      commands: [Commands.SetAllocation({ allocation })]
+    }),
     Admin: ({ request }) => ({ session: base, commands: [adminCommand(request)] })
   })
 }

@@ -14,6 +14,7 @@ import type { ForecastView } from "../../domains/plan/Forecast.ts"
 import { Priority, WishName } from "../../domains/plan/Wish.ts"
 import type { Wish } from "../../domains/plan/Wish.ts"
 import type { PlanView } from "../../features/plan/contract.ts"
+import { defaultAllocation } from "../../domains/plan/Allocation.ts"
 import type { Data } from "../app/model.ts"
 
 const emptyPlanned: PlanView = {
@@ -23,7 +24,8 @@ const emptyPlanned: PlanView = {
   lumpSums: [],
   incomes: [],
   expenses: [],
-  wishes: []
+  wishes: [],
+  allocation: defaultAllocation
 }
 
 const uuid = (prefix: string, index: number) =>
@@ -97,6 +99,7 @@ const proposal = monthly(4, "Consumer proposal", "debt", 245, 1, {
 
 export const plan: PlanView = {
   today: plannedDay,
+  allocation: defaultAllocation,
   schedule: {
     cadence: { _tag: "SemiMonthly" },
     landing: "dayBefore",

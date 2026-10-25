@@ -33,7 +33,7 @@ export type Planned = {
   readonly incomes: ReadonlyArray<Income>
   readonly expenses: ReadonlyArray<Expense>
   readonly wishes: ReadonlyArray<Wish>
-  readonly allocation?: Allocation
+  readonly allocation?: Allocation | null
 }
 
 export const forecastView = (planned: Planned, today: Day, until: Day): ForecastView => {

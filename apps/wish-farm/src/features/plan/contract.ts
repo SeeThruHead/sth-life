@@ -24,7 +24,8 @@ import {
   PaySchedule
 } from "../../domains/plan/Income.ts"
 import { ForecastView } from "../../domains/plan/Forecast.ts"
-import { PayoffTaken, Wish, WishCost, WishName, WishNotFound } from "../../domains/plan/Wish.ts"
+import { PayoffTaken, Wish, WishCost, WishKind, WishName, WishNotFound } from "../../domains/plan/Wish.ts"
+import { Allocation } from "../../domains/plan/Allocation.ts"
 
 const cents = "Amounts are whole cents: $1,140.00 is 114000."
 
@@ -35,7 +36,8 @@ export const PlanView = Schema.Struct({
   lumpSums: Schema.Array(LumpSum),
   incomes: Schema.Array(Income),
   expenses: Schema.Array(Expense),
-  wishes: Schema.Array(Wish)
+  wishes: Schema.Array(Wish),
+  allocation: Allocation
 })
 export type PlanView = typeof PlanView.Type
 
@@ -52,6 +54,13 @@ export const GetForecast = Action.query("GetForecast", {
   description: `Walk the plan forward day by day from today: the day each wish is funded, each debt that ends, deadlines missed, and every day's money movements. months defaults to 36. ${cents}`,
   input: { months: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 60 }))) },
   success: ForecastView,
+  error: Schema.Never
+})
+
+export const SetAllocation = Action.command("SetAllocation", {
+  description: `Set how each payday's money is shared once expenses and deadlines are covered: treatShare is the percent that goes to the next treat (the rest goes to the next saving), and borrowLimit is the most the savings side lends to finish a treat that payday instead of the next; savings gets it back the payday after. ${cents}`,
+  input: Allocation.fields,
+  success: Allocation,
   error: Schema.Never
 })
 
@@ -174,26 +183,28 @@ export const RemoveExpense = Action.command("RemoveExpense", {
 })
 
 export const AddWish = Action.command("AddWish", {
-  description: `Add a wish to the end of the list: a Fixed cost, or PaysOff a debt (its cost is that debt's balance, and funding it ends the debt's payments). Optionally a deadline and the wishes it must wait for. ${cents}`,
+  description: `Add a wish to the end of the list: a Fixed cost, or PaysOff a debt (its cost is that debt's balance, and funding it ends the debt's payments). Optionally a deadline, the wishes it must wait for, and its kind: treat (something to buy) or saving (money put away, a payoff); without one, a payoff is a saving and anything else a treat. ${cents}`,
   input: {
     name: WishName,
     cost: WishCost,
     deadline: Schema.optionalKey(Day),
-    after: Schema.optionalKey(Schema.Array(WishId))
+    after: Schema.optionalKey(Schema.Array(WishId)),
+    kind: Schema.optionalKey(WishKind)
   },
   success: Wish,
   error: PayoffTaken
 })
 
 export const ChangeWish = Action.command("ChangeWish", {
-  description: `Change a wish's name, cost, deadline or the wishes it waits for. Only the fields given change; clearDeadline takes its deadline away. ${cents}`,
+  description: `Change a wish's name, cost, deadline, the wishes it waits for, or its kind (treat or saving). Only the fields given change; clearDeadline takes its deadline away. ${cents}`,
   input: {
     wishId: WishId,
     name: Schema.optionalKey(WishName),
     cost: Schema.optionalKey(WishCost),
     deadline: Schema.optionalKey(Day),
     clearDeadline: Schema.optionalKey(Schema.Boolean),
-    after: Schema.optionalKey(Schema.Array(WishId))
+    after: Schema.optionalKey(Schema.Array(WishId)),
+    kind: Schema.optionalKey(WishKind)
   },
   success: Wish,
   error: Schema.Union([WishNotFound, PayoffTaken])

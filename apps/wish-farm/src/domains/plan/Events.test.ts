@@ -5,6 +5,7 @@ import { freshStore, rows } from "../../../test/live.ts"
 import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { events } from "./Events.ts"
+import { TreatShare } from "./Allocation.ts"
 import { ExpenseName } from "./Expense.ts"
 import { DayOfMonth, IncomeName, LumpSumName } from "./Income.ts"
 import { Priority, WishName } from "./Wish.ts"
@@ -24,7 +25,7 @@ const rent = {
 }
 
 describe("plan events", () => {
-  it.effect("the latest pay schedule and cash count replace the earlier ones", () =>
+  it.effect("the latest pay schedule, cash count and allocation replace the earlier ones", () =>
     Effect.gen(function* () {
       const store = yield* freshStore
 
@@ -44,10 +45,13 @@ describe("plan events", () => {
           }
         }),
         events.cashCounted({ cash: dollars(100), floor: dollars(0), countedOn: day("2026-10-23") }),
-        events.cashCounted({ cash: dollars(250), floor: dollars(500), countedOn: day("2026-10-24") })
+        events.cashCounted({ cash: dollars(250), floor: dollars(500), countedOn: day("2026-10-24") }),
+        events.allocationSet({ allocation: { treatShare: TreatShare.make(50), borrowLimit: dollars(100) } }),
+        events.allocationSet({ allocation: { treatShare: TreatShare.make(60), borrowLimit: dollars(500) } })
       )
 
       assert.deepStrictEqual(rows(store, "SELECT key, data FROM plan_settings ORDER BY key"), [
+        { key: "allocation", data: '{"treatShare":60,"borrowLimit":50000}' },
         { key: "cash", data: '{"cash":25000,"floor":50000,"countedOn":"2026-10-24"}' },
         {
           key: "schedule",

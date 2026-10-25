@@ -1,4 +1,6 @@
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
+import { dollars } from "../../kernel/Money.ts"
+import { TreatShare } from "../../domains/plan/Allocation.ts"
 import { assert, describe, it } from "@effect/vitest"
 import { vi } from "vitest"
 import { Effect, Layer, Option } from "effect"
@@ -114,6 +116,20 @@ describe("signing in", () => {
     const loggingOut = update(loadedOn(phone), settingsMessage(Settings.Message.PressedLogOut()))
     assert.deepStrictEqual(names(loggingOut), ["LogOut"])
     assert.strictEqual(update(loggingOut.model, Message.SignedOut()).model.session._tag, "SignedOut")
+  })
+})
+
+describe("wish farm settings", () => {
+  it("changing the split shows it straight away, saves it, and reloads the plan once saved", () => {
+    const greedier = { treatShare: TreatShare.make(70), borrowLimit: dollars(500) }
+    const choosing = update(
+      loadedOn(phone),
+      settingsMessage(Settings.Message.ChoseAllocation({ allocation: greedier }))
+    )
+
+    assert.deepStrictEqual(names(choosing), ["SetAllocation"])
+    assert.deepStrictEqual(sessionOf(choosing.model).data.plan.allocation, greedier)
+    assert.deepStrictEqual(names(update(choosing.model, Message.PlanChanged())), ["LoadAll"])
   })
 })
 

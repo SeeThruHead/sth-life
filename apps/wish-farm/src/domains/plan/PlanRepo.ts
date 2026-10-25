@@ -8,6 +8,7 @@ import { Cash, events } from "./Events.ts"
 import { Expense } from "./Expense.ts"
 import { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { Wish } from "./Wish.ts"
+import { Allocation } from "./Allocation.ts"
 
 export class PlanRepoError extends Schema.TaggedError<PlanRepoError, { readonly brand: unique symbol }>()(
   "PlanRepoError",
@@ -23,6 +24,7 @@ export type Saved = {
   readonly incomes: ReadonlyArray<Income>
   readonly expenses: ReadonlyArray<Expense>
   readonly wishes: ReadonlyArray<Wish>
+  readonly allocation: Option.Option<Allocation>
 }
 
 const Setting = <S extends Schema.Top>(schema: S) =>
@@ -44,6 +46,7 @@ export class PlanRepo extends Context.Service<
     saved(userId: UserId): Effect.Effect<Saved, PlanRepoError>
     setSchedule(userId: UserId, schedule: PaySchedule): Effect.Effect<void, PlanRepoError>
     clearSchedule(userId: UserId): Effect.Effect<void, PlanRepoError>
+    setAllocation(userId: UserId, allocation: Allocation): Effect.Effect<void, PlanRepoError>
     saveIncome(userId: UserId, income: Income): Effect.Effect<void, PlanRepoError>
     removeIncome(userId: UserId, id: IncomeId): Effect.Effect<boolean, PlanRepoError>
     countCash(userId: UserId, cash: Cash): Effect.Effect<void, PlanRepoError>
@@ -84,7 +87,8 @@ export class PlanRepo extends Context.Service<
             expenses: (yield* open("plan_expenses", Expense)).map((row) => row.data),
             wishes: (yield* open("plan_wishes", Wish))
               .map((row) => row.data)
-              .toSorted((a, b) => a.priority - b.priority)
+              .toSorted((a, b) => a.priority - b.priority),
+            allocation: first(yield* setting("allocation", Allocation))
           }
         },
         repoError,
@@ -102,6 +106,14 @@ export class PlanRepo extends Context.Service<
       const clearSchedule = Effect.fn("PlanRepo.clearSchedule")(
         function* (userId: UserId) {
           yield* committed(userId, events.payScheduleCleared({}))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const setAllocation = Effect.fn("PlanRepo.setAllocation")(
+        function* (userId: UserId, allocation: Allocation) {
+          yield* committed(userId, events.allocationSet({ allocation }))
         },
         repoError,
         Effect.provideContext(context)
@@ -195,6 +207,7 @@ export class PlanRepo extends Context.Service<
         saved,
         setSchedule,
         clearSchedule,
+        setAllocation,
         saveIncome,
         removeIncome,
         countCash,

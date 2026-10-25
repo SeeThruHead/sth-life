@@ -10,6 +10,7 @@ import { ApiTokenId } from "../../../kernel/Ids.ts"
 import { BudgetTokenInput } from "../../../domains/budget/Token.ts"
 import type { Refreshed, TargetProposals } from "../../../features/budget/contract.ts"
 import { money, shortDay } from "../../lib/format.ts"
+import { Allocation } from "../../../domains/plan/Allocation.ts"
 
 const tokenForm = Form.make({ tokenName: ApiTokenNameInput })
 
@@ -51,6 +52,7 @@ export const Message = defineMessageUnion({
   PressedRefreshBudget: {},
   PressedDisconnectBudget: {},
   ReceivedBudgetReport: { text: Schema.String, targets: Schema.Array(Schema.String) },
+  ChoseAllocation: { allocation: Allocation },
   Admin: { message: AdminBackup.Message }
 })
 export type Message = typeof Message.Type
@@ -63,6 +65,7 @@ export const OutMessage = defineMessageUnion({
   ConnectBudget: { token: Schema.String },
   RefreshBudget: {},
   DisconnectBudget: {},
+  SetAllocation: { allocation: Allocation },
   Admin: { request: AdminBackup.Request }
 })
 export type OutMessage = typeof OutMessage.Type
@@ -161,5 +164,6 @@ export const update = (model: Model, message: Message, preferences: Preferences)
     ReceivedBudgetReport: ({ text, targets }) => ({
       model: { ...model, budgetReport: Option.some(text), budgetTargets: targets }
     }),
+    ChoseAllocation: ({ allocation }) => ({ model, outMessage: OutMessage.SetAllocation({ allocation }) }),
     Admin: (got) => admin(model, got.message)
   })

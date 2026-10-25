@@ -19,6 +19,15 @@ import { SettingRow, SettingText, SettingValue } from "@sth-life/framework/clien
 import type { ApiTokenSummary } from "../../../domains/identity/ApiToken.ts"
 import type { Preferences } from "../../../domains/identity/Preferences.ts"
 import { looks, palettes } from "@sth-life/framework/client/theme/themes.ts"
+import { Stepper } from "@sth-life/framework/client/components/controls/Stepper.ts"
+import {
+  borrowLimitStep,
+  steppedBorrowLimit,
+  steppedTreatShare,
+  treatShareStep
+} from "../../../domains/plan/Allocation.ts"
+import type { Allocation } from "../../../domains/plan/Allocation.ts"
+import { money as amount } from "../../lib/format.ts"
 import { Message } from "./update.ts"
 import type { Model } from "./update.ts"
 
@@ -30,6 +39,7 @@ export type Props = {
   readonly username: string | null
   readonly origin: string
   readonly budget: Connection | null
+  readonly allocation: Allocation
 }
 
 const group = (h: HtmlBuilder<Message>, props: Props, title: string, rows: ReadonlyArray<Html>): Html =>
@@ -101,6 +111,44 @@ const money = (h: HtmlBuilder<Message>, props: Props): Html =>
       ]
     })
   ])
+
+const chose = (allocation: Allocation) => Message.ChoseAllocation({ allocation })
+
+const wishFarm = (h: HtmlBuilder<Message>, props: Props): Html => {
+  const current = props.allocation
+
+  return group(h, props, "Wish Farm", [
+    SettingRow(h, {
+      first: true,
+      children: [
+        SettingText(h, {
+          label: "Treats get",
+          hint: `${current.treatShare}% of each payday goes to the next treat, ${100 - current.treatShare}% to the next saving`
+        }),
+        Stepper(h, {
+          label: "treat share",
+          value: `${current.treatShare}%`,
+          onLess: chose(steppedTreatShare(current, -treatShareStep)),
+          onMore: chose(steppedTreatShare(current, treatShareStep))
+        })
+      ]
+    }),
+    SettingRow(h, {
+      children: [
+        SettingText(h, {
+          label: "Borrow to finish a treat",
+          hint: "Savings lends up to this to finish a treat a payday sooner, and gets it back the next payday"
+        }),
+        Stepper(h, {
+          label: "borrow limit",
+          value: amount(current.borrowLimit),
+          onLess: chose(steppedBorrowLimit(current, -borrowLimitStep)),
+          onMore: chose(steppedBorrowLimit(current, borrowLimitStep))
+        })
+      ]
+    })
+  ])
+}
 
 const secretLines = (props: Props, secret: string) => [
   secret,
@@ -254,6 +302,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
     children: [
       PageHeader(h, { look: props.preferences.appearance.look, title: "Settings" }),
       appearance(h, props),
+      wishFarm(h, props),
       money(h, props),
       budget(h, props),
       agents(h, props),
@@ -272,7 +321,7 @@ export const deskPage = (props: Props, h: HtmlBuilder<Message>): Html =>
         gap: 28,
         children: [
           Stack(h, { gap: 0, children: [appearance(h, props), agents(h, props), ...admin(h, props)] }),
-          Stack(h, { gap: 0, children: [money(h, props), budget(h, props), account(h, props)] })
+          Stack(h, { gap: 0, children: [wishFarm(h, props), money(h, props), budget(h, props), account(h, props)] })
         ]
       })
     ]

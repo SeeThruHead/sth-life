@@ -6,6 +6,7 @@ import { Cents } from "../../kernel/Money.ts"
 import { Expense } from "./Expense.ts"
 import { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { Wish } from "./Wish.ts"
+import { Allocation } from "./Allocation.ts"
 
 const { text } = State.SQLite
 
@@ -40,6 +41,7 @@ export const events = {
   payScheduleCleared: Events.synced({ name: "v1.PayScheduleCleared", schema: Schema.Struct({}) }),
   incomeSaved: Events.synced({ name: "v1.IncomeSaved", schema: Schema.Struct({ income: Income }) }),
   incomeRemoved: Events.synced({ name: "v1.IncomeRemoved", schema: Schema.Struct({ id: IncomeId }) }),
+  allocationSet: Events.synced({ name: "v1.AllocationSet", schema: Schema.Struct({ allocation: Allocation }) }),
   wishClosed: Events.synced({
     name: "v1.WishClosed",
     schema: Schema.Struct({ id: WishId, on: Day, outcome: Schema.Literals(["bought", "dropped"]) })
@@ -52,6 +54,7 @@ const lumpSumJson = Schema.encodeSync(Schema.fromJsonString(LumpSum))
 const incomeJson = Schema.encodeSync(Schema.fromJsonString(Income))
 const expenseJson = Schema.encodeSync(Schema.fromJsonString(Expense))
 const wishJson = Schema.encodeSync(Schema.fromJsonString(Wish))
+const allocationJson = Schema.encodeSync(Schema.fromJsonString(Allocation))
 
 export const materializers = State.SQLite.materializers(events, {
   "v1.PayScheduleSet": ({ schedule }) =>
@@ -70,5 +73,7 @@ export const materializers = State.SQLite.materializers(events, {
   "v1.IncomeSaved": ({ income }) =>
     tables.incomes.insert({ id: income.id, data: incomeJson(income), closed_on: null }).onConflict("id", "replace"),
   "v1.IncomeRemoved": ({ id }) => tables.incomes.delete().where({ id }),
+  "v1.AllocationSet": ({ allocation }) =>
+    tables.settings.insert({ key: "allocation", data: allocationJson(allocation) }).onConflict("key", "replace"),
   "v1.WishClosed": ({ id, on }) => tables.wishes.update({ closed_on: on }).where({ id })
 })

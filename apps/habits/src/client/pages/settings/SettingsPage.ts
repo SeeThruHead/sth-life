@@ -6,7 +6,7 @@ import { DownloadLink } from "@sth-life/framework/client/components/controls/Dow
 import { AdminBackupRows } from "@sth-life/framework/client/components/settings/AdminBackupRows.ts"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { Segmented } from "@sth-life/framework/client/components/controls/Segmented.ts"
-import { Stepper } from "../../components/controls/Stepper.ts"
+import { Stepper } from "@sth-life/framework/client/components/controls/Stepper.ts"
 import { TextControl } from "@sth-life/framework/client/components/controls/TextField.ts"
 import { Toggle } from "@sth-life/framework/client/components/controls/Toggle.ts"
 import { Card } from "@sth-life/framework/client/components/layout/Card.ts"

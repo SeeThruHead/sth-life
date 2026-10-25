@@ -19,6 +19,7 @@ import { PlanRepo } from "./PlanRepo.ts"
 import type { Saved } from "./PlanRepo.ts"
 import { PayoffTaken, Priority, WishNotFound, payoffTaken } from "./Wish.ts"
 import type { Wish } from "./Wish.ts"
+import type { Allocation } from "./Allocation.ts"
 
 export type NewExpense = Omit<Expense, "id">
 
@@ -56,6 +57,7 @@ export class Plan extends Context.Service<
     saved(userId: UserId): Effect.Effect<Saved>
     setSchedule(userId: UserId, schedule: PaySchedule): Effect.Effect<PaySchedule>
     clearSchedule(userId: UserId): Effect.Effect<void>
+    setAllocation(userId: UserId, allocation: Allocation): Effect.Effect<Allocation>
     syncFromBudget(userId: UserId, linked: FromBudget, today: Day): Effect.Effect<Synced>
     addIncome(userId: UserId, income: NewIncome): Effect.Effect<Income>
     changeIncome(
@@ -119,6 +121,12 @@ export class Plan extends Context.Service<
         yield* repo.clearSchedule(userId)
       }, Effect.orDie)
 
+      const setAllocation = Effect.fn("Plan.setAllocation")(function* (userId: UserId, allocation: Allocation) {
+        yield* repo.setAllocation(userId, allocation)
+
+        return allocation
+      }, Effect.orDie)
+
       const syncFromBudget = Effect.fn("Plan.syncFromBudget")(
         function* (userId: UserId, linked: FromBudget, today: Day) {
           const current = yield* saved(userId)
@@ -166,6 +174,7 @@ export class Plan extends Context.Service<
               {
                 ...current,
                 schedule: Option.getOrNull(current.schedule),
+                allocation: Option.getOrNull(current.allocation),
                 cash,
                 incomes: [...current.incomes.filter((known) => known.budgetId === undefined), ...incomes],
                 expenses: [...current.expenses.filter((known) => known.budgetId === undefined), ...expenses]
@@ -342,6 +351,7 @@ export class Plan extends Context.Service<
         saved,
         setSchedule,
         clearSchedule,
+        setAllocation,
         syncFromBudget,
         addIncome,
         changeIncome,

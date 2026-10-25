@@ -14,6 +14,7 @@ import * as Auth from "../pages/auth/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { Request } from "../pages/setup/requests.ts"
 import { Message } from "./messages.ts"
+import { PlanView } from "../../features/plan/contract.ts"
 
 const reason = (error: unknown): string => {
   if (Schema.is(Schema.TaggedStruct("RpcClientError", {}))(error))
@@ -125,6 +126,16 @@ export const RefreshBudget = Command.define("RefreshBudget", {
     Effect.map((refreshed) => Message.BudgetRefreshed({ refreshed })),
     Effect.catch(failed)
   )
+})
+
+export const SetAllocation = Command.define("SetAllocation", {
+  args: { allocation: PlanView.fields.allocation },
+  messages: [Message.PlanChanged, Message.Failed],
+  execute: ({ allocation }) =>
+    Effect.flatMap(ApiClient, (api) => api.SetAllocation(allocation)).pipe(
+      Effect.as(Message.PlanChanged()),
+      Effect.catch(failed)
+    )
 })
 
 export const DisconnectBudget = Command.define("DisconnectBudget", {

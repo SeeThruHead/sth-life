@@ -19,6 +19,7 @@ export const Api = RpcGroup.make(
   Plan.GetPlan.rpc,
   Plan.GetForecast.rpc,
   Plan.SetPaySchedule.rpc,
+  Plan.SetAllocation.rpc,
   Plan.CountCash.rpc,
   Plan.AddLumpSum.rpc,
   Plan.RemoveLumpSum.rpc,

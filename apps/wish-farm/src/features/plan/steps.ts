@@ -5,6 +5,7 @@ import { addMonths } from "../../kernel/Calendar.ts"
 import { Identity } from "../../domains/identity/Identity.ts"
 import { Plan } from "../../domains/plan/Plan.ts"
 import { forecastView } from "../../domains/plan/Forecast.ts"
+import { defaultAllocation } from "../../domains/plan/Allocation.ts"
 import type {
   AddExpense,
   AddLumpSum,
@@ -22,6 +23,7 @@ import type {
   RemoveExpense,
   RemoveLumpSum,
   ReorderWishes,
+  SetAllocation,
   SetPaySchedule
 } from "./contract.ts"
 
@@ -43,7 +45,8 @@ export const getPlan = Effect.fnUntraced(function* () {
     lumpSums: saved.lumpSums,
     incomes: saved.incomes,
     expenses: saved.expenses,
-    wishes: saved.wishes
+    wishes: saved.wishes,
+    allocation: Option.getOrElse(saved.allocation, () => defaultAllocation)
   }
 })
 
@@ -53,10 +56,21 @@ export const getForecast = Effect.fnUntraced(function* (input: Action.Input<type
   const saved = yield* plan.saved(userId)
 
   return forecastView(
-    { ...saved, schedule: Option.getOrNull(saved.schedule), cash: Option.getOrNull(saved.cash) },
+    {
+      ...saved,
+      schedule: Option.getOrNull(saved.schedule),
+      cash: Option.getOrNull(saved.cash),
+      allocation: Option.getOrNull(saved.allocation)
+    },
     today,
     until
   )
+})
+
+export const setAllocation = Effect.fnUntraced(function* (input: Action.Input<typeof SetAllocation>) {
+  const { userId, plan } = yield* caller
+
+  return yield* plan.setAllocation(userId, input)
 })
 
 export const addIncome = Effect.fnUntraced(function* (input: Action.Input<typeof AddIncome>) {
@@ -163,7 +177,8 @@ export const addWish = Effect.fnUntraced(function* (input: Action.Input<typeof A
     name: input.name,
     cost: input.cost,
     after: input.after ?? [],
-    ...(input.deadline === undefined ? {} : { deadline: input.deadline })
+    ...(input.deadline === undefined ? {} : { deadline: input.deadline }),
+    ...(input.kind === undefined ? {} : { kind: input.kind })
   })
 })
 

@@ -3,7 +3,7 @@ import { Button } from "@sth-life/framework/client/components/controls/Button.ts
 import { Chips } from "../../../components/controls/Chips.ts"
 import { Field, FieldError, FieldLine, FieldNote } from "@sth-life/framework/client/components/controls/Field.ts"
 import { Segmented } from "@sth-life/framework/client/components/controls/Segmented.ts"
-import { Stepper } from "../../../components/controls/Stepper.ts"
+import { Stepper } from "@sth-life/framework/client/components/controls/Stepper.ts"
 import { Swatches } from "../../../components/controls/Swatches.ts"
 import { TextControl, TextField } from "@sth-life/framework/client/components/controls/TextField.ts"
 import { TextInput } from "@sth-life/framework/client/components/controls/TextInput.ts"

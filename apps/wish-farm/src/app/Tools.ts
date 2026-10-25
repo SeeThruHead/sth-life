@@ -17,6 +17,7 @@ export const Tools = Toolkit.make(
   Plan.GetPlan.tool,
   Plan.GetForecast.tool,
   Plan.SetPaySchedule.tool,
+  Plan.SetAllocation.tool,
   Plan.CountCash.tool,
   Plan.AddLumpSum.tool,
   Plan.RemoveLumpSum.tool,

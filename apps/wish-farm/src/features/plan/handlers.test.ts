@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { TreatShare, defaultAllocation } from "../../domains/plan/Allocation.ts"
 import { Effect } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { asActor, at, signedIn, TestServices } from "../../../test/support.ts"
@@ -82,6 +83,16 @@ describe("plan actions", () => {
       )
 
       const plan = yield* Plan.getPlan.run({}).pipe(run)
+      assert.deepStrictEqual(plan.allocation, defaultAllocation)
+      const greedier = { treatShare: TreatShare.make(70), borrowLimit: dollars(300) }
+      assert.deepStrictEqual(yield* Plan.setAllocation.run(greedier).pipe(run), greedier)
+      assert.deepStrictEqual((yield* Plan.getPlan.run({}).pipe(run)).allocation, greedier)
+      const savings = yield* Plan.addWish
+        .run({ name: WishName.make("Savings"), cost: { _tag: "Fixed", amount: dollars(8000) }, kind: "saving" })
+        .pipe(run)
+      assert.strictEqual(savings.kind, "saving")
+      assert.strictEqual((yield* Plan.changeWish.run({ wishId: savings.id, kind: "treat" }).pipe(run)).kind, "treat")
+      assert.isUndefined(Tablet.kind)
       assert.strictEqual(plan.today, "2026-10-23")
       assert.deepStrictEqual(plan.lumpSums, [bonus])
       assert.deepStrictEqual(
