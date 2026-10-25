@@ -129,10 +129,15 @@ export const plan: PlanView = {
   wishes: [
     wish(1, "Tablet", { _tag: "Fixed", amount: dollars(1700) }),
     wish(2, "Meta Sunglasses Gen 2", { _tag: "Fixed", amount: dollars(587) }),
-    wish(3, "Savings 2026", { _tag: "Fixed", amount: dollars(11000) }, { deadline: Day.make("2026-12-31") }),
+    wish(
+      3,
+      "Savings 2026",
+      { _tag: "Fixed", amount: dollars(11000) },
+      { deadline: Day.make("2026-12-31"), kind: "saving" }
+    ),
     wish(4, "Pay off the trip", { _tag: "PaysOff", expenseId: proposal.id }),
     wish(5, "Pay off the loan", { _tag: "PaysOff", expenseId: car.id }),
-    wish(6, "Buffer fund", { _tag: "Fixed", amount: dollars(30000) }),
+    wish(6, "Buffer fund", { _tag: "Fixed", amount: dollars(30000) }, { kind: "saving" }),
     wish(7, "Electric board", { _tag: "Fixed", amount: dollars(5800) }),
     wish(8, "New laptop", { _tag: "Fixed", amount: dollars(5564) })
   ]

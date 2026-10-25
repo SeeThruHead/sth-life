@@ -11,6 +11,8 @@ import type { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { LedgerDay, forecast } from "./Timeline.ts"
 import { WishName } from "./Wish.ts"
 import type { Wish } from "./Wish.ts"
+import { defaultAllocation } from "./Allocation.ts"
+import type { Allocation } from "./Allocation.ts"
 
 export const ForecastView = Schema.Struct({
   today: Day,
@@ -31,6 +33,7 @@ export type Planned = {
   readonly incomes: ReadonlyArray<Income>
   readonly expenses: ReadonlyArray<Expense>
   readonly wishes: ReadonlyArray<Wish>
+  readonly allocation?: Allocation
 }
 
 export const forecastView = (planned: Planned, today: Day, until: Day): ForecastView => {
@@ -43,7 +46,8 @@ export const forecastView = (planned: Planned, today: Day, until: Day): Forecast
     lumpSums: planned.lumpSums,
     incomes: planned.incomes,
     expenses: planned.expenses,
-    wishes: planned.wishes
+    wishes: planned.wishes,
+    allocation: planned.allocation ?? defaultAllocation
   })
 
   return {

@@ -7,9 +7,10 @@ import { ExpenseName } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
 import { DayOfMonth, IncomeName, LumpSumName } from "./Income.ts"
 import type { Income, LumpSum, PaySchedule } from "./Income.ts"
+import { defaultAllocation } from "./Allocation.ts"
 import { forecast as plan } from "./Timeline.ts"
 import type { Forecast, Movement, PlanInput } from "./Timeline.ts"
-import { Priority, WishName } from "./Wish.ts"
+import { Priority, WishName, kindOf } from "./Wish.ts"
 import type { Wish } from "./Wish.ts"
 
 const day = Day.make
@@ -59,6 +60,7 @@ const input = (overrides: Partial<PlanInput>): PlanInput => ({
   incomes: [],
   expenses: [],
   wishes: [],
+  allocation: defaultAllocation,
   ...overrides
 })
 
@@ -66,6 +68,18 @@ const movements = (result: Forecast): ReadonlyArray<{ readonly day: Day; readonl
   result.ledger.flatMap((entry) => entry.movements.map((movement) => ({ day: entry.day, movement })))
 
 const fundedOn = (result: Forecast, wishId: string) => result.funded.get(WishId.make(wishId))
+
+const totalSaved = (result: Forecast) =>
+  movements(result).reduce(
+    (sum, { movement }) =>
+      sum + (movement._tag === "Saved" ? movement.amount : 0) - (movement._tag === "Returned" ? movement.amount : 0),
+    0
+  )
+
+const savedOn = (result: Forecast, on: string) =>
+  movements(result).flatMap(({ day: when, movement }) =>
+    when === on && movement._tag === "Saved" && movement.amount > 0 ? [[movement.label, movement.amount]] : []
+  )
 
 describe("the plan, worked through", () => {
   it("a wish is funded on the payday the cash covers it, and leftover rolls to the next wish that day", () => {
@@ -108,14 +122,97 @@ describe("the plan, worked through", () => {
     expect(result.ended.get(proposal.id)).toBe("2027-01-01")
   })
 
-  it("a wish with a deadline holds back money from earlier wishes only as much as it must", () => {
-    const savings = wish(3, "Savings 2026", 11000, { deadline: day("2026-12-31") })
-    const result = plan(input({ wishes: [wish(1, "Tablet", 1700), wish(2, "Buffer fund", 30000), savings] }))
+  it("each payday splits what's left between the next treat and the next saving, 60 to 40", () => {
+    const result = plan(input({ wishes: [wish(1, "Tablet", 8000), wish(2, "Savings", 20000, { kind: "saving" })] }))
 
-    expect(fundedOn(result, id("a", 1))).toBe("2026-10-30")
-    expect(fundedOn(result, id("a", 3)) ?? "").toBeTruthy()
-    expect((fundedOn(result, id("a", 3)) ?? "9999") <= "2026-12-31").toBe(true)
+    expect(savedOn(result, "2026-10-30")).toEqual([
+      ["Tablet", dollars(3000)],
+      ["Savings", dollars(2000)]
+    ])
+  })
+
+  it("a treat a little short takes up to the borrow limit from savings, and savings gets it back next payday", () => {
+    const result = plan(
+      input({
+        wishes: [wish(1, "Tablet", 3400), wish(2, "Savings", 20000, { kind: "saving" }), wish(3, "Ray-Bans", 9000)]
+      })
+    )
+
+    expect(savedOn(result, "2026-10-30")).toEqual([
+      ["Tablet", dollars(3400)],
+      ["Savings", dollars(1600)]
+    ])
+    expect(savedOn(result, "2026-11-13")).toEqual([
+      ["Ray-Bans", dollars(2600)],
+      ["Savings", dollars(2400)]
+    ])
+  })
+
+  it("a treat too far short to borrow for waits for its share instead", () => {
+    const result = plan(
+      input({
+        allocation: { ...defaultAllocation, borrowLimit: dollars(100) },
+        wishes: [wish(1, "Tablet", 3400), wish(2, "Savings", 20000, { kind: "saving" })]
+      })
+    )
+
+    expect(savedOn(result, "2026-10-30")).toEqual([
+      ["Tablet", dollars(3000)],
+      ["Savings", dollars(2000)]
+    ])
+  })
+
+  it("a deadline is met by an even share each payday before it, and the rest is split as usual", () => {
+    const result = plan(
+      input({
+        wishes: [
+          wish(1, "Tablet", 30000),
+          wish(2, "Savings", 6000, { kind: "saving", deadline: day("2026-11-30") }),
+          wish(3, "Buffer fund", 30000, { kind: "saving" })
+        ]
+      })
+    )
+
+    expect(savedOn(result, "2026-10-30")).toEqual([
+      ["Savings", dollars(2000)],
+      ["Tablet", dollars(1800)],
+      ["Savings", dollars(1200)]
+    ])
+    expect((fundedOn(result, id("a", 2)) ?? "9999") <= "2026-11-30").toBe(true)
     expect(result.missed).toEqual([])
+  })
+
+  it("with only treats or only savings left, that side gets everything", () => {
+    const treats = plan(input({ wishes: [wish(1, "Tablet", 8000)] }))
+    const savings = plan(input({ wishes: [wish(1, "Savings", 8000, { kind: "saving" })] }))
+
+    expect(savedOn(treats, "2026-10-30")).toEqual([["Tablet", dollars(5000)]])
+    expect(savedOn(savings, "2026-10-30")).toEqual([["Savings", dollars(5000)]])
+  })
+
+  it("what's already saved toward a wish counts, and a wish already full is funded on day one", () => {
+    const result = plan(
+      input({
+        wishes: [
+          wish(1, "Tablet", 1700, { saved: { amount: dollars(1700), asOf: today } }),
+          wish(2, "Ray-Bans", 3587, { saved: { amount: dollars(3000), asOf: today } })
+        ]
+      })
+    )
+
+    expect(fundedOn(result, id("a", 1))).toBe(today)
+    expect(savedOn(result, "2026-10-30")).toEqual([["Ray-Bans", dollars(587)]])
+    expect(
+      movements(result).find(({ movement }) => movement._tag === "Saved" && movement.label === "Ray-Bans")?.movement
+    ).toMatchObject({ balance: dollars(3587), funded: true })
+  })
+
+  it("a payoff counts as saving unless it says otherwise", () => {
+    expect(kindOf(wish(1, "Tablet", 1))).toBe("treat")
+    expect(kindOf({ ...wish(1, "Car", 0), cost: { _tag: "PaysOff", expenseId: ExpenseId.make(id("e", 1)) } })).toBe(
+      "saving"
+    )
+    expect(kindOf(wish(1, "Course", 1, { kind: "saving" }))).toBe("saving")
   })
 
   it("a deadline that can't be met is reported, not hidden", () => {
@@ -233,7 +330,8 @@ const inputs = fc
       fc.record({
         amount: fc.integer({ min: 1, max: 12000 }),
         deadlineIn: fc.option(fc.integer({ min: 0, max: 300 }), { nil: undefined }),
-        paysOff: fc.option(fc.integer({ min: 1, max: 4 }), { nil: undefined })
+        paysOff: fc.option(fc.integer({ min: 1, max: 4 }), { nil: undefined }),
+        saving: fc.boolean()
       }),
       { maxLength: 6 }
     ),
@@ -261,6 +359,7 @@ const inputs = fc
       const target = claimed ? undefined : debt
 
       return wish(index + 1, `Wish ${index + 1}`, spec.amount, {
+        ...(spec.saving ? { kind: "saving" as const } : {}),
         ...(spec.deadlineIn === undefined ? {} : { deadline: addDays(today, spec.deadlineIn) }),
         ...(target === undefined ? {} : { cost: { _tag: "PaysOff", expenseId: target.id } })
       })
@@ -324,22 +423,26 @@ describe("the plan, for any money", () => {
     )
   })
 
-  it("without deadlines, a higher priority wish is never funded after a lower one", () => {
+  it("a wish without a deadline gets money only once every earlier wish of its kind is full", () => {
     fc.assert(
       fc.property(inputs, (drawn) => {
-        const plain = {
-          ...drawn,
-          wishes: drawn.wishes.filter((each) => each.deadline === undefined && each.cost._tag === "Fixed")
-        }
-        const result = plan(plain)
-        const days = plain.wishes.map((each) => result.funded.get(each.id) ?? "9999-12-31")
+        const result = plan(drawn)
 
-        days.slice(1).forEach((later, index) => expect(later >= (days[index] ?? "")).toBe(true))
+        movements(result).forEach(({ day: on, movement }) => {
+          if (movement._tag !== "Saved" || movement.amount === 0) return
+          const receiver = drawn.wishes.find((each) => each.id === movement.wishId)
+          if (receiver === undefined || receiver.deadline !== undefined) return
+          const earlier = drawn.wishes.filter(
+            (each) => each.priority < receiver.priority && kindOf(each) === kindOf(receiver)
+          )
+
+          earlier.forEach((each) => expect((result.funded.get(each.id) ?? "9999-12-31") <= on).toBe(true))
+        })
       })
     )
   })
 
-  it("more money never delays a wish without a deadline, and never makes a deadline missed", () => {
+  it("more money never makes a deadline missed, and never leaves less saved in the end", () => {
     fc.assert(
       fc.property(
         inputs,
@@ -349,29 +452,10 @@ describe("the plan, for any money", () => {
           const before = plan(drawn)
           const richer = plan({ ...drawn, lumpSums: [...drawn.lumpSums, lump(9, amount, addDays(today, after))] })
 
-          drawn.wishes
-            .filter((each) => each.deadline === undefined)
-            .forEach((each) => {
-              expect((richer.funded.get(each.id) ?? "9999-12-31") <= (before.funded.get(each.id) ?? "9999-12-31")).toBe(
-                true
-              )
-            })
+          expect(totalSaved(richer)).toBeGreaterThanOrEqual(totalSaved(before))
           richer.missed.forEach((missed) => expect(before.missed).toContain(missed))
         }
       )
-    )
-  })
-
-  it("a wish without a deadline never makes a deadline missed that putting deadlines first would meet", () => {
-    fc.assert(
-      fc.property(inputs, (drawn) => {
-        const deadlinesFirst = drawn.wishes
-          .toSorted((a, b) => Number(a.deadline === undefined) - Number(b.deadline === undefined))
-          .map((each, index) => ({ ...each, priority: Priority.make(index + 1) }))
-        const reachable = plan({ ...drawn, wishes: deadlinesFirst }).missed.length === 0
-
-        expect(!reachable || plan(drawn).missed.length === 0).toBe(true)
-      })
     )
   })
 

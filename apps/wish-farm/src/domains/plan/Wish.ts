@@ -18,6 +18,12 @@ export const WishCost = Schema.Union([
 ])
 export type WishCost = typeof WishCost.Type
 
+export const WishKind = Schema.Literals(["treat", "saving"])
+export type WishKind = typeof WishKind.Type
+
+export const Saved = Schema.Struct({ amount: Cents, asOf: Day })
+export type Saved = typeof Saved.Type
+
 export const Priority = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).pipe(Schema.brand("Priority"))
 export type Priority = typeof Priority.Type
 
@@ -27,9 +33,13 @@ export const Wish = Schema.Struct({
   cost: WishCost,
   priority: Priority,
   deadline: Schema.optionalKey(Day),
-  after: Schema.Array(WishId)
+  after: Schema.Array(WishId),
+  kind: Schema.optionalKey(WishKind),
+  saved: Schema.optionalKey(Saved)
 })
 export type Wish = typeof Wish.Type
+
+export const kindOf = (wish: Wish): WishKind => wish.kind ?? (wish.cost._tag === "PaysOff" ? "saving" : "treat")
 
 export class WishNotFound extends Schema.TaggedError<WishNotFound, { readonly brand: unique symbol }>()(
   "WishNotFound",

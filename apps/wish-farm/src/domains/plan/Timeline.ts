@@ -8,7 +8,9 @@ import { dueDates } from "./Expense.ts"
 import type { Due, Expense } from "./Expense.ts"
 import { incomeDays, paydays } from "./Income.ts"
 import type { Income, LumpSum, PaySchedule } from "./Income.ts"
-import type { Wish } from "./Wish.ts"
+import { kindOf } from "./Wish.ts"
+import type { Wish, WishKind } from "./Wish.ts"
+import type { Allocation } from "./Allocation.ts"
 
 export type PlanInput = {
   readonly today: Day
@@ -20,12 +22,19 @@ export type PlanInput = {
   readonly incomes: ReadonlyArray<Income>
   readonly expenses: ReadonlyArray<Expense>
   readonly wishes: ReadonlyArray<Wish>
+  readonly allocation: Allocation
 }
 
 export const Movement = Schema.Union([
   Schema.TaggedStruct("Income", { label: Schema.String, amount: Schema.Int, once: Schema.Boolean }),
   Schema.TaggedStruct("Paid", { expenseId: ExpenseId, label: Schema.String, amount: Schema.Int }),
-  Schema.TaggedStruct("Saved", { wishId: WishId, label: Schema.String, amount: Schema.Int, funded: Schema.Boolean }),
+  Schema.TaggedStruct("Saved", {
+    wishId: WishId,
+    label: Schema.String,
+    amount: Schema.Int,
+    balance: Schema.Int,
+    funded: Schema.Boolean
+  }),
   Schema.TaggedStruct("Returned", { wishId: WishId, label: Schema.String, amount: Schema.Int }),
   Schema.TaggedStruct("Ended", {
     expenseId: ExpenseId,
@@ -52,6 +61,7 @@ type State = {
   readonly funded: ReadonlyMap<WishId, Day>
   readonly balances: ReadonlyMap<ExpenseId, number>
   readonly ended: ReadonlyMap<ExpenseId, Day>
+  readonly owed: number
   readonly movements: ReadonlyArray<Movement>
 }
 
@@ -65,6 +75,7 @@ type Calendar = {
   readonly totals: ReadonlyArray<number>
   readonly billsAhead: ReadonlyMap<string, ReadonlyArray<number>>
   readonly payable: ReadonlyArray<ExpenseId>
+  readonly paydays: ReadonlyArray<Day>
   readonly today: Day
 }
 
@@ -144,7 +155,7 @@ const calendarOf = (input: PlanInput): Calendar => {
     subsetsOf(payable).map((paid) => [keyOf(paid), deepestDip(flowsWithout(new Set(paid)))] as const)
   )
 
-  return { income, charges, totals, billsAhead, payable, today: input.today }
+  return { income, charges, totals, billsAhead, payable, paydays: [...income.keys()].toSorted(), today: input.today }
 }
 
 const netBetween = (calendar: Calendar, after: Day, through: Day): number =>
@@ -158,10 +169,12 @@ const owing = (expense: Expense, day: Day, state: State): boolean => {
   return expense.balance === undefined || day > expense.balance.asOf
 }
 
-const cost = (wish: Wish, state: State): number =>
-  wish.cost._tag === "Fixed" ? wish.cost.amount : (state.balances.get(wish.cost.expenseId) ?? 0)
+const valueIn = <K>(values: ReadonlyMap<K, number>, key: K): number => values.get(key) ?? 0
 
-const remaining = (wish: Wish, state: State): number => Math.max(0, cost(wish, state) - (state.saved.get(wish.id) ?? 0))
+const cost = (wish: Wish, state: State): number =>
+  wish.cost._tag === "Fixed" ? wish.cost.amount : valueIn(state.balances, wish.cost.expenseId)
+
+const remaining = (wish: Wish, state: State): number => Math.max(0, cost(wish, state) - valueIn(state.saved, wish.id))
 
 const pending = (wish: Wish, state: State): boolean => !state.funded.has(wish.id)
 
@@ -196,7 +209,7 @@ const charge =
   }
 
 const returnExcess = (state: State, wish: Wish): State => {
-  const excess = (state.saved.get(wish.id) ?? 0) - cost(wish, state)
+  const excess = valueIn(state.saved, wish.id) - cost(wish, state)
   if (!pending(wish, state) || excess <= 0) return state
 
   return withMovement(
@@ -215,38 +228,8 @@ const heldBackOn = (calendar: Calendar, day: Day, state: State): number => {
   )
 }
 
-const before = (deadline: Day, except: Wish): boolean => except.deadline === undefined || deadline < except.deadline
-
-const reserve = (wishes: ReadonlyArray<Wish>, state: State, day: Day, calendar: Calendar, except: Wish): number => {
-  const dated = wishes
-    .flatMap((wish) => (wish.deadline === undefined ? [] : [{ wish, deadline: wish.deadline }]))
-    .filter(({ wish, deadline }) => wish !== except && pending(wish, state) && deadline >= day)
-    .filter(({ deadline }) => before(deadline, except))
-    .toSorted((a, b) => a.deadline.localeCompare(b.deadline))
-
-  return dated.reduce(
-    (acc, { wish, deadline }) => {
-      const needed = acc.needed + remaining(wish, state)
-      const short = needed - netBetween(calendar, day, deadline) + heldBackOn(calendar, deadline, state)
-
-      return { needed, held: Math.max(acc.held, short) }
-    },
-    { needed: 0, held: 0 }
-  ).held
-}
-
-const allowance = (
-  wishes: ReadonlyArray<Wish>,
-  wish: Wish,
-  state: State,
-  day: Day,
-  input: PlanInput,
-  calendar: Calendar
-) => {
-  const spendable = Math.max(0, state.cash - input.floor - heldBackOn(calendar, day, state))
-
-  return Math.max(0, spendable - reserve(wishes, state, day, calendar, wish))
-}
+const allowance = (state: State, day: Day, input: PlanInput, calendar: Calendar) =>
+  Math.max(0, state.cash - input.floor - heldBackOn(calendar, day, state))
 
 const endPaidOff = (state: State, wish: Wish, day: Day, expenses: ReadonlyArray<Expense>): State => {
   if (wish.cost._tag !== "PaysOff") return state
@@ -260,28 +243,130 @@ const endPaidOff = (state: State, wish: Wish, day: Day, expenses: ReadonlyArray<
   )
 }
 
-const save =
-  (day: Day, input: PlanInput, calendar: Calendar, wishes: ReadonlyArray<Wish>) =>
-  (state: State, wish: Wish): State => {
-    if (!pending(wish, state) || !ready(wish, state)) return state
-    const amount = Math.min(allowance(wishes, wish, state, day, input, calendar), remaining(wish, state))
+const give =
+  (day: Day, expenses: ReadonlyArray<Expense>) =>
+  (state: State, grant: Grant): State => {
+    const wish = grant.wish
+    const amount = Math.min(grant.amount, remaining(wish, state))
     const funded = remaining(wish, state) - amount === 0
-    if (amount === 0 && !funded) return state
+    const balance = valueIn(state.saved, wish.id) + amount
     const saved = withMovement(
       {
         ...state,
         cash: state.cash - amount,
-        saved: new Map([...state.saved, [wish.id, (state.saved.get(wish.id) ?? 0) + amount]]),
+        saved: new Map([...state.saved, [wish.id, balance]]),
         funded: funded ? new Map([...state.funded, [wish.id, day]]) : state.funded
       },
-      { _tag: "Saved", wishId: wish.id, label: wish.name, amount, funded }
+      { _tag: "Saved", wishId: wish.id, label: wish.name, amount, balance, funded }
     )
 
-    return funded ? endPaidOff(saved, wish, day, input.expenses) : saved
+    return funded ? endPaidOff(saved, wish, day, expenses) : saved
   }
 
+type Grant = { readonly wish: Wish; readonly amount: number }
+
+type Split = {
+  readonly grants: ReadonlyArray<Grant>
+  readonly left: number
+  readonly need: ReadonlyMap<WishId, number>
+}
+
+const paydaysUntil = (calendar: Calendar, day: Day, deadline: Day): number =>
+  Math.max(1, calendar.paydays.filter((payday) => payday >= day && payday <= deadline).length)
+
+const granted = (split: Split, wish: Wish, amount: number): Split => {
+  const need = valueIn(split.need, wish.id)
+  const given = Math.min(amount, need, split.left)
+
+  return given <= 0
+    ? split
+    : {
+        grants: [...split.grants, { wish, amount: given }],
+        left: split.left - given,
+        need: new Map([...split.need, [wish.id, need - given]])
+      }
+}
+
+const fill = (split: Split, queue: ReadonlyArray<Wish>, budget: number): Split =>
+  queue.reduce(
+    (acc, wish) => {
+      const next = granted(acc.split, wish, acc.budget)
+
+      return { split: next, budget: acc.budget - (acc.split.left - next.left) }
+    },
+    { split, budget }
+  ).split
+
+const fairShares = (split: Split, queue: ReadonlyArray<Wish>, day: Day, calendar: Calendar, state: State): Split =>
+  queue
+    .flatMap((wish) => (wish.deadline === undefined || wish.deadline < day ? [] : [{ wish, deadline: wish.deadline }]))
+    .toSorted((a, b) => a.deadline.localeCompare(b.deadline))
+    .reduce(
+      (acc, { wish, deadline }) => {
+        const need = valueIn(acc.split.need, wish.id)
+        const due = acc.due + need
+        const must = due - netBetween(calendar, day, deadline) + heldBackOn(calendar, deadline, state) - acc.given
+        const even = Math.ceil(need / paydaysUntil(calendar, day, deadline))
+        const next = granted(acc.split, wish, Math.max(even, must))
+
+        return { split: next, due, given: acc.given + (acc.split.left - next.left) }
+      },
+      { split, due: 0, given: 0 }
+    ).split
+
+const neededBy = (split: Split, queue: ReadonlyArray<Wish>): number =>
+  queue.reduce((sum, wish) => sum + valueIn(split.need, wish.id), 0)
+
+type Sides = { readonly treats: number; readonly savings: number; readonly owed: number }
+
+const sidesOf = (
+  rest: number,
+  split: Split,
+  queues: { readonly [kind in WishKind]: ReadonlyArray<Wish> },
+  allocation: Allocation,
+  owed: number
+): Sides => {
+  if (neededBy(split, queues.saving) === 0) return { treats: rest, savings: 0, owed: 0 }
+  if (neededBy(split, queues.treat) === 0) return { treats: 0, savings: rest, owed: 0 }
+  const share = Math.round((rest * allocation.treatShare) / 100)
+  const repaid = Math.min(owed, share)
+  const treats = share - repaid
+  const savings = rest - treats
+  const current = Math.min(...queues.treat.slice(0, 1).map((wish) => valueIn(split.need, wish.id)))
+  const borrowed = current - treats
+  if (borrowed <= 0 || borrowed > Math.min(allocation.borrowLimit, savings))
+    return { treats, savings, owed: owed - repaid }
+
+  return { treats: current, savings: savings - borrowed, owed: owed - repaid + borrowed }
+}
+
+const allocate = (
+  state: State,
+  day: Day,
+  input: PlanInput,
+  calendar: Calendar,
+  wishes: ReadonlyArray<Wish>
+): { readonly grants: ReadonlyArray<Grant>; readonly owed: number } => {
+  const queue = wishes.filter((wish) => pending(wish, state) && ready(wish, state))
+  const start: Split = {
+    grants: queue.filter((wish) => remaining(wish, state) === 0).map((wish) => ({ wish, amount: 0 })),
+    left: allowance(state, day, input, calendar),
+    need: new Map(queue.map((wish) => [wish.id, remaining(wish, state)]))
+  }
+  const dated = fairShares(start, queue, day, calendar, state)
+  const queues = {
+    treat: queue.filter((wish) => kindOf(wish) === "treat" && valueIn(dated.need, wish.id) > 0),
+    saving: queue.filter((wish) => kindOf(wish) === "saving" && valueIn(dated.need, wish.id) > 0)
+  }
+  const sides = sidesOf(dated.left, dated, queues, input.allocation, state.owed)
+  const split = fill(fill(dated, queues.treat, sides.treats), queues.saving, sides.savings)
+
+  return { grants: split.grants, owed: sides.owed }
+}
+
 const settle = (day: Day, input: PlanInput, calendar: Calendar, wishes: ReadonlyArray<Wish>, state: State): State => {
-  const next = wishes.reduce(save(day, input, calendar, wishes), state)
+  const { grants, owed } = allocate(state, day, input, calendar, wishes)
+  const next = grants.reduce(give(day, input.expenses), { ...state, owed })
 
   return next.movements.length === state.movements.length ? next : settle(day, input, calendar, wishes, next)
 }
@@ -293,15 +378,19 @@ const openingBalances = (input: PlanInput): ReadonlyMap<ExpenseId, number> =>
     )
   )
 
+const startingCost = (wish: Wish, input: PlanInput): number =>
+  wish.cost._tag === "Fixed" ? wish.cost.amount : (openingBalances(input).get(wish.cost.expenseId) ?? 0)
+
 export const forecast = (input: PlanInput): Forecast => {
   const calendar = calendarOf(input)
   const wishes = input.wishes.toSorted((a, b) => a.priority - b.priority)
   const start: State = {
     cash: input.cash,
-    saved: new Map(),
+    saved: new Map(input.wishes.map((wish) => [wish.id, Math.min(wish.saved?.amount ?? 0, startingCost(wish, input))])),
     funded: new Map(),
     balances: openingBalances(input),
     ended: new Map(),
+    owed: 0,
     movements: []
   }
 
