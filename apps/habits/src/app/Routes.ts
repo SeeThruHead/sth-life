@@ -117,7 +117,7 @@ const Login = (options: Options) =>
 
 const Telemetry = (options: Options) =>
   TelemetryRoutes.layer(Option.fromNullishOr(options.collector)).pipe(
-    Layer.provide(Authentication.sessionMiddleware.layer)
+    Layer.provide(Authentication.quietSessionMiddleware.layer)
   )
 
 const Endpoints = (options: Options) =>

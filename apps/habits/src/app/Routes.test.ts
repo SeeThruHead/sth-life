@@ -446,7 +446,7 @@ describe("Routes", () => {
     }).pipe(Effect.provide(TestLayer))
   )
 
-  it.effect("forwards a signed-in browser's trace upload to the collector, and refuses strangers", () =>
+  it.effect("forwards a signed-in browser's trace upload to the collector, and quietly drops a stranger's", () =>
     Effect.gen(function* () {
       yield* atNow
       const actor = yield* signedIn
@@ -468,7 +468,7 @@ describe("Routes", () => {
         cookie: `${sessionCookie}=${session}`
       })
 
-      assert.strictEqual(stranger.status, 401)
+      assert.strictEqual(stranger.status, 204)
       assert.strictEqual(signedInUpload.status, 202)
       assert.strictEqual(collectorDown.status, 502)
       assert.deepStrictEqual((yield* Ref.get(yield* Collector))[0], {

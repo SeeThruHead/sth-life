@@ -86,7 +86,8 @@ const shownToEveryone = (_userId: UserId) => Effect.succeed(false)
 
 const actorMiddleware = (
   resolve: (identify: Identify, headers: Headers.Headers) => Effect.Effect<Option.Option<UserId>>,
-  privacy: Effect.Effect<(userId: UserId) => Effect.Effect<boolean>>
+  privacy: Effect.Effect<(userId: UserId) => Effect.Effect<boolean>>,
+  signedOut: number
 ) =>
   HttpRouter.middleware<{ provides: Actor }>()(
     Effect.gen(function* () {
@@ -96,7 +97,7 @@ const actorMiddleware = (
       return Effect.fnUntraced(function* (httpEffect) {
         const request = yield* HttpServerRequest.HttpServerRequest
         const userId = yield* resolve(identify, request.headers)
-        if (Option.isNone(userId)) return HttpServerResponse.empty({ status: 401 })
+        if (Option.isNone(userId)) return HttpServerResponse.empty({ status: signedOut })
 
         return yield* httpEffect.pipe(
           Effect.provideService(Actor, Actor.of({ userId: userId.value })),
@@ -110,6 +111,8 @@ const agentPrivacy = Effect.map(Effect.serviceOption(AgentPrivacy), (privacy) =>
   Option.match(privacy, { onNone: () => shownToEveryone, onSome: (found) => found.hidesFromAgents })
 )
 
-export const bearerMiddleware = actorMiddleware(resolveBearer, agentPrivacy)
+export const bearerMiddleware = actorMiddleware(resolveBearer, agentPrivacy, 401)
 
-export const sessionMiddleware = actorMiddleware(resolveAny, Effect.succeed(shownToEveryone))
+export const sessionMiddleware = actorMiddleware(resolveAny, Effect.succeed(shownToEveryone), 401)
+
+export const quietSessionMiddleware = actorMiddleware(resolveAny, Effect.succeed(shownToEveryone), 204)

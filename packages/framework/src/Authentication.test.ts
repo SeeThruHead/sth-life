@@ -51,6 +51,7 @@ const Routes = Layer.mergeAll(
     Layer.provide([Handlers, Authentication.rpcLayer, RpcSerialization.layerNdjson])
   ),
   HttpRouter.add("GET", "/session", whoAmI).pipe(Layer.provide(Authentication.sessionMiddleware.layer)),
+  HttpRouter.add("GET", "/quiet", whoAmI).pipe(Layer.provide(Authentication.quietSessionMiddleware.layer)),
   HttpRouter.add("GET", "/bearer", whoAmI).pipe(Layer.provide(Authentication.bearerMiddleware.layer))
 ).pipe(Layer.provide([Resolver, Cookie]))
 
@@ -129,6 +130,19 @@ describe("Authentication", () => {
       assert.strictEqual(yield* text(session), shane)
       assert.strictEqual(yield* text(token), agent)
       assert.deepStrictEqual([cookieOnBearer.status, anonymous.status], [401, 401])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("a quiet route answers a signed-out request with 204 and runs nothing, so a page before sign-in logs no error", () =>
+    Effect.gen(function* () {
+      const fetch = yield* server
+
+      const anonymous = yield* Effect.promise(() => fetch("/quiet"))
+      const session = yield* Effect.promise(() => fetch("/quiet", { headers: { cookie } }))
+
+      assert.strictEqual(anonymous.status, 204)
+      assert.strictEqual(yield* text(anonymous), "")
+      assert.strictEqual(yield* text(session), shane)
     }).pipe(Effect.scoped)
   )
 
