@@ -6,7 +6,7 @@ import { sx } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
 const styles = stylex.create({
-  anchor: { position: "relative", display: "inline-flex", maxWidth: "100%" },
+  anchor: { position: "relative", display: "inline-flex", minWidth: 0, maxWidth: "100%" },
   backdrop: { position: "fixed", inset: 0, zIndex: 20, cursor: "default" },
   panel: {
     position: "absolute",

@@ -104,6 +104,7 @@ const fitsAcross = (found: Element | null): boolean =>
   found instanceof HTMLElement && found.scrollWidth <= found.clientWidth
 
 export const Phone: StoryObj = {
+  parameters: { layout: "centered" },
   name: "On a phone: tabs, accounts and the register",
   render: (_args, { globals }: Context) => Programs.phoneLayout(appearanceOf(globals), "tour"),
   play: async ({ canvas, canvasElement, userEvent }) => {

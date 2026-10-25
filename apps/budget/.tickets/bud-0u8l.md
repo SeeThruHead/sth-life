@@ -56,3 +56,7 @@ Phone layout and QA's B1-B4 (life-qa report ~/tmp/investigations/bud-0u8l/bugs.m
 - B2: the right-click story aims inside the visible part of the row and checks the menu lands where the placement rule says.
 - B4: the name keeps its width up to two thirds of the column, the target icon never shrinks, the status text takes the rest and truncates.
 Stories: Budget screen on a phone (and empty), popovers stay inside the window (desk and phone), On a phone: tabs, accounts and the register.
+
+**2026-10-25T17:16:49Z**
+
+QA re-verify fixes (B2, B4, B5, B6): B5, under about 1060px of budget area (the container, not the window) the inspector stops being a fixed column and opens as an overlay on the right only while categories are selected, so names keep their width at 960-1280 with the sidebar. B4, the popover wrapper around a category name can shrink, so the name truncates instead of pushing the target icon over the status. B2, placement and the story both measure the window with innerWidth/innerHeight, which don't change when a horizontal scrollbar comes and goes (that was the 16px). B6, phone stories are centred. budget--edges also checks no category name is under 20px wide.

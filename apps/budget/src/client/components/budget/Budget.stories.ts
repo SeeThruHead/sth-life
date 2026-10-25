@@ -533,6 +533,7 @@ export const Loading: StoryObj = {
 }
 
 export const Phone: StoryObj = {
+  parameters: { layout: "centered" },
   name: "Budget screen on a phone",
   render: (_args, { globals }: Context) => Programs.phoneBudget(appearanceOf(globals), "screen"),
   play: async ({ canvas, canvasElement, userEvent }) => {
@@ -559,6 +560,7 @@ export const Phone: StoryObj = {
 }
 
 export const PhoneEmpty: StoryObj = {
+  parameters: { layout: "centered" },
   name: "Budget screen on a phone, empty",
   render: (_args, { globals }: Context) =>
     Programs.phoneBudget(appearanceOf(globals), "empty", [], SampleBudget.emptyMonth),
@@ -600,6 +602,11 @@ export const Edges: StoryObj = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await canvas.findByRole("table", { name: "Budget" })
     await expect(overlapping(canvasElement)).toEqual([])
+    await expect(
+      [...canvasElement.querySelectorAll("tr[data-category] button[aria-label^='Rename ']")].filter(
+        (name) => name.getBoundingClientRect().width < 20
+      )
+    ).toEqual([])
     const name = lastCategory(canvasElement)
     const available = canvas.getByRole("button", { name: new RegExp(`^Available in ${name}`) })
     available.scrollIntoView({ block: "end" })
@@ -616,6 +623,7 @@ export const Edges: StoryObj = {
 }
 
 export const PhoneEdges: StoryObj = {
+  parameters: { layout: "centered" },
   name: "Budget screen on a phone, popovers stay inside the window",
   render: (_args, { globals }: Context) => Programs.phoneBudget(appearanceOf(globals), "edges"),
   play: async ({ canvas, userEvent }) => {

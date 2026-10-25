@@ -3,6 +3,8 @@ import type { Html, HtmlBuilder } from "foldkit/html"
 import { sx } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
+const wide = "@container (min-width: 1060px)"
+
 const styles = stylex.create({
   page: {
     position: "relative",
@@ -15,15 +17,23 @@ const styles = stylex.create({
     fontFamily: shape.fontBody
   },
   top: { flexShrink: 0, borderBottom: `1px solid ${colors.line}`, backgroundColor: colors.surface },
-  body: { flex: 1, minHeight: 0, display: "flex" },
+  body: { position: "relative", flex: 1, minHeight: 0, display: "flex", containerType: "inline-size" },
   main: { flex: 1, minWidth: 0, overflow: "auto", backgroundColor: colors.surface },
   side: {
+    display: { default: "none", [wide]: "block" },
+    position: { default: "absolute", [wide]: "static" },
+    top: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 15,
     width: "360px",
     flexShrink: 0,
     overflow: "auto",
     borderLeft: `1px solid ${colors.line}`,
-    backgroundColor: colors.bg
+    backgroundColor: colors.bg,
+    boxShadow: { default: "-12px 0 32px rgba(40, 30, 20, 0.16)", [wide]: "none" }
   },
+  sideOpen: { display: "block" },
   sheet: { position: "absolute", inset: 0, zIndex: 20, overflow: "auto", backgroundColor: colors.bg }
 })
 
@@ -38,7 +48,10 @@ export type BudgetShellProps = {
 }
 
 const side = <M>(h: HtmlBuilder<M>, props: BudgetShellProps): ReadonlyArray<Html> => {
-  if (!props.phone) return [h.aside([...sx(h, styles.side), h.AriaLabel("Inspector")], [props.inspector])]
+  if (!props.phone)
+    return [
+      h.aside([...sx(h, styles.side, props.selecting && styles.sideOpen), h.AriaLabel("Inspector")], [props.inspector])
+    ]
   if (!props.selecting) return []
 
   return [

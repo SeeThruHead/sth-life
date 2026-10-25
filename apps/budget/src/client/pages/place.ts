@@ -17,8 +17,8 @@ export const keepOnScreen = (element: Element): void => {
   const anchor = anchorOf(element, placement)
   if (anchor === undefined) return
   const shift = shiftFor(placement, element.getBoundingClientRect(), anchor, {
-    width: document.documentElement.clientWidth,
-    height: document.documentElement.clientHeight
+    width: window.innerWidth,
+    height: window.innerHeight
   })
   element.style.setProperty("translate", `${shift.dx}px ${shift.dy}px`)
 }

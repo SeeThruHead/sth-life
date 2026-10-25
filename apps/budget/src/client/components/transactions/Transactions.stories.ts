@@ -166,7 +166,7 @@ const rightClick = async (target: HTMLElement, userEvent: Pointer) => {
   await userEvent.pointer({ keys: "[MouseRight]", target, coords: point })
   const menu = await within(document.body).findByRole("menu", { name: "Transaction actions" })
   const placed = element(menu.parentElement).getBoundingClientRect()
-  const room = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight }
+  const room = { width: window.innerWidth, height: window.innerHeight }
   const opened = {
     left: point.clientX,
     top: point.clientY,
