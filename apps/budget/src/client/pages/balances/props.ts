@@ -1,12 +1,12 @@
 import { Array, Option as Maybe } from "effect"
 import type { BalanceLine, BalanceProps } from "../../components/reports/BalanceReport.ts"
-import { combined, trend } from "../../../domains/transactions/Balances.ts"
+import { combined, owed, trend } from "../../../domains/transactions/Balances.ts"
 import type { Line, Series } from "../../../domains/transactions/Balances.ts"
 import { money, monthTitle } from "../../lib/format.ts"
 import { lines } from "../../lib/lineChart.ts"
 import { milliunits } from "../../../kernel/Money.ts"
 import type { Month } from "../../../kernel/Month.ts"
-import { coloured, combinedColour, trendColour } from "../../components/reports/palette.ts"
+import { colouredApart, combinedColour, trendColour } from "../../components/reports/palette.ts"
 import { Message } from "./update.ts"
 import type { Model, Option } from "./update.ts"
 
@@ -50,7 +50,7 @@ export const balanceProps = (
   months: ReadonlyArray<Month>,
   ui: Model
 ): BalanceProps<Message> => {
-  const accounts = coloured(all)
+  const accounts = colouredApart(all, owed)
   const chosen = drawn(accounts, ui)
   const geometry = lines(
     chosen.map((entry) => entry.line.values),

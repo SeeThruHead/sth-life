@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { AccountId } from "../../kernel/Ids.ts"
 import { dollars, milliunits } from "../../kernel/Money.ts"
 import { Month } from "../../kernel/Month.ts"
-import { balanceSeries, combined, trend } from "./Balances.ts"
+import { balanceSeries, combined, owed, trend } from "./Balances.ts"
 
 const chequing = AccountId.make("01900000-0000-7000-8000-a00000000001")
 const savings = AccountId.make("01900000-0000-7000-8000-a00000000002")
@@ -17,6 +17,11 @@ const accounts = [
   { id: chequing, name: "Chequing" },
   { id: savings, name: "Savings" }
 ]
+
+const balancesOf = (values: ReadonlyArray<number>) => ({
+  name: "Visa",
+  values: values.map((value) => milliunits(value))
+})
 
 describe("balance over time", () => {
   it("each account's balance at the end of every month carries until it changes, and accounts combine into one line", () => {
@@ -42,5 +47,11 @@ describe("balance over time", () => {
     assert.deepStrictEqual(trend([0, 30, 0, 30]), [6, 12, 18, 24])
     assert.deepStrictEqual(trend([5]), [5])
     assert.deepStrictEqual(trend([]), [])
+  })
+
+  it("an account is owed when its latest balance is below zero, and one with no months is not", () => {
+    assert.isTrue(owed(balancesOf([500, -200])))
+    assert.isFalse(owed(balancesOf([-500, 0])))
+    assert.isFalse(owed(balancesOf([])))
   })
 })

@@ -33,11 +33,15 @@ const styles = stylex.create({
   },
   on: { borderColor: colors.accent, backgroundColor: colors.accent, color: colors.surface },
   swatch: {
-    width: "10px",
-    height: "10px",
-    borderRadius: "3px",
+    boxSizing: "content-box",
+    width: "8px",
+    height: "8px",
+    borderRadius: "4px",
+    borderWidth: "2px",
+    borderStyle: "solid",
+    borderColor: colors.surface,
     backgroundColor: "var(--swatch)",
-    boxShadow: `0 0 0 1.5px ${colors.surface}`
+    boxShadow: `0 0 0 1px ${colors.line}`
   },
   spacer: { flex: 1 },
   chart: { width: "100%", height: "260px", display: "block", overflow: "visible" },

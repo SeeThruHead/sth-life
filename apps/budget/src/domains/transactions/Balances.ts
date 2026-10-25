@@ -51,3 +51,6 @@ export const trend = (values: ReadonlyArray<number>): ReadonlyArray<number> => {
 
   return values.map((_, index) => Math.round(meanY + slope * (index - meanX)))
 }
+
+export const owed = (line: Line<string>): boolean =>
+  Option.match(Array.last(line.values), { onNone: () => false, onSome: (latest) => latest < 0 })

@@ -43,8 +43,8 @@ describe("balance over time page", () => {
       ["Trend", false]
     ])
     expect([shown.from, shown.to]).toEqual(["January 2026", "February 2026"])
-    expect(shown.accounts.map((account) => account.colour)).toEqual(["#6f9a6b", "#c46a4f"])
-    expect(shown.lines.map((line) => line.colour)).toEqual(["#6f9a6b", "#c46a4f"])
+    expect(shown.accounts.map((account) => account.colour)).toEqual(["#6f9a6b", "#5b86b5"])
+    expect(shown.lines.map((line) => line.colour)).toEqual(["#6f9a6b", "#5b86b5"])
     expect(shown.lines[0]?.path.startsWith("M 0")).toBe(true)
   })
 
@@ -68,5 +68,30 @@ describe("balance over time page", () => {
     expect(balanceProps(series, [], initial).from).toBe("")
     const none = balanceProps(balanceSeries([], [], [{ id: chequing, name: "Chequing" }]), [], initial)
     expect(none.lines.map((line) => line.last)).toEqual(["$0.00"])
+  })
+})
+
+const visa = AccountId.make("01900000-0000-7000-8000-a00000000003")
+
+describe("balance colours", () => {
+  it("accounts owed take the warm colours and the rest the cool ones, in the order the accounts come", () => {
+    const mixed = balanceSeries(
+      [
+        row(chequing, Month.make("2026-01"), 100),
+        row(visa, Month.make("2026-01"), -50),
+        row(savings, Month.make("2026-01"), 300)
+      ],
+      months,
+      [
+        { id: chequing, name: "Chequing" },
+        { id: visa, name: "Visa" },
+        { id: savings, name: "Savings" }
+      ]
+    )
+    expect(balanceProps(mixed, months, initial).accounts.map((account) => [account.name, account.colour])).toEqual([
+      ["Chequing", "#6f9a6b"],
+      ["Visa", "#c46a4f"],
+      ["Savings", "#5b86b5"]
+    ])
   })
 })
