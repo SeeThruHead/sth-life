@@ -46,6 +46,11 @@ const wantOf = (wish: PlannedWish | undefined, next: Day | null): Target | null 
   return wish.fundedOn !== null && wish.fundedOn === next ? { amount: wish.cost, by: wish.fundedOn } : null
 }
 
+export const savedIn =
+  (categories: ReadonlyArray<WishCategory>) =>
+  (wishName: string): Cents | undefined =>
+    categories.find((category) => category.group === "farm" && keyOf(category.name) === keyOf(wishName))?.balance
+
 export const proposalsFor = (
   wishes: ReadonlyArray<PlannedWish>,
   categories: ReadonlyArray<WishCategory>

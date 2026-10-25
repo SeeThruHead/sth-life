@@ -30,6 +30,7 @@ export type NewIncome = Omit<Income, "id">
 export type IncomeDetails = Omit<Income, "id" | "amounts" | "startsOn">
 
 export type FromBudget = {
+  readonly savedFor: (wishName: string) => Cents | undefined
   readonly cash: Cents
   readonly incomes: ReadonlyArray<LinkedIncome>
   readonly expenses: ReadonlyArray<LinkedExpense>
@@ -50,6 +51,12 @@ const refuseSecondPayoff = (wishes: ReadonlyArray<Wish>, cost: Wish["cost"], exc
   payoffTaken(wishes, cost, except) && cost._tag === "PaysOff"
     ? Effect.fail(new PayoffTaken({ expenseId: cost.expenseId }))
     : Effect.void
+
+const savedNow = (wish: Wish, amount: Cents | undefined, today: Day): Wish => {
+  if (amount === undefined || wish.saved?.amount === amount) return wish
+
+  return { ...wish, saved: { amount, asOf: today } }
+}
 
 export class Plan extends Context.Service<
   Plan,
@@ -152,6 +159,8 @@ export class Plan extends Context.Service<
               )
             )
           )
+          const wishes = current.wishes.map((wish) => savedNow(wish, linked.savedFor(wish.name), today))
+          const changedWishes = wishes.filter((wish, index) => wish !== current.wishes[index])
           const goneIncomes = current.incomes.filter(
             (known) => known.budgetId !== undefined && !incomeIds.has(known.budgetId)
           )
@@ -160,6 +169,7 @@ export class Plan extends Context.Service<
           )
           yield* Effect.forEach(incomes, (each) => repo.saveIncome(userId, each))
           yield* Effect.forEach(expenses, (each) => repo.saveExpense(userId, each))
+          yield* Effect.forEach(changedWishes, (each) => repo.saveWish(userId, each))
           yield* Effect.forEach(goneIncomes, (each) => repo.removeIncome(userId, each.id))
           yield* Effect.forEach(goneExpenses, (each) => repo.removeExpense(userId, each.id))
           const floor = Option.match(current.cash, { onNone: () => cents(0), onSome: (cash) => cash.floor })
@@ -173,6 +183,7 @@ export class Plan extends Context.Service<
             funding: fundingOf(
               {
                 ...current,
+                wishes,
                 schedule: Option.getOrNull(current.schedule),
                 allocation: Option.getOrNull(current.allocation),
                 cash,

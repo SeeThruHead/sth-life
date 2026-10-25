@@ -66,7 +66,13 @@ const wishCategoriesOf = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<W
 
     return group.categories
       .filter((category) => !category.hidden && !category.deleted)
-      .map((category) => ({ categoryId: category.id, name: category.name, group: kind, target: targetOf(category) }))
+      .map((category) => ({
+        categoryId: category.id,
+        name: category.name,
+        group: kind,
+        target: targetOf(category),
+        balance: cents(Math.max(0, category.balance) / 10)
+      }))
   })
 
 const scheduleOf =

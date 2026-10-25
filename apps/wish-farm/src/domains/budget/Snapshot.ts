@@ -31,6 +31,7 @@ export type WishCategory = {
   readonly name: string
   readonly group: WishGroup
   readonly target: Target | null
+  readonly balance: Cents
 }
 
 export type BudgetSnapshot = {
