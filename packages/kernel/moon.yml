@@ -15,5 +15,8 @@ tasks:
   test:
     command: bun run test
     inputs: ["**/*", "@group(upstream)"]
+  format:
+    command: bun run format:check
+    inputs: ["**/*"]
   check:
-    deps: [typecheck, lint, test]
+    deps: [typecheck, lint, format, test]
