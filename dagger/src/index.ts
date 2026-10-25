@@ -33,7 +33,11 @@ export class SthLifeCi {
       .withExec(["bun", "run", "patch"])
       .withExec(["sh", "-c", `cd apps/${app} && if grep -q '"browsers:install"' package.json; then bun run browsers:install; fi`])
     return withMoonCache(base, moonCacheToken)
-      .withExec(["bun", "run", "moon", "run", `${app}:check`])
+      .withExec([
+        "sh",
+        "-c",
+        `bun run moon run ${app}:check && if grep -q '^  e2e:' apps/${app}/moon.yml; then bun run moon run ${app}:e2e; fi`
+      ])
       .stdout()
   }
 }

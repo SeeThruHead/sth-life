@@ -20,3 +20,5 @@ tasks:
     inputs: ["**/*", "@group(upstream)"]
   check:
     deps: [typecheck, lint, "^:check"]
+  e2e:
+    deps: ["^:e2e"]
