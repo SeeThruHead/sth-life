@@ -15,7 +15,6 @@ import {
   PayeeExists,
   PayeeInput,
   PayeeNotFound,
-  TransactionDate,
   TransactionNotFound
 } from "../../domains/transactions/Transaction.ts"
 
@@ -51,7 +50,7 @@ export const RecordTransaction = Action.command("RecordTransaction", {
   description: `Record a transaction in an open account (a tracking account takes only placement None), approved, uncleared unless cleared is true. payeeId is optional (use AddPayee or ListPayees first). ${placements} ${amounts}`,
   input: {
     accountId: AccountId,
-    date: TransactionDate,
+    date: Day,
     amount: Milliunits,
     placement: Placement,
     payeeId: Schema.optionalKey(PayeeId),

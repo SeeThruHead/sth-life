@@ -10,10 +10,8 @@ import {
   PayeeNotFound,
   TransactionNotFound,
   PayeeExists,
-  TransactionDate,
   balancesOf,
   clearedOf,
-  realDay,
   needsCategory,
   newestFirst
 } from "./Transaction.ts"
@@ -85,19 +83,8 @@ describe("payees and missing transactions", () => {
   })
 })
 
-describe("transaction dates", () => {
-  it("a date is a real calendar day, leap years included", () => {
-    assert.deepStrictEqual(["2026-10-31", "2026-02-28", "2024-02-29", "2000-02-29"].map(realDay), [
-      true,
-      true,
-      true,
-      true
-    ])
-    assert.deepStrictEqual(
-      ["2026-10-32", "2026-02-29", "1900-02-29", "2026-04-31", "2026-13-01", "2026-10-00"].map(realDay),
-      [false, false, false, false, false, false]
-    )
-    assert.throws(() => Schema.decodeSync(TransactionDate)("2026-10-32"), "Use a real date")
+describe("payee names", () => {
+  it("a rename to another payee's name says which rule it broke", () => {
     assert.strictEqual(
       new PayeeExists({ payeeId: PayeeId.make("01900000-0000-7000-8000-0000000000d3") }).message,
       "Another payee already has that name"

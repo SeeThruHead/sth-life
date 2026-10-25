@@ -5,7 +5,7 @@ const onCalendar = (text: string): boolean =>
 
 export const Day = Schema.String.check(
   Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/),
-  Schema.makeFilter((text: string) => onCalendar(text) || "not a day on the calendar")
+  Schema.makeFilter((text: string) => onCalendar(text) || "Use a real date")
 ).pipe(Schema.brand("Day"))
 export type Day = typeof Day.Type
 
