@@ -1,6 +1,6 @@
 ---
 id: sl-o5lb
-status: in_progress
+status: open
 deps: [sl-d4m2]
 links: []
 created: 2026-10-24T14:05:10Z
@@ -21,3 +21,7 @@ parent: sl-g7kz
 **2026-10-24T14:30:16Z**
 
 2026-10-24: pure explanation done (Balance.ts): bank minus ledger = missing (bank-only) - extra (ledger-only) + typos (bank - entry per question) + ATM fees, with anything left as unexplained; reconcilable only when the balances agree and nothing is open. Checked against the real Oct 14-24 numbers (difference -56.87 explained to the cent). Still to do: running it from the baseline reconciliation, and marking reconciled in the ledger (needs sl-zvnm).
+
+**2026-10-25T16:11:13Z**
+
+2026-10-25: nobody is working on this. The pure part is built in apps/bank-feed/src/domains (see the notes above). The rest needs the YNAB ledger adapter (sl-zvnm) and a source (sl-o7mc), so it's back to open.
