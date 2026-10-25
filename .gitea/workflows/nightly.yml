@@ -1,7 +1,7 @@
 name: nightly
 on:
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "0 7 * * *"
   workflow_dispatch:
 
 jobs:
@@ -9,7 +9,7 @@ jobs:
     runs-on: homelab
     strategy:
       matrix:
-        app: [wish-farm, habits, budget, budget-legacy]
+        app: [wish-farm, habits, budget, budget-legacy, bank-feed]
     env:
       DAGGER_NO_NAG: "1"
       DOCKER_HOST: tcp://172.17.0.1:2375
