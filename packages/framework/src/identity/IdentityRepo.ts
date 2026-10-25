@@ -34,13 +34,15 @@ const toUser = (row: typeof UserRow.Type): User => ({
 
 const UserIdRow = Schema.Struct({ user_id: UserId })
 
+const SettingsRow = Schema.Struct({ id: UserId, settings: Schema.fromJsonString(Schema.Unknown) })
+
 const PasswordRow = Schema.Struct({ user_id: UserId, password_hash: PasswordHash })
 
 const UsernameRow = Schema.Struct({ username: Username })
 
 const TokenRow = Schema.Struct({ id: ApiTokenId, name: ApiTokenName, created_at: Schema.String })
 
-const settingsOf = (preferences: Preferences): typeof StoredSettings.Type => ({
+const coreSettingsOf = (preferences: Preferences): typeof StoredSettings.Type => ({
   appearance: preferences.appearance,
   hideFromAgents: preferences.hideFromAgents
 })
@@ -84,6 +86,12 @@ export class IdentityRepo extends Context.Service<
       now: DateTime.Utc
     ): Effect.Effect<Option.Option<UserId>, IdentityRepoError>
     endSession(tokenHash: SecretHash, now: DateTime.Utc): Effect.Effect<void, IdentityRepoError>
+    settingsOf(userId: UserId): Effect.Effect<Option.Option<unknown>, IdentityRepoError>
+    readonly everyonesSettings: Effect.Effect<
+      ReadonlyArray<{ readonly userId: UserId; readonly settings: unknown }>,
+      IdentityRepoError
+    >
+    mergeSettings(userId: UserId, settings: string): Effect.Effect<void, IdentityRepoError>
   }
 >()("sth-life/framework/identity/IdentityRepo") {
   static readonly layer: Layer.Layer<IdentityRepo, never, SqlClient.SqlClient> = Layer.effect(
@@ -139,7 +147,7 @@ export class IdentityRepo extends Context.Service<
       const encodeSettings = Schema.encodeEffect(SettingsJson)
 
       const insertUser = Effect.fn("IdentityRepo.insertUser")(function* (user: User, now: DateTime.Utc) {
-        const settings = yield* encodeSettings(settingsOf(user.preferences))
+        const settings = yield* encodeSettings(coreSettingsOf(user.preferences))
 
         yield* sql`
           INSERT INTO identity_users (id, subject, display_name, time_zone, day_cutoff_hour, settings, created_at)
@@ -160,7 +168,7 @@ export class IdentityRepo extends Context.Service<
         id: UserId,
         preferences: Preferences
       ) {
-        const settings = yield* encodeSettings(settingsOf(preferences))
+        const settings = yield* encodeSettings(coreSettingsOf(preferences))
 
         yield* sql`
           UPDATE identity_users
@@ -257,7 +265,34 @@ export class IdentityRepo extends Context.Service<
         yield* sql`UPDATE identity_sessions SET ended_at = ${DateTime.formatIso(now)} WHERE token_hash = ${tokenHash} AND ended_at IS NULL`
       }, repoError)
 
+      const settingsById = SqlSchema.findOneOption({
+        Request: UserId,
+        Result: SettingsRow,
+        execute: (id) => sql`SELECT id, settings FROM identity_users WHERE id = ${id}`
+      })
+
+      const allSettings = SqlSchema.findAll({
+        Request: Schema.Void,
+        Result: SettingsRow,
+        execute: () => sql`SELECT id, settings FROM identity_users ORDER BY created_at, id`
+      })
+
+      const settingsOf = Effect.fn("IdentityRepo.settingsOf")(function* (userId: UserId) {
+        return Option.map(yield* settingsById(userId), (row) => row.settings)
+      }, repoError)
+
+      const everyonesSettings = Effect.map(allSettings(undefined), (rows) =>
+        rows.map((row) => ({ userId: row.id, settings: row.settings }))
+      ).pipe(repoError, Effect.withSpan("IdentityRepo.everyonesSettings"))
+
+      const mergeSettings = Effect.fn("IdentityRepo.mergeSettings")(function* (userId: UserId, settings: string) {
+        yield* sql`UPDATE identity_users SET settings = json_patch(settings, ${settings}) WHERE id = ${userId}`
+      }, repoError)
+
       return IdentityRepo.of({
+        settingsOf,
+        everyonesSettings,
+        mergeSettings,
         insertUser,
         findUserBySubject,
         findUser,
