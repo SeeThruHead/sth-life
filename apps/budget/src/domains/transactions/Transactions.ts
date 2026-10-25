@@ -10,11 +10,20 @@ import type { Month } from "../../kernel/Month.ts"
 import { MoveToItself, sameEnd } from "./Assigning.ts"
 import type { MovedAmount } from "./Assigning.ts"
 import { events } from "./Events.ts"
-import { offBudget, unbalanced } from "./Ledger.ts"
-import type { Budgeted, Placement, Recorded, SplitUnbalanced, TrackedNotBudgeted } from "./Ledger.ts"
+import { edited, offBudget, unbalanced } from "./Ledger.ts"
+import type {
+  Budgeted,
+  Edit,
+  Placement,
+  Recorded,
+  SplitUnbalanced,
+  TrackedNotBudgeted,
+  TransferAmount,
+  TransferPlacements
+} from "./Ledger.ts"
 import { existingPayee } from "./PayeeMatching.ts"
 import { PayeeExists, PayeeNotFound, TransactionNotFound } from "./Transaction.ts"
-import type { Cleared, Memo, Payee, PayeeEntry } from "./Transaction.ts"
+import type { Cleared, Flag, Memo, Payee, PayeeEntry } from "./Transaction.ts"
 import { TransactionsRepo } from "./TransactionsRepo.ts"
 import type { EntryFilter } from "./TransactionsRepo.ts"
 
@@ -35,6 +44,19 @@ export type Draft = {
   readonly cleared: Cleared
 }
 
+export type Transfer = {
+  readonly date: Day
+  readonly amount: TransferAmount
+  readonly memo: Memo
+  readonly from: AccountId
+  readonly to: AccountId
+  readonly placements: TransferPlacements
+}
+
+export type Transferred = { readonly out: TransactionId; readonly in: TransactionId }
+
+type Refused = PayeeNotFound | SplitUnbalanced | TrackedNotBudgeted
+
 export class Transactions extends Context.Service<
   Transactions,
   {
@@ -43,13 +65,19 @@ export class Transactions extends Context.Service<
     payees(userId: UserId): Effect.Effect<ReadonlyArray<PayeeEntry>>
     addPayee(userId: UserId, name: Payee): Effect.Effect<PayeeEntry>
     renamePayee(userId: UserId, payeeId: PayeeId, name: Payee): Effect.Effect<PayeeEntry, PayeeNotFound | PayeeExists>
-    record(
-      userId: UserId,
-      draft: Draft,
-      onBudget: boolean
-    ): Effect.Effect<Recorded, PayeeNotFound | SplitUnbalanced | TrackedNotBudgeted>
+    record(userId: UserId, draft: Draft, onBudget: boolean): Effect.Effect<Recorded, Refused>
+    find(userId: UserId, id: TransactionId): Effect.Effect<Recorded, TransactionNotFound>
+    edit(userId: UserId, current: Recorded, edit: Edit, onBudget: boolean): Effect.Effect<Recorded, Refused>
     list(userId: UserId, filter: EntryFilter): Effect.Effect<ReadonlyArray<Recorded>>
     remove(userId: UserId, ids: ReadonlyArray<TransactionId>): Effect.Effect<void, TransactionNotFound>
+    setCleared(
+      userId: UserId,
+      ids: ReadonlyArray<TransactionId>,
+      cleared: boolean
+    ): Effect.Effect<void, TransactionNotFound>
+    approve(userId: UserId, ids: ReadonlyArray<TransactionId>): Effect.Effect<void, TransactionNotFound>
+    flag(userId: UserId, ids: ReadonlyArray<TransactionId>, flag: Flag): Effect.Effect<void, TransactionNotFound>
+    transfer(userId: UserId, transfer: Transfer): Effect.Effect<Transferred>
   }
 >()("budget/domains/transactions/Transactions") {
   static readonly layerNoDeps: Layer.Layer<Transactions, never, TransactionsRepo | Crypto.Crypto> = Layer.effect(
@@ -111,12 +139,15 @@ export class Transactions extends Context.Service<
         return { id: payeeId, name }
       })
 
-      const record = Effect.fn("Transactions.record")(function* (userId: UserId, draft: Draft, onBudget: boolean) {
-        const tracked = offBudget(draft.accountId, onBudget, draft.placement)
+      const allowed = Effect.fnUntraced(function* (userId: UserId, transaction: Recorded, onBudget: boolean) {
+        const tracked = offBudget(transaction.accountId, onBudget, transaction.placement)
         if (Option.isSome(tracked)) return yield* tracked.value
-        if (draft.payeeId !== null) yield* findPayee(userId, draft.payeeId)
-        const problem = unbalanced(draft.placement, draft.amount)
+        if (transaction.payeeId !== null) yield* findPayee(userId, transaction.payeeId)
+        const problem = unbalanced(transaction.placement, transaction.amount)
         if (Option.isSome(problem)) return yield* problem.value
+      })
+
+      const record = Effect.fn("Transactions.record")(function* (userId: UserId, draft: Draft, onBudget: boolean) {
         const transaction: Recorded = {
           ...draft,
           id: yield* newId(TransactionId),
@@ -124,28 +155,101 @@ export class Transactions extends Context.Service<
           approved: true,
           externalId: null
         }
+        yield* allowed(userId, transaction, onBudget)
         yield* recorded(userId, events.transactionRecorded({ transaction }))
 
         return transaction
       }, Effect.provideContext(context))
 
+      const find = Effect.fn("Transactions.find")(function* (userId: UserId, id: TransactionId) {
+        return yield* Effect.fromOption(
+          yield* repo.entry(userId, id).pipe(Effect.orDie),
+          () => new TransactionNotFound({ transactionId: id })
+        )
+      })
+
+      const edit = Effect.fn("Transactions.edit")(function* (
+        userId: UserId,
+        current: Recorded,
+        changes: Edit,
+        onBudget: boolean
+      ) {
+        const next = edited(current, changes)
+        yield* allowed(userId, next, onBudget)
+        yield* recorded(userId, events.transactionEdited({ id: current.id, changes }))
+
+        return next
+      })
+
       const list = Effect.fn("Transactions.list")(function* (userId: UserId, filter: EntryFilter) {
         return yield* repo.entries(userId, filter).pipe(Effect.orDie)
       })
 
+      const requireAll = Effect.fnUntraced(function* (userId: UserId, ids: ReadonlyArray<TransactionId>) {
+        yield* Effect.forEach(ids, (id) => find(userId, id), { discard: true })
+      })
+
       const remove = Effect.fn("Transactions.remove")(function* (userId: UserId, ids: ReadonlyArray<TransactionId>) {
-        const found = yield* Effect.forEach(ids, (id) =>
-          repo.entry(userId, id).pipe(
-            Effect.orDie,
-            Effect.map((entry) => ({ id, entry }))
-          )
-        )
-        const missing = Array.findFirst(found, (item) => Option.isNone(item.entry))
-        if (Option.isSome(missing)) return yield* new TransactionNotFound({ transactionId: missing.value.id })
+        yield* requireAll(userId, ids)
         yield* recorded(userId, events.transactionDeleted({ ids }))
       })
 
-      return Transactions.of({ assign, move, payees, addPayee, renamePayee, record, list, remove })
+      const setCleared = Effect.fn("Transactions.setCleared")(function* (
+        userId: UserId,
+        ids: ReadonlyArray<TransactionId>,
+        cleared: boolean
+      ) {
+        yield* requireAll(userId, ids)
+        yield* recorded(userId, cleared ? events.transactionCleared({ ids }) : events.transactionUncleared({ ids }))
+      })
+
+      const approve = Effect.fn("Transactions.approve")(function* (userId: UserId, ids: ReadonlyArray<TransactionId>) {
+        yield* requireAll(userId, ids)
+        yield* recorded(userId, events.transactionApproved({ ids }))
+      })
+
+      const flag = Effect.fn("Transactions.flag")(function* (
+        userId: UserId,
+        ids: ReadonlyArray<TransactionId>,
+        chosen: Flag
+      ) {
+        yield* requireAll(userId, ids)
+        yield* recorded(userId, events.transactionFlagged({ ids, flag: chosen }))
+      })
+
+      const transfer = Effect.fn("Transactions.transfer")(function* (userId: UserId, change: Transfer) {
+        const out = yield* newId(TransactionId)
+        const into = yield* newId(TransactionId)
+        yield* recorded(
+          userId,
+          events.transferRecorded({
+            date: change.date,
+            amount: change.amount,
+            memo: change.memo,
+            out: { id: out, accountId: change.from, placement: change.placements.out },
+            in: { id: into, accountId: change.to, placement: change.placements.in }
+          })
+        )
+
+        return { out, in: into }
+      }, Effect.provideContext(context))
+
+      return Transactions.of({
+        assign,
+        move,
+        payees,
+        addPayee,
+        renamePayee,
+        record,
+        find,
+        edit,
+        list,
+        remove,
+        setCleared,
+        approve,
+        flag,
+        transfer
+      })
     })
   )
 

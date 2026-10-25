@@ -163,6 +163,8 @@ const initialize = {
 
 const idOf = Schema.decodeEffect(Schema.fromJsonString(Schema.Struct({ id: Schema.String })))
 
+const idsOf = Schema.decodeEffect(Schema.fromJsonString(Schema.Array(Schema.Struct({ id: Schema.String }))))
+
 const mcp = Effect.fnUntraced(function* (fetch: Fetch, token: string, message: object, session?: string) {
   const response = yield* Effect.promise(() =>
     fetch("/mcp", {
@@ -493,6 +495,20 @@ describe("Routes", () => {
       assert.include(badDate.body, "Use a real date")
       const listed = yield* call(18, "ListTransactions", { accountId })
       const payees = yield* call(19, "ListPayees", { search: "land" })
+      const savingsId = (yield* idOf(
+        yield* call(21, "OpenAccount", { name: "Savings", kind: "savings", onBudget: true })
+      )).id
+      const moved = yield* call(22, "RecordTransfer", {
+        from: accountId,
+        to: savingsId,
+        date: "2026-10-02",
+        amount: 250000
+      })
+      const rent = (yield* idsOf(yield* call(23, "ListTransactions", { accountId })))[0]?.id ?? ""
+      const renamed = yield* call(24, "EditTransaction", { transactionId: rent, memo: "October rent" })
+
+      assert.include(moved, '"out":"')
+      assert.include(renamed, '"memo":"October rent"')
 
       assert.include(listed, `"payeeId":"${payeeId}","amount":-1850000`)
       assert.include(listed, '"memo":"late fee"')

@@ -8,8 +8,17 @@ import { Milliunits } from "../../kernel/Money.ts"
 import { AccountClosed, AccountNotFound } from "../../domains/configuration/Account.ts"
 import { BeforeBudget, NoBudget } from "../../domains/configuration/Budget.ts"
 import { CategoryNotFound } from "../../domains/configuration/Category.ts"
-import { Placement, Recorded, SplitUnbalanced, TrackedNotBudgeted } from "../../domains/transactions/Ledger.ts"
 import {
+  Placement,
+  Recorded,
+  SplitUnbalanced,
+  TrackedNotBudgeted,
+  TransferAmount,
+  TransferToItself,
+  TransferWithinBudget
+} from "../../domains/transactions/Ledger.ts"
+import {
+  Flag,
   Memo,
   PayeeEntry,
   PayeeExists,
@@ -88,13 +97,88 @@ export const DeleteTransactions = Action.command("DeleteTransactions", {
   error: TransactionNotFound
 })
 
+export const EditTransaction = Action.command("EditTransaction", {
+  description: `Change a transaction: any of date, payeeId (null clears it), amount, memo and placement; what you leave out stays. The result must pass the same checks as RecordTransaction. ${placements} ${amounts}`,
+  input: {
+    transactionId: TransactionId,
+    date: Schema.optionalKey(Day),
+    payeeId: Schema.optionalKey(Schema.NullOr(PayeeId)),
+    amount: Schema.optionalKey(Milliunits),
+    memo: Schema.optionalKey(Memo),
+    placement: Schema.optionalKey(Placement)
+  },
+  success: Recorded,
+  error: Schema.Union([
+    TransactionNotFound,
+    NoBudget,
+    BeforeBudget,
+    AccountNotFound,
+    AccountClosed,
+    CategoryNotFound,
+    PayeeNotFound,
+    SplitUnbalanced,
+    TrackedNotBudgeted
+  ])
+})
+
+export const ClearTransactions = Action.command("ClearTransactions", {
+  description:
+    "Mark transactions cleared (they appear on the bank statement) or, with cleared false, uncleared. Reconciled ones stay reconciled. Nothing changes if any of them doesn't exist.",
+  input: { transactionIds: Schema.NonEmptyArray(TransactionId), cleared: Schema.Boolean },
+  success: Schema.Void,
+  error: TransactionNotFound
+})
+
+export const ApproveTransactions = Action.command("ApproveTransactions", {
+  description: "Approve transactions that were entered for you (scheduled or imported) after checking them.",
+  input: { transactionIds: Schema.NonEmptyArray(TransactionId) },
+  success: Schema.Void,
+  error: TransactionNotFound
+})
+
+export const FlagTransactions = Action.command("FlagTransactions", {
+  description: "Flag transactions with a colour (red, orange, yellow, green, blue, purple), or none to clear the flag.",
+  input: { transactionIds: Schema.NonEmptyArray(TransactionId), flag: Flag },
+  success: Schema.Void,
+  error: TransactionNotFound
+})
+
+export const Transferred = Schema.Struct({ out: TransactionId, in: TransactionId })
+
+export const RecordTransfer = Action.command("RecordTransfer", {
+  description: `Move money from one open account to another: amount (more than zero) leaves from and arrives in to, as a pair of linked transactions. Between two budget accounts or two tracking accounts no placement is given. Between a budget account and a tracking account, placement says where the budget side goes (a Category for a payment to a loan, for example). ${amounts}`,
+  input: {
+    from: AccountId,
+    to: AccountId,
+    date: Day,
+    amount: TransferAmount,
+    memo: Schema.optionalKey(Memo),
+    placement: Schema.optionalKey(Placement)
+  },
+  success: Transferred,
+  error: Schema.Union([
+    NoBudget,
+    BeforeBudget,
+    AccountNotFound,
+    AccountClosed,
+    CategoryNotFound,
+    TransferToItself,
+    TransferWithinBudget
+  ])
+})
+
 export const TransactionsApi = RpcGroup.make(
   ListPayees.rpc,
   AddPayee.rpc,
   RenamePayee.rpc,
   RecordTransaction.rpc,
   ListTransactions.rpc,
-  DeleteTransactions.rpc
+  DeleteTransactions.rpc,
+  EditTransaction.rpc,
+  ClearTransactions.rpc,
+  ApproveTransactions.rpc,
+  FlagTransactions.rpc,
+  RecordTransfer.rpc
 )
 
 export const TransactionsTools = Toolkit.make(
@@ -103,5 +187,10 @@ export const TransactionsTools = Toolkit.make(
   RenamePayee.tool,
   RecordTransaction.tool,
   ListTransactions.tool,
-  DeleteTransactions.tool
+  DeleteTransactions.tool,
+  EditTransaction.tool,
+  ClearTransactions.tool,
+  ApproveTransactions.tool,
+  FlagTransactions.tool,
+  RecordTransfer.tool
 )

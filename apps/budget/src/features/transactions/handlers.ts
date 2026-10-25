@@ -3,6 +3,11 @@ import * as Handler from "@sth-life/framework/Handler.ts"
 import * as Transport from "@sth-life/framework/Transport.ts"
 import {
   AddPayee,
+  ApproveTransactions,
+  ClearTransactions,
+  EditTransaction,
+  FlagTransactions,
+  RecordTransfer,
   DeleteTransactions,
   ListPayees,
   ListTransactions,
@@ -25,13 +30,28 @@ export const listTransactions = Handler.make(ListTransactions, Steps.listTransac
 
 export const deleteTransactions = Handler.make(DeleteTransactions, Steps.deleteTransactions)
 
+export const editTransaction = Handler.make(EditTransaction, Steps.editTransaction)
+
+export const clearTransactions = Handler.make(ClearTransactions, Steps.clearTransactions)
+
+export const approveTransactions = Handler.make(ApproveTransactions, Steps.approveTransactions)
+
+export const flagTransactions = Handler.make(FlagTransactions, Steps.flagTransactions)
+
+export const recordTransfer = Handler.make(RecordTransfer, Steps.recordTransfer)
+
 export const TransactionsHandlers = TransactionsApi.toLayer({
   ListPayees: listPayees.run,
   AddPayee: addPayee.run,
   RenamePayee: renamePayee.run,
   RecordTransaction: recordTransaction.run,
   ListTransactions: listTransactions.run,
-  DeleteTransactions: deleteTransactions.run
+  DeleteTransactions: deleteTransactions.run,
+  EditTransaction: editTransaction.run,
+  ClearTransactions: clearTransactions.run,
+  ApproveTransactions: approveTransactions.run,
+  FlagTransactions: flagTransactions.run,
+  RecordTransfer: recordTransfer.run
 })
 
 export const TransactionsToolHandlers = TransactionsTools.toLayer(
@@ -41,6 +61,11 @@ export const TransactionsToolHandlers = TransactionsTools.toLayer(
     RenamePayee: Transport.tool(renamePayee),
     RecordTransaction: Transport.tool(recordTransaction),
     ListTransactions: Transport.tool(listTransactions),
-    DeleteTransactions: Transport.tool(deleteTransactions)
+    DeleteTransactions: Transport.tool(deleteTransactions),
+    EditTransaction: Transport.tool(editTransaction),
+    ClearTransactions: Transport.tool(clearTransactions),
+    ApproveTransactions: Transport.tool(approveTransactions),
+    FlagTransactions: Transport.tool(flagTransactions),
+    RecordTransfer: Transport.tool(recordTransfer)
   })
 )

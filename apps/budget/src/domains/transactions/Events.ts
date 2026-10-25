@@ -101,7 +101,7 @@ const TransactionIds = Schema.Array(TransactionId)
 
 const Side = Schema.Struct({ id: TransactionId, accountId: AccountId, placement: Placement })
 
-const Changes = Schema.Struct({
+export const Changes = Schema.Struct({
   date: Schema.optionalKey(Day),
   payeeId: Schema.optionalKey(Schema.NullOr(PayeeId)),
   amount: Schema.optionalKey(Milliunits),

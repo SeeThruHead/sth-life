@@ -1,14 +1,21 @@
-import { Effect } from "effect"
+import { Effect, Result } from "effect"
 import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { monthOf } from "../../kernel/Month.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
-import { categoriesOf } from "../../domains/transactions/Ledger.ts"
+import { categoriesOf, edited, transferPlacements } from "../../domains/transactions/Ledger.ts"
+import type { Placement } from "../../domains/transactions/Ledger.ts"
+import type { UserId } from "../../kernel/Ids.ts"
 import { searched } from "../../domains/transactions/PayeeMatching.ts"
 import { Memo, clearedOf } from "../../domains/transactions/Transaction.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
 import type {
   AddPayee,
+  ApproveTransactions,
+  ClearTransactions,
+  EditTransaction,
+  FlagTransactions,
+  RecordTransfer,
   DeleteTransactions,
   ListPayees,
   ListTransactions,
@@ -44,9 +51,7 @@ export const recordTransaction = Effect.fnUntraced(function* (input: Action.Inpu
 
   yield* configuration.requireMonth(actor.userId, monthOf(input.date))
   const account = yield* configuration.requireOpenAccount(actor.userId, input.accountId)
-  yield* Effect.forEach(categoriesOf(input.placement), (categoryId) =>
-    configuration.requireCategory(actor.userId, categoryId)
-  )
+  yield* placementChecked(actor.userId, input.placement)
 
   return yield* transactions.record(
     actor.userId,
@@ -79,4 +84,76 @@ export const deleteTransactions = Effect.fnUntraced(function* (input: Action.Inp
   const transactions = yield* Transactions
 
   yield* transactions.remove(actor.userId, input.transactionIds)
+})
+
+const placementChecked = Effect.fnUntraced(function* (userId: UserId, placement: Placement) {
+  const configuration = yield* Configuration
+  yield* Effect.forEach(categoriesOf(placement), (categoryId) => configuration.requireCategory(userId, categoryId), {
+    discard: true
+  })
+})
+
+export const editTransaction = Effect.fnUntraced(function* (input: Action.Input<typeof EditTransaction>) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+  const transactions = yield* Transactions
+  const { transactionId, ...changes } = input
+
+  const current = yield* transactions.find(actor.userId, transactionId)
+  const next = edited(current, changes)
+  yield* configuration.requireMonth(actor.userId, monthOf(next.date))
+  const account = yield* configuration.requireOpenAccount(actor.userId, next.accountId)
+  yield* placementChecked(actor.userId, next.placement)
+
+  return yield* transactions.edit(actor.userId, current, changes, account.onBudget)
+})
+
+export const clearTransactions = Effect.fnUntraced(function* (input: Action.Input<typeof ClearTransactions>) {
+  const actor = yield* Actor
+  const transactions = yield* Transactions
+
+  yield* transactions.setCleared(actor.userId, input.transactionIds, input.cleared)
+})
+
+export const approveTransactions = Effect.fnUntraced(function* (input: Action.Input<typeof ApproveTransactions>) {
+  const actor = yield* Actor
+  const transactions = yield* Transactions
+
+  yield* transactions.approve(actor.userId, input.transactionIds)
+})
+
+export const flagTransactions = Effect.fnUntraced(function* (input: Action.Input<typeof FlagTransactions>) {
+  const actor = yield* Actor
+  const transactions = yield* Transactions
+
+  yield* transactions.flag(actor.userId, input.transactionIds, input.flag)
+})
+
+export const recordTransfer = Effect.fnUntraced(function* (input: Action.Input<typeof RecordTransfer>) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+  const transactions = yield* Transactions
+
+  yield* configuration.requireMonth(actor.userId, monthOf(input.date))
+  const from = yield* configuration.requireOpenAccount(actor.userId, input.from)
+  const to = yield* configuration.requireOpenAccount(actor.userId, input.to)
+  const placements = yield* Result.match(
+    transferPlacements(
+      { accountId: from.id, onBudget: from.onBudget },
+      { accountId: to.id, onBudget: to.onBudget },
+      input.placement ?? null
+    ),
+    { onFailure: Effect.fail, onSuccess: Effect.succeed }
+  )
+  yield* placementChecked(actor.userId, placements.out)
+  yield* placementChecked(actor.userId, placements.in)
+
+  return yield* transactions.transfer(actor.userId, {
+    date: input.date,
+    amount: input.amount,
+    memo: input.memo ?? Memo.make(""),
+    from: from.id,
+    to: to.id,
+    placements
+  })
 })

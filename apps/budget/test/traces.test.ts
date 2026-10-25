@@ -11,6 +11,7 @@ import { asActor, atNow, credentials, TestServices } from "./support.ts"
 import { BudgetName } from "../src/domains/configuration/Budget.ts"
 import { CategoryName, GroupName } from "../src/domains/configuration/Category.ts"
 import { MovedAmount } from "../src/domains/transactions/Assigning.ts"
+import { TransferAmount } from "../src/domains/transactions/Ledger.ts"
 import { dollars } from "../src/kernel/Money.ts"
 import { Month } from "../src/kernel/Month.ts"
 import * as Configuration from "../src/features/configuration/handlers.ts"
@@ -330,6 +331,45 @@ describe("traces", () => {
             ])
           ),
           "RecordTransaction > LiveStore.commit"
+        ]
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
+  it.effect("a transfer checks the month and both accounts, then records the linked pair", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+      const chequing = yield* Configuration.openAccount
+        .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
+        .pipe(run)
+      const savings = yield* Configuration.openAccount
+        .run({ name: AccountName.make("Savings"), kind: "savings", onBudget: true })
+        .pipe(run)
+
+      assert.deepStrictEqual(
+        yield* traceOf(
+          TransactionActions.recordTransfer
+            .run({
+              from: chequing.id,
+              to: savings.id,
+              date: Day.make("2026-10-05"),
+              amount: TransferAmount.make(dollars(100))
+            })
+            .pipe(run)
+        ),
+        [
+          ...under(
+            "RecordTransfer",
+            inTransaction([
+              ...under("Configuration.requireMonth", storedRead),
+              ...under("Configuration.requireOpenAccount", storedRead),
+              ...under("Configuration.requireOpenAccount", storedRead),
+              ...under("Transactions.transfer", ["TransactionsRepo.record"])
+            ])
+          ),
+          "RecordTransfer > LiveStore.commit"
         ]
       )
     }).pipe(Effect.provide(Traced))

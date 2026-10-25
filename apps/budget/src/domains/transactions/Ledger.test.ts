@@ -14,8 +14,14 @@ import {
   offBudget,
   splitTotal,
   TrackedNotBudgeted,
+  TransferToItself,
+  TransferWithinBudget,
+  edited,
+  transferPlacements,
   unbalanced
 } from "./Ledger.ts"
+import { Result } from "effect"
+import { PayeeId, TransactionId } from "../../kernel/Ids.ts"
 import { Option } from "effect"
 import type { Line } from "./Ledger.ts"
 import { Memo } from "./Transaction.ts"
@@ -183,6 +189,73 @@ describe("placements", () => {
     assert.deepStrictEqual(
       unbalanced(split, dollars(-99)),
       Option.some(new SplitUnbalanced({ amount: dollars(-99), total: dollars(-25) }))
+    )
+  })
+})
+
+const budget = (accountId: AccountId) => ({ accountId, onBudget: true })
+
+const tracked = (accountId: AccountId) => ({ accountId, onBudget: false })
+
+describe("edits and transfers", () => {
+  const chequing = AccountId.make("01900000-0000-7000-8000-0000000000f1")
+  const loan = AccountId.make("01900000-0000-7000-8000-0000000000f2")
+  const savings = AccountId.make("01900000-0000-7000-8000-0000000000f3")
+  const car = CategoryId.make("01900000-0000-7000-8000-0000000000f4")
+  const toCar = { _tag: "Category" as const, categoryId: car }
+  const none = { _tag: "None" as const }
+
+  it("an edit replaces only what it names", () => {
+    const transaction = {
+      id: TransactionId.make("01900000-0000-7000-8000-0000000000f5"),
+      accountId: chequing,
+      date: Day.make("2026-10-01"),
+      payeeId: PayeeId.make("01900000-0000-7000-8000-0000000000f6"),
+      amount: dollars(-10),
+      memo: Memo.make("lunch"),
+      flag: "none" as const,
+      cleared: "uncleared" as const,
+      approved: true,
+      externalId: null,
+      placement: none
+    }
+    assert.deepStrictEqual(edited(transaction, { amount: dollars(-12), payeeId: null }), {
+      ...transaction,
+      amount: dollars(-12),
+      payeeId: null
+    })
+    assert.deepStrictEqual(edited(transaction, {}), transaction)
+  })
+
+  it("a transfer between budget and tracking budgets the budget side; within one side it takes no placement", () => {
+    assert.deepStrictEqual(
+      transferPlacements(budget(chequing), tracked(loan), toCar),
+      Result.succeed({ out: toCar, in: none })
+    )
+    assert.deepStrictEqual(
+      transferPlacements(tracked(loan), budget(chequing), null),
+      Result.succeed({ out: none, in: none })
+    )
+    assert.deepStrictEqual(
+      transferPlacements(tracked(loan), budget(chequing), toCar),
+      Result.succeed({ out: none, in: toCar })
+    )
+    assert.deepStrictEqual(
+      transferPlacements(budget(chequing), budget(savings), null),
+      Result.succeed({ out: none, in: none })
+    )
+    assert.deepStrictEqual(
+      transferPlacements(budget(chequing), budget(savings), toCar),
+      Result.fail(new TransferWithinBudget())
+    )
+    assert.deepStrictEqual(
+      transferPlacements(budget(chequing), budget(chequing), null),
+      Result.fail(new TransferToItself())
+    )
+    assert.strictEqual(new TransferToItself().message, "A transfer goes between two different accounts")
+    assert.strictEqual(
+      new TransferWithinBudget().message,
+      "Money moving between two accounts on the same side of the budget takes no category"
     )
   })
 })

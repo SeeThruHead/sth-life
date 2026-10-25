@@ -1,4 +1,4 @@
-import { Option, Schema } from "effect"
+import { Option, Result, Schema } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { AccountId, CategoryId, PayeeId, TransactionId } from "../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../kernel/Money.ts"
@@ -248,3 +248,54 @@ export const offBudget = (
   placement: Placement
 ): Option.Option<TrackedNotBudgeted> =>
   onBudget || placement._tag === "None" ? Option.none() : Option.some(new TrackedNotBudgeted({ accountId }))
+
+export type Edit = {
+  readonly date?: Day
+  readonly payeeId?: PayeeId | null
+  readonly amount?: Milliunits
+  readonly memo?: Memo
+  readonly placement?: Placement
+}
+
+export const edited = (transaction: Recorded, edit: Edit): Recorded => ({ ...transaction, ...edit })
+
+export class TransferToItself extends Schema.TaggedError<TransferToItself, { readonly brand: unique symbol }>()(
+  "TransferToItself",
+  {}
+) {
+  override get message() {
+    return "A transfer goes between two different accounts"
+  }
+}
+
+export class TransferWithinBudget extends Schema.TaggedError<TransferWithinBudget, { readonly brand: unique symbol }>()(
+  "TransferWithinBudget",
+  {}
+) {
+  override get message() {
+    return "Money moving between two accounts on the same side of the budget takes no category"
+  }
+}
+
+export type TransferEnd = { readonly accountId: AccountId; readonly onBudget: boolean }
+
+export type TransferPlacements = { readonly out: Placement; readonly in: Placement }
+
+const none: Placement = { _tag: "None" }
+
+export const transferPlacements = (
+  from: TransferEnd,
+  to: TransferEnd,
+  placement: Placement | null
+): Result.Result<TransferPlacements, TransferToItself | TransferWithinBudget> => {
+  if (from.accountId === to.accountId) return Result.fail(new TransferToItself())
+  if (from.onBudget === to.onBudget) {
+    return placement === null ? Result.succeed({ out: none, in: none }) : Result.fail(new TransferWithinBudget())
+  }
+  const budgeted = placement ?? none
+
+  return Result.succeed(from.onBudget ? { out: budgeted, in: none } : { out: none, in: budgeted })
+}
+
+export const TransferAmount = Milliunits.check(Schema.isGreaterThan(0, { message: "Transfer more than zero" }))
+export type TransferAmount = typeof TransferAmount.Type

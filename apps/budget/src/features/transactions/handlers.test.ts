@@ -8,6 +8,7 @@ import { AccountName } from "../../domains/configuration/Account.ts"
 import { BudgetName } from "../../domains/configuration/Budget.ts"
 import { CategoryName, GroupName } from "../../domains/configuration/Category.ts"
 import { Memo, Payee, PayeeExists } from "../../domains/transactions/Transaction.ts"
+import { TransferAmount } from "../../domains/transactions/Ledger.ts"
 import * as Configuration from "../configuration/handlers.ts"
 import * as Transactions from "./handlers.ts"
 
@@ -210,5 +211,178 @@ describe("transaction actions", () => {
           rrsp.id
         )
       }).pipe(Effect.provide(TestServices))
+  )
+})
+
+const withCoffee = Effect.gen(function* () {
+  const setup = yield* withBudget
+  const coffee = yield* Transactions.recordTransaction
+    .run({
+      accountId: setup.chequing.id,
+      date: day("2026-10-20"),
+      amount: dollars(-5),
+      placement: { _tag: "Category", categoryId: setup.groceries.id }
+    })
+    .pipe(setup.run)
+
+  return { ...setup, coffee }
+})
+
+describe("changing transactions", () => {
+  it.effect("an agent edits a transaction's amount, payee, memo and split, then clears the payee", () =>
+    Effect.gen(function* () {
+      const { run, chequing, groceries, home, costco, coffee } = yield* withCoffee
+
+      const changed = yield* Transactions.editTransaction
+        .run({
+          transactionId: coffee.id,
+          amount: dollars(-60),
+          payeeId: costco.id,
+          memo: Memo.make("bulk"),
+          placement: {
+            _tag: "Split",
+            lines: [
+              { to: { _tag: "Category", categoryId: groceries.id }, amount: dollars(-40), memo: Memo.make("") },
+              { to: { _tag: "Category", categoryId: home.id }, amount: dollars(-20), memo: Memo.make("") }
+            ]
+          }
+        })
+        .pipe(run)
+      assert.deepInclude(changed, { id: coffee.id, amount: dollars(-60), payeeId: costco.id, memo: Memo.make("bulk") })
+      assert.deepStrictEqual(yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run), [changed])
+      const unpaid = yield* Transactions.editTransaction.run({ transactionId: coffee.id, payeeId: null }).pipe(run)
+      assert.strictEqual(unpaid.payeeId, null)
+    }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("an edit is refused when the transaction is missing or the result breaks a rule", () =>
+    Effect.gen(function* () {
+      const { run, rrsp, coffee } = yield* withCoffee
+      const tracked = yield* Transactions.recordTransaction
+        .run({ accountId: rrsp.id, date: day("2026-10-20"), amount: dollars(100), placement: { _tag: "None" } })
+        .pipe(run)
+
+      const refused = yield* Effect.all([
+        Transactions.editTransaction
+          .run({ transactionId: missingTransaction, amount: dollars(-1) })
+          .pipe(run, Effect.flip),
+        Transactions.editTransaction
+          .run({
+            transactionId: coffee.id,
+            placement: {
+              _tag: "Split",
+              lines: [{ to: { _tag: "ReadyToAssign" }, amount: dollars(-4), memo: Memo.make("") }]
+            }
+          })
+          .pipe(run, Effect.flip),
+        Transactions.editTransaction.run({ transactionId: coffee.id, date: day("2026-09-01") }).pipe(run, Effect.flip),
+        Transactions.editTransaction.run({ transactionId: coffee.id, payeeId: missingPayee }).pipe(run, Effect.flip),
+        Transactions.editTransaction
+          .run({ transactionId: tracked.id, placement: { _tag: "ReadyToAssign" } })
+          .pipe(run, Effect.flip)
+      ])
+      assert.deepStrictEqual(
+        refused.map((error) => error._tag),
+        ["TransactionNotFound", "SplitUnbalanced", "BeforeBudget", "PayeeNotFound", "TrackedNotBudgeted"]
+      )
+    }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("an agent clears, flags and approves transactions, and unclears one", () =>
+    Effect.gen(function* () {
+      const { run, chequing, coffee } = yield* withCoffee
+
+      yield* Transactions.clearTransactions.run({ transactionIds: [coffee.id], cleared: true }).pipe(run)
+      yield* Transactions.flagTransactions.run({ transactionIds: [coffee.id], flag: "red" }).pipe(run)
+      yield* Transactions.approveTransactions.run({ transactionIds: [coffee.id] }).pipe(run)
+      assert.deepInclude((yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run))[0], {
+        cleared: "cleared",
+        flag: "red",
+        approved: true
+      })
+      yield* Transactions.clearTransactions.run({ transactionIds: [coffee.id], cleared: false }).pipe(run)
+      assert.strictEqual(
+        (yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run))[0]?.cleared,
+        "uncleared"
+      )
+    }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("clearing, flagging and approving change nothing when a transaction is missing", () =>
+    Effect.gen(function* () {
+      const { run, coffee } = yield* withCoffee
+
+      const missing = yield* Effect.all([
+        Transactions.clearTransactions
+          .run({ transactionIds: [coffee.id, missingTransaction], cleared: true })
+          .pipe(run, Effect.flip),
+        Transactions.flagTransactions.run({ transactionIds: [missingTransaction], flag: "red" }).pipe(run, Effect.flip),
+        Transactions.approveTransactions.run({ transactionIds: [missingTransaction] }).pipe(run, Effect.flip)
+      ])
+      assert.deepStrictEqual(
+        missing.map((error) => error._tag),
+        ["TransactionNotFound", "TransactionNotFound", "TransactionNotFound"]
+      )
+    }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("an agent moves money between accounts, budgeting it only when it leaves or enters the budget", () =>
+    Effect.gen(function* () {
+      const { run, chequing, visa, rrsp, groceries } = yield* withBudget
+
+      const payment = yield* Transactions.recordTransfer
+        .run({ from: chequing.id, to: visa.id, date: day("2026-10-21"), amount: TransferAmount.make(dollars(200)) })
+        .pipe(run)
+      const saved = yield* Transactions.recordTransfer
+        .run({
+          from: chequing.id,
+          to: rrsp.id,
+          date: day("2026-10-22"),
+          amount: TransferAmount.make(dollars(500)),
+          memo: Memo.make("RRSP top-up"),
+          placement: { _tag: "Category", categoryId: groceries.id }
+        })
+        .pipe(run)
+      const listed = yield* Transactions.listTransactions.run({}).pipe(run)
+      assert.deepStrictEqual(
+        listed.map((entry) => [entry.id, entry.accountId, entry.amount, entry.placement._tag]),
+        [
+          [payment.out, chequing.id, dollars(-200), "None"],
+          [payment.in, visa.id, dollars(200), "None"],
+          [saved.out, chequing.id, dollars(-500), "Category"],
+          [saved.in, rrsp.id, dollars(500), "None"]
+        ]
+      )
+
+      const refused = yield* Effect.all([
+        Transactions.recordTransfer
+          .run({ from: chequing.id, to: chequing.id, date: day("2026-10-21"), amount: TransferAmount.make(dollars(1)) })
+          .pipe(run, Effect.flip),
+        Transactions.recordTransfer
+          .run({
+            from: chequing.id,
+            to: visa.id,
+            date: day("2026-10-21"),
+            amount: TransferAmount.make(dollars(1)),
+            placement: { _tag: "Category", categoryId: groceries.id }
+          })
+          .pipe(run, Effect.flip),
+        Transactions.recordTransfer
+          .run({
+            from: chequing.id,
+            to: missingAccount,
+            date: day("2026-10-21"),
+            amount: TransferAmount.make(dollars(1))
+          })
+          .pipe(run, Effect.flip),
+        Transactions.recordTransfer
+          .run({ from: chequing.id, to: visa.id, date: day("2026-09-21"), amount: TransferAmount.make(dollars(1)) })
+          .pipe(run, Effect.flip)
+      ])
+      assert.deepStrictEqual(
+        refused.map((error) => error._tag),
+        ["TransferToItself", "TransferWithinBudget", "AccountNotFound", "BeforeBudget"]
+      )
+    }).pipe(Effect.provide(TestServices))
   )
 })
