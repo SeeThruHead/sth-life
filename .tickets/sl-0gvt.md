@@ -1,6 +1,6 @@
 ---
 id: sl-0gvt
-status: open
+status: in_progress
 deps: [sl-hkqj, sl-hj45]
 links: []
 created: 2026-10-24T14:44:51Z
@@ -11,3 +11,9 @@ parent: sl-fn6y
 ---
 # Framework step 2: identity domain (users, sessions, OIDC, passwords, API tokens) and account feature move into the framework; habits' reminder schedules move to its notifications domain; preferences become a mechanism each app declares its own schema with
 
+
+## Notes
+
+**2026-10-25T16:36:42Z**
+
+Plan (life-architect, 2026-10-25). Data stays in each app's own database: identity_* tables keep their names, and each app keeps its own users and sign-in (Shane: separate apps, each with its own identity). Code moves to packages/framework/src/identity (Account, ApiToken, Preferences, Secrets, Passwords, IdentityRepo, Identity, migrations) and the account feature to packages/framework/src/account. Preferences: the framework owns the core set (time zone, day cutoff hour, appearance, hideFromAgents); a new user's defaults are a Context.Reference an app overrides (habits: cutoff 2). An app with more settings (habits: away, awayShare, reminders) declares its own service key and schema, and a framework layer stores them in the same settings JSON column. Writes go through json_set, so each side keeps the other's keys. Migration 2026102801_framework_identity creates the tables only where missing (new apps such as bank-feed) and adds day_cutoff_hour DEFAULT 0 where it isn't there (wish-farm, budget). Order: A framework module with its own tests; B wish-farm moves; C budget moves (with life-dev); D habits moves, and its reminder schedules and reminders-changed topic go to its notifications domain.

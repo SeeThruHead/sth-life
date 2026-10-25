@@ -133,17 +133,19 @@ describe("Authentication", () => {
     }).pipe(Effect.scoped)
   )
 
-  it.effect("a quiet route answers a signed-out request with 204 and runs nothing, so a page before sign-in logs no error", () =>
-    Effect.gen(function* () {
-      const fetch = yield* server
+  it.effect(
+    "a quiet route answers a signed-out request with 204 and runs nothing, so a page before sign-in logs no error",
+    () =>
+      Effect.gen(function* () {
+        const fetch = yield* server
 
-      const anonymous = yield* Effect.promise(() => fetch("/quiet"))
-      const session = yield* Effect.promise(() => fetch("/quiet", { headers: { cookie } }))
+        const anonymous = yield* Effect.promise(() => fetch("/quiet"))
+        const session = yield* Effect.promise(() => fetch("/quiet", { headers: { cookie } }))
 
-      assert.strictEqual(anonymous.status, 204)
-      assert.strictEqual(yield* text(anonymous), "")
-      assert.strictEqual(yield* text(session), shane)
-    }).pipe(Effect.scoped)
+        assert.strictEqual(anonymous.status, 204)
+        assert.strictEqual(yield* text(anonymous), "")
+        assert.strictEqual(yield* text(session), shane)
+      }).pipe(Effect.scoped)
   )
 
   it.effect("an agent's request hides amounts only when the app says that person hides them", () =>

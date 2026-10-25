@@ -6,4 +6,6 @@ import { used as shared } from "../../../domains/catalogue/Catalogue.ts"
 import { used as database } from "@sth-life/framework/Database.ts"
 import { used as platform } from "@sth-life/platform/App.ts"
 import { used as definition } from "../../../app/Definition.ts"
-export const all = [used, kind, Database, service, shared, database, platform, definition]
+import { used as identity } from "@sth-life/framework/identity/Identity.ts"
+import { used as account } from "@sth-life/framework/identity/Account.ts"
+export const all = [used, kind, Database, service, shared, database, platform, definition, identity, account]

@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 import { SqlClient } from "effect/sql"
+import { identity } from "./identity/migrations.ts"
 
 const setup = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
@@ -42,4 +43,4 @@ const setup = Effect.gen(function* () {
   yield* sql`CREATE TABLE framework_bus_positions (publisher TEXT PRIMARY KEY, seq INTEGER NOT NULL)`
 })
 
-export const migrations = { "2026102701_framework_setup": setup }
+export const migrations = { "2026102701_framework_setup": setup, "2026102801_framework_identity": identity }

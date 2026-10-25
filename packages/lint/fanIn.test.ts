@@ -48,7 +48,10 @@ describe("fan-in", () => {
     const found = { "domains/a/A.ts": ["app", "features/x", "features/y"], "domains/b/B.ts": ["app"] }
 
     assert.deepStrictEqual(verdicts(found, { "domains/a/A.ts": 3, "domains/b/B.ts": 1 }), [])
-    assert.match(verdicts(found, { "domains/a/A.ts": 2, "domains/b/B.ts": 1 })[0] ?? "", /used by 3 consumers \(allowed 2\)/)
+    assert.match(
+      verdicts(found, { "domains/a/A.ts": 2, "domains/b/B.ts": 1 })[0] ?? "",
+      /used by 3 consumers \(allowed 2\)/
+    )
     assert.match(verdicts(found, { "domains/a/A.ts": 4, "domains/b/B.ts": 1 })[0] ?? "", /down to 3 consumers/)
     assert.strictEqual(newModuleLimit, 2)
     assert.deepStrictEqual(verdicts({ "domains/c/C.ts": ["app", "features/x"] }, {}), [])

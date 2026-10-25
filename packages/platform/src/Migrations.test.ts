@@ -21,6 +21,6 @@ describe("migration ids", () => {
   })
 
   it("include the platform's own tables", () => {
-    expect(Object.keys(withPlatform({}))).toEqual(["2026102701_framework_setup"])
+    expect(Object.keys(withPlatform({}))).toEqual(["2026102701_framework_setup", "2026102801_framework_identity"])
   })
 })

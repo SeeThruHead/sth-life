@@ -42,6 +42,7 @@ const expected = [
   "src/client/pages/today/TodayPage.ts house(boundaries) 6",
   "src/client/pages/today/TodayPage.ts house(boundaries) 7",
   "src/client/pages/today/TodayPage.ts house(boundaries) 8",
+  "src/client/pages/today/TodayPage.ts house(boundaries) 9",
   "src/client/pages/today/limits.ts house(shared-logic) 1",
   "src/domains/catalogue/Catalogue.ts house(boundaries) 1",
   "src/domains/catalogue/Catalogue.ts house(boundaries) 2",
