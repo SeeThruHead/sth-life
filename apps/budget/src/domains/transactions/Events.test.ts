@@ -3,13 +3,15 @@ import { Effect, Schema } from "effect"
 import * as fc from "fast-check"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { freshStore, rows } from "../../../test/live.ts"
-import { AccountId, CategoryId, PayeeId, TransactionId } from "../../kernel/Ids.ts"
+import { AccountId, CategoryId, PayeeId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
 import { Milliunits, dollars, milliunits } from "../../kernel/Money.ts"
 import { Month, addMonths } from "../../kernel/Month.ts"
 import { events } from "./Events.ts"
 import { linesOf, monthEntries } from "./Ledger.ts"
 import type { Budgeted, Placement, Recorded } from "./Ledger.ts"
 import { rollup } from "./Rollup.ts"
+import { Every } from "./Schedule.ts"
+import type { Schedule } from "./Schedule.ts"
 import { Memo, Payee } from "./Transaction.ts"
 
 const checking = AccountId.make("01900000-0000-7000-8000-a00000000001")
@@ -361,6 +363,58 @@ describe("transactions events", () => {
           { payee_id: timHortons }
         ])
       })
+  )
+
+  it.effect("a schedule is saved and removed, and each day it is due is entered once, waiting for approval", () =>
+    Effect.gen(function* () {
+      const store = yield* freshStore
+      const monthlyRent: Schedule = {
+        id: ScheduledTransactionId.make("01900000-0000-7000-8000-f00000000001"),
+        accountId: checking,
+        payeeId: null,
+        amount: dollars(-1800),
+        memo: Memo.make("Rent"),
+        flag: "none",
+        placement: category(rent),
+        repeat: { _tag: "Months", every: Every.make(1) },
+        start: Day.make("2026-02-01"),
+        ends: null
+      }
+      const entry = (n: number, on: string) =>
+        events.scheduledEntered({
+          scheduleId: monthlyRent.id,
+          on: Day.make(on),
+          transaction: {
+            id: transactionId(n),
+            accountId: checking,
+            date: Day.make(on),
+            payeeId: null,
+            amount: dollars(-1800),
+            memo: Memo.make("Rent"),
+            flag: "none",
+            cleared: "uncleared",
+            approved: true,
+            externalId: null,
+            placement: category(rent)
+          }
+        })
+      store.commit(
+        events.scheduleSaved({ schedule: monthlyRent }),
+        events.scheduleSaved({ schedule: { ...monthlyRent, memo: Memo.make("Rent, Unit 4") } }),
+        entry(1, "2026-02-01"),
+        entry(2, "2026-02-01"),
+        entry(3, "2026-03-01"),
+        events.scheduleRemoved({ id: monthlyRent.id })
+      )
+      assert.deepStrictEqual(
+        rows(store, "SELECT removed, json_extract(data, '$.memo') AS memo FROM transactions_schedules"),
+        [{ removed: 1, memo: "Rent, Unit 4" }]
+      )
+      assert.deepStrictEqual(rows(store, "SELECT date, approved FROM transactions_entries ORDER BY date"), [
+        { date: "2026-02-01", approved: 0 },
+        { date: "2026-03-01", approved: 0 }
+      ])
+    })
   )
 
   it.effect(

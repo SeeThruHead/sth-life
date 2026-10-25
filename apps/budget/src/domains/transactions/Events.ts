@@ -2,12 +2,13 @@ import { Events, State } from "@livestore/livestore"
 import type { MaterializerContextQuery } from "@livestore/livestore"
 import { Schema } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { AccountId, CategoryId, PayeeId, TransactionId } from "../../kernel/Ids.ts"
+import { AccountId, CategoryId, PayeeId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../kernel/Money.ts"
 import { Month, addMonths } from "../../kernel/Month.ts"
 import { Budgeted, Placement, Recorded, linesOf, recalculated, redirected } from "./Ledger.ts"
 import type { Assigned, Line } from "./Ledger.ts"
 import type { MonthRollup } from "./Rollup.ts"
+import { Schedule } from "./Schedule.ts"
 import { Flag, Memo, Payee } from "./Transaction.ts"
 
 const { integer, text } = State.SQLite
@@ -74,6 +75,14 @@ export const tables = {
   merged: State.SQLite.table({
     name: "transactions_merged_categories",
     columns: { id: text({ primaryKey: true }), into: text() }
+  }),
+  schedules: State.SQLite.table({
+    name: "transactions_schedules",
+    columns: { id: text({ primaryKey: true }), data: text(), removed: integer({ default: 0 }) }
+  }),
+  entered: State.SQLite.table({
+    name: "transactions_schedule_entries",
+    columns: { id: text({ primaryKey: true }), schedule_id: text(), on: text(), transaction_id: text() }
   })
 }
 
@@ -145,6 +154,12 @@ export const events = {
   }),
   payeeAdded: Events.synced({ name: "v1.PayeeAdded", schema: Schema.Struct({ id: PayeeId, name: Payee }) }),
   payeeRenamed: Events.synced({ name: "v1.PayeeRenamed", schema: Schema.Struct({ id: PayeeId, name: Payee }) }),
+  scheduleSaved: Events.synced({ name: "v1.ScheduleSaved", schema: Schema.Struct({ schedule: Schedule }) }),
+  scheduleRemoved: Events.synced({ name: "v1.ScheduleRemoved", schema: Schema.Struct({ id: ScheduledTransactionId }) }),
+  scheduledEntered: Events.synced({
+    name: "v1.ScheduledEntered",
+    schema: Schema.Struct({ scheduleId: ScheduledTransactionId, on: Day, transaction: Recorded })
+  }),
   payeesMerged: Events.synced({
     name: "v1.PayeesMerged",
     schema: Schema.Struct({ into: PayeeId, merged: Schema.Array(PayeeId) })
@@ -153,6 +168,7 @@ export const events = {
 
 type Entry = typeof tables.entries.Type
 
+const scheduleJson = Schema.encodeSync(Schema.fromJsonString(Schedule))
 const placementJson = Schema.encodeSync(Schema.fromJsonString(Placement))
 const placementOf = Schema.decodeSync(Schema.fromJsonString(Placement))
 
@@ -601,6 +617,21 @@ export const materializers = State.SQLite.materializers(events, {
   "v1.TransactionDeleted": ({ ids }, { query }) => deleting(query, ids),
   "v1.AccountReconciled": ({ accountId, on, adjustment }, { query }) => reconciling(query, accountId, on, adjustment),
   "v1.CategoryMerged": ({ from, into }, { query }) => merging(query, from, into),
+  "v1.ScheduleSaved": ({ schedule }) =>
+    tables.schedules.insert({ id: schedule.id, data: scheduleJson(schedule), removed: 0 }).onConflict("id", "replace"),
+  "v1.ScheduleRemoved": ({ id }) => tables.schedules.update({ removed: 1 }).where({ id }),
+  "v1.ScheduledEntered": ({ scheduleId, on, transaction }, { query }) =>
+    query(tables.entered.where({ id: `${scheduleId}:${on}` })).length > 0
+      ? []
+      : [
+          tables.entered.insert({
+            id: `${scheduleId}:${on}`,
+            schedule_id: scheduleId,
+            on,
+            transaction_id: transaction.id
+          }),
+          ...recording(query, { ...transaction, approved: false })
+        ],
   "v1.PayeeAdded": ({ id, name }) => tables.payees.insert({ id, name, merged_into: null }).onConflict("id", "ignore"),
   "v1.PayeeRenamed": ({ id, name }) => tables.payees.update({ name }).where({ id }),
   "v1.PayeesMerged": ({ into, merged }) => {
