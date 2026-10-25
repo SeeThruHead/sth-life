@@ -26,8 +26,8 @@ const install = (migrations: Database.Migrations, restarts: Ref.Ref<number>) =>
     Layer.provideMerge(Crypto)
   )
 
-const v1 = { "2026102801_notes": notes }
-const v2 = { ...v1, "2026102802_tags": tags }
+const v1 = { "2099010101_notes": notes }
+const v2 = { ...v1, "2099010102_tags": tags }
 
 const rowsOf = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
