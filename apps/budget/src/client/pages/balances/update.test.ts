@@ -43,6 +43,8 @@ describe("balance over time page", () => {
       ["Trend", false]
     ])
     expect([shown.from, shown.to]).toEqual(["January 2026", "February 2026"])
+    expect(shown.accounts.map((account) => account.colour)).toEqual(["#5b86b5", "#6f9a6b"])
+    expect(shown.lines.map((line) => line.colour)).toEqual(["#5b86b5", "#6f9a6b"])
     expect(shown.lines[0]?.path.startsWith("M 0")).toBe(true)
   })
 

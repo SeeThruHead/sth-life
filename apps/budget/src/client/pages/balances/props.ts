@@ -9,7 +9,19 @@ import type { Month } from "../../../kernel/Month.ts"
 import { Message } from "./update.ts"
 import type { Model, Option } from "./update.ts"
 
-const colourOf = (index: number): string => `hsl(${Math.round((210 + index * 137.5) % 360)}deg 38% 50%)`
+const palette = ["#5b86b5", "#6f9a6b", "#d9a441", "#c46a4f", "#9a6fb0", "#4fa3a0"]
+
+type Coloured = { readonly series: Series<string>; readonly colour: string }
+
+const coloured = (all: ReadonlyArray<Series<string>>): ReadonlyArray<Coloured> =>
+  Array.zipWith(
+    all,
+    Array.flatten(Array.replicate(palette, Math.ceil(all.length / palette.length))),
+    (series, colour) => ({
+      series,
+      colour
+    })
+  )
 
 const size = { width: 720, height: 260 }
 
@@ -21,12 +33,13 @@ const options: ReadonlyArray<readonly [Option, string]> = [
 
 type Drawn = { readonly key: string; readonly line: Line<string>; readonly colour: string; readonly dashed: boolean }
 
-const drawn = (all: ReadonlyArray<Series<string>>, ui: Model): ReadonlyArray<Drawn> => {
-  const shown = all.filter((series) => !ui.hidden.includes(series.key))
+const drawn = (all: ReadonlyArray<Coloured>, ui: Model): ReadonlyArray<Drawn> => {
+  const shown = all.filter((entry) => !ui.hidden.includes(entry.series.key))
+  const visible = shown.map((entry) => entry.series)
   const base = ui.on.includes("combine")
-    ? [{ key: "combined", line: combined(shown, "Combined"), colour: "#2f3b33", dashed: false }]
-    : shown.map((series) => ({ key: series.key, line: series, colour: colourOf(all.indexOf(series)), dashed: false }))
-  const total = combined(shown, "Trend")
+    ? [{ key: "combined", line: combined(visible, "Combined"), colour: "#2f3b33", dashed: false }]
+    : shown.map((entry) => ({ key: entry.series.key, line: entry.series, colour: entry.colour, dashed: false }))
+  const total = combined(visible, "Trend")
 
   return ui.on.includes("trend")
     ? [
@@ -48,7 +61,8 @@ export const balanceProps = (
   months: ReadonlyArray<Month>,
   ui: Model
 ): BalanceProps<Message> => {
-  const chosen = drawn(all, ui)
+  const accounts = coloured(all)
+  const chosen = drawn(accounts, ui)
   const geometry = lines(
     chosen.map((entry) => entry.line.values),
     size,
@@ -56,11 +70,11 @@ export const balanceProps = (
   )
 
   return {
-    accounts: all.map((series, index) => ({
-      name: series.name,
-      colour: colourOf(index),
-      shown: !ui.hidden.includes(series.key),
-      onPress: Message.ToggledAccount({ key: series.key })
+    accounts: accounts.map((entry) => ({
+      name: entry.series.name,
+      colour: entry.colour,
+      shown: !ui.hidden.includes(entry.series.key),
+      onPress: Message.ToggledAccount({ key: entry.series.key })
     })),
     options: options.map(([option, name]) => ({
       name,
