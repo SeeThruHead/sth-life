@@ -22,3 +22,7 @@ From life-qa 2026-10-25: (1) e2e never runs in CI: check is typecheck+lint+forma
 **2026-10-25T17:00:09Z**
 
 Step 1 (this commit): the Dagger check runs <app>:e2e after <app>:check when the project has an e2e task, and the suite's e2e runs each bundled app's e2e. e2e stays out of check, so the host fast loop and bin/heavy runs don't start Playwright. Still to do: a dev boot with a seeded local user (and sample budget data), and a suite e2e that checks the apps running together in one Runner.
+
+**2026-10-25T17:14:35Z**
+
+First container run (3d6b658): habits e2e 41/44. Two failures were trace waits over 15 s under load (SaveHabit, SaveGroup; qa saw the same at load 44); one iPhone scroll test failed at 13.6 s and passes alone in 5.8 s. Trace and sync waits raised to 30 s, the per-test limit to 90 s.

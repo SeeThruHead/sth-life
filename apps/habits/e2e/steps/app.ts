@@ -162,7 +162,7 @@ const stored = (trace: Trace): boolean =>
 
 Then("the server stores the phone's {string}", async ({ traces }, event: string) => {
   const found = async () => (await traces.all()).some((trace) => pushed(trace, event) && stored(trace))
-  await expect.poll(found, { message: `a sync push of ${event} stored in the database`, timeout: 15_000 }).toBe(true)
+  await expect.poll(found, { message: `a sync push of ${event} stored in the database`, timeout: 30_000 }).toBe(true)
 })
 
 const openHabit = async (page: Page, habit: string) => {

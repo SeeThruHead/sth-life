@@ -14,7 +14,7 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   reporter: [["list"]],
-  timeout: 45_000,
+  timeout: 90_000,
   expect: { timeout: 10_000 },
   use: { trace: "retain-on-failure" },
   projects: [

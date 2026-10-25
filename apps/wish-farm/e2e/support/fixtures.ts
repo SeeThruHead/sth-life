@@ -56,7 +56,7 @@ export const test = base.extend<{ traces: Traces; user: User }>({
     const expectTrace = async (root: string, includes: ReadonlyArray<string>) => {
       const wanted = `a ${root} trace containing ${includes.join(", ")}`
       const find = async () => (await all()).findLast((trace) => contains(trace, root, includes))
-      await expect.poll(find, { message: wanted, timeout: 15_000 }).toBeDefined()
+      await expect.poll(find, { message: wanted, timeout: 30_000 }).toBeDefined()
       const trace = await find()
       if (trace === undefined) throw new Error(`expected ${wanted}`)
 
