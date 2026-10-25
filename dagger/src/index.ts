@@ -28,7 +28,7 @@ export class SthLifeCi {
         "apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates"
       ])
       .withExec(["git", "config", "--global", "--add", "safe.directory", "/repo"])
-      .withExec(["sh", "-c", "git init -q -b main && git add -A"])
+      .withExec(["sh", "-c", "git init -q -b main && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -q --no-verify -m source"])
       .withExec(["bun", "install", "--frozen-lockfile", "--ignore-scripts"])
       .withExec(["bun", "run", "patch"])
       .withExec(["sh", "-c", `cd apps/${app} && if grep -q '"browsers:install"' package.json; then bun run browsers:install; fi`])
