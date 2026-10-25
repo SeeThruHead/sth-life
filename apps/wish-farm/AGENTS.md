@@ -4,7 +4,7 @@ The wish planner: paycheques, bills and wishes on a day-by-day timeline. Today i
 
 - Effect v4. Before writing Effect code read `~/code/reference/effect/LLMS.md` and check the API against the source in `~/code/reference/effect/packages`. Never from memory.
 - Run things only through package.json scripts or the moon tasks that wrap them (`bun run moon run wish-farm:<task>`). Tests are split so caching is fine grained: `test:pure` (kernel, pure domain modules), `test:logic` (page and app updates, lint tests), `test:server` (services, repositories, handlers, routes, traces), `test:components` (Storybook stories in Chromium, with `play` interactions and accessibility checks), `test:e2e`. All of them hold 100% coverage. The moon `pure` file group must match `packages/lint/layout.ts`, checked by `lint/moonInputs.test.ts`.
-- A new user action is: a contract entry in `features/<f>/contract.ts`, a handler in `features/<f>/handlers.ts`, registration in `app/Api.ts`, `app/Tools.ts` and `app/Handlers.ts`, a handler test, and its trace in `test/traces.test.ts`. `app/Actions.test.ts` fails if an action is missing from RPC, or from MCP without being listed as browser-only.
+- A new user action is: a contract entry in `features/<f>/contract.ts`, a handler in `features/<f>/handlers.ts`, the action added to its feature's group and toolkit (`contract.ts`) and to its handler layers (`handlers.ts`), a handler test, and its trace in `test/traces.test.ts`. `app/Actions.test.ts` fails if an action is missing from RPC, or from MCP without being listed as browser-only.
 - A new table belongs to exactly one domain, is prefixed with its name, and is created by an additive migration in that domain's `migrations.ts`.
 
 ## How work is done

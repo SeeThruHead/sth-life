@@ -5,7 +5,7 @@ How the life apps run together and talk to each other. Decided 2026-10-24. The r
 There are two frameworks, with different jobs:
 
 - **The platform** (the runner): runs apps, gives them their input and output, keeps one app's failure away from the others, and carries events between them. This document is mostly about it.
-- **The application framework** (`packages/framework`): what an app is built from, so a feature is mostly domain behaviour. It already has actions, handlers, login, forms, LiveStore sync, the outbox and trace tests. What it still lacks is the app shell each app repeats (`Routes.ts`, `server.ts`, registration in `Api`, `Tools` and `Handlers`); see `engineering-philosophy.md`.
+- **The application framework** (`packages/framework`): what an app is built from, so a feature is mostly domain behaviour. It has actions, handlers, identity (users, sign-in, sessions, agent tokens, core preferences, an app's own settings), the account feature, forms, LiveStore sync, the outbox and trace tests, and `Life.app`, which assembles an app from its declaration (`app/Definition.ts`: the merged API group in `app/Api.ts`, the toolkits, handler layers, domains, deliverers and jobs). Each feature exports its RPC group and toolkit from `contract.ts` and its handler layers from `handlers.ts`; an app has no `Routes.ts`, `Handlers.ts` or `Tools.ts` of its own. What it still lacks is the client machinery each app repeats; see `engineering-philosophy.md`.
 
 ## Why a modular monolith
 
