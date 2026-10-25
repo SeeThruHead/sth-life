@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { Option } from "effect"
 import { AccountId } from "../../kernel/Ids.ts"
 import { dollars, milliunits } from "../../kernel/Money.ts"
 import { Month } from "../../kernel/Month.ts"
@@ -59,8 +60,8 @@ describe("balance over time", () => {
     const visa = balancesOf([-300, -200, -450])
     assert.deepStrictEqual(
       [valueAt(visa, 1), changeAt(visa, 1), changeAt(visa, 2)],
-      [milliunits(-200), milliunits(100), milliunits(-250)]
+      [milliunits(-200), Option.some(milliunits(100)), Option.some(milliunits(-250))]
     )
-    assert.deepStrictEqual([changeAt(visa, 0), valueAt(visa, 5)], [milliunits(0), milliunits(0)])
+    assert.deepStrictEqual([changeAt(visa, 0), valueAt(visa, 5)], [Option.none(), milliunits(0)])
   })
 })

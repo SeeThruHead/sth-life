@@ -78,7 +78,11 @@ export type AccountToggle<M> = {
   readonly onPress: M
 }
 
-export type BalanceHeader = { readonly month: string; readonly total: Cell; readonly change: Cell }
+export type BalanceHeader = {
+  readonly month: string
+  readonly total: Cell
+  readonly change: Option.Option<Cell>
+}
 
 export type BalanceProps<M> = {
   readonly header: BalanceHeader
@@ -157,12 +161,18 @@ export const BalanceReport = <M>(h: HtmlBuilder<M>, props: BalanceProps<M>): Htm
           headline: true,
           tone: props.header.total.negative ? "negative" : "plain"
         }),
-        Stat(h, {
-          label: "Change",
-          value: props.header.change.text,
-          headline: false,
-          tone: props.header.change.negative ? "negative" : "positive"
-        })
+        Stat(
+          h,
+          Option.match(props.header.change, {
+            onNone: () => ({ label: "Change", value: "–", headline: false, tone: "plain" as const }),
+            onSome: (change) => ({
+              label: "Change",
+              value: change.text,
+              headline: false,
+              tone: change.negative ? ("negative" as const) : ("positive" as const)
+            })
+          })
+        )
       ]),
       h.div(
         [...sx(h, styles.bar), h.Role("group"), h.AriaLabel("Accounts")],

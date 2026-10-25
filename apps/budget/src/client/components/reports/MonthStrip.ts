@@ -17,11 +17,14 @@ const styles = stylex.create({
     fontSize: "10px",
     cursor: "pointer",
     whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis"
+    overflow: "visible",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center"
   },
   on: { color: colors.ink, fontWeight: 700, backgroundColor: colors.railHover },
-  year: { display: "block", fontSize: "9px", color: colors.inkFaint }
+  first: { alignItems: "flex-start" },
+  year: { fontSize: "9px", color: colors.inkFaint }
 })
 
 export type MonthChoice = {
@@ -41,13 +44,13 @@ export const MonthStrip = <M>(
     months.map((month, index) =>
       h.button(
         [
-          ...sx(h, styles.month, month.selected && styles.on),
+          ...sx(h, styles.month, index === 0 && styles.first, month.selected && styles.on),
           h.Type("button"),
           h.AriaPressed(month.selected ? "true" : "false"),
           h.AriaLabel(month.name),
           h.OnClick(select(index))
         ],
-        [month.label, ...(month.year === "" ? [] : [" ", h.span(sx(h, styles.year), [month.year])])]
+        [h.span([], [month.label]), ...(month.year === "" ? [] : [" ", h.span(sx(h, styles.year), [month.year])])]
       )
     )
   )

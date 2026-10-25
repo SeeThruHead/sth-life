@@ -1,3 +1,4 @@
+import { Array, Option } from "effect"
 import type { MonthChoice } from "../components/reports/MonthStrip.ts"
 import type { Cell } from "../components/reports/IncomeExpenseTable.ts"
 import { money, monthTitle } from "../lib/format.ts"
@@ -7,13 +8,28 @@ import { shortMonth } from "./reports/props.ts"
 export const chosenIndex = (count: number, selected: number | null): number =>
   selected === null ? count - 1 : Math.min(selected, count - 1)
 
-export const monthChoices = (months: ReadonlyArray<Month>, index: number): ReadonlyArray<MonthChoice> =>
-  months.map((month, at) => ({
-    label: monthTitle(month).slice(0, 3),
-    year: at === 0 || month.endsWith("-01") ? month.slice(0, 4) : "",
-    name: shortMonth(monthTitle(month)),
-    selected: at === index
-  }))
+const stepFor = (count: number): number => (count <= 12 ? 1 : Math.ceil(count / 8))
+
+const yearOf = (month: Month): string => month.slice(0, 4)
+
+export const monthChoices = (months: ReadonlyArray<Month>, index: number): ReadonlyArray<MonthChoice> => {
+  const step = stepFor(months.length)
+
+  return months.map((month, at) => {
+    const labelled = at % step === 0
+    const newYear = Option.match(Array.get(months, at - step), {
+      onNone: () => true,
+      onSome: (before) => yearOf(before) !== yearOf(month)
+    })
+
+    return {
+      label: labelled ? monthTitle(month).slice(0, 3) : "",
+      year: labelled && newYear ? yearOf(month) : "",
+      name: shortMonth(monthTitle(month)),
+      selected: at === index
+    }
+  })
+}
 
 export const signed = (amount: number): Cell => ({
   text: `${amount > 0 ? "+" : ""}${money(amount)}`,

@@ -199,3 +199,42 @@ export const BalancesPhone: StoryObj = {
     ).toBeVisible()
   }
 }
+
+const monthLabelsFit = async (region: HTMLElement) => {
+  const strip = within(within(region).getByRole("group", { name: "Months" }))
+  const buttons = strip.getAllByRole("button")
+  await expect(buttons).toHaveLength(24)
+  const labels = buttons
+    .map((button) => button.querySelector("span"))
+    .filter((label): label is HTMLSpanElement => label !== null && label.textContent !== "")
+    .map((label) => label.getBoundingClientRect())
+  const edges = within(region).getByRole("group", { name: "Months" }).getBoundingClientRect()
+  await expect(labels).toHaveLength(8)
+  await expect(labels.every((label) => label.left >= edges.left - 1 && label.right <= edges.right + 1)).toBe(true)
+  await expect(labels.slice(1).every((label, at) => label.left >= (labels[at]?.right ?? 0))).toBe(true)
+  await expect(strip.getByRole("button", { name: "Feb 2026" })).toHaveAttribute("aria-pressed", "true")
+}
+
+export const NetWorthTwoYearsPhone: StoryObj = {
+  name: "Net worth over two years on a phone",
+  parameters: { layout: "centered" },
+  render: (_args, { globals }: Context) =>
+    Programs.netWorthReport(appearanceOf(globals), "two-years-phone", "phone", "twoYears"),
+  play: async ({ canvas }) => {
+    await monthLabelsFit(await canvas.findByRole("region", { name: "Net worth" }))
+  }
+}
+
+export const BalancesTwoYearsPhone: StoryObj = {
+  name: "Balance over two years on a phone",
+  parameters: { layout: "centered" },
+  render: (_args, { globals }: Context) =>
+    Programs.balanceOverTime(appearanceOf(globals), "two-years-phone", "phone", "twoYears"),
+  play: async ({ canvas, userEvent }) => {
+    const report = await canvas.findByRole("region", { name: "Balance over time" })
+    await monthLabelsFit(report)
+    await userEvent.click(within(report).getByRole("button", { name: "Mar 2024" }))
+    await expect(await within(report).findByText("Balance, March 2024")).toBeVisible()
+    await expect(within(report).getByText("–")).toBeVisible()
+  }
+}

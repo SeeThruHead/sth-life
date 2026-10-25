@@ -70,7 +70,7 @@ export const balanceProps = (
     header: {
       month: titleOf(Array.get(months, index)),
       total: { text: money(totalAt), negative: totalAt < 0 },
-      change: signed(changeAt(total, index))
+      change: Maybe.map(changeAt(total, index), signed)
     },
     accounts: accounts.map((entry) => ({
       name: entry.item.name,

@@ -627,8 +627,18 @@ export const incomeExpenseReport = (appearance: Appearance, name: string, frame:
   )
 }
 
-export const netWorthReport = (appearance: Appearance, name: string, frame: "wide" | "phone") => {
-  const months = netWorth(SampleReports.balances, SampleReports.months)
+const spans = {
+  year: { months: SampleReports.months, balances: SampleReports.balances },
+  twoYears: { months: SampleReports.twoYears, balances: SampleReports.twoYearBalances }
+}
+
+export const netWorthReport = (
+  appearance: Appearance,
+  name: string,
+  frame: "wide" | "phone",
+  span: keyof typeof spans = "year"
+) => {
+  const months = netWorth(spans[span].balances, spans[span].months)
 
   return mount<NetWorthUi.Model, NetWorthUi.Message>(
     {
@@ -667,15 +677,20 @@ export const spendingByCategory = (appearance: Appearance, name: string, frame: 
   )
 }
 
-export const balanceOverTime = (appearance: Appearance, name: string, frame: "wide" | "phone") => {
-  const series = balanceSeries(SampleReports.balances, SampleReports.months, SampleReports.balanceAccounts)
+export const balanceOverTime = (
+  appearance: Appearance,
+  name: string,
+  frame: "wide" | "phone",
+  span: keyof typeof spans = "year"
+) => {
+  const series = balanceSeries(spans[span].balances, spans[span].months, SampleReports.balanceAccounts)
 
   return mount<BalancesUi.Model, BalancesUi.Message>(
     {
       Model: BalancesUi.Model,
       model: BalancesUi.initial,
       update: (model, message) => ({ model: BalancesUi.update(model, message).model }),
-      view: (ui, h) => BalancesPage.page({ series, months: SampleReports.months, ui }, h)
+      view: (ui, h) => BalancesPage.page({ series, months: spans[span].months, ui }, h)
     },
     appearance,
     frame,

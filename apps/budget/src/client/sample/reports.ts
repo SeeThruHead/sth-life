@@ -82,13 +82,20 @@ const accountRow = (n: number, month: Month, working: number) => ({
   working: dollars(working)
 })
 
-export const balances = months.flatMap((month, index) => [
-  accountRow(1, month, 2000 + index * 150 + wave(index, 0, 400)),
-  accountRow(2, month, 5000 + index * 400),
-  accountRow(3, month, 10000 + index * 600 - (index === 6 ? 1500 : 0)),
-  accountRow(4, month, -18000 + index * 450),
-  accountRow(5, month, -800 + wave(index + 2, -300, 300))
-])
+const balanceRows = (span: ReadonlyArray<Month>) =>
+  span.flatMap((month, index) => [
+    accountRow(1, month, 2000 + index * 150 + wave(index, 0, 400)),
+    accountRow(2, month, 5000 + index * 400),
+    accountRow(3, month, 10000 + index * 600 - (index === 6 ? 1500 : 0)),
+    accountRow(4, month, -18000 + index * 450),
+    accountRow(5, month, -800 + wave(index + 2, -300, 300))
+  ])
+
+export const balances = balanceRows(months)
+
+export const twoYears = Array.from({ length: 24 }, (_, index) => addMonths(Month.make("2024-03"), index))
+
+export const twoYearBalances = balanceRows(twoYears)
 
 export const balanceAccounts = [
   { id: accountId(1), name: AccountName.make("Chequing") },

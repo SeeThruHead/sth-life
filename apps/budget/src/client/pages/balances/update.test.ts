@@ -47,7 +47,7 @@ describe("balance over time page", () => {
       {
         month: "February 2026",
         total: { text: "$400.00", negative: false },
-        change: { text: "+$300.00", negative: false }
+        change: Option.some({ text: "+$300.00", negative: false })
       },
       Option.some(540)
     ])
@@ -94,7 +94,7 @@ describe("balance over time page", () => {
       {
         month: "January 2026",
         total: { text: "$100.00", negative: false },
-        change: { text: "$0.00", negative: false }
+        change: Option.none()
       },
       Option.some(180)
     ])
