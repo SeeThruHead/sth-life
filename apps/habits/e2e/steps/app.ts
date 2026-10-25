@@ -97,7 +97,7 @@ When("I start a scroll on {string} and keep my finger down", async ({ page }, ha
     pointerType: "touch",
     buttons: 1,
     clientX: x,
-    clientY: y - box.height / 3
+    clientY: y - 40
   })
   await page.waitForTimeout(700)
   await page.mouse.up()
