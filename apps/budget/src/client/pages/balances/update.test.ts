@@ -1,3 +1,4 @@
+import { Option } from "effect"
 import { describe, expect, it } from "vitest"
 import { AccountId } from "../../../kernel/Ids.ts"
 import { dollars } from "../../../kernel/Money.ts"
@@ -29,7 +30,7 @@ const run = (messages: ReadonlyArray<Message>) =>
 describe("balance over time page", () => {
   it("every account is a line at first, with its latest balance, the months it covers, and the options off", () => {
     const shown = balanceProps(series, months, initial)
-    expect(shown.lines.map((line) => [line.name, line.last, line.dashed])).toEqual([
+    expect(shown.lines.map((line) => [line.name, line.value, line.dashed])).toEqual([
       ["Chequing", "$100.00", false],
       ["Savings", "$300.00", false]
     ])
@@ -42,10 +43,22 @@ describe("balance over time page", () => {
       ["Steps", false],
       ["Trend", false]
     ])
-    expect([shown.from, shown.to]).toEqual(["January 2026", "February 2026"])
+    expect([shown.header, shown.marker]).toEqual([
+      {
+        month: "February 2026",
+        total: { text: "$400.00", negative: false },
+        change: { text: "+$300.00", negative: false }
+      },
+      Option.some(540)
+    ])
+    expect(shown.months.map((month) => [month.label, month.year, month.selected])).toEqual([
+      ["Jan", "2026", false],
+      ["Feb", "", true]
+    ])
+    expect(shown.select(0)).toEqual(Message.Selected({ index: 0 }))
     expect(shown.accounts.map((account) => account.colour)).toEqual(["#6f9a6b", "#5b86b5"])
     expect(shown.lines.map((line) => line.colour)).toEqual(["#6f9a6b", "#5b86b5"])
-    expect(shown.lines[0]?.path.startsWith("M 0")).toBe(true)
+    expect(shown.lines[0]?.path.startsWith("M 180")).toBe(true)
   })
 
   it("hiding an account drops its line, combining sums the rest, steps square the lines, and the trend is dashed", () => {
@@ -58,16 +71,34 @@ describe("balance over time page", () => {
       months,
       run([Message.ToggledOption({ option: "combine" }), Message.ToggledOption({ option: "trend" })])
     )
-    expect(both.lines.map((line) => [line.name, line.last, line.dashed])).toEqual([
+    expect(both.lines.map((line) => [line.name, line.value, line.dashed])).toEqual([
       ["Combined", "$400.00", false],
       ["Trend", "$400.00", true]
     ])
     expect(balanceProps(series, months, run([Message.ToggledOption({ option: "steps" })])).lines[0]?.path).toContain(
       "H "
     )
-    expect(balanceProps(series, [], initial).from).toBe("")
+    const empty = balanceProps(series, [], initial)
+    expect([empty.header.month, empty.marker]).toEqual(["", Option.none()])
     const none = balanceProps(balanceSeries([], [], [{ id: chequing, name: "Chequing" }]), [], initial)
-    expect(none.lines.map((line) => line.last)).toEqual(["$0.00"])
+    expect(none.lines.map((line) => line.value)).toEqual(["$0.00"])
+  })
+
+  it("picking an earlier month reads every balance and the total at that month", () => {
+    const january = balanceProps(series, months, run([Message.Selected({ index: 0 })]))
+    expect(january.lines.map((line) => [line.name, line.value])).toEqual([
+      ["Chequing", "$100.00"],
+      ["Savings", "$0.00"]
+    ])
+    expect([january.header, january.marker]).toEqual([
+      {
+        month: "January 2026",
+        total: { text: "$100.00", negative: false },
+        change: { text: "$0.00", negative: false }
+      },
+      Option.some(180)
+    ])
+    expect(january.months.map((month) => month.selected)).toEqual([true, false])
   })
 })
 

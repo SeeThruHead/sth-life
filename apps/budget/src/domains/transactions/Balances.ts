@@ -54,3 +54,12 @@ export const trend = (values: ReadonlyArray<number>): ReadonlyArray<number> => {
 
 export const owed = (line: Line<string>): boolean =>
   Option.match(Array.last(line.values), { onNone: () => false, onSome: (latest) => latest < 0 })
+
+export const valueAt = (line: Line<string>, index: number): Milliunits =>
+  Option.getOrElse(Array.get(line.values, index), () => milliunits(0))
+
+export const changeAt = (line: Line<string>, index: number): Milliunits =>
+  Option.match(Array.get(line.values, index - 1), {
+    onNone: () => milliunits(0),
+    onSome: (before) => milliunits(valueAt(line, index) - before)
+  })

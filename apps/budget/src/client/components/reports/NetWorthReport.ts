@@ -4,6 +4,9 @@ import { sx } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 import type { Geometry, Size } from "../../lib/barChart.ts"
 import type { Cell } from "./IncomeExpenseTable.ts"
+import { MonthStrip } from "./MonthStrip.ts"
+import type { MonthChoice } from "./MonthStrip.ts"
+import { Stat, Stats } from "./Stat.ts"
 
 const styles = stylex.create({
   report: {
@@ -14,19 +17,6 @@ const styles = stylex.create({
     fontFamily: shape.fontBody,
     color: colors.ink
   },
-  stats: { display: "flex", flexWrap: "wrap", gap: "8px 24px", alignItems: "flex-end" },
-  stat: { display: "flex", flexDirection: "column", gap: "2px", fontVariantNumeric: "tabular-nums" },
-  label: {
-    fontSize: "11px",
-    fontWeight: 700,
-    letterSpacing: "0.04em",
-    textTransform: "uppercase",
-    color: colors.inkFaint
-  },
-  value: { fontSize: "18px", fontWeight: 700 },
-  headline: { fontSize: "24px", fontWeight: 800 },
-  negative: { color: colors.clay },
-  positive: { color: colors.sage },
   flip: {
     marginLeft: "auto",
     paddingBlock: "6px",
@@ -43,25 +33,7 @@ const styles = stylex.create({
     cursor: "pointer"
   },
   flipOn: { borderColor: colors.accent, color: colors.accent },
-  chart: { width: "100%", height: "240px", display: "block", overflow: "visible" },
-  year: { display: "block", fontSize: "9px", color: colors.inkFaint },
-  months: { display: "grid", gridTemplateColumns: "repeat(var(--count), minmax(0, 1fr))" },
-  month: {
-    paddingBlock: "4px",
-    paddingInline: 0,
-    minWidth: 0,
-    borderWidth: 0,
-    borderRadius: "6px",
-    backgroundColor: "transparent",
-    color: colors.inkFaint,
-    font: "inherit",
-    fontSize: "10px",
-    cursor: "pointer",
-    whiteSpace: "nowrap",
-    overflow: "hidden",
-    textOverflow: "ellipsis"
-  },
-  monthOn: { color: colors.ink, fontWeight: 700, backgroundColor: colors.railHover }
+  chart: { width: "100%", height: "240px", display: "block", overflow: "visible" }
 })
 
 export type NetWorthHeader = {
@@ -75,24 +47,12 @@ export type NetWorthHeader = {
 
 export type NetWorthProps<M> = {
   readonly header: NetWorthHeader
-  readonly months: ReadonlyArray<{
-    readonly label: string
-    readonly year: string
-    readonly name: string
-    readonly selected: boolean
-  }>
+  readonly months: ReadonlyArray<MonthChoice>
   readonly geometry: Geometry
   readonly size: Size
   readonly flipped: boolean
   readonly messages: { readonly select: (index: number) => M; readonly flip: M }
 }
-
-const stat = <M>(
-  h: HtmlBuilder<M>,
-  label: string,
-  value: string,
-  ...extra: ReadonlyArray<stylex.StyleXStyles | false>
-) => h.div(sx(h, styles.stat), [h.span(sx(h, styles.label), [label]), h.span(sx(h, styles.value, ...extra), [value])])
 
 const box = <M>(h: HtmlBuilder<M>, fill: string, part: Geometry["assets"][number]) =>
   h.rect(
@@ -148,18 +108,22 @@ export const NetWorthReport = <M>(h: HtmlBuilder<M>, props: NetWorthProps<M>): H
   h.section(
     [...sx(h, styles.report), h.AriaLabel("Net worth")],
     [
-      h.div(sx(h, styles.stats), [
-        stat(
-          h,
-          `Net worth, ${props.header.month}`,
-          props.header.net.text,
-          styles.headline,
-          props.header.net.negative && styles.negative
-        ),
-        stat(h, "Change", props.header.change.text, props.header.change.negative ? styles.negative : styles.positive),
-        stat(h, "Assets", props.header.assets),
-        stat(h, "Debts", props.header.debts),
-        stat(h, "Debt ratio", props.header.ratio),
+      Stats(h, [
+        Stat(h, {
+          label: `Net worth, ${props.header.month}`,
+          value: props.header.net.text,
+          headline: true,
+          tone: props.header.net.negative ? "negative" : "plain"
+        }),
+        Stat(h, {
+          label: "Change",
+          value: props.header.change.text,
+          headline: false,
+          tone: props.header.change.negative ? "negative" : "positive"
+        }),
+        Stat(h, { label: "Assets", value: props.header.assets, headline: false, tone: "plain" }),
+        Stat(h, { label: "Debts", value: props.header.debts, headline: false, tone: "plain" }),
+        Stat(h, { label: "Debt ratio", value: props.header.ratio, headline: false, tone: "plain" }),
         h.button(
           [
             ...sx(h, styles.flip, props.flipped && styles.flipOn),
@@ -171,25 +135,6 @@ export const NetWorthReport = <M>(h: HtmlBuilder<M>, props: NetWorthProps<M>): H
         )
       ]),
       chart(h, props),
-      h.div(
-        [
-          ...sx(h, styles.months),
-          h.Style({ "--count": String(props.months.length) }),
-          h.Role("group"),
-          h.AriaLabel("Months")
-        ],
-        props.months.map((month, index) =>
-          h.button(
-            [
-              ...sx(h, styles.month, month.selected && styles.monthOn),
-              h.Type("button"),
-              h.AriaPressed(month.selected ? "true" : "false"),
-              h.AriaLabel(month.name),
-              h.OnClick(props.messages.select(index))
-            ],
-            [month.label, ...(month.year === "" ? [] : [" ", h.span(sx(h, styles.year), [month.year])])]
-          )
-        )
-      )
+      MonthStrip(h, props.months, props.messages.select)
     ]
   )

@@ -2,7 +2,12 @@ import * as stylex from "@stylexjs/stylex"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { sx, sxv } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
+import { Option } from "effect"
 import type { Size } from "../../lib/barChart.ts"
+import type { Cell } from "./IncomeExpenseTable.ts"
+import { MonthStrip } from "./MonthStrip.ts"
+import type { MonthChoice } from "./MonthStrip.ts"
+import { Stat, Stats } from "./Stat.ts"
 
 const styles = stylex.create({
   report: {
@@ -43,9 +48,7 @@ const styles = stylex.create({
     backgroundColor: "var(--swatch)",
     boxShadow: `0 0 0 1px ${colors.line}`
   },
-  spacer: { flex: 1 },
   chart: { width: "100%", height: "260px", display: "block", overflow: "visible" },
-  axis: { display: "flex", justifyContent: "space-between", fontSize: "11px", color: colors.inkFaint },
   legend: {
     margin: 0,
     padding: 0,
@@ -64,7 +67,7 @@ export type BalanceLine = {
   readonly name: string
   readonly colour: string
   readonly path: string
-  readonly last: string
+  readonly value: string
   readonly dashed: boolean
 }
 
@@ -75,14 +78,18 @@ export type AccountToggle<M> = {
   readonly onPress: M
 }
 
+export type BalanceHeader = { readonly month: string; readonly total: Cell; readonly change: Cell }
+
 export type BalanceProps<M> = {
+  readonly header: BalanceHeader
   readonly accounts: ReadonlyArray<AccountToggle<M>>
   readonly options: ReadonlyArray<{ readonly name: string; readonly on: boolean; readonly onPress: M }>
   readonly lines: ReadonlyArray<BalanceLine>
   readonly zero: number
+  readonly marker: Option.Option<number>
   readonly size: Size
-  readonly from: string
-  readonly to: string
+  readonly months: ReadonlyArray<MonthChoice>
+  readonly select: (index: number) => M
 }
 
 const toggle = <M>(h: HtmlBuilder<M>, name: string, on: boolean, onPress: M, swatch: string | null): Html =>
@@ -96,10 +103,67 @@ const toggle = <M>(h: HtmlBuilder<M>, name: string, on: boolean, onPress: M, swa
     [...(swatch === null ? [] : [h.span(sx(h, styles.swatch), [])]), name]
   )
 
+const rule = <M>(h: HtmlBuilder<M>, ends: { x1: number; x2: number; y1: number; y2: number }, dashed: boolean) =>
+  h.line(
+    [
+      h.X1(String(ends.x1)),
+      h.X2(String(ends.x2)),
+      h.Y1(String(ends.y1)),
+      h.Y2(String(ends.y2)),
+      h.Stroke("currentColor"),
+      h.StrokeWidth("1"),
+      h.VectorEffect("non-scaling-stroke"),
+      ...(dashed ? [h.Attribute("stroke-dasharray", "3 3")] : [])
+    ],
+    []
+  )
+
+const chart = <M>(h: HtmlBuilder<M>, props: BalanceProps<M>): Html =>
+  h.svg(
+    [
+      ...sx(h, styles.chart),
+      h.ViewBox(`0 0 ${props.size.width} ${props.size.height}`),
+      h.PreserveAspectRatio("none"),
+      h.Role("img"),
+      h.AriaLabel(`Balances by month, ${props.header.month} selected: ${props.header.total.text}`)
+    ],
+    [
+      rule(h, { x1: 0, x2: props.size.width, y1: props.zero, y2: props.zero }, false),
+      ...Option.toArray(props.marker).map((x) => rule(h, { x1: x, x2: x, y1: 0, y2: props.size.height }, true)),
+      ...props.lines.map((line) =>
+        h.path(
+          [
+            h.D(line.path),
+            h.Fill("none"),
+            h.Stroke(line.colour),
+            h.StrokeWidth("2"),
+            h.VectorEffect("non-scaling-stroke"),
+            ...(line.dashed ? [h.Attribute("stroke-dasharray", "6 4")] : [])
+          ],
+          []
+        )
+      )
+    ]
+  )
+
 export const BalanceReport = <M>(h: HtmlBuilder<M>, props: BalanceProps<M>): Html =>
   h.section(
     [...sx(h, styles.report), h.AriaLabel("Balance over time")],
     [
+      Stats(h, [
+        Stat(h, {
+          label: `Balance, ${props.header.month}`,
+          value: props.header.total.text,
+          headline: true,
+          tone: props.header.total.negative ? "negative" : "plain"
+        }),
+        Stat(h, {
+          label: "Change",
+          value: props.header.change.text,
+          headline: false,
+          tone: props.header.change.negative ? "negative" : "positive"
+        })
+      ]),
       h.div(
         [...sx(h, styles.bar), h.Role("group"), h.AriaLabel("Accounts")],
         props.accounts.map((account) => toggle(h, account.name, account.shown, account.onPress, account.colour))
@@ -108,49 +172,14 @@ export const BalanceReport = <M>(h: HtmlBuilder<M>, props: BalanceProps<M>): Htm
         [...sx(h, styles.bar), h.Role("group"), h.AriaLabel("Options")],
         props.options.map((option) => toggle(h, option.name, option.on, option.onPress, null))
       ),
-      h.svg(
-        [
-          ...sx(h, styles.chart),
-          h.ViewBox(`0 0 ${props.size.width} ${props.size.height}`),
-          h.PreserveAspectRatio("none"),
-          h.Role("img"),
-          h.AriaLabel(`Balances from ${props.from} to ${props.to}`)
-        ],
-        [
-          h.line(
-            [
-              h.X1("0"),
-              h.X2(String(props.size.width)),
-              h.Y1(String(props.zero)),
-              h.Y2(String(props.zero)),
-              h.Stroke("currentColor"),
-              h.StrokeWidth("1"),
-              h.VectorEffect("non-scaling-stroke")
-            ],
-            []
-          ),
-          ...props.lines.map((line) =>
-            h.path(
-              [
-                h.D(line.path),
-                h.Fill("none"),
-                h.Stroke(line.colour),
-                h.StrokeWidth("2"),
-                h.VectorEffect("non-scaling-stroke"),
-                ...(line.dashed ? [h.Attribute("stroke-dasharray", "6 4")] : [])
-              ],
-              []
-            )
-          )
-        ]
-      ),
-      h.div(sx(h, styles.axis), [h.span([], [props.from]), h.span([], [props.to])]),
+      chart(h, props),
+      MonthStrip(h, props.months, props.select),
       h.ul(
-        [...sx(h, styles.legend), h.AriaLabel("Latest balances")],
+        [...sx(h, styles.legend), h.AriaLabel(`Balances, ${props.header.month}`)],
         props.lines.map((line) =>
           h.li(sxv(h, { "--swatch": line.colour }, styles.entry), [
             h.span(sx(h, styles.swatch), []),
-            `${line.name}: ${line.last}`
+            `${line.name}: ${line.value}`
           ])
         )
       )

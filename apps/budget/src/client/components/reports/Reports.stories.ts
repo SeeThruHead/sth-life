@@ -153,9 +153,16 @@ export const Balances: StoryObj = {
   render: (_args, { globals }: Context) => Programs.balanceOverTime(appearanceOf(globals), "full", "wide"),
   play: async ({ canvas, userEvent }) => {
     const report = within(await canvas.findByRole("region", { name: "Balance over time" }))
-    await expect(report.getByRole("img", { name: "Balances from March 2025 to February 2026" })).toBeVisible()
-    const legend = within(report.getByRole("list", { name: "Latest balances" }))
+    await expect(report.getByText("Balance, February 2026")).toBeVisible()
+    await expect(report.getByRole("img", { name: /^Balances by month, February 2026 selected/ })).toBeVisible()
+    const legend = within(report.getByRole("list", { name: "Balances, February 2026" }))
     await expect(legend.getAllByRole("listitem")).toHaveLength(5)
+
+    const months = within(report.getByRole("group", { name: "Months" }))
+    await userEvent.click(months.getByRole("button", { name: "Sep 2025" }))
+    await expect(await report.findByText("Balance, September 2025")).toBeVisible()
+    await expect(report.getByRole("list", { name: "Balances, September 2025" })).toBeVisible()
+    await expect(months.getByRole("button", { name: "Sep 2025" })).toHaveAttribute("aria-pressed", "true")
 
     const accounts = within(report.getByRole("group", { name: "Accounts" }))
     await userEvent.click(accounts.getByRole("button", { name: "Car Loan" }))
@@ -180,8 +187,15 @@ export const BalancesPhone: StoryObj = {
   name: "Balance over time on a phone",
   parameters: { layout: "centered" },
   render: (_args, { globals }: Context) => Programs.balanceOverTime(appearanceOf(globals), "phone", "phone"),
-  play: async ({ canvas }) => {
+  play: async ({ canvas, userEvent }) => {
     const report = within(await canvas.findByRole("region", { name: "Balance over time" }))
     await expect(report.getByRole("img")).toBeVisible()
+    const accounts = within(report.getByRole("group", { name: "Accounts" }))
+    await userEvent.click(accounts.getByRole("button", { name: "Chequing" }))
+    await userEvent.click(accounts.getByRole("button", { name: "Savings" }))
+    await userEvent.click(accounts.getByRole("button", { name: "RRSP" }))
+    await expect(
+      await report.findByRole("img", { name: /^Balances by month, February 2026 selected: -/ })
+    ).toBeVisible()
   }
 }

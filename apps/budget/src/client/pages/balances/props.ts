@@ -1,16 +1,16 @@
 import { Array, Option as Maybe } from "effect"
 import type { BalanceLine, BalanceProps } from "../../components/reports/BalanceReport.ts"
-import { combined, owed, trend } from "../../../domains/transactions/Balances.ts"
+import { changeAt, combined, owed, trend, valueAt } from "../../../domains/transactions/Balances.ts"
 import type { Line, Series } from "../../../domains/transactions/Balances.ts"
 import { money, monthTitle } from "../../lib/format.ts"
 import { lines } from "../../lib/lineChart.ts"
 import { milliunits } from "../../../kernel/Money.ts"
 import type { Month } from "../../../kernel/Month.ts"
 import { colouredApart, combinedColour, trendColour } from "../../components/reports/palette.ts"
+import type { Coloured } from "../../components/reports/palette.ts"
+import { chosenIndex, monthChoices, signed } from "../months.ts"
 import { Message } from "./update.ts"
 import type { Model, Option } from "./update.ts"
-
-type Coloured = { readonly item: Series<string>; readonly colour: string }
 
 const size = { width: 720, height: 260 }
 
@@ -22,20 +22,21 @@ const options: ReadonlyArray<readonly [Option, string]> = [
 
 type Drawn = { readonly key: string; readonly line: Line<string>; readonly colour: string; readonly dashed: boolean }
 
-const drawn = (all: ReadonlyArray<Coloured>, ui: Model): ReadonlyArray<Drawn> => {
-  const shown = all.filter((entry) => !ui.hidden.includes(entry.item.key))
-  const visible = shown.map((entry) => entry.item)
+const drawn = (
+  shown: ReadonlyArray<Coloured<Series<string>>>,
+  total: Line<string>,
+  ui: Model
+): ReadonlyArray<Drawn> => {
   const base = ui.on.includes("combine")
-    ? [{ key: "combined", line: combined(visible, "Combined"), colour: combinedColour, dashed: false }]
+    ? [{ key: "combined", line: total, colour: combinedColour, dashed: false }]
     : shown.map((entry) => ({ key: entry.item.key, line: entry.item, colour: entry.colour, dashed: false }))
-  const total = combined(visible, "Trend")
 
   return ui.on.includes("trend")
     ? [
         ...base,
         {
           key: "trend",
-          line: { ...total, values: trend(total.values).map((value) => milliunits(value)) },
+          line: { name: "Trend", values: trend(total.values).map((value) => milliunits(value)) },
           colour: trendColour,
           dashed: true
         }
@@ -50,15 +51,27 @@ export const balanceProps = (
   months: ReadonlyArray<Month>,
   ui: Model
 ): BalanceProps<Message> => {
+  const index = chosenIndex(months.length, ui.selected)
   const accounts = colouredApart(all, owed)
-  const chosen = drawn(accounts, ui)
+  const shown = accounts.filter((entry) => !ui.hidden.includes(entry.item.key))
+  const total = combined(
+    shown.map((entry) => entry.item),
+    "Combined"
+  )
+  const chosen = drawn(shown, total, ui)
   const geometry = lines(
     chosen.map((entry) => entry.line.values),
     size,
     ui.on.includes("steps")
   )
+  const totalAt = valueAt(total, index)
 
   return {
+    header: {
+      month: titleOf(Array.get(months, index)),
+      total: { text: money(totalAt), negative: totalAt < 0 },
+      change: signed(changeAt(total, index))
+    },
     accounts: accounts.map((entry) => ({
       name: entry.item.name,
       colour: entry.colour,
@@ -76,11 +89,12 @@ export const balanceProps = (
       colour: entry.colour,
       dashed: entry.dashed,
       path,
-      last: money(Maybe.getOrElse(Array.last(entry.line.values), () => 0))
+      value: money(valueAt(entry.line, index))
     })),
     zero: geometry.zero,
+    marker: Array.get(geometry.across, index),
     size,
-    from: titleOf(Array.head(months)),
-    to: titleOf(Array.last(months))
+    months: monthChoices(months, index),
+    select: (at) => Message.Selected({ index: at })
   }
 }
