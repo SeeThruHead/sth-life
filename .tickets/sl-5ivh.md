@@ -26,3 +26,11 @@ Step 1 (this commit): the Dagger check runs <app>:e2e after <app>:check when the
 **2026-10-25T17:14:35Z**
 
 First container run (3d6b658): habits e2e 41/44. Two failures were trace waits over 15 s under load (SaveHabit, SaveGroup; qa saw the same at load 44); one iPhone scroll test failed at 13.6 s and passes alone in 5.8 s. Trace and sync waits raised to 30 s, the per-test limit to 90 s.
+
+**2026-10-25T18:13:27Z**
+
+The habits iPhone scroll test failed in CI twice (the container, then runner run 454): 'Candy' showed Slipped. Cause: the row ignores a mouse pointer's moves until it has rendered as held (to skip hover moves), FoldKit renders on the next frame, and Playwright's page.mouse reports itself as a mouse even on the iPhone project. Under load the moves landed before that render, were dropped, and the hold fired at 450 ms. A real finger reports touch and is always counted. The step now waits two animation frames after pressing, then moves; with the old waits removed it failed every time on the Mac, and with the frame wait it passes 3 of 3.
+
+**2026-10-25T18:14:34Z**
+
+Correction: the step waits until the row is running its hold-fill animation (the press has been drawn) rather than two animation frames; the house lint bans new Promise, and the animation is the exact condition. Passes 3 of 3 on desktop and iPhone.
