@@ -5,7 +5,7 @@ import { monthOf } from "../../kernel/Month.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
 import { categoriesOf } from "../../domains/transactions/Ledger.ts"
 import { searched } from "../../domains/transactions/PayeeMatching.ts"
-import { Memo } from "../../domains/transactions/Transaction.ts"
+import { Memo, clearedOf } from "../../domains/transactions/Transaction.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
 import type {
   AddPayee,
@@ -55,7 +55,7 @@ export const recordTransaction = Effect.fnUntraced(function* (input: Action.Inpu
     placement: input.placement,
     payeeId: input.payeeId ?? null,
     memo: input.memo ?? Memo.make(""),
-    cleared: input.cleared === true ? "cleared" : "uncleared"
+    cleared: clearedOf(input.cleared)
   })
 })
 

@@ -10,6 +10,7 @@ import {
   PayeeNotFound,
   TransactionNotFound,
   balancesOf,
+  clearedOf,
   needsCategory,
   newestFirst
 } from "./Transaction.ts"
@@ -64,6 +65,10 @@ describe("Transaction", () => {
 
 describe("payees and missing transactions", () => {
   it("a typed payee is trimmed and a blank one refused, and missing ones say so", () => {
+    assert.deepStrictEqual(
+      [clearedOf(true), clearedOf(false), clearedOf(undefined)],
+      ["cleared", "uncleared", "uncleared"]
+    )
     assert.strictEqual(Schema.decodeSync(PayeeInput)("  Costco "), "Costco")
     assert.throws(() => Schema.decodeSync(PayeeInput)("   "), "Name the payee")
     assert.strictEqual(

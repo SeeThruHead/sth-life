@@ -1,8 +1,17 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import * as fc from "fast-check"
 import { PayeeId } from "../../kernel/Ids.ts"
-import { Answer, cleaned, closeNames, confirmed, searched, promptFor, suggestions } from "./PayeeMatching.ts"
+import {
+  Answer,
+  cleaned,
+  closeNames,
+  confirmed,
+  existingPayee,
+  searched,
+  promptFor,
+  suggestions
+} from "./PayeeMatching.ts"
 import type { PayeeUse } from "./PayeeMatching.ts"
 import { Payee } from "./Transaction.ts"
 
@@ -107,5 +116,12 @@ describe("duplicate payees", () => {
       ["Costco", "Cost Plus"]
     )
     assert.deepStrictEqual(searched(payees, ""), payees)
+  })
+
+  it("a payee already exists when its name matches ignoring case, punctuation and store numbers", () => {
+    const costco = { name: "Costco" }
+    const payees = [costco, { name: "Apartment rent" }]
+    assert.deepStrictEqual(existingPayee(payees, "COSTCO #1234"), Option.some(costco))
+    assert.deepStrictEqual(existingPayee(payees, "Cost Plus"), Option.none())
   })
 })

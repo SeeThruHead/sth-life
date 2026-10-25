@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { AccountId, CategoryId, PayeeId, TransactionId } from "../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../kernel/Money.ts"
@@ -225,4 +225,10 @@ export class SplitUnbalanced extends Schema.TaggedError<SplitUnbalanced, { reado
   override get message() {
     return "The split lines must add up to the transaction's amount"
   }
+}
+
+export const unbalanced = (placement: Placement, amount: Milliunits): Option.Option<SplitUnbalanced> => {
+  const total = splitTotal(placement, amount)
+
+  return total === amount ? Option.none() : Option.some(new SplitUnbalanced({ amount, total }))
 }

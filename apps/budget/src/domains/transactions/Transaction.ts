@@ -85,3 +85,5 @@ export class TransactionNotFound extends Schema.TaggedError<TransactionNotFound,
     return "That transaction doesn't exist"
   }
 }
+
+export const clearedOf = (cleared: boolean | undefined): Cleared => (cleared === true ? "cleared" : "uncleared")

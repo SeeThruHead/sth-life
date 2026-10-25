@@ -11,8 +11,10 @@ import {
   linesOf,
   monthEntries,
   negated,
-  splitTotal
+  splitTotal,
+  unbalanced
 } from "./Ledger.ts"
+import { Option } from "effect"
 import type { Line } from "./Ledger.ts"
 import { Memo } from "./Transaction.ts"
 
@@ -162,6 +164,12 @@ describe("placements", () => {
     assert.strictEqual(
       new SplitUnbalanced({ amount: dollars(-99), total: dollars(-25) }).message,
       "The split lines must add up to the transaction's amount"
+    )
+    assert.deepStrictEqual(unbalanced(split, dollars(-25)), Option.none())
+    assert.deepStrictEqual(unbalanced({ _tag: "None" }, dollars(-99)), Option.none())
+    assert.deepStrictEqual(
+      unbalanced(split, dollars(-99)),
+      Option.some(new SplitUnbalanced({ amount: dollars(-99), total: dollars(-25) }))
     )
   })
 })

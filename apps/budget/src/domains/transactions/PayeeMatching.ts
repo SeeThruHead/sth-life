@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Array, Option, Schema } from "effect"
 import { PayeeId } from "../../kernel/Ids.ts"
 import type { Payee } from "./Transaction.ts"
 
@@ -128,3 +128,8 @@ export const searched = <P extends { readonly name: string }>(
 
   return payees.filter((payee) => payee.name.toLowerCase().includes(wanted))
 }
+
+export const existingPayee = <P extends { readonly name: string }>(
+  payees: ReadonlyArray<P>,
+  name: string
+): Option.Option<P> => Array.findFirst(payees, (payee) => cleaned(payee.name) === cleaned(name))

@@ -10,9 +10,9 @@ import type { Month } from "../../kernel/Month.ts"
 import { MoveToItself, sameEnd } from "./Assigning.ts"
 import type { MovedAmount } from "./Assigning.ts"
 import { events } from "./Events.ts"
-import { SplitUnbalanced, splitTotal } from "./Ledger.ts"
-import type { Budgeted, Placement, Recorded } from "./Ledger.ts"
-import { cleaned } from "./PayeeMatching.ts"
+import { unbalanced } from "./Ledger.ts"
+import type { Budgeted, Placement, Recorded, SplitUnbalanced } from "./Ledger.ts"
+import { existingPayee } from "./PayeeMatching.ts"
 import { PayeeNotFound, TransactionNotFound } from "./Transaction.ts"
 import type { Cleared, Memo, Payee, PayeeEntry } from "./Transaction.ts"
 import { TransactionsRepo } from "./TransactionsRepo.ts"
@@ -86,7 +86,7 @@ export class Transactions extends Context.Service<
 
       const addPayee = Effect.fn("Transactions.addPayee")(function* (userId: UserId, name: Payee) {
         const all = yield* payees(userId)
-        const same = Array.findFirst(all, (payee) => cleaned(payee.name) === cleaned(name))
+        const same = existingPayee(all, name)
         if (Option.isSome(same)) return same.value
         const id = yield* newId(PayeeId)
         yield* recorded(userId, events.payeeAdded({ id, name }))
@@ -107,8 +107,8 @@ export class Transactions extends Context.Service<
 
       const record = Effect.fn("Transactions.record")(function* (userId: UserId, draft: Draft) {
         if (draft.payeeId !== null) yield* findPayee(userId, draft.payeeId)
-        const total = splitTotal(draft.placement, draft.amount)
-        if (total !== draft.amount) return yield* new SplitUnbalanced({ amount: draft.amount, total })
+        const problem = unbalanced(draft.placement, draft.amount)
+        if (Option.isSome(problem)) return yield* problem.value
         const transaction: Recorded = {
           ...draft,
           id: yield* newId(TransactionId),
