@@ -10,7 +10,7 @@ import { createApiToken, getProfile, revokeApiToken, updatePreferences } from ".
 import { logIn, logOut, oidcLogin, signUp } from "../src/features/account/sessions.ts"
 import * as Plan from "../src/features/plan/handlers.ts"
 import * as Budget from "../src/features/budget/handlers.ts"
-import { refreshEveryone } from "../src/features/budget/hourly.ts"
+import { refreshEveryone } from "../src/features/budget/scheduled.ts"
 import { WishName } from "../src/domains/plan/Wish.ts"
 import { ExpenseName } from "../src/domains/plan/Expense.ts"
 import { DayOfMonth, IncomeName } from "../src/domains/plan/Income.ts"
@@ -368,7 +368,7 @@ describe("traces", () => {
     }).pipe(Effect.provide(Traced))
   )
 
-  it.effect("the hourly refresh finds who has a budget connected, then refreshes each of them as that person", () =>
+  it.effect("the scheduled refresh finds who has a budget connected, then refreshes each of them as that person", () =>
     Effect.gen(function* () {
       yield* atNow
       const run = yield* signedUp
@@ -376,7 +376,7 @@ describe("traces", () => {
 
       assert.deepStrictEqual(
         yield* traceOf(refreshEveryone),
-        under("HourlyBudgetRefresh", [
+        under("ScheduledBudgetRefresh", [
           "Budget.connectedUsers",
           "Budget.connectedUsers > BudgetRepo.connectedUsers",
           "Budget.connectedUsers > BudgetRepo.connectedUsers > sqlite",
