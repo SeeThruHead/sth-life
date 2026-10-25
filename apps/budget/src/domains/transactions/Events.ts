@@ -1,0 +1,615 @@
+import { Events, State } from "@livestore/livestore"
+import type { MaterializerContextQuery } from "@livestore/livestore"
+import { Schema } from "effect"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { AccountId, CategoryId, PayeeId, TransactionId } from "../../kernel/Ids.ts"
+import { Milliunits, milliunits } from "../../kernel/Money.ts"
+import { Month, addMonths } from "../../kernel/Month.ts"
+import { Budgeted, Placement, Recorded, linesOf, recalculated, redirected } from "./Ledger.ts"
+import type { Assigned, Line } from "./Ledger.ts"
+import type { MonthRollup } from "./Rollup.ts"
+import { Flag, Memo, Payee } from "./Transaction.ts"
+
+const { integer, text } = State.SQLite
+
+export const tables = {
+  entries: State.SQLite.table({
+    name: "transactions_entries",
+    columns: {
+      id: text({ primaryKey: true }),
+      account_id: text(),
+      date: text(),
+      payee_id: text({ nullable: true }),
+      amount: integer(),
+      memo: text(),
+      flag: text(),
+      cleared: text(),
+      approved: integer(),
+      external_id: text({ nullable: true }),
+      placement: text(),
+      transfer_id: text({ nullable: true })
+    }
+  }),
+  lines: State.SQLite.table({
+    name: "transactions_lines",
+    columns: {
+      id: text({ primaryKey: true }),
+      transaction_id: text(),
+      month: text(),
+      category_id: text({ nullable: true }),
+      amount: integer()
+    }
+  }),
+  assigned: State.SQLite.table({
+    name: "transactions_assigned",
+    columns: { id: text({ primaryKey: true }), month: text(), category_id: text(), amount: integer() }
+  }),
+  categoryMonths: State.SQLite.table({
+    name: "transactions_category_months",
+    columns: {
+      id: text({ primaryKey: true }),
+      month: text(),
+      category_id: text(),
+      assigned: integer(),
+      activity: integer(),
+      carried: integer(),
+      available: integer()
+    }
+  }),
+  months: State.SQLite.table({
+    name: "transactions_months",
+    columns: {
+      month: text({ primaryKey: true }),
+      inflows: integer(),
+      assigned: integer(),
+      overspent: integer(),
+      ready_carried: integer(),
+      ready: integer()
+    }
+  }),
+  payees: State.SQLite.table({
+    name: "transactions_payees",
+    columns: { id: text({ primaryKey: true }), name: text(), merged_into: text({ nullable: true }) }
+  }),
+  merged: State.SQLite.table({
+    name: "transactions_merged_categories",
+    columns: { id: text({ primaryKey: true }), into: text() }
+  })
+}
+
+const TransactionIds = Schema.Array(TransactionId)
+
+const Side = Schema.Struct({ id: TransactionId, accountId: AccountId, placement: Placement })
+
+const Changes = Schema.Struct({
+  date: Schema.optionalKey(Day),
+  payeeId: Schema.optionalKey(Schema.NullOr(PayeeId)),
+  amount: Schema.optionalKey(Milliunits),
+  memo: Schema.optionalKey(Memo),
+  placement: Schema.optionalKey(Placement)
+})
+
+export const events = {
+  moneyAssigned: Events.synced({
+    name: "v1.MoneyAssigned",
+    schema: Schema.Struct({ categoryId: CategoryId, month: Month, amount: Milliunits })
+  }),
+  moneyMoved: Events.synced({
+    name: "v1.MoneyMoved",
+    schema: Schema.Struct({ month: Month, from: Budgeted, to: Budgeted, amount: Milliunits })
+  }),
+  assignmentsApplied: Events.synced({
+    name: "v1.AssignmentsApplied",
+    schema: Schema.Struct({
+      month: Month,
+      amounts: Schema.Array(Schema.Struct({ categoryId: CategoryId, amount: Milliunits }))
+    })
+  }),
+  transactionRecorded: Events.synced({
+    name: "v1.TransactionRecorded",
+    schema: Schema.Struct({ transaction: Recorded })
+  }),
+  transferRecorded: Events.synced({
+    name: "v1.TransferRecorded",
+    schema: Schema.Struct({ date: Day, amount: Milliunits, memo: Memo, out: Side, in: Side })
+  }),
+  transactionEdited: Events.synced({
+    name: "v1.TransactionEdited",
+    schema: Schema.Struct({ id: TransactionId, changes: Changes })
+  }),
+  transactionCleared: Events.synced({ name: "v1.TransactionCleared", schema: Schema.Struct({ ids: TransactionIds }) }),
+  transactionUncleared: Events.synced({
+    name: "v1.TransactionUncleared",
+    schema: Schema.Struct({ ids: TransactionIds })
+  }),
+  transactionFlagged: Events.synced({
+    name: "v1.TransactionFlagged",
+    schema: Schema.Struct({ ids: TransactionIds, flag: Flag })
+  }),
+  transactionApproved: Events.synced({
+    name: "v1.TransactionApproved",
+    schema: Schema.Struct({ ids: TransactionIds })
+  }),
+  transactionMoved: Events.synced({
+    name: "v1.TransactionMoved",
+    schema: Schema.Struct({ ids: TransactionIds, accountId: AccountId })
+  }),
+  transactionDeleted: Events.synced({ name: "v1.TransactionDeleted", schema: Schema.Struct({ ids: TransactionIds }) }),
+  accountReconciled: Events.synced({
+    name: "v1.AccountReconciled",
+    schema: Schema.Struct({ accountId: AccountId, on: Day, balance: Milliunits, adjustment: Schema.NullOr(Recorded) })
+  }),
+  categoryMerged: Events.synced({
+    name: "v1.CategoryMerged",
+    schema: Schema.Struct({ from: CategoryId, into: CategoryId })
+  }),
+  payeeAdded: Events.synced({ name: "v1.PayeeAdded", schema: Schema.Struct({ id: PayeeId, name: Payee }) }),
+  payeeRenamed: Events.synced({ name: "v1.PayeeRenamed", schema: Schema.Struct({ id: PayeeId, name: Payee }) }),
+  payeesMerged: Events.synced({
+    name: "v1.PayeesMerged",
+    schema: Schema.Struct({ into: PayeeId, merged: Schema.Array(PayeeId) })
+  })
+}
+
+type Entry = typeof tables.entries.Type
+
+const placementJson = Schema.encodeSync(Schema.fromJsonString(Placement))
+const placementOf = Schema.decodeSync(Schema.fromJsonString(Placement))
+
+const LineRow = Schema.Struct({ month: Month, category_id: Schema.NullOr(CategoryId), amount: Milliunits })
+const AssignedRow = Schema.Struct({ month: Month, category_id: CategoryId, amount: Milliunits })
+const MonthRow = Schema.Struct({
+  month: Month,
+  inflows: Milliunits,
+  assigned: Milliunits,
+  overspent: Milliunits,
+  ready_carried: Milliunits,
+  ready: Milliunits
+})
+const CategoryMonthRow = Schema.Struct({
+  category_id: CategoryId,
+  assigned: Milliunits,
+  activity: Milliunits,
+  carried: Milliunits,
+  available: Milliunits
+})
+const Latest = Schema.Struct({ month: Schema.NullOr(Month) })
+
+const decoded =
+  <A>(schema: Schema.Codec<A, unknown>) =>
+  (rows: ReadonlyArray<unknown>): ReadonlyArray<A> =>
+    Schema.decodeSync(Schema.Array(schema))(rows)
+
+const toLine = (row: typeof LineRow.Type): Line => ({
+  month: row.month,
+  categoryId: row.category_id,
+  amount: row.amount
+})
+
+const seedOf = (query: MaterializerContextQuery, month: Month): MonthRollup | undefined => {
+  const found = decoded(MonthRow)(
+    query({ query: "SELECT * FROM transactions_months WHERE month = $month", bindValues: { month } })
+  )[0]
+  if (found === undefined) return undefined
+  const categories = decoded(CategoryMonthRow)(
+    query({
+      query:
+        "SELECT category_id, assigned, activity, carried, available FROM transactions_category_months WHERE month = $month ORDER BY rowid",
+      bindValues: { month }
+    })
+  )
+
+  return {
+    month: found.month,
+    inflows: found.inflows,
+    assigned: found.assigned,
+    overspent: found.overspent,
+    readyCarried: found.ready_carried,
+    readyToAssign: found.ready,
+    categories: categories.map((row) => ({
+      categoryId: row.category_id,
+      assigned: row.assigned,
+      activity: row.activity,
+      carried: row.carried,
+      available: row.available
+    }))
+  }
+}
+
+const storedLines = (query: MaterializerContextQuery, from: Month): ReadonlyArray<Line> =>
+  decoded(LineRow)(
+    query({
+      query:
+        "SELECT month, category_id, SUM(amount) AS amount FROM transactions_lines WHERE month >= $from GROUP BY month, category_id ORDER BY month, MIN(rowid)",
+      bindValues: { from }
+    })
+  ).map(toLine)
+
+const storedAssigned = (query: MaterializerContextQuery, from: Month): ReadonlyArray<Assigned> =>
+  decoded(AssignedRow)(
+    query({
+      query: "SELECT month, category_id, amount FROM transactions_assigned WHERE month >= $from ORDER BY month, rowid",
+      bindValues: { from }
+    })
+  ).map((row) => ({ month: row.month, categoryId: row.category_id, amount: row.amount }))
+
+const lastStored = (query: MaterializerContextQuery): Month | undefined =>
+  decoded(Latest)(query({ query: "SELECT MAX(month) AS month FROM transactions_months", bindValues: {} }))[0]?.month ??
+  undefined
+
+type Rewrite = {
+  readonly months: ReadonlyArray<Month>
+  readonly removed: ReadonlyArray<Line>
+  readonly added: ReadonlyArray<Line>
+  readonly assigned?: (stored: ReadonlyArray<Assigned>) => ReadonlyArray<Assigned>
+}
+
+const earliest = (months: ReadonlyArray<Month>): Month =>
+  months.reduce((first, month) => (month < first ? month : first))
+
+const startOf = (changed: Month, last: Month | undefined): Month => {
+  if (last === undefined) return changed
+  const next = addMonths(last, 1)
+
+  return next < changed ? next : changed
+}
+
+const rollupWrites = (query: MaterializerContextQuery, rewrite: Rewrite) => {
+  const touched = [
+    ...rewrite.months,
+    ...rewrite.removed.map((line) => line.month),
+    ...rewrite.added.map((line) => line.month)
+  ]
+  if (touched.length === 0) return []
+  const from = startOf(earliest(touched), lastStored(query))
+  const stored = storedAssigned(query, from)
+  const months = recalculated({
+    from,
+    seed: seedOf(query, addMonths(from, -1)),
+    stored: storedLines(query, from),
+    removed: rewrite.removed,
+    added: rewrite.added,
+    assigned: rewrite.assigned === undefined ? stored : rewrite.assigned(stored),
+    lastStored: lastStored(query)
+  })
+
+  return [
+    tables.months.delete().where({ month: { op: ">=", value: from } }),
+    tables.categoryMonths.delete().where({ month: { op: ">=", value: from } }),
+    ...months.flatMap((month) => [
+      tables.months.insert({
+        month: month.month,
+        inflows: month.inflows,
+        assigned: month.assigned,
+        overspent: month.overspent,
+        ready_carried: month.readyCarried,
+        ready: month.readyToAssign
+      }),
+      ...month.categories.map((category) =>
+        tables.categoryMonths.insert({
+          id: `${month.month}:${category.categoryId}`,
+          month: month.month,
+          category_id: category.categoryId,
+          assigned: category.assigned,
+          activity: category.activity,
+          carried: category.carried,
+          available: category.available
+        })
+      )
+    ])
+  ]
+}
+
+const entryOf = (query: MaterializerContextQuery, id: TransactionId): Entry | undefined =>
+  query(tables.entries.where({ id }))[0]
+
+const linesOfEntry = (entry: Entry): ReadonlyArray<Line> =>
+  linesOf(Day.make(entry.date), milliunits(entry.amount), placementOf(entry.placement))
+
+const lineWrites = (id: TransactionId, lines: ReadonlyArray<Line>) => [
+  tables.lines.delete().where({ transaction_id: id }),
+  ...lines.map((line, index) =>
+    tables.lines.insert({
+      id: `${id}:${index}`,
+      transaction_id: id,
+      month: line.month,
+      category_id: line.categoryId,
+      amount: line.amount
+    })
+  )
+]
+
+const redirectFor =
+  (query: MaterializerContextQuery) =>
+  (categoryId: CategoryId): CategoryId => {
+    const into = query(tables.merged.where({ id: categoryId }))[0]?.into
+
+    return into === undefined ? categoryId : CategoryId.make(into)
+  }
+
+const payeeFor = (query: MaterializerContextQuery, payeeId: PayeeId | null): string | null => {
+  if (payeeId === null) return null
+
+  return query(tables.payees.where({ id: payeeId }))[0]?.merged_into ?? payeeId
+}
+
+type Entering = {
+  readonly id: TransactionId
+  readonly accountId: AccountId
+  readonly date: Day
+  readonly payeeId: PayeeId | null
+  readonly amount: Milliunits
+  readonly memo: Memo
+  readonly flag: Flag
+  readonly cleared: Recorded["cleared"]
+  readonly approved: boolean
+  readonly externalId: string | null
+  readonly placement: Placement
+  readonly transferId: TransactionId | null
+}
+
+const entering = (query: MaterializerContextQuery, entry: Entering) => {
+  const placement = redirected(entry.placement, redirectFor(query))
+  const lines = linesOf(entry.date, entry.amount, placement)
+
+  return {
+    lines,
+    writes: [
+      tables.entries.insert({
+        id: entry.id,
+        account_id: entry.accountId,
+        date: entry.date,
+        payee_id: payeeFor(query, entry.payeeId),
+        amount: entry.amount,
+        memo: entry.memo,
+        flag: entry.flag,
+        cleared: entry.cleared,
+        approved: entry.approved ? 1 : 0,
+        external_id: entry.externalId,
+        placement: placementJson(placement),
+        transfer_id: entry.transferId
+      }),
+      ...lineWrites(entry.id, lines)
+    ]
+  }
+}
+
+const recording = (query: MaterializerContextQuery, transaction: Recorded) => {
+  if (entryOf(query, transaction.id) !== undefined) return []
+  const entered = entering(query, { ...transaction, transferId: null })
+
+  return [...entered.writes, ...rollupWrites(query, { months: [], removed: [], added: entered.lines })]
+}
+
+const withPartners = (query: MaterializerContextQuery, given: ReadonlyArray<TransactionId>): ReadonlyArray<Entry> => {
+  const found = [
+    ...query(tables.entries.where({ id: { op: "IN", value: given } })),
+    ...query(tables.entries.where({ transfer_id: { op: "IN", value: given } }))
+  ]
+
+  return [...new Map(found.map((entry) => [entry.id, entry])).values()]
+}
+
+const deleting = (query: MaterializerContextQuery, given: ReadonlyArray<TransactionId>) => {
+  const doomed = withPartners(query, given)
+
+  return [
+    ...doomed.flatMap((entry) => [
+      tables.entries.delete().where({ id: entry.id }),
+      tables.lines.delete().where({ transaction_id: entry.id })
+    ]),
+    ...rollupWrites(query, { months: [], removed: doomed.flatMap(linesOfEntry), added: [] })
+  ]
+}
+
+type Edit = typeof Changes.Type
+
+const editedEntry = (entry: Entry, changes: Edit, redirect: (categoryId: CategoryId) => CategoryId): Entry => ({
+  ...entry,
+  date: changes.date ?? entry.date,
+  payee_id: changes.payeeId === undefined ? entry.payee_id : changes.payeeId,
+  amount: changes.amount ?? entry.amount,
+  memo: changes.memo ?? entry.memo,
+  placement: changes.placement === undefined ? entry.placement : placementJson(redirected(changes.placement, redirect))
+})
+
+const partnerEdit = (changes: Edit): Edit => ({
+  ...(changes.date === undefined ? {} : { date: changes.date }),
+  ...(changes.amount === undefined ? {} : { amount: milliunits(0 - changes.amount) }),
+  ...(changes.memo === undefined ? {} : { memo: changes.memo })
+})
+
+const editing = (query: MaterializerContextQuery, id: TransactionId, changes: Edit) => {
+  const entry = entryOf(query, id)
+  if (entry === undefined) return []
+  const partner = entry.transfer_id === null ? undefined : entryOf(query, TransactionId.make(entry.transfer_id))
+  const redirect = redirectFor(query)
+  const pairs = [
+    { before: entry, after: editedEntry(entry, changes, redirect) },
+    ...(partner === undefined ? [] : [{ before: partner, after: editedEntry(partner, partnerEdit(changes), redirect) }])
+  ]
+
+  return [
+    ...pairs.flatMap(({ after }) => [
+      tables.entries
+        .update({
+          date: after.date,
+          payee_id: after.payee_id,
+          amount: after.amount,
+          memo: after.memo,
+          placement: after.placement
+        })
+        .where({ id: after.id }),
+      ...lineWrites(TransactionId.make(after.id), linesOfEntry(after))
+    ]),
+    ...rollupWrites(query, {
+      months: [],
+      removed: pairs.flatMap(({ before }) => linesOfEntry(before)),
+      added: pairs.flatMap(({ after }) => linesOfEntry(after))
+    })
+  ]
+}
+
+const assignedAt = (stored: ReadonlyArray<Assigned>, month: Month, categoryId: CategoryId): Milliunits =>
+  stored.find((entry) => entry.month === month && entry.categoryId === categoryId)?.amount ?? milliunits(0)
+
+const withAmounts = (
+  stored: ReadonlyArray<Assigned>,
+  month: Month,
+  amounts: ReadonlyArray<{ readonly categoryId: CategoryId; readonly amount: Milliunits }>
+): ReadonlyArray<Assigned> => [
+  ...stored.filter(
+    (entry) => !(entry.month === month && amounts.some((given) => given.categoryId === entry.categoryId))
+  ),
+  ...amounts.map((given) => ({ month, categoryId: given.categoryId, amount: given.amount }))
+]
+
+const assigning = (
+  query: MaterializerContextQuery,
+  month: Month,
+  amounts: ReadonlyArray<{ readonly categoryId: CategoryId; readonly amount: Milliunits }>
+) => [
+  ...amounts.map((given) =>
+    tables.assigned
+      .insert({ id: `${month}:${given.categoryId}`, month, category_id: given.categoryId, amount: given.amount })
+      .onConflict("id", "replace")
+  ),
+  ...rollupWrites(query, {
+    months: [month],
+    removed: [],
+    added: [],
+    assigned: (stored) => withAmounts(stored, month, amounts)
+  })
+]
+
+const moved = (
+  stored: ReadonlyArray<Assigned>,
+  month: Month,
+  from: Budgeted,
+  to: Budgeted,
+  amount: Milliunits
+): ReadonlyArray<{ readonly categoryId: CategoryId; readonly amount: Milliunits }> => [
+  ...(from._tag === "Category"
+    ? [{ categoryId: from.categoryId, amount: milliunits(assignedAt(stored, month, from.categoryId) - amount) }]
+    : []),
+  ...(to._tag === "Category"
+    ? [{ categoryId: to.categoryId, amount: milliunits(assignedAt(stored, month, to.categoryId) + amount) }]
+    : [])
+]
+
+const Usage = Schema.Struct({ transaction_id: TransactionId })
+
+const merging = (query: MaterializerContextQuery, from: CategoryId, into: CategoryId) => {
+  if (from === into) return []
+  const usedBy = decoded(Usage)(
+    query({
+      query: "SELECT DISTINCT transaction_id FROM transactions_lines WHERE category_id = $from",
+      bindValues: { from }
+    })
+  ).map((row) => row.transaction_id)
+  const users = query(tables.entries.where({ id: { op: "IN", value: usedBy } }))
+  const redirect = (categoryId: CategoryId) => (categoryId === from ? into : categoryId)
+  const assignedTo = (categoryId: CategoryId) =>
+    decoded(AssignedRow)(
+      query({
+        query: "SELECT month, category_id, amount FROM transactions_assigned WHERE category_id = $categoryId",
+        bindValues: { categoryId }
+      })
+    )
+  const already = assignedTo(into)
+  const sums = assignedTo(from).map((row) => ({
+    month: row.month,
+    categoryId: into,
+    amount: milliunits(row.amount + (already.find((entry) => entry.month === row.month)?.amount ?? 0))
+  }))
+  const replaced = (entry: Assigned): boolean => {
+    if (entry.categoryId === from) return true
+
+    return sums.some((sum) => sum.month === entry.month && sum.categoryId === entry.categoryId)
+  }
+  const combined = (stored: ReadonlyArray<Assigned>): ReadonlyArray<Assigned> => [
+    ...stored.filter((entry) => !replaced(entry)),
+    ...sums
+  ]
+  const changed = users.map((entry) => ({
+    before: entry,
+    after: { ...entry, placement: placementJson(redirected(placementOf(entry.placement), redirect)) }
+  }))
+
+  return [
+    tables.merged.insert({ id: from, into }).onConflict("id", "replace"),
+    tables.merged.update({ into }).where({ into: from }),
+    ...changed.flatMap(({ after }) => [
+      tables.entries.update({ placement: after.placement }).where({ id: after.id }),
+      ...lineWrites(TransactionId.make(after.id), linesOfEntry(after))
+    ]),
+    tables.assigned.delete().where({ category_id: from }),
+    ...sums.map((sum) =>
+      tables.assigned
+        .insert({ id: `${sum.month}:${into}`, month: sum.month, category_id: into, amount: sum.amount })
+        .onConflict("id", "replace")
+    ),
+    ...rollupWrites(query, {
+      months: sums.map((sum) => sum.month),
+      removed: changed.flatMap(({ before }) => linesOfEntry(before)),
+      added: changed.flatMap(({ after }) => linesOfEntry(after)),
+      assigned: combined
+    })
+  ]
+}
+
+const reconciling = (query: MaterializerContextQuery, accountId: AccountId, on: Day, adjustment: Recorded | null) => [
+  tables.entries
+    .update({ cleared: "reconciled" })
+    .where({ account_id: accountId, cleared: "cleared", date: { op: "<=", value: on } }),
+  ...(adjustment === null ? [] : recording(query, { ...adjustment, cleared: "reconciled" }))
+]
+
+export const materializers = State.SQLite.materializers(events, {
+  "v1.MoneyAssigned": ({ categoryId, month, amount }, { query }) => assigning(query, month, [{ categoryId, amount }]),
+  "v1.MoneyMoved": ({ month, from, to, amount }, { query }) =>
+    assigning(query, month, moved(storedAssigned(query, month), month, from, to, amount)),
+  "v1.AssignmentsApplied": ({ month, amounts }, { query }) => assigning(query, month, amounts),
+  "v1.TransactionRecorded": ({ transaction }, { query }) => recording(query, transaction),
+  "v1.TransferRecorded": ({ date, amount, memo, out, in: incoming }, { query }) => {
+    if (entryOf(query, out.id) !== undefined) return []
+    const common = { date, memo, payeeId: null, flag: "none" as const, cleared: "uncleared" as const, approved: true }
+    const leaving = entering(query, {
+      ...common,
+      ...out,
+      amount: milliunits(0 - amount),
+      externalId: null,
+      transferId: incoming.id
+    })
+    const arriving = entering(query, { ...common, ...incoming, amount, externalId: null, transferId: out.id })
+
+    return [
+      ...leaving.writes,
+      ...arriving.writes,
+      ...rollupWrites(query, { months: [], removed: [], added: [...leaving.lines, ...arriving.lines] })
+    ]
+  },
+  "v1.TransactionEdited": ({ id, changes }, { query }) => editing(query, id, changes),
+  "v1.TransactionCleared": ({ ids }) =>
+    tables.entries.update({ cleared: "cleared" }).where({ id: { op: "IN", value: ids }, cleared: "uncleared" }),
+  "v1.TransactionUncleared": ({ ids }) =>
+    tables.entries.update({ cleared: "uncleared" }).where({ id: { op: "IN", value: ids }, cleared: "cleared" }),
+  "v1.TransactionFlagged": ({ ids, flag }) => tables.entries.update({ flag }).where({ id: { op: "IN", value: ids } }),
+  "v1.TransactionApproved": ({ ids }) => tables.entries.update({ approved: 1 }).where({ id: { op: "IN", value: ids } }),
+  "v1.TransactionMoved": ({ ids, accountId }) =>
+    tables.entries.update({ account_id: accountId }).where({ id: { op: "IN", value: ids }, transfer_id: null }),
+  "v1.TransactionDeleted": ({ ids }, { query }) => deleting(query, ids),
+  "v1.AccountReconciled": ({ accountId, on, adjustment }, { query }) => reconciling(query, accountId, on, adjustment),
+  "v1.CategoryMerged": ({ from, into }, { query }) => merging(query, from, into),
+  "v1.PayeeAdded": ({ id, name }) => tables.payees.insert({ id, name, merged_into: null }).onConflict("id", "ignore"),
+  "v1.PayeeRenamed": ({ id, name }) => tables.payees.update({ name }).where({ id }),
+  "v1.PayeesMerged": ({ into, merged }) => {
+    const others = merged.filter((id) => id !== into)
+
+    return [
+      tables.payees.update({ merged_into: into }).where({ id: { op: "IN", value: others } }),
+      tables.payees.update({ merged_into: into }).where({ merged_into: { op: "IN", value: others } }),
+      tables.entries.update({ payee_id: into }).where({ payee_id: { op: "IN", value: others } })
+    ]
+  }
+})

@@ -1,11 +1,12 @@
 import { Schema } from "effect"
-import type { Day } from "@sth-life/kernel/Day.ts"
-import { CategoryId } from "../../kernel/Ids.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { AccountId, CategoryId, PayeeId, TransactionId } from "../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../kernel/Money.ts"
 import { monthOf, monthsBetween } from "../../kernel/Month.ts"
 import type { Month } from "../../kernel/Month.ts"
-import type { CategoryEntry, MonthEntry } from "./Rollup.ts"
-import { Memo } from "./Transaction.ts"
+import { rollFrom } from "./Rollup.ts"
+import type { CategoryEntry, MonthEntry, MonthRollup } from "./Rollup.ts"
+import { Cleared, Flag, Memo } from "./Transaction.ts"
 
 export const Budgeted = Schema.Union([
   Schema.TaggedStruct("Category", { categoryId: CategoryId }),
@@ -82,3 +83,61 @@ export const monthEntries = (
     inflows: sumOf(lines.filter((line) => line.month === month && line.categoryId === null).map((line) => line.amount)),
     categories: categoriesIn(month, lines, assigned)
   }))
+
+export type Recalculation = {
+  readonly from: Month
+  readonly seed: MonthRollup | undefined
+  readonly stored: ReadonlyArray<Line>
+  readonly removed: ReadonlyArray<Line>
+  readonly added: ReadonlyArray<Line>
+  readonly assigned: ReadonlyArray<Assigned>
+  readonly lastStored: Month | undefined
+}
+
+const latest = (months: ReadonlyArray<Month>): Month => months.reduce((last, month) => (month > last ? month : last))
+
+export const recalculated = (change: Recalculation): ReadonlyArray<MonthRollup> => {
+  const lines = [...change.stored, ...negated(change.removed), ...change.added]
+  const through = latest([
+    change.from,
+    ...(change.lastStored === undefined ? [] : [change.lastStored]),
+    ...lines.map((line) => line.month),
+    ...change.assigned.map((entry) => entry.month)
+  ])
+
+  return rollFrom(change.seed, monthEntries(lines, change.assigned, change.from, through))
+}
+
+export const ExternalId = Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(200)).pipe(
+  Schema.brand("ExternalId")
+)
+export type ExternalId = typeof ExternalId.Type
+
+export const Recorded = Schema.Struct({
+  id: TransactionId,
+  accountId: AccountId,
+  date: Day,
+  payeeId: Schema.NullOr(PayeeId),
+  amount: Milliunits,
+  memo: Memo,
+  flag: Flag,
+  cleared: Cleared,
+  approved: Schema.Boolean,
+  externalId: Schema.NullOr(ExternalId),
+  placement: Placement
+})
+export type Recorded = typeof Recorded.Type
+
+const redirectedTo = (to: Budgeted, redirect: (categoryId: CategoryId) => CategoryId): Budgeted =>
+  to._tag === "Category" ? { _tag: "Category", categoryId: redirect(to.categoryId) } : to
+
+export const redirected = (placement: Placement, redirect: (categoryId: CategoryId) => CategoryId): Placement => {
+  switch (placement._tag) {
+    case "Category":
+      return { _tag: "Category", categoryId: redirect(placement.categoryId) }
+    case "Split":
+      return { _tag: "Split", lines: placement.lines.map((line) => ({ ...line, to: redirectedTo(line.to, redirect) })) }
+    default:
+      return placement
+  }
+}

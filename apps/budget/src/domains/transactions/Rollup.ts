@@ -76,6 +76,11 @@ const continued = (start: ReadonlyArray<MonthRollup>, entries: ReadonlyArray<Mon
 
 export const rollup = (entries: ReadonlyArray<MonthEntry>): ReadonlyArray<MonthRollup> => continued([], entries)
 
+export const rollFrom = (
+  seed: MonthRollup | undefined,
+  entries: ReadonlyArray<MonthEntry>
+): ReadonlyArray<MonthRollup> => continued(seed === undefined ? [] : [seed], entries).slice(seed === undefined ? 0 : 1)
+
 export const rollForward = (
   rollups: ReadonlyArray<MonthRollup>,
   entries: ReadonlyArray<MonthEntry>,
