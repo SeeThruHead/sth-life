@@ -16,5 +16,9 @@ export const FocusInput = Mount.define("FocusInput", {
 
 export const KeepOnScreen = Mount.define("KeepOnScreen", {
   messages: [Message.Placed],
-  execute: ({ element }) => Effect.sync(() => keepOnScreen(element)).pipe(Effect.as(Message.Placed()))
+  execute: ({ element }) =>
+    Effect.acquireRelease(
+      Effect.sync(() => keepOnScreen(element)),
+      (stop) => Effect.sync(stop)
+    ).pipe(Effect.as(Message.Placed()))
 })

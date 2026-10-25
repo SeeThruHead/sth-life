@@ -10,10 +10,10 @@ const anchorOf = (element: HTMLElement, placement: Placement): Box | undefined =
   return near?.getBoundingClientRect()
 }
 
-export const keepOnScreen = (element: Element): void => {
-  if (!(element instanceof HTMLElement)) return
+const placed = (element: HTMLElement): void => {
   const placement = placementOf(element.dataset["place"])
   if (placement === undefined) return
+  element.style.setProperty("translate", "0px 0px")
   const anchor = anchorOf(element, placement)
   if (anchor === undefined) return
   const shift = shiftFor(placement, element.getBoundingClientRect(), anchor, {
@@ -21,4 +21,21 @@ export const keepOnScreen = (element: Element): void => {
     height: window.innerHeight
   })
   element.style.setProperty("translate", `${shift.dx}px ${shift.dy}px`)
+}
+
+const nothing = (): void => undefined
+
+export const keepOnScreen = (element: Element): (() => void) => {
+  if (!(element instanceof HTMLElement)) return nothing
+  const again = () => placed(element)
+  const resized = new ResizeObserver(again)
+  again()
+  resized.observe(element)
+  window.addEventListener("resize", again)
+  void document.fonts.ready.then(again)
+
+  return () => {
+    resized.disconnect()
+    window.removeEventListener("resize", again)
+  }
 }

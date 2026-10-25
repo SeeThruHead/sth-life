@@ -75,8 +75,12 @@ const styles = stylex.create({
   outflow: { color: colors.clay, fontWeight: 600 },
   inflow: { color: colors.sage, fontWeight: 600 },
   warning: { color: colors.sand, display: "flex", justifyContent: "center" },
+  needsLabel: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   needs: {
     display: "inline-flex",
+    maxWidth: "100%",
+    minWidth: 0,
+    boxSizing: "border-box",
     alignItems: "center",
     gap: "4px",
     paddingBlock: "2px",
@@ -263,7 +267,10 @@ const header = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>): Html =>
 const categoryCell = <M>(h: HtmlBuilder<M>, category: CategoryCell): Html => {
   switch (category._tag) {
     case "Needs":
-      return h.span(sx(h, styles.needs), [Icon(h, { name: "alertTriangle", size: 14 }), "Needs a Category"])
+      return h.span(sx(h, styles.needs), [
+        Icon(h, { name: "alertTriangle", size: 14 }),
+        h.span(sx(h, styles.needsLabel), ["Needs a Category"])
+      ])
     case "Transfer":
       return h.span(sx(h, styles.muted), ["Transfer"])
     case "Name":

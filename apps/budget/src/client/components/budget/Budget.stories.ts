@@ -570,6 +570,13 @@ export const PhoneEmpty: StoryObj = {
   }
 }
 
+const observedOnce = async (element: HTMLElement) => {
+  const observer = new ResizeObserver(() => element.setAttribute("data-observed", ""))
+  observer.observe(element)
+  await waitFor(() => expect(element.hasAttribute("data-observed")).toBe(true))
+  observer.disconnect()
+}
+
 const insideWindow = (panel: HTMLElement) => {
   const box = panel.getBoundingClientRect()
   const room = document.documentElement
@@ -618,6 +625,10 @@ export const Edges: StoryObj = {
 
     await userEvent.click(canvas.getByRole("button", { name: new RegExp(`^Activity in ${name}`) }))
     const activity = await canvas.findByRole("dialog", { name: `Activity in ${name}` })
+    await waitFor(() => expect(insideWindow(activity)).toBe(true))
+    await observedOnce(activity)
+    activity.style.setProperty("translate", "2000px 2000px")
+    window.dispatchEvent(new Event("resize"))
     await waitFor(() => expect(insideWindow(activity)).toBe(true))
   }
 }
