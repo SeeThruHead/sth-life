@@ -191,6 +191,7 @@ export const DataDisplay: StoryObj = {
                     values: [0.4, 0.55, 0.5, 0.62, 0.7, 0.66, 0.78, 0.81],
                     height: 90
                   }),
+                  TrendChart(h, { hue: colors.accent, values: [], height: 40 }),
                   BarChart(h, {
                     hue: colors.sage,
                     values: Array.from({ length: 21 }, (_, day) => 6000 + ((day * 1373) % 7000)),

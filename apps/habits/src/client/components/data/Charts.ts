@@ -54,10 +54,12 @@ export const TrendChart = <M>(h: HtmlBuilder<M>, { hue, values, height }: TrendC
       h.PreserveAspectRatio("none"),
       h.AriaHidden(true)
     ],
-    [
-      h.path([...sx(h, styles.area), h.D(`${line} L100,100 L0,100 Z`)]),
-      h.path([...sx(h, styles.stroke), h.D(line), h.VectorEffect("non-scaling-stroke")])
-    ]
+    points.length === 0
+      ? []
+      : [
+          h.path([...sx(h, styles.area), h.D(`${line} L100,100 L0,100 Z`)]),
+          h.path([...sx(h, styles.stroke), h.D(line), h.VectorEffect("non-scaling-stroke")])
+        ]
   )
 }
 
