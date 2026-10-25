@@ -12,7 +12,12 @@ export type BudgetSchedule = {
   readonly categoryId: string | null
   readonly categoryName: string
   readonly wish: boolean
+  readonly memo: string
+  readonly accountId: string
+  readonly payeeId: string | null
 }
+
+export type BudgetAccount = { readonly id: string; readonly name: string; readonly transferPayeeId: string | null }
 
 export type BudgetTarget = {
   readonly categoryId: string
@@ -39,6 +44,7 @@ export type WishCategory = {
 
 export type BudgetSnapshot = {
   readonly cash: Cents
+  readonly accounts: ReadonlyArray<BudgetAccount>
   readonly schedules: ReadonlyArray<BudgetSchedule>
   readonly targets: ReadonlyArray<BudgetTarget>
   readonly wishCategories: ReadonlyArray<WishCategory>

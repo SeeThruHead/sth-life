@@ -16,6 +16,8 @@ export const Api = RpcGroup.make(
   Budget.DisconnectBudget.rpc,
   Budget.GetBudgetConnection.rpc,
   Budget.RefreshFromBudget.rpc,
+  Budget.SetBudgetSync.rpc,
+  Budget.KeepBudgetInStep.rpc,
   Plan.GetPlan.rpc,
   Plan.GetForecast.rpc,
   Plan.SetPaySchedule.rpc,

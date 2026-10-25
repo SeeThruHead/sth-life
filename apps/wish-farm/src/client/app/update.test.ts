@@ -141,7 +141,14 @@ describe("budget", () => {
     const refreshing = update(loaded, settingsMessage(Settings.Message.PressedRefreshBudget()))
     const disconnecting = update(loaded, settingsMessage(Settings.Message.PressedDisconnectBudget()))
     const refreshed = { connected: true, incomes: 2, expenses: 3, removed: 0, skipped: [] }
-    const connection = { source: "ynab" as const, planName: "PAYEE", connectedAt: "2026-10-24T16:00:00.000Z" }
+    const connection = {
+      source: "ynab" as const,
+      planName: "PAYEE",
+      connectedAt: "2026-10-24T16:00:00.000Z",
+      payFrom: null,
+      keepInStep: false,
+      lastSync: null
+    }
 
     assert.deepStrictEqual(
       [names(connecting), names(refreshing), names(disconnecting)],

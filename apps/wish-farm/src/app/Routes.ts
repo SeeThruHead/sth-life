@@ -1,4 +1,4 @@
-import { Layer, Option } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { McpProtocol, McpServer } from "effect/ai"
 import { HttpRouter, HttpServerResponse, HttpStaticServer } from "effect/http"
 import { RpcSerialization, RpcServer } from "effect/rpc"
@@ -16,7 +16,8 @@ import * as Authentication from "@sth-life/framework/Authentication.ts"
 import { Oidc } from "@sth-life/framework/Oidc.ts"
 import type { OidcConfig } from "@sth-life/framework/Oidc.ts"
 import * as Admins from "@sth-life/framework/Admins.ts"
-import { Outbox } from "@sth-life/framework/Outbox.ts"
+import { Outbox, deliverer } from "@sth-life/framework/Outbox.ts"
+import { keepInStep } from "../features/budget/keepInStep.ts"
 import { OutboxRepo } from "@sth-life/framework/OutboxRepo.ts"
 import { EventLog } from "@sth-life/framework/EventLog.ts"
 import { EventLogRepo } from "@sth-life/framework/EventLogRepo.ts"
@@ -70,7 +71,13 @@ const Domains = Layer.mergeAll(
 
 const BudgetSources = Layer.mergeAll(YnabSource.pipe(Layer.provide(YnabClient.layer)), Vault.fromConfig)
 
-const Framework = Outbox.withoutDeliveries.pipe(Layer.provide(OutboxRepo.layer))
+const Framework = Layer.unwrap(
+  Effect.gen(function* () {
+    const context = yield* Effect.context<Budget | Plan | Identity>()
+
+    return Outbox.layer([deliverer(Budget.keepInStep, (job) => keepInStep(job).pipe(Effect.provideContext(context)))])
+  })
+).pipe(Layer.provide(OutboxRepo.layer))
 
 export const Services = Framework.pipe(Layer.provideMerge(Domains), Layer.provide(Passwords.bun))
 

@@ -93,6 +93,10 @@ describe("plan actions", () => {
       assert.strictEqual(savings.kind, "saving")
       assert.strictEqual((yield* Plan.changeWish.run({ wishId: savings.id, kind: "treat" }).pipe(run)).kind, "treat")
       assert.isUndefined(Tablet.kind)
+      const moving = yield* Plan.changeWish.run({ wishId: savings.id, transferTo: "BANK SAVINGS" }).pipe(run)
+      const plain = yield* Plan.changeWish.run({ wishId: savings.id, clearTransfer: true }).pipe(run)
+      assert.strictEqual(moving.transferTo, "BANK SAVINGS")
+      assert.isUndefined(plain.transferTo)
       assert.strictEqual(plan.today, "2026-10-23")
       assert.deepStrictEqual(plan.lumpSums, [bonus])
       assert.deepStrictEqual(

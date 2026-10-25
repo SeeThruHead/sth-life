@@ -46,7 +46,10 @@ export type Synced = {
 
 export type NewWish = Omit<Wish, "id" | "priority">
 
-export type WishChange = Partial<Omit<Wish, "id" | "priority">> & { readonly clearDeadline?: boolean }
+export type WishChange = Partial<Omit<Wish, "id" | "priority">> & {
+  readonly clearDeadline?: boolean
+  readonly clearTransfer?: boolean
+}
 
 const refuseSecondPayoff = (wishes: ReadonlyArray<Wish>, cost: Wish["cost"], except: WishId | undefined) =>
   payoffTaken(wishes, cost, except) && cost._tag === "PaysOff"
@@ -74,6 +77,7 @@ export class Plan extends Context.Service<
     setSchedule(userId: UserId, schedule: PaySchedule): Effect.Effect<PaySchedule>
     clearSchedule(userId: UserId): Effect.Effect<void>
     setAllocation(userId: UserId, allocation: Allocation): Effect.Effect<Allocation>
+    funding(userId: UserId, today: Day): Effect.Effect<ReadonlyArray<Funding>>
     syncFromBudget(userId: UserId, linked: FromBudget, today: Day): Effect.Effect<Synced>
     addIncome(userId: UserId, income: NewIncome): Effect.Effect<Income>
     changeIncome(
@@ -136,6 +140,20 @@ export class Plan extends Context.Service<
       const clearSchedule = Effect.fn("Plan.clearSchedule")(function* (userId: UserId) {
         yield* repo.clearSchedule(userId)
       }, Effect.orDie)
+
+      const funding = Effect.fn("Plan.funding")(function* (userId: UserId, today: Day) {
+        const current = yield* saved(userId)
+
+        return fundingOf(
+          {
+            ...current,
+            schedule: Option.getOrNull(current.schedule),
+            cash: Option.getOrNull(current.cash),
+            allocation: Option.getOrNull(current.allocation)
+          },
+          today
+        )
+      })
 
       const setAllocation = Effect.fn("Plan.setAllocation")(function* (userId: UserId, allocation: Allocation) {
         yield* repo.setAllocation(userId, allocation)
@@ -338,9 +356,10 @@ export class Plan extends Context.Service<
       }, Effect.provideContext(context))
 
       const changeWish = Effect.fn("Plan.changeWish")(function* (userId: UserId, id: WishId, change: WishChange) {
-        const { clearDeadline, ...fields } = change
+        const { clearDeadline, clearTransfer, ...fields } = change
         const merged = { ...(yield* wishOf(userId, id)), ...fields }
-        const wish = clearDeadline === true ? Struct.omit(merged, ["deadline"]) : merged
+        const undated = clearDeadline === true ? Struct.omit(merged, ["deadline"]) : merged
+        const wish = clearTransfer === true ? Struct.omit(undated, ["transferTo"]) : undated
         yield* refuseSecondPayoff((yield* saved(userId)).wishes, wish.cost, wish.id)
         yield* repo.saveWish(userId, wish).pipe(Effect.orDie)
 
@@ -372,6 +391,7 @@ export class Plan extends Context.Service<
         setSchedule,
         clearSchedule,
         setAllocation,
+        funding,
         syncFromBudget,
         addIncome,
         changeIncome,

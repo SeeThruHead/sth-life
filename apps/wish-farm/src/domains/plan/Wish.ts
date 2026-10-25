@@ -37,7 +37,8 @@ export const Wish = Schema.Struct({
   after: Schema.Array(WishId),
   kind: Schema.optionalKey(WishKind),
   saved: Schema.optionalKey(Saved),
-  since: Schema.optionalKey(Day)
+  since: Schema.optionalKey(Day),
+  transferTo: Schema.optionalKey(Schema.String)
 })
 export type Wish = typeof Wish.Type
 

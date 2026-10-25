@@ -10,3 +10,5 @@ export const refreshFromBudget = Handler.prepared(
   Steps.fetchBudget,
   Steps.refreshFromBudget
 )
+export const setBudgetSync = Handler.make(Contract.SetBudgetSync, Steps.setBudgetSync)
+export const keepBudgetInStep = Handler.make(Contract.KeepBudgetInStep, Steps.keepBudgetInStep)

@@ -72,7 +72,13 @@ export const forecastView = (planned: Planned, today: Day, until: Day): Forecast
   }
 }
 
-export type Funding = { readonly name: string; readonly cost: Cents | null; readonly fundedOn: Day | null }
+export type Funding = {
+  readonly wishId: WishId
+  readonly name: string
+  readonly cost: Cents | null
+  readonly fundedOn: Day | null
+  readonly transferTo: string | null
+}
 
 const costOf = (wish: Wish, expenses: ReadonlyArray<Expense>): Cents | null => {
   if (wish.cost._tag === "Fixed") return wish.cost.amount
@@ -85,6 +91,8 @@ export const fundingOf = (planned: Planned, today: Day): ReadonlyArray<Funding> 
   const view = forecastView(planned, today, addMonths(today, 36))
 
   return planned.wishes.map((wish) => ({
+    wishId: wish.id,
+    transferTo: wish.transferTo ?? null,
     name: wish.name,
     cost: costOf(wish, planned.expenses),
     fundedOn: view.funded.find((funded) => funded.wishId === wish.id)?.day ?? null

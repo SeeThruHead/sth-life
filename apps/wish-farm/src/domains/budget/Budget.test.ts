@@ -13,13 +13,14 @@ import { Vault } from "./Vault.ts"
 
 const userId = UserId.make("01900000-0000-7000-8000-000000000001")
 
-const snapshot = { cash: dollars(5.26), schedules: [], targets: [], wishCategories: [] }
+const snapshot = { cash: dollars(5.26), accounts: [], schedules: [], targets: [], wishCategories: [] }
 
 const source = (plans: ReadonlyArray<BudgetPlan>) =>
   Layer.succeed(
     BudgetSource,
     BudgetSource.of({
       kind: "ynab",
+      apply: () => Effect.void,
       plans: (token) =>
         token === "good"
           ? Effect.succeed(plans)
@@ -54,7 +55,14 @@ describe("the budget connection", () => {
       const sql = yield* SqlClient.SqlClient
       const stored = yield* sql<{ readonly sealed_token: string }>`SELECT sealed_token FROM budget_connections`
 
-      assert.deepStrictEqual(connected, { source: "ynab", planName: "PAYEE", connectedAt: "2026-10-24T16:00:00.000Z" })
+      assert.deepStrictEqual(connected, {
+        source: "ynab",
+        planName: "PAYEE",
+        connectedAt: "2026-10-24T16:00:00.000Z",
+        payFrom: null,
+        keepInStep: false,
+        lastSync: null
+      })
       assert.deepStrictEqual(yield* budget.connection(userId), Option.some(connected))
       assert.notInclude(stored[0]?.sealed_token ?? "good", "good")
       assert.deepStrictEqual(yield* budget.snapshot(userId, null), Option.some(snapshot))
@@ -62,6 +70,10 @@ describe("the budget connection", () => {
       yield* budget.disconnect(userId)
       assert.isTrue(Option.isNone(yield* budget.connection(userId)))
       assert.isTrue(Option.isNone(yield* budget.snapshot(userId, null)))
+      assert.strictEqual(
+        (yield* Effect.flip(budget.apply(userId, { _tag: "Unschedule", id: "s1", name: "Tablet" }))).reason,
+        "no budget is connected"
+      )
     }).pipe(Effect.provide(layer(plans)))
   )
 
@@ -73,7 +85,7 @@ describe("the budget connection", () => {
         const budget = yield* Budget
         const refused = yield* Effect.flip(budget.verify("bad"))
         const sql = yield* SqlClient.SqlClient
-        yield* sql`INSERT INTO budget_connections VALUES (${userId}, 'ynab', 'p-latest', 'PAYEE', 'garbage', '2026-10-24')`
+        yield* sql`INSERT INTO budget_connections (user_id, source, plan_id, plan_name, sealed_token, connected_at) VALUES (${userId}, 'ynab', 'p-latest', 'PAYEE', 'garbage', '2026-10-24')`
         const unreadable = yield* Effect.flip(budget.snapshot(userId, null))
 
         assert.deepStrictEqual(

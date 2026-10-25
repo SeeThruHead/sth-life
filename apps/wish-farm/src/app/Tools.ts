@@ -14,6 +14,8 @@ export const Tools = Toolkit.make(
   Budget.DisconnectBudget.tool,
   Budget.GetBudgetConnection.tool,
   Budget.RefreshFromBudget.tool,
+  Budget.SetBudgetSync.tool,
+  Budget.KeepBudgetInStep.tool,
   Plan.GetPlan.tool,
   Plan.GetForecast.tool,
   Plan.SetPaySchedule.tool,

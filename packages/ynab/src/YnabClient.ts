@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Schema } from "effect"
+import { Context, Effect, Layer, Option, Schema } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import type { HttpClientError } from "effect/http"
 
@@ -24,7 +24,8 @@ export const Category = Schema.Struct({
   goal_cadence: Schema.NullOr(Schema.Int),
   goal_cadence_frequency: Schema.NullOr(Schema.Int),
   goal_day: Schema.NullOr(Schema.Int),
-  goal_target_month: Schema.NullOr(Schema.String)
+  goal_target_month: Schema.NullOr(Schema.String),
+  goal_target_date: Schema.optionalKey(Schema.NullOr(Schema.String))
 })
 export type Category = typeof Category.Type
 
@@ -44,7 +45,8 @@ export const Account = Schema.Struct({
   on_budget: Schema.Boolean,
   closed: Schema.Boolean,
   deleted: Schema.Boolean,
-  balance: Schema.Int
+  balance: Schema.Int,
+  transfer_payee_id: Schema.optionalKey(Schema.NullOr(Schema.String))
 })
 export type Account = typeof Account.Type
 
@@ -72,12 +74,26 @@ export const ScheduledTransaction = Schema.Struct({
   amount: Schema.Int,
   memo: Schema.NullOr(Schema.String),
   account_id: Schema.String,
+  payee_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
   payee_name: Schema.NullOr(Schema.String),
   category_id: Schema.NullOr(Schema.String),
   category_name: Schema.NullOr(Schema.String),
   deleted: Schema.Boolean
 })
 export type ScheduledTransaction = typeof ScheduledTransaction.Type
+
+export type NewScheduled = {
+  readonly account_id: string
+  readonly date: string
+  readonly amount: number
+  readonly category_id: string
+  readonly memo: string
+  readonly frequency: "never"
+  readonly payee_name?: string
+  readonly payee_id?: string
+}
+
+export type Target = { readonly amount: number; readonly date: string | null }
 
 const Refusal = Schema.Struct({ error: Schema.Struct({ detail: Schema.String }) })
 
@@ -98,6 +114,7 @@ const AccountsBody = data(Schema.Struct({ accounts: Schema.Array(Account) }))
 const MonthBody = data(Schema.Struct({ month: Month }))
 const MonthDetailBody = data(Schema.Struct({ month: MonthDetail }))
 const ScheduledBody = data(Schema.Struct({ scheduled_transactions: Schema.Array(ScheduledTransaction) }))
+const OneScheduledBody = data(Schema.Struct({ scheduled_transaction: ScheduledTransaction }))
 
 const unreadable = (error: Schema.SchemaError) => new YnabError({ status: 200, detail: error.message })
 
@@ -108,10 +125,16 @@ const refused = (response: HttpClientResponse.HttpClientResponse): Effect.Effect
     Effect.flatMap((detail) => Effect.fail(new YnabError({ status: response.status, detail })))
   )
 
+const oneScheduled = (body: unknown) =>
+  Schema.decodeUnknownEffect(OneScheduledBody)(body).pipe(
+    Effect.mapError(unreadable),
+    Effect.map((decoded) => decoded.data.scheduled_transaction)
+  )
+
 const unreachable = (error: HttpClientError.HttpClientError) => new YnabError({ status: 0, detail: error.message })
 
 const content = (response: HttpClientResponse.HttpClientResponse): Effect.Effect<unknown, YnabError> =>
-  response.status === 200 ? response.json.pipe(Effect.mapError(unreachable)) : refused(response)
+  [200, 201].includes(response.status) ? response.json.pipe(Effect.mapError(unreachable)) : refused(response)
 
 export class YnabClient extends Context.Service<
   YnabClient,
@@ -122,6 +145,24 @@ export class YnabClient extends Context.Service<
     currentMonth(token: string, planId: string): Effect.Effect<Month, YnabError>
     month(token: string, planId: string, month: string): Effect.Effect<MonthDetail, YnabError>
     scheduledTransactions(token: string, planId: string): Effect.Effect<ReadonlyArray<ScheduledTransaction>, YnabError>
+    scheduledTransaction(
+      token: string,
+      planId: string,
+      id: string
+    ): Effect.Effect<Option.Option<ScheduledTransaction>, YnabError>
+    setTarget(token: string, planId: string, categoryId: string, target: Target | null): Effect.Effect<void, YnabError>
+    createScheduled(
+      token: string,
+      planId: string,
+      scheduled: NewScheduled
+    ): Effect.Effect<ScheduledTransaction, YnabError>
+    updateScheduled(
+      token: string,
+      planId: string,
+      id: string,
+      scheduled: NewScheduled
+    ): Effect.Effect<ScheduledTransaction, YnabError>
+    deleteScheduled(token: string, planId: string, id: string): Effect.Effect<void, YnabError>
   }
 >()("@sth-life/ynab/YnabClient") {
   static readonly layer: Layer.Layer<YnabClient, never, HttpClient.HttpClient> = Layer.effect(
@@ -129,10 +170,20 @@ export class YnabClient extends Context.Service<
     Effect.gen(function* () {
       const http = yield* HttpClient.HttpClient
 
-      const json = (token: string, path: string): Effect.Effect<unknown, YnabError> =>
-        http
-          .execute(HttpClientRequest.get(`${base}${path}`).pipe(HttpClientRequest.bearerToken(token)))
+      const send = (
+        method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
+        token: string,
+        path: string,
+        body?: unknown
+      ): Effect.Effect<unknown, YnabError> => {
+        const request = HttpClientRequest.make(method)(`${base}${path}`).pipe(HttpClientRequest.bearerToken(token))
+
+        return http
+          .execute(body === undefined ? request : HttpClientRequest.bodyJsonUnsafe(request, body))
           .pipe(Effect.mapError(unreachable), Effect.flatMap(content))
+      }
+
+      const json = (token: string, path: string): Effect.Effect<unknown, YnabError> => send("GET", token, path)
 
       return YnabClient.of({
         plans: Effect.fn("YnabClient.plans")(function* (token: string) {
@@ -166,6 +217,59 @@ export class YnabClient extends Context.Service<
 
           return (yield* Schema.decodeUnknownEffect(ScheduledBody)(body).pipe(Effect.mapError(unreadable))).data
             .scheduled_transactions
+        }),
+        scheduledTransaction: Effect.fn("YnabClient.scheduledTransaction")(function* (
+          token: string,
+          planId: string,
+          id: string
+        ) {
+          const found = yield* json(token, `/plans/${planId}/scheduled_transactions/${id}`).pipe(
+            Effect.asSome,
+            Effect.catchIf(
+              (error) => error.status === 404,
+              () => Effect.succeedNone
+            )
+          )
+
+          return yield* Option.match(found, {
+            onNone: () => Effect.succeedNone,
+            onSome: (body) => Effect.asSome(oneScheduled(body))
+          })
+        }),
+        setTarget: Effect.fn("YnabClient.setTarget")(function* (
+          token: string,
+          planId: string,
+          categoryId: string,
+          target: Target | null
+        ) {
+          yield* send("PATCH", token, `/plans/${planId}/categories/${categoryId}`, {
+            category:
+              target === null ? { goal_target: null } : { goal_target: target.amount, goal_target_date: target.date }
+          })
+        }),
+        createScheduled: Effect.fn("YnabClient.createScheduled")(function* (
+          token: string,
+          planId: string,
+          scheduled: NewScheduled
+        ) {
+          return yield* oneScheduled(
+            yield* send("POST", token, `/plans/${planId}/scheduled_transactions`, { scheduled_transaction: scheduled })
+          )
+        }),
+        updateScheduled: Effect.fn("YnabClient.updateScheduled")(function* (
+          token: string,
+          planId: string,
+          id: string,
+          scheduled: NewScheduled
+        ) {
+          return yield* oneScheduled(
+            yield* send("PUT", token, `/plans/${planId}/scheduled_transactions/${id}`, {
+              scheduled_transaction: scheduled
+            })
+          )
+        }),
+        deleteScheduled: Effect.fn("YnabClient.deleteScheduled")(function* (token: string, planId: string, id: string) {
+          yield* send("DELETE", token, `/plans/${planId}/scheduled_transactions/${id}`)
         })
       })
     })

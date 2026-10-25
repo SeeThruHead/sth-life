@@ -15,7 +15,10 @@ export const StoredConnection = Schema.Struct({
   planId: Schema.String,
   planName: Schema.String,
   sealedToken: Schema.String,
-  connectedAt: Schema.String
+  connectedAt: Schema.String,
+  payFrom: Schema.NullOr(Schema.String),
+  keepInStep: Schema.Boolean,
+  lastSync: Schema.NullOr(Schema.String)
 })
 export type StoredConnection = typeof StoredConnection.Type
 
@@ -24,14 +27,24 @@ const Row = Schema.Struct({
   plan_id: Schema.String,
   plan_name: Schema.String,
   sealed_token: Schema.String,
-  connected_at: Schema.String
+  connected_at: Schema.String,
+  pay_from: Schema.NullOr(Schema.String),
+  keep_in_step: Schema.Int,
+  last_sync: Schema.NullOr(Schema.String)
 })
+
+export type SyncSettings = { readonly payFrom: string | null; readonly keepInStep: boolean }
 
 export class BudgetRepo extends Context.Service<
   BudgetRepo,
   {
     connection(userId: UserId): Effect.Effect<Option.Option<StoredConnection>, BudgetRepoError>
-    connect(userId: UserId, connection: StoredConnection): Effect.Effect<void, BudgetRepoError>
+    connect(
+      userId: UserId,
+      connection: Omit<StoredConnection, "payFrom" | "keepInStep" | "lastSync">
+    ): Effect.Effect<void, BudgetRepoError>
+    setSync(userId: UserId, settings: SyncSettings): Effect.Effect<void, BudgetRepoError>
+    recordSync(userId: UserId, outcome: string): Effect.Effect<void, BudgetRepoError>
     disconnect(userId: UserId): Effect.Effect<void, BudgetRepoError>
     readonly connectedUsers: Effect.Effect<ReadonlyArray<UserId>, BudgetRepoError>
   }
@@ -55,11 +68,17 @@ export class BudgetRepo extends Context.Service<
           planId: found.plan_id,
           planName: found.plan_name,
           sealedToken: found.sealed_token,
-          connectedAt: found.connected_at
+          connectedAt: found.connected_at,
+          payFrom: found.pay_from,
+          keepInStep: found.keep_in_step === 1,
+          lastSync: found.last_sync
         }))
       })
 
-      const connect = Effect.fn("BudgetRepo.connect")(function* (userId: UserId, stored: StoredConnection) {
+      const connect = Effect.fn("BudgetRepo.connect")(function* (
+        userId: UserId,
+        stored: Omit<StoredConnection, "payFrom" | "keepInStep" | "lastSync">
+      ) {
         yield* sql`
           INSERT INTO budget_connections (user_id, source, plan_id, plan_name, sealed_token, connected_at)
           VALUES (${userId}, ${stored.source}, ${stored.planId}, ${stored.planName}, ${stored.sealedToken}, ${stored.connectedAt})
@@ -70,6 +89,18 @@ export class BudgetRepo extends Context.Service<
             sealed_token = excluded.sealed_token,
             connected_at = excluded.connected_at
         `.pipe(repoError)
+      })
+
+      const setSync = Effect.fn("BudgetRepo.setSync")(function* (userId: UserId, settings: SyncSettings) {
+        yield* sql`
+          UPDATE budget_connections
+          SET pay_from = ${settings.payFrom}, keep_in_step = ${settings.keepInStep ? 1 : 0}
+          WHERE user_id = ${userId}
+        `.pipe(repoError)
+      })
+
+      const recordSync = Effect.fn("BudgetRepo.recordSync")(function* (userId: UserId, outcome: string) {
+        yield* sql`UPDATE budget_connections SET last_sync = ${outcome} WHERE user_id = ${userId}`.pipe(repoError)
       })
 
       const disconnect = Effect.fn("BudgetRepo.disconnect")(function* (userId: UserId) {
@@ -88,7 +119,7 @@ export class BudgetRepo extends Context.Service<
         Effect.withSpan("BudgetRepo.connectedUsers")
       )
 
-      return BudgetRepo.of({ connection, connect, disconnect, connectedUsers })
+      return BudgetRepo.of({ connection, connect, setSync, recordSync, disconnect, connectedUsers })
     })
   )
 }

@@ -40,13 +40,27 @@ export const TargetProposals = Schema.Struct({
 })
 export type TargetProposals = typeof TargetProposals.Type
 
+export const YnabPreview = Schema.Struct({
+  changes: Schema.Array(
+    Schema.Struct({
+      kind: Schema.Literals(["target", "schedule", "move", "unschedule"]),
+      name: Schema.String,
+      amount: Schema.NullOr(Cents),
+      date: Schema.NullOr(Day)
+    })
+  ),
+  problems: Schema.Array(Schema.String)
+})
+export type YnabPreview = typeof YnabPreview.Type
+
 export const Refreshed = Schema.Struct({
   connected: Schema.Boolean,
   incomes: Schema.Int,
   expenses: Schema.Int,
   removed: Schema.Int,
   skipped: Schema.Array(Schema.String),
-  targets: Schema.optionalKey(TargetProposals)
+  targets: Schema.optionalKey(TargetProposals),
+  ynab: Schema.optionalKey(YnabPreview)
 })
 export type Refreshed = typeof Refreshed.Type
 
@@ -56,4 +70,23 @@ export const RefreshFromBudget = Action.command("RefreshFromBudget", {
   input: { source: Source },
   success: Refreshed,
   error: BudgetUnavailable
+})
+
+export const SetBudgetSync = Action.command("SetBudgetSync", {
+  description:
+    "Choose how wish-farm keeps YNAB in step with the plan: payFrom is the YNAB account wishes are paid from (purchases and transfers are scheduled from it), and keepInStep turns on updating YNAB after every refresh: each Wish Farm category's target becomes its wish's cost by the day the plan fills it, and each wish gets one scheduled transaction on that day, marked \"Wish Farm: <wish id>\" in its memo. Only what wish-farm marked is ever changed.",
+  input: {
+    payFrom: Schema.String.check(Schema.isNonEmpty({ message: "Name the account" })),
+    keepInStep: Schema.Boolean
+  },
+  success: Schema.NullOr(Connection),
+  error: Schema.Never
+})
+
+export const KeepBudgetInStep = Action.command("KeepBudgetInStep", {
+  description:
+    "Bring YNAB in step with the plan once, now, even if keeping it in step after each refresh is off: set Wish Farm targets and the wishes' scheduled transactions as the last refresh previewed. It runs in the background; GetBudgetConnection's lastSync says how it went.",
+  input: { source: Source },
+  success: Schema.Void,
+  error: Schema.Never
 })

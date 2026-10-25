@@ -15,3 +15,11 @@ export const setup = Effect.gen(function* () {
     )
   `
 })
+
+export const keepInStep = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+
+  yield* sql`ALTER TABLE budget_connections ADD COLUMN pay_from TEXT`
+  yield* sql`ALTER TABLE budget_connections ADD COLUMN keep_in_step INTEGER NOT NULL DEFAULT 0`
+  yield* sql`ALTER TABLE budget_connections ADD COLUMN last_sync TEXT`
+})

@@ -58,6 +58,8 @@ const readingPlan = (prefix: string) => [
 
 const inTransaction = (steps: ReadonlyArray<string>) => under("sql.transaction", steps)
 
+const queueing = ["Outbox.enqueue", "Outbox.enqueue > OutboxRepo.insert", "Outbox.enqueue > OutboxRepo.insert > sqlite"]
+
 const signedUp = Effect.gen(function* () {
   const identity = yield* Identity
   yield* signUp(credentials)
@@ -338,6 +340,34 @@ describe("traces", () => {
       }).pipe(Effect.provide(Traced))
   )
 
+  it.effect("choosing how YNAB is kept in step saves it and queues one job; asking for it now queues one job", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
+
+      assert.deepStrictEqual(
+        yield* traceOf(Budget.setBudgetSync.run({ payFrom: "BANK CHEQUING", keepInStep: true }).pipe(run)),
+        under(
+          "SetBudgetSync",
+          inTransaction([
+            "Budget.setSync",
+            "Budget.setSync > BudgetRepo.setSync",
+            "Budget.setSync > BudgetRepo.setSync > sqlite",
+            ...queueing,
+            "Budget.connection",
+            "Budget.connection > BudgetRepo.connection",
+            "Budget.connection > BudgetRepo.connection > sqlite"
+          ])
+        )
+      )
+      assert.deepStrictEqual(
+        yield* traceOf(Budget.keepBudgetInStep.run({}).pipe(run)),
+        under("KeepBudgetInStep", inTransaction(queueing))
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
   it.effect("the daily refresh finds who has a budget connected, then refreshes each of them as that person", () =>
     Effect.gen(function* () {
       yield* atNow
@@ -372,7 +402,10 @@ function refreshing(): ReadonlyArray<string> {
       "Plan.syncFromBudget > PlanRepo.saveIncome",
       "Plan.syncFromBudget > PlanRepo.saveExpense",
       "Plan.syncFromBudget > PlanRepo.saveExpense",
-      "Plan.syncFromBudget > PlanRepo.countCash"
+      "Plan.syncFromBudget > PlanRepo.countCash",
+      "Budget.connection",
+      "Budget.connection > BudgetRepo.connection",
+      "Budget.connection > BudgetRepo.connection > sqlite"
     ]),
     ...Array.from({ length: 4 }, () => "LiveStore.commit")
   ]
