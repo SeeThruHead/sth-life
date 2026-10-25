@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { BunServices } from "@effect/platform-bun"
-import { Config, ConfigProvider, Effect, FileSystem, Layer, Option, Ref, Schedule, Scope } from "effect"
-import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
+import { Config, ConfigProvider, Effect, Exit, FileSystem, Layer, Option, Ref, Schedule, Scope } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientResponse, HttpRouter, HttpServerResponse } from "effect/http"
 import * as App from "./App.ts"
 import { freePort } from "./App.testing.ts"
 import * as Runner from "./Runner.ts"
@@ -35,11 +35,18 @@ const failsTwice = (starts: Ref.Ref<number>) =>
 
 const fetchWhenUp = (port: number, path: string) =>
   HttpClient.get(`http://127.0.0.1:${port}${path}`).pipe(
+    Effect.flatMap(HttpClientResponse.filterStatusOk),
     Effect.flatMap((response) => response.text),
     Effect.retry({ schedule: Schedule.spaced("20 millis"), times: 250 })
   )
 
 const quick = { restartAfter: "10 millis", restartAtMost: "50 millis" } as const
+
+const strangerOn = (port: number) =>
+  Effect.acquireRelease(
+    Effect.sync(() => Bun.serve({ port, hostname: "0.0.0.0", fetch: () => new Response("", { status: 404 }) })),
+    (server) => Effect.promise(() => server.stop(true))
+  )
 
 const withServices = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | HttpClient.HttpClient | Scope.Scope>) =>
   effect.pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
@@ -76,6 +83,25 @@ describe("the runner", () => {
         expect(yield* fetchWhenUp(english, "/admins")).toBe("none")
         expect(yield* fs.exists(`${root}/english/english.db`)).toBe(true)
         expect(yield* fs.exists(`${root}/french/french.db`)).toBe(true)
+      })
+    )
+  )
+
+  it.live("waits for its own app when another server held the port first and answered for it", () =>
+    withServices(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const root = yield* fs.makeTempDirectoryScoped()
+        const port = yield* freePort
+        const stranger = yield* Scope.make()
+        yield* Effect.addFinalizer(() => Scope.close(stranger, Exit.void))
+        yield* Scope.provide(strangerOn(port), stranger)
+        yield* Effect.forkScoped(
+          Runner.run([Runner.app(greeter("english"), port)], { root, collector: Option.none(), ...quick })
+        )
+        yield* Effect.forkScoped(Effect.delay(Scope.close(stranger, Exit.void), "200 millis"))
+
+        expect(yield* fetchWhenUp(port, "/greeting")).toBe("hello")
       })
     )
   )
