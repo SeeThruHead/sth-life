@@ -1,67 +1,43 @@
 import { Day, addDays, daysBetween } from "@sth-life/kernel/Day.ts"
 import { daysInMonth, monthsFrom } from "../../../kernel/Calendar.ts"
-import type { ForecastView } from "../../../domains/plan/Forecast.ts"
-import type { Movement } from "../../../domains/plan/Timeline.ts"
-import type { PlanView } from "../../../features/plan/contract.ts"
+import type { Entry, Share } from "./feed.ts"
 
-export type EventKind = "pay" | "windfall" | "bill" | "save" | "funded" | "payoff" | "stops" | "missed"
+export type EventKind = "pay" | "windfall" | "save" | "funded" | "stops" | "missed"
 
 export type DayEvent = { readonly kind: EventKind; readonly label: string; readonly amount: number | null }
 
-export type PlanDay = { readonly day: Day; readonly events: ReadonlyArray<DayEvent>; readonly cash: number }
+export type PlanDay = { readonly day: Day; readonly events: ReadonlyArray<DayEvent> }
 
-const order: ReadonlyArray<EventKind> = ["pay", "windfall", "bill", "save", "funded", "payoff", "stops", "missed"]
+const shareEvent = (share: Share): DayEvent => ({
+  kind: share.full ? "funded" : "save",
+  label: share.label,
+  amount: share.amount
+})
 
-const eventOf = (movement: Movement, payoffs: ReadonlySet<string>): ReadonlyArray<DayEvent> => {
-  if (movement._tag === "Income")
-    return [{ kind: movement.once ? "windfall" : "pay", label: movement.label, amount: movement.amount }]
-  if (movement._tag === "Paid") return [{ kind: "bill", label: movement.label, amount: movement.amount }]
-  if (movement._tag === "Saved" && !movement.funded)
-    return movement.amount === 0 ? [] : [{ kind: "save", label: movement.label, amount: movement.amount }]
-  if (movement._tag === "Saved")
+const eventsOf = (entry: Entry): ReadonlyArray<DayEvent> => {
+  if (entry._tag === "Payday")
     return [
-      { kind: payoffs.has(movement.wishId) ? "payoff" : "funded", label: movement.label, amount: movement.amount }
+      ...entry.earned.map((earning): DayEvent => ({
+        kind: earning.once ? "windfall" : "pay",
+        label: earning.label,
+        amount: earning.amount
+      })),
+      ...entry.shares.map(shareEvent)
     ]
-  if (movement._tag === "Ended" && movement.reason === "paidDown")
-    return [{ kind: "stops", label: movement.label, amount: null }]
+  if (entry._tag === "Saved") return entry.shares.map(shareEvent)
+  if (entry._tag === "Ends") return [{ kind: "stops", label: entry.label, amount: null }]
 
-  return []
+  return [{ kind: "missed", label: entry.label, amount: null }]
 }
 
-const missedOn = (plan: PlanView, forecast: ForecastView): ReadonlyArray<readonly [Day, DayEvent]> =>
-  plan.wishes.flatMap((wish) =>
-    forecast.missed.includes(wish.id) && wish.deadline !== undefined
-      ? [[wish.deadline, { kind: "missed", label: wish.name, amount: null }] as const]
-      : []
-  )
+export const daysOf = (entries: ReadonlyArray<Entry>): ReadonlyArray<PlanDay> =>
+  entries.reduce<ReadonlyArray<PlanDay>>((days, entry) => {
+    const current = days.at(-1)
 
-const sorted = (events: ReadonlyArray<DayEvent>): ReadonlyArray<DayEvent> =>
-  events.toSorted((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
-
-export const daysOf = (plan: PlanView, forecast: ForecastView): ReadonlyArray<PlanDay> => {
-  const payoffs = new Set(plan.wishes.filter((wish) => wish.cost._tag === "PaysOff").map((wish) => wish.id))
-  const missed = missedOn(plan, forecast)
-  const fromLedger = forecast.ledger.map((entry) => ({
-    day: entry.day,
-    cash: entry.cash,
-    events: [
-      ...entry.movements.flatMap((movement) => eventOf(movement, payoffs)),
-      ...missed.filter(([on]) => on === entry.day).map(([, event]) => event)
-    ]
-  }))
-  const quiet = missed
-    .filter(([on]) => !forecast.ledger.some((entry) => entry.day === on))
-    .map(([on, event]) => ({
-      day: on,
-      cash: forecast.ledger.filter((entry) => entry.day < on).at(-1)?.cash ?? 0,
-      events: [event]
-    }))
-
-  return [...fromLedger, ...quiet]
-    .map((entry) => ({ ...entry, events: sorted(entry.events) }))
-    .filter((entry) => entry.events.length > 0)
-    .toSorted((a, b) => a.day.localeCompare(b.day))
-}
+    return current?.day === entry.day
+      ? [...days.slice(0, -1), { day: entry.day, events: [...current.events, ...eventsOf(entry)] }]
+      : [...days, { day: entry.day, events: eventsOf(entry) }]
+  }, [])
 
 export const months = (from: Day, to: Day): ReadonlyArray<Day> =>
   monthsFrom(
@@ -110,28 +86,21 @@ export const monthName = (month: Day): string => `${names[Number(month.slice(5, 
 
 export type Totals = { readonly in: number; readonly out: number; readonly saved: number }
 
-const counted: { readonly [kind in EventKind]: keyof Totals | null } = {
-  pay: "in",
-  windfall: "in",
-  bill: "out",
-  save: "saved",
-  funded: "saved",
-  payoff: "saved",
-  stops: null,
-  missed: null
-}
+const totalOf = (entry: Entry): Totals => ({
+  in: entry._tag === "Payday" ? entry.earned.reduce((sum, earning) => sum + earning.amount, 0) : 0,
+  out: entry._tag === "Payday" ? (entry.expenses ?? 0) : 0,
+  saved: "shares" in entry ? entry.shares.reduce((sum, share) => sum + share.amount, 0) : 0
+})
 
-export const totalsOf = (days: ReadonlyArray<PlanDay>): Totals =>
-  days
-    .flatMap((entry) => entry.events)
-    .reduce<Totals>(
-      (sum, event) => {
-        const into = counted[event.kind]
-
-        return into === null || event.amount === null ? sum : { ...sum, [into]: sum[into] + event.amount }
-      },
-      { in: 0, out: 0, saved: 0 }
-    )
+export const totalsOf = (entries: ReadonlyArray<Entry>): Totals =>
+  entries.map(totalOf).reduce(
+    (sum, each) => ({
+      in: sum.in + each.in,
+      out: sum.out + each.out,
+      saved: sum.saved + each.saved
+    }),
+    { in: 0, out: 0, saved: 0 }
+  )
 
 export const calendarMonths = (today: Day, days: ReadonlyArray<PlanDay>): ReadonlyArray<Day> =>
   months(today, days.at(-1)?.day ?? today)

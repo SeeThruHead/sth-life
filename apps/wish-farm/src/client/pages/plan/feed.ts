@@ -97,8 +97,20 @@ const endOf = (expense: Expense, day: Day): Entry => ({
   every: every[expense.cadence._tag]
 })
 
+const biggest = (found: Earned | undefined, earning: Earned): Earned | undefined =>
+  found === undefined || earning.amount > found.amount ? earning : found
+
+const paycheckOf = (ledger: ReadonlyArray<LedgerDay>): string | undefined =>
+  ledger
+    .flatMap(earnedIn)
+    .filter((earning) => !earning.once)
+    .reduce<Earned | undefined>(biggest, undefined)?.label
+
 const moneyDays = (plan: PlanView, ledger: ReadonlyArray<LedgerDay>): ReadonlyArray<Entry> => {
-  const paydays = ledger.filter((entry) => earnedIn(entry).some((earning) => !earning.once)).map((entry) => entry.day)
+  const paycheck = paycheckOf(ledger)
+  const paydays = ledger
+    .filter((entry) => earnedIn(entry).some((earning) => earning.label === paycheck))
+    .map((entry) => entry.day)
 
   return ledger.flatMap((entry): ReadonlyArray<Entry> => {
     const earned = earnedIn(entry)
@@ -146,7 +158,7 @@ export const onDay = (entries: ReadonlyArray<Entry>, day: Day): ReadonlyArray<En
   entries.filter((entry) => entry.day === day)
 
 export const progressOf = (share: Share): string => {
-  if (share.full) return "full 🎉"
+  if (share.full) return "Full 🎉"
   if (share.cost === null) return `now ${money(share.balance)}`
 
   return `${money(share.balance)} of ${money(share.cost)}`

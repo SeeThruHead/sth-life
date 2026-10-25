@@ -60,23 +60,19 @@ describe("plan days on screen", () => {
     expect(Props.shown({ kind: "pay", label: "Pay", amount: dollars(7312.73) }).brief).toBe("+$7,313")
   })
 
-  it("each kind of event reads as money in, money out, money set aside or a milestone", () => {
+  it("each kind of event reads as money in, money set aside or a milestone", () => {
     expect([
       of("pay", dollars(10)),
       of("windfall", dollars(10)),
-      of("bill", dollars(10)),
       of("save", dollars(10)),
       of("funded", dollars(10)),
-      of("payoff", dollars(10)),
       of("stops", null),
       of("missed", null)
     ]).toEqual([
       { tone: "in", label: "X", amount: "+$10", brief: "+$10" },
       { tone: "in", label: "X", amount: "+$10", brief: "+$10" },
-      { tone: "out", label: "X", amount: "−$10", brief: "−$10" },
       { tone: "save", label: "X", amount: "→ $10", brief: "→ $10" },
       { tone: "wish", label: "X", amount: "$10 ✓", brief: "$10 ✓" },
-      { tone: "celebrate", label: "X", amount: "$10 ✓", brief: "$10 ✓" },
       { tone: "ends", label: "X", amount: "Payments stop", brief: "" },
       { tone: "warning", label: "X", amount: "Deadline missed", brief: "" }
     ])

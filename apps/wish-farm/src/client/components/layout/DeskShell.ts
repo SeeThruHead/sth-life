@@ -54,7 +54,7 @@ const styles = stylex.create({
     overflowY: "auto",
     overscrollBehavior: "contain"
   },
-  flush: { paddingBlock: 0, paddingInline: 0, paddingRight: 0, overflowY: "hidden" }
+  flush: { paddingBlock: 0, paddingInline: 0, paddingRight: 0 }
 })
 
 export type NavItem<A> = { readonly value: A; readonly label: string }

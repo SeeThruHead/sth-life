@@ -60,7 +60,7 @@ const payday = (h: H, entry: Extract<Entry, { readonly _tag: "Payday" }>): Reado
       : entry.earned.map((earning) => FeedLine(h, { label: earning.label, amount: `+${money(earning.amount)}` }))),
     ...(entry.expenses === null
       ? []
-      : [FeedLine(h, { label: "Expenses to the next pay", amount: `−${money(entry.expenses)}` })]),
+      : [FeedLine(h, { label: "Expenses before the next payday", amount: `−${money(entry.expenses)}` })]),
     ...(entry.shares.length === 0 ? [FeedNote(h, { text: "Nothing left over for wishes this time" })] : []),
     ...shares(h, entry)
   ]
@@ -116,7 +116,7 @@ const cellLabel = (props: PageProps, day: Day, count: number): string =>
 
 const month = (h: H, props: PageProps, first: Day, roomy: boolean): Html => {
   const inMonth = props.days.filter((entry) => entry.day.startsWith(first.slice(0, 7)))
-  const totals = totalsOf(inMonth)
+  const totals = totalsOf(props.feed.filter((entry) => entry.day.startsWith(first.slice(0, 7))))
 
   return CalendarMonth(h, {
     name: monthName(first),
@@ -124,7 +124,7 @@ const month = (h: H, props: PageProps, first: Day, roomy: boolean): Html => {
     children: monthGrid(first, inMonth)
       .flat()
       .map((cell) => {
-        const events = cell.events.filter((event) => event.kind !== "bill")
+        const events = cell.events
 
         return cell.inMonth
           ? DayCell(h, {
@@ -185,15 +185,13 @@ const phone = (h: H, props: PageProps): ReadonlyArray<Html> =>
 
 const pane = (name: "first" | "second", label: string, children: ReadonlyArray<Html>) => ({ name, label, children })
 
-const wide = (h: H, props: PageProps): Html =>
-  shownView(props.ui.view) === "timeline"
-    ? Stack(h, { gap: 0, children: timeline(h, props) })
-    : Panes(h, {
-        split: props.layout === "medium" ? "even" : "wide",
-        together: props.ui.together,
-        first: pane("first", "Calendar", calendar(h, props, props.layout === "wide")),
-        second: pane("second", "Timeline", timeline(h, props))
-      })
+const panes = (h: H, props: PageProps): Html =>
+  Panes(h, {
+    split: props.layout === "medium" ? "even" : "wide",
+    together: props.ui.together,
+    first: pane("first", "Calendar", calendar(h, props, props.layout === "wide")),
+    second: pane("second", "Timeline", timeline(h, props))
+  })
 
 const toolbar = (h: H, props: PageProps): Html =>
   Toolbar(h, {
@@ -217,7 +215,10 @@ export const page = (props: PageProps, h: H): Html => {
   if (props.layout === "compact")
     return Screen(h, { children: [header, Stack(h, { gap: 18, children: [tabs(h, props), ...phone(h, props)] })] })
 
-  return Screen(h, { fill: true, children: [toolbar(h, props), wide(h, props)] })
+  if (shownView(props.ui.view) === "timeline")
+    return Screen(h, { children: [toolbar(h, props), Stack(h, { gap: 0, children: timeline(h, props) })] })
+
+  return Screen(h, { fill: true, children: [toolbar(h, props), panes(h, props)] })
 }
 
 export const view = defineView<PageProps, Message>(page)

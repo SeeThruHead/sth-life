@@ -44,17 +44,14 @@ export type Shown = {
 const tones: { readonly [kind in EventKind]: EventTone } = {
   pay: "in",
   windfall: "in",
-  bill: "out",
   save: "save",
   funded: "wish",
-  payoff: "celebrate",
   stops: "ends",
   missed: "warning"
 }
 
 const signed = (event: DayEvent, amount: number): string => {
   if (event.kind === "pay" || event.kind === "windfall") return `+${money(amount)}`
-  if (event.kind === "bill") return `−${money(amount)}`
   if (event.kind === "save") return `→ ${money(amount)}`
 
   return `${money(amount)} ✓`
@@ -79,15 +76,8 @@ export type PageProps = Props & {
   readonly days: ReadonlyArray<PlanDay>
 }
 
-export const pagePropsFrom = (
-  plan: PlanView,
-  forecast: ForecastView,
-  look: Look,
-  ui: Ui,
-  width: number
-): PageProps => ({
-  ...propsFrom(plan, forecast, look),
-  layout: layoutFor(width),
-  ui,
-  days: daysOf(plan, forecast)
-})
+export const pagePropsFrom = (plan: PlanView, forecast: ForecastView, look: Look, ui: Ui, width: number): PageProps => {
+  const props = propsFrom(plan, forecast, look)
+
+  return { ...props, layout: layoutFor(width), ui, days: daysOf(props.feed) }
+}
