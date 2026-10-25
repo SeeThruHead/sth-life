@@ -43,7 +43,8 @@ const styles = stylex.create({
     cursor: "pointer"
   },
   flipOn: { borderColor: colors.accent, color: colors.accent },
-  chart: { width: "100%", height: "auto", display: "block", overflow: "visible" },
+  chart: { width: "100%", height: "240px", display: "block", overflow: "visible" },
+  year: { display: "block", fontSize: "9px", color: colors.inkFaint },
   months: { display: "grid", gridTemplateColumns: "repeat(var(--count), minmax(0, 1fr))" },
   month: {
     paddingBlock: "4px",
@@ -74,7 +75,12 @@ export type NetWorthHeader = {
 
 export type NetWorthProps<M> = {
   readonly header: NetWorthHeader
-  readonly months: ReadonlyArray<{ readonly label: string; readonly name: string; readonly selected: boolean }>
+  readonly months: ReadonlyArray<{
+    readonly label: string
+    readonly year: string
+    readonly name: string
+    readonly selected: boolean
+  }>
   readonly geometry: Geometry
   readonly size: Size
   readonly flipped: boolean
@@ -106,6 +112,7 @@ const chart = <M>(h: HtmlBuilder<M>, props: NetWorthProps<M>): Html =>
     [
       ...sx(h, styles.chart),
       h.ViewBox(`0 0 ${props.size.width} ${props.size.height}`),
+      h.PreserveAspectRatio("none"),
       h.Role("img"),
       h.AriaLabel(`Net worth by month, ${props.header.month} selected: ${props.header.net.text}`)
     ],
@@ -119,7 +126,8 @@ const chart = <M>(h: HtmlBuilder<M>, props: NetWorthProps<M>): Html =>
           h.Y1(String(props.geometry.zero)),
           h.Y2(String(props.geometry.zero)),
           h.Stroke("currentColor"),
-          h.StrokeWidth("1")
+          h.StrokeWidth("1"),
+          h.VectorEffect("non-scaling-stroke")
         ],
         []
       ),
@@ -128,7 +136,8 @@ const chart = <M>(h: HtmlBuilder<M>, props: NetWorthProps<M>): Html =>
           h.Points(props.geometry.line.map((point) => `${point.x},${point.y}`).join(" ")),
           h.Fill("none"),
           h.Stroke("currentColor"),
-          h.StrokeWidth("2")
+          h.StrokeWidth("2"),
+          h.VectorEffect("non-scaling-stroke")
         ],
         []
       )
@@ -178,7 +187,7 @@ export const NetWorthReport = <M>(h: HtmlBuilder<M>, props: NetWorthProps<M>): H
               h.AriaLabel(month.name),
               h.OnClick(props.messages.select(index))
             ],
-            [month.label]
+            [month.label, ...(month.year === "" ? [] : [" ", h.span(sx(h, styles.year), [month.year])])]
           )
         )
       )

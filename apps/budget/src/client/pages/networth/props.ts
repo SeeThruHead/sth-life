@@ -33,6 +33,7 @@ export const netWorthProps = (
     },
     months: months.map((month, at) => ({
       label: monthTitle(month.month).slice(0, 3),
+      year: at === 0 || month.month.endsWith("-01") ? month.month.slice(0, 4) : "",
       name: shortMonth(monthTitle(month.month)),
       selected: at === index
     })),

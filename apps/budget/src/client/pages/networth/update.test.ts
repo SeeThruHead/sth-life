@@ -28,9 +28,9 @@ describe("net worth page", () => {
       net: { text: "$2,000.00", negative: false },
       change: { text: "+$5,000.00", negative: false }
     })
-    expect(latest.months.map((month) => [month.label, month.name, month.selected])).toEqual([
-      ["Jan", "Jan 2026", false],
-      ["Feb", "Feb 2026", true]
+    expect(latest.months.map((month) => [month.label, month.year, month.name, month.selected])).toEqual([
+      ["Jan", "2026", "Jan 2026", false],
+      ["Feb", "", "Feb 2026", true]
     ])
 
     const january = netWorthProps(months, update(initial, Message.Selected({ index: 0 })).model)
