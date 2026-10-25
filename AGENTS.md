@@ -9,7 +9,8 @@ for how the apps run together and talk to each other.
 | --- | --- |
 | `apps/habits` | habit tracker (LiveStore version), FoldKit UI |
 | `apps/wish-farm` | wish planner: paycheques, bills and wishes on a timeline, linked to YNAB, FoldKit UI |
-| `apps/budget` | YNAB alternative, design stage; its React and Mantine UI is being rewritten in FoldKit |
+| `apps/budget` | YNAB alternative, built from scratch on the framework with a FoldKit UI; scaffold and Storybook components so far |
+| `apps/budget-legacy` | the earlier React and Mantine budget, the reference for what the new one does and looks like |
 | `apps/meals` | MealOps, to be ported onto this stack (design only for now) |
 | `apps/projects` | Linear-light to-do app (not started) |
 | `apps/bank-feed` | bank transactions from pluggable sources, reconciled daily against the hand-entered ledger; pure core only so far |

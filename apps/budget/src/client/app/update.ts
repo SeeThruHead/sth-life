@@ -1,0 +1,134 @@
+import { Option } from "effect"
+import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
+import type { Update } from "foldkit"
+import type { OtlpExporter } from "effect/observability"
+import { applyPatch } from "../../domains/identity/Preferences.ts"
+import type { PreferencesPatch } from "../../domains/identity/Preferences.ts"
+import type { ApiClient, AuthClient } from "../api/ApiClient.ts"
+import type { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
+import type { LocalStore } from "../api/LocalStore.ts"
+import type { Crypto } from "effect"
+import * as Auth from "../pages/auth/update.ts"
+import * as Settings from "../pages/settings/update.ts"
+import * as Commands from "./commands.ts"
+import { Message } from "./messages.ts"
+import { ready } from "./model.ts"
+import type { Data, Model, Ready } from "./model.ts"
+
+export type Phone = ApiClient | AuthClient | AppVersion | LocalStore | Crypto.Crypto | OtlpExporter.Flusher
+
+export type Return = Update.Return<Model, Message, Phone>
+
+type Step = {
+  readonly session: Ready
+  readonly commands?: Update.Commands<Message, Phone>
+}
+
+const signedOut = (model: Model): Return => ({
+  model: { ...model, session: { _tag: "SignedOut", auth: Auth.initial } }
+})
+
+const onReady = (model: Model, step: (session: Ready) => Step): Return => {
+  if (model.session._tag !== "Ready") return { model }
+  const next = step(model.session)
+
+  return { model: { ...model, session: next.session }, commands: next.commands ?? [] }
+}
+
+const withData = (session: Ready, change: (data: Data) => Data): Ready => ({ ...session, data: change(session.data) })
+
+const loaded = (model: Model, data: Data): Return => ({
+  model: {
+    ...model,
+    notice: Option.none(),
+    offline: false,
+    session: model.session._tag === "Ready" ? { ...model.session, data } : ready(data)
+  },
+  commands: model.session._tag === "Ready" ? [] : [Commands.CheckAdmin()]
+})
+
+const auth = (model: Model, message: Auth.Message): Return => {
+  if (model.session._tag !== "SignedOut") return { model }
+  const next = Auth.update(model.session.auth, message)
+  const session = { _tag: "SignedOut" as const, auth: next.model }
+  if (next.outMessage === undefined) return { model: { ...model, session } }
+
+  return { model: { ...model, session }, commands: [Commands.Authenticate(next.outMessage)] }
+}
+
+const withPreferences = (data: Data, patch: PreferencesPatch): Data => ({
+  ...data,
+  profile: {
+    ...data.profile,
+    profile: { ...data.profile.profile, preferences: applyPatch(data.profile.profile.preferences, patch) }
+  }
+})
+
+const adminCommand = (request: AdminBackup.Request) =>
+  AdminBackup.Request.match(request, {
+    BackUp: () => Commands.BackUpNow(),
+    Choose: () => Commands.ChooseAdminBackup(),
+    Restore: ({ file }) => Commands.RestoreAdminBackup({ file })
+  })
+
+const settings = (session: Ready, message: Settings.Message): Step => {
+  const next = Settings.update(session.ui.settings, message, session.data.profile.profile.preferences)
+  const base: Ready = { ...session, ui: { ...session.ui, settings: next.model } }
+  if (next.outMessage === undefined) return { session: base }
+
+  return Settings.OutMessage.match<Step>(next.outMessage, {
+    UpdatePreferences: ({ patch }) => ({
+      session: withData(base, (data) => withPreferences(data, patch)),
+      commands: [Commands.SavePreferences({ patch })]
+    }),
+    CreateToken: ({ name }) => ({ session: base, commands: [Commands.CreateToken({ name })] }),
+    RevokeToken: ({ id }) => ({
+      session: withData(base, (data) => ({
+        ...data,
+        profile: { ...data.profile, tokens: data.profile.tokens.filter((token) => token.id !== id) }
+      })),
+      commands: [Commands.RevokeToken({ tokenId: id })]
+    }),
+    LogOut: () => ({ session: base, commands: [Commands.LogOut()] }),
+    Admin: ({ request }) => ({ session: base, commands: [adminCommand(request)] })
+  })
+}
+
+export const update = (model: Model, message: Message): Return =>
+  Message.match<Return>(message, {
+    Resized: ({ width }) => ({ model: { ...model, width } }),
+    Loaded: ({ data }) => loaded(model, data),
+    SignedOut: () => signedOut(model),
+    Hidden: () => ({ model, commands: [Commands.FlushTelemetry()] }),
+    TelemetryFlushed: () => ({ model }),
+    Resumed: () => ({
+      model,
+      commands: [Commands.CheckVersion(), ...(model.session._tag === "Ready" ? [Commands.LoadAll()] : [])]
+    }),
+    VersionChecked: () => ({ model }),
+    Authenticated: () => ({ model: { ...model, session: { _tag: "Loading" } }, commands: [Commands.LoadAll()] }),
+    Failed: ({ error }) => ({
+      model: { ...model, notice: Option.some(error) },
+      commands: model.session._tag === "Ready" ? [Commands.LoadAll()] : []
+    }),
+    DismissedNotice: () => ({ model: { ...model, notice: Option.none() } }),
+    Navigated: ({ page }) => onReady(model, (session) => ({ session: { ...session, page } })),
+    GotAuth: ({ message: child }) => auth(model, child),
+    GotSettings: ({ message: child }) => onReady(model, (session) => settings(session, child)),
+    ConnectionChanged: ({ online }) => ({ model: { ...model, offline: !online } }),
+    DismissedOffline: () => ({ model: { ...model, offline: false } }),
+    PreferencesSaved: ({ preferences }) =>
+      onReady(model, (session) => ({ session: withData(session, (data) => withPreferences(data, preferences)) })),
+    TokenCreated: ({ secret, token }) =>
+      onReady(model, (session) => {
+        const withToken = withData(session, (data) => ({
+          ...data,
+          profile: { ...data.profile, tokens: [...data.profile.tokens, token] }
+        }))
+
+        return settings(withToken, Settings.Message.ReceivedSecret({ secret }))
+      }),
+    TokenRevoked: () => ({ model })
+  })
+
+export const init = (model: Model): Return => ({ model, commands: [Commands.LoadAll()] })

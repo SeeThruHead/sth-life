@@ -1,0 +1,54 @@
+{
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["../../packages/lint/oxlintrc.json"],
+  "ignorePatterns": ["lint/fixtures/**"],
+  "overrides": [
+    {
+      "files": ["e2e/support/fixtures.ts"],
+      "rules": {
+        "no-empty-pattern": "off"
+      }
+    },
+    {
+      "files": ["src/client/api/LocalStore.browser.ts"],
+      "rules": {
+        "import/default": "off"
+      }
+    },
+    {
+      "files": [
+        "src/client/components/**",
+        "src/client/theme/**",
+        "src/client/types/**",
+        "src/client/lib/**",
+        "src/client/index.ts",
+        "src/client/vitest.d.ts",
+        ".storybook/**",
+        "vitest.setup.ts",
+        "postcss.config.cjs"
+      ],
+      "rules": {
+        "house/no-comments": "off",
+        "typescript/consistent-type-definitions": "off",
+        "house/no-multiline-logical": "off",
+        "typescript/no-non-null-assertion": "off",
+        "house/no-casts": "off",
+        "house/no-mutation": "off",
+        "house/no-nested-if": "off",
+        "house/no-let": "off",
+        "house/no-loops": "off",
+        "eslint/no-unused-vars": "off",
+        "typescript/no-explicit-any": "off",
+        "house/deterministic": "off",
+        "eslint/no-unused-expressions": "off",
+        "unicorn/consistent-function-scoping": "off",
+        "import/no-unassigned-import": "off",
+        "house/markup-in-components": "off",
+        "typescript/no-floating-promises": "off",
+        "effecttsgo/global-console": "off",
+        "effecttsgo/global-timers": "off",
+        "effecttsgo/new-promise": "off"
+      }
+    }
+  ]
+}

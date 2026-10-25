@@ -9,7 +9,7 @@ jobs:
     runs-on: homelab
     strategy:
       matrix:
-        app: [wish-farm, habits, budget]
+        app: [wish-farm, habits, budget, budget-legacy]
     env:
       DAGGER_NO_NAG: "1"
       DOCKER_HOST: tcp://172.17.0.1:2375

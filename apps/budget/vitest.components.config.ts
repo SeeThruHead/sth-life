@@ -1,13 +1,30 @@
-import react from "@vitejs/plugin-react"
+import stylex from "@stylexjs/unplugin/vite"
+import { storybookTest } from "@storybook/addon-vitest/vitest-plugin"
+import { playwright } from "@vitest/browser-playwright"
 import { defineConfig } from "vitest/config"
+import { fullCoverage } from "./vitest.shared.ts"
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [stylex({ devMode: "full" }), storybookTest({ configDir: ".storybook" })],
+  optimizeDeps: {
+    include: [
+      "effect/ai",
+      "effect/rpc",
+      "foldkit",
+      "foldkit/command",
+      "foldkit/html",
+      "foldkit/message",
+      "foldkit/mount",
+      "foldkit/submodel",
+      "foldkit/subscription"
+    ]
+  },
   test: {
     name: "components",
-    environment: "jsdom",
-    globals: true,
-    setupFiles: ["./vitest.setup.ts"],
-    include: ["src/client/components/**/*.test.tsx", "src/client/components/**/*.test.ts"]
+    browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: "chromium" }] },
+    coverage: {
+      ...fullCoverage(["src/client/components/**", "src/client/pages/**/*Page.ts"]),
+      reportsDirectory: "coverage/components"
+    }
   }
 })

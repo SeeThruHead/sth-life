@@ -1,11 +1,10 @@
-import type { StorybookConfig } from "@storybook/react-vite"
+import type { StorybookConfig } from "@storybook/html-vite"
 
 const config: StorybookConfig = {
-  stories: ["../src/client/**/*.stories.@(ts|tsx)"],
-  framework: {
-    name: "@storybook/react-vite",
-    options: {}
-  }
+  framework: "@storybook/html-vite",
+  stories: ["../src/**/*.stories.ts"],
+  addons: ["@storybook/addon-a11y"],
+  core: { disableTelemetry: true }
 }
 
 export default config

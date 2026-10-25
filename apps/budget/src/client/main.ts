@@ -1,0 +1,102 @@
+import "@fontsource-variable/nunito"
+import "@fontsource-variable/inter"
+import "@fontsource-variable/fraunces"
+import "./base.css"
+import { Effect, Layer, Schema, Stream } from "effect"
+import { Runtime } from "foldkit"
+import * as Subscription from "foldkit/subscription"
+import { ApiClient, AuthClient } from "./api/ApiClient.ts"
+import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
+import { LocalStore } from "./api/LocalStore.ts"
+import * as BrowserStore from "./api/LocalStore.browser.ts"
+import { UserId } from "../kernel/Ids.ts"
+import { BrowserCrypto } from "@effect/platform-browser"
+import * as Telemetry from "@sth-life/framework/client/api/Telemetry.ts"
+import { title, view } from "./app/AppView.ts"
+import { Message } from "./app/messages.ts"
+import { Model, initial } from "./app/model.ts"
+import type { Model as AppModel } from "./app/model.ts"
+import { init, update } from "./app/update.ts"
+import type { Phone } from "./app/update.ts"
+
+const origin = globalThis.location.origin
+
+const Phone = Layer.mergeAll(LocalStore.stores.pipe(Layer.provide(BrowserStore.layer)), BrowserStore.layer)
+
+const signedIn = (model: AppModel): { readonly userId: UserId | null } => ({
+  userId: model.session._tag === "Ready" ? model.session.data.profile.profile.userId : null
+})
+
+const whenSignedIn = <A>(userId: UserId | null, stream: (userId: UserId) => Stream.Stream<A, never, Phone>) =>
+  userId === null ? Stream.empty : stream(userId)
+
+const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => ({
+  connection: entry(
+    { userId: Schema.NullOr(UserId) },
+    {
+      modelToDependencies: signedIn,
+      dependenciesToStream: ({ userId }) =>
+        whenSignedIn(userId, (user) =>
+          Stream.unwrap(Effect.map(LocalStore, (local) => local.online(user))).pipe(
+            Stream.changes,
+            Stream.map((online) => Message.ConnectionChanged({ online }))
+          )
+        )
+    }
+  ),
+  resize: entry(
+    {},
+    {
+      modelToDependencies: () => ({}),
+      dependenciesToStream: () =>
+        Stream.fromEventListener(globalThis, "resize").pipe(
+          Stream.map(() => Message.Resized({ width: globalThis.innerWidth }))
+        )
+    }
+  ),
+  visible: entry(
+    {},
+    {
+      modelToDependencies: () => ({}),
+      dependenciesToStream: () =>
+        Stream.merge(
+          Stream.fromEventListener(document, "visibilitychange").pipe(
+            Stream.filter(() => document.visibilityState === "visible")
+          ),
+          Stream.fromEventListener(globalThis, "online")
+        ).pipe(Stream.map(() => Message.Resumed()))
+    }
+  ),
+  hidden: entry(
+    {},
+    {
+      modelToDependencies: () => ({}),
+      dependenciesToStream: () =>
+        Stream.merge(
+          Stream.fromEventListener(document, "visibilitychange").pipe(
+            Stream.filter(() => document.visibilityState === "hidden")
+          ),
+          Stream.fromEventListener(globalThis, "pagehide")
+        ).pipe(Stream.map(() => Message.Hidden()))
+    }
+  )
+}))
+
+Runtime.run(
+  Runtime.makeApplication({
+    Model,
+    init: () => init(initial(globalThis.innerWidth, origin, import.meta.env["VITE_POCKET_ID"] === "true")),
+    update,
+    view: (model, h) => ({ title, body: view(model, h) }),
+    subscriptions,
+    container: document.getElementById("app"),
+    resources: Layer.mergeAll(
+      ApiClient.layer(origin),
+      AuthClient.layer(origin),
+      AppVersion.layer(origin),
+      Phone,
+      BrowserCrypto.layer,
+      Telemetry.layer(origin, "budget-web")
+    )
+  })
+)

@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import { Uuid7 } from "@sth-life/kernel/Ids.ts"
 
-export { UserId, DeviceId, SessionId, ApiTokenId } from "@sth-life/kernel/Ids.ts"
+export { UserId, DeviceId, SessionId, ApiTokenId, OutboxId } from "@sth-life/kernel/Ids.ts"
 
 export const BudgetId = Uuid7.pipe(Schema.brand("BudgetId"))
 export type BudgetId = typeof BudgetId.Type

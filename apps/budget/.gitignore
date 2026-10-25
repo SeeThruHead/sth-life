@@ -10,3 +10,5 @@ dagger/sdk/
 image.txt
 test-results/
 playwright-report/
+reports/
+.stryker-tmp/

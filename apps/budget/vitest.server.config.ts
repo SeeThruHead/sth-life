@@ -13,7 +13,6 @@ export default defineConfig({
     ],
     exclude: [...pureDomainTests],
     sequence: { concurrent: false },
-    passWithNoTests: true,
     coverage: {
       ...fullCoverage(
         ["src/framework/**", "src/domains/**", "src/features/**", "src/app/**"],

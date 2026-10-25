@@ -1,0 +1,39 @@
+import { Schema } from "effect"
+import { Profile } from "../../domains/identity/Account.ts"
+import { ApiTokenName, ApiTokenNotFound, ApiTokenSummary, Secret } from "../../domains/identity/ApiToken.ts"
+import { Preferences, PreferencesPatch } from "../../domains/identity/Preferences.ts"
+import * as Action from "@sth-life/framework/Action.ts"
+import { ApiTokenId } from "../../kernel/Ids.ts"
+
+export const ProfileView = Schema.Struct({ profile: Profile, tokens: Schema.Array(ApiTokenSummary) })
+export type ProfileView = typeof ProfileView.Type
+
+export const GetProfile = Action.query("GetProfile", {
+  description: "Who is signed in, their preferences, and optionally their agent tokens.",
+  input: { withTokens: Schema.optionalKey(Schema.Boolean) },
+  success: ProfileView,
+  error: Schema.Never
+})
+
+export const UpdatePreferences = Action.command("UpdatePreferences", {
+  description:
+    'Change preferences. Only the fields given change: appearance, time zone, and hideFromAgents (when on, every amount and name in an agent\'s answers reads "hidden").',
+  input: PreferencesPatch.fields,
+  success: Preferences,
+  error: Schema.Never
+})
+
+export const CreateApiToken = Action.command("CreateApiToken", {
+  description:
+    "Create a token an agent (Claude Code, Codex, Claude Desktop) uses to call the MCP endpoint. The secret is shown once.",
+  input: { name: ApiTokenName },
+  success: Schema.Struct({ secret: Secret, token: ApiTokenSummary }),
+  error: Schema.Never
+})
+
+export const RevokeApiToken = Action.command("RevokeApiToken", {
+  description: "Revoke an agent token so it stops working.",
+  input: { tokenId: ApiTokenId },
+  success: Schema.Void,
+  error: ApiTokenNotFound
+})

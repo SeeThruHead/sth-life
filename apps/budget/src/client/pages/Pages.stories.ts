@@ -1,0 +1,173 @@
+import type { Meta, StoryObj } from "@storybook/html-vite"
+import { Option } from "effect"
+import { expect, waitFor } from "storybook/test"
+import * as Settings from "./settings/update.ts"
+import * as Sample from "../sample/sample.ts"
+import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
+import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
+import * as Programs from "../stories/programs.ts"
+
+const meta: Meta = { title: "Pages", parameters: { layout: "centered" } }
+
+export default meta
+
+type Context = { readonly globals: Globals }
+
+export const SettingsPage: StoryObj = {
+  name: "Settings",
+  render: (_args, { globals }: Context) => Programs.settings(appearanceOf(globals), "phone"),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByRole("heading", { name: "Settings" })).toBeVisible()
+    await expect(canvas.getByText("Claude Code")).toBeVisible()
+    await expect(canvas.getByText("Signed in as shane")).toBeVisible()
+    await expect(canvas.getByText("America/Toronto")).toBeVisible()
+
+    await userEvent.click(canvas.getByRole("button", { name: "Create token" }))
+    await expect(await canvas.findByText("Name the token after the agent that will use it")).toBeVisible()
+    await expect(canvas.getByRole("textbox", { name: "Token name" })).toHaveAttribute("aria-invalid", "true")
+
+    await userEvent.type(canvas.getByRole("textbox", { name: "Token name" }), "Codex")
+    await waitFor(() => expect(canvas.queryByText("Name the token after the agent that will use it")).toBeNull())
+    await userEvent.click(canvas.getByRole("button", { name: "Create token" }))
+    await waitFor(() => expect(canvas.getByRole("textbox", { name: "Token name" })).toHaveValue(""))
+  }
+}
+
+export const SettingsAdminRestore: StoryObj = {
+  name: "Settings, an admin confirming a whole-app restore",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(appearanceOf(globals), "phone", {
+      ...Settings.initial,
+      admin: { _tag: "Confirming", file: "{}", summary: { tables: 9, rows: 240 } }
+    }),
+  play: async ({ canvas, userEvent }) => {
+    await expect(
+      await canvas.findByText(
+        "This backup has 9 tables and 240 rows. Restoring replaces everything in Budget, for everyone, and signs everyone out. Restore it?"
+      )
+    ).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Cancel" }))
+    await expect(await canvas.findByRole("button", { name: "Back up now" })).toBeVisible()
+  }
+}
+
+export const SettingsWithSecret: StoryObj = {
+  name: "Settings, token just created",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(appearanceOf(globals), "phone", {
+      ...Settings.initial,
+      secret: Option.some("bud_secret_example")
+    }),
+  play: async ({ canvas, userEvent }) => {
+    const box = await canvas.findByRole("status")
+    await expect(box).toHaveTextContent("Copy this now. It won't be shown again.")
+    await expect(box).toHaveTextContent(
+      'claude mcp add --transport http budget https://budget.example/mcp --header "Authorization: Bearer bud_secret_example"'
+    )
+
+    await userEvent.click(canvas.getByRole("button", { name: "Done" }))
+    await waitFor(() => expect(canvas.queryByRole("status")).toBeNull())
+  }
+}
+
+export const SignIn: StoryObj = {
+  name: "Sign in",
+  render: (_args, { globals }: Context) => Programs.auth(appearanceOf(globals), "login", null),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByRole("heading", { name: "Budget" })).toBeVisible()
+    await expect(canvas.queryByRole("textbox", { name: "Your name" })).toBeNull()
+
+    await userEvent.click(canvas.getByRole("button", { name: "Continue" }))
+    await expect(await canvas.findByText("Enter a username")).toBeVisible()
+    await expect(canvas.getByText("Enter a password")).toBeVisible()
+
+    await userEvent.click(canvas.getByRole("button", { name: "Sign up" }))
+    const name = await canvas.findByRole("textbox", { name: "Your name" })
+    await userEvent.type(name, "Shane")
+    await userEvent.tab()
+    await userEvent.type(canvas.getByRole("textbox", { name: "Username" }), "shane")
+    await userEvent.tab()
+    await userEvent.type(canvas.getByLabelText("Password"), "correct horse")
+    await userEvent.tab()
+    await waitFor(() => expect(canvas.queryByText("Enter a username")).toBeNull())
+    await expect(canvas.queryByText("Enter a password")).toBeNull()
+    await expect(canvas.queryByText("Enter your name")).toBeNull()
+  }
+}
+
+export const SignUpError: StoryObj = {
+  name: "Sign up, username taken",
+  render: (_args, { globals }: Context) =>
+    Programs.auth(appearanceOf(globals), "signup", "The username shane is already taken"),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("The username shane is already taken")).toBeVisible()
+    await expect(canvas.getByRole("textbox", { name: "Your name" })).toBeVisible()
+  }
+}
+
+export const DeskSettings: StoryObj = {
+  name: "Desktop settings",
+  parameters: { layout: "fullscreen" },
+  render: (_args, { globals }: Context) => Programs.settings(appearanceOf(globals), "wide"),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("heading", { name: "Settings" })).toBeVisible()
+    await expect(canvas.getByRole("group", { name: "Palette" })).toBeVisible()
+    await expect(canvas.getByRole("button", { name: "Log out" })).toBeVisible()
+  }
+}
+
+export const PocketIdSignIn: StoryObj = {
+  name: "Sign in with Pocket ID",
+  render: (_args, { globals }: Context) => Programs.auth(appearanceOf(globals), "login", null, true),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("link", { name: "Sign in with Pocket ID" })).toHaveAttribute(
+      "href",
+      "/auth/oidc/login"
+    )
+    await expect(canvas.queryByRole("textbox", { name: "Username" })).toBeNull()
+  }
+}
+
+export const PocketIdSettings: StoryObj = {
+  name: "Settings, signed in with Pocket ID",
+  render: (_args, { globals }: Context) => {
+    const sample = Sample.data(appearanceOf(globals))
+
+    return Programs.settings(appearanceOf(globals), "phone", Settings.initial, {
+      ...sample,
+      profile: { ...sample.profile, profile: { ...sample.profile.profile, username: null } }
+    })
+  },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Signed in")).toBeVisible()
+    await expect(canvas.queryByText(/Signed in as/)).toBeNull()
+  }
+}
+
+export const PhoneApp: StoryObj = {
+  name: "App on a phone",
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByRole("heading", { name: "Budget" })).toBeVisible()
+    await expect(canvas.getByRole("button", { name: "Budget" })).toHaveAttribute("aria-current", "page")
+    await expect(canvas.getByText("Nothing budgeted yet")).toBeVisible()
+
+    await userEvent.click(canvas.getByRole("button", { name: "Settings" }))
+    await expect(await canvas.findByRole("heading", { name: "Settings" })).toBeVisible()
+    await expect(canvas.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-current", "page")
+  }
+}
+
+export const DeskApp: StoryObj = {
+  name: "App on a desktop",
+  parameters: { layout: "fullscreen" },
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 1400),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByRole("heading", { name: "Budget" })).toBeVisible()
+
+    await userEvent.click(canvas.getByRole("button", { name: "Settings" }))
+    await expect(await canvas.findByRole("group", { name: "Palette" })).toBeVisible()
+    await expect(canvas.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-current", "page")
+    await expect(canvas.getByRole("button", { name: "Budget" })).toHaveAttribute("aria-current", "false")
+  }
+}

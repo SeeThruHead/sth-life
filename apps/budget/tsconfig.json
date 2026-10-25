@@ -27,7 +27,6 @@
     "skipLibCheck": true,
     "noErrorTruncation": true,
     "types": ["bun"],
-    "jsx": "react-jsx",
     "plugins": [
       {
         "name": "@effect/language-service",
@@ -36,14 +35,6 @@
       }
     ]
   },
-  "include": ["src", "test", "lint", "tools", ".storybook", "*.ts"],
-  "exclude": [
-    "lint/fixtures",
-    "src/client/components",
-    "src/client/theme",
-    "src/client/types",
-    "src/client/index.ts",
-    "src/client/vitest.d.ts",
-    ".storybook"
-  ]
+  "include": ["src", "test", "lint", "tools", "*.ts"],
+  "exclude": ["lint/fixtures"]
 }

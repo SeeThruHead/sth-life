@@ -4,7 +4,6 @@ fileGroups:
     - package.json
     - tsconfig.json
     - vitest.shared.ts
-    - lint/layout.ts
   upstream:
     - /package.json
     - /packages/lint/package.json
@@ -12,6 +11,10 @@ fileGroups:
     - /packages/lint/oxlintrc.json
     - /packages/kernel/package.json
     - /packages/kernel/src/**/*
+    - /packages/framework/package.json
+    - /packages/framework/src/**/*
+    - /packages/platform/package.json
+    - /packages/platform/src/**/*
   pure:
     - src/kernel/**/*
     - src/client/lib/**/*
@@ -19,11 +22,16 @@ fileGroups:
     - "!src/domains/*/migrations.ts"
     - "!src/domains/*/migrations.test.ts"
     - "!src/domains/*/*Repo.ts"
+    - "!src/domains/identity/Identity*.ts"
+    - "!src/domains/identity/Passwords*.ts"
+    - "!src/domains/identity/Secrets*.ts"
 tasks:
   check:
     command: bun run check
     deps: ["^:check"]
     inputs: ["**/*", "@group(upstream)"]
+    options:
+      mutex: browser
   typecheck:
     command: bun run typecheck
     inputs: ["**/*", "@group(upstream)"]
@@ -72,6 +80,8 @@ tasks:
       - src/app/Api.ts
       - .storybook/**/*
       - vitest.components.config.ts
+    options:
+      mutex: browser
   e2e:
     command: bun run test:e2e
     inputs:
@@ -84,6 +94,8 @@ tasks:
       - vite.config.ts
       - index.html
       - public/**/*
+    options:
+      mutex: browser
   build:
     command: bun run build:client
     outputs:
