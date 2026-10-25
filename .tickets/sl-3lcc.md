@@ -1,6 +1,6 @@
 ---
 id: sl-3lcc
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-10-24T00:53:24Z
@@ -18,3 +18,9 @@ Workflow publishes the image and pins it in homelab like habits. homelab: hosts/
 
 Signing in at wish-farm.sthloc.vip with Pocket ID shows the Plan page; Gatus shows wish-farm green; a trace of the sign-in reaches Tempo.
 
+
+## Notes
+
+**2026-10-25T16:11:13Z**
+
+Verified 2026-10-25: Wish Farm runs in the suite (life stack) at wish-farm.sthloc.vip (200), with a Gatus check in homelab. Closing.
