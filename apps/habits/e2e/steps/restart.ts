@@ -5,7 +5,7 @@ import { readStack } from "../support/stack.ts"
 
 const { When, Then } = createBdd(test)
 
-const unseen = ["Log in", "can't be reached", "answered"]
+const unseen = ["Log in", "can't be reached", "answered", "You're offline"]
 
 When("I keep watching the page", async ({ page }) => {
   await page.evaluate((hidden) => {

@@ -14,6 +14,12 @@ export type Browser = {
   readonly sharedWorker: WebAdapterOptions["sharedWorker"]
 }
 
+const offlineAfter = "15 seconds"
+
+const unreachable: Stream.Stream<boolean> = Stream.suspend(() =>
+  navigator.onLine ? Stream.fromEffect(Effect.as(Effect.sleep(offlineAfter), false)) : Stream.make(false)
+)
+
 const queries = (tables: ReadonlyArray<string>) =>
   tables.map((table) =>
     queryDb({ query: `SELECT * FROM ${table}`, schema: Schema.Array(Schema.Unknown) }, { label: table })
@@ -75,7 +81,11 @@ export const layer = (browser: Browser): Layer.Layer<LocalStore> =>
       const online = (userId: UserId) =>
         Stream.unwrap(
           Effect.map(storeFor(userId), (store) =>
-            store.networkStatus.changes.pipe(Stream.map((status) => status.isConnected))
+            store.networkStatus.changes.pipe(
+              Stream.map((status) => status.isConnected),
+              Stream.changes,
+              Stream.switchMap((connected) => (connected ? Stream.make(true) : unreachable))
+            )
           )
         )
 
