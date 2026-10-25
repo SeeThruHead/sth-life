@@ -39,3 +39,11 @@ Stage 4 done: account register (header with cleared + uncleared = working balanc
 **2026-10-25T15:20:52Z**
 
 Stage 5 done: drag and drop to reorder categories (before another, or to the top of a group) and groups (groups fold while one is dragged), and the loading skeleton. Not built, on purpose: the date range picker, which legacy only had in Storybook for future reports (bud-tsu6).
+
+**2026-10-25T16:08:26Z**
+
+Not done: at phone width (390px) the inspector overlays the budget table and the sidebar fills the screen beside the budget and register (screens in ~/tmp/investigations/budget-foldkit/phone). The ticket asks for Wish Farm's phone layout. Remaining: phone layout for the budget screen, register and account navigation, with stories at phone width.
+
+**2026-10-25T16:18:03Z**
+
+Shane's report, right-click menu in the top-left corner: the Right-click menu story scripted its right-clicks with no coordinates (0,0), so every menu it opened sat in the corner. A real click was always placed at the cursor (checked in Chromium and WebKit). The story now right-clicks at a real point on the row and asserts the menu opens exactly there.

@@ -150,8 +150,21 @@ export const Editing: StoryObj = {
   }
 }
 
-const rightClick = async (target: HTMLElement, userEvent: { pointer: (input: object) => Promise<void> }) =>
-  userEvent.pointer({ keys: "[MouseRight]", target })
+type Pointer = { readonly pointer: (input: object) => Promise<void> }
+
+const pointInside = (target: HTMLElement) => {
+  const box = target.getBoundingClientRect()
+
+  return { clientX: Math.round(box.left + 200), clientY: Math.round(box.top + box.height / 2) }
+}
+
+const rightClick = async (target: HTMLElement, userEvent: Pointer) => {
+  const point = pointInside(target)
+  await userEvent.pointer({ keys: "[MouseRight]", target, coords: point })
+  const menu = await within(document.body).findByRole("menu", { name: "Transaction actions" })
+  const placed = element(menu.parentElement).getBoundingClientRect()
+  await expect({ left: placed.left, top: placed.top }).toEqual({ left: point.clientX, top: point.clientY })
+}
 
 export const Menu: StoryObj = {
   name: "Right-click menu",
