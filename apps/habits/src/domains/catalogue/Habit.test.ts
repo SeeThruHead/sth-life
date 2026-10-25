@@ -15,7 +15,8 @@ import {
   covering,
   dailyLimit,
   isEmptyPatch,
-  withDefaults
+  withDefaults,
+  keepsStreak
 } from "./Habit.ts"
 
 describe("catalogue model", () => {
@@ -116,6 +117,20 @@ describe("catalogue model", () => {
     assert.strictEqual(
       new HabitNotFound({ habitId: HabitId.make("01900000-0000-7000-8000-000000000002") }).message,
       "That habit doesn't exist or was archived"
+    )
+  })
+})
+
+describe("streaks", () => {
+  it("an avoid habit always keeps a streak, and a do habit keeps one when asked", () => {
+    assert.deepStrictEqual(
+      [
+        keepsStreak({ kind: "avoid", streak: false }),
+        keepsStreak({ kind: "avoid", streak: true }),
+        keepsStreak({ kind: "do", streak: true }),
+        keepsStreak({ kind: "do", streak: false })
+      ],
+      [true, true, true, false]
     )
   })
 })

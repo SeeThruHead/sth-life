@@ -1,4 +1,5 @@
 import { counted } from "../../lib/wording.ts"
+import { keepsStreak } from "../../../domains/catalogue/Habit.ts"
 import type { Habit } from "../../../domains/catalogue/Habit.ts"
 import { longDate, weekdayOf } from "../../lib/derive.ts"
 import { progressFor } from "../../lib/progress.ts"
@@ -19,22 +20,22 @@ const rowKind = (habit: Habit): RowKind => {
 
 const days = (count: number) => counted(count, "day")
 
-const avoidNote = (habit: Habit, progress: HabitProgress): string => {
+const avoidNote = (progress: HabitProgress): string => {
   if (progress.count > 0) return "Hold to take it back"
 
-  return habit.streak ? `${days(progress.streak)} avoided` : "Hold if you slipped"
+  return `${days(progress.streak)} avoided`
 }
 
 const thisWeek = (habit: Habit, progress: HabitProgress) => `${progress.doneThisWeek} of ${habit.perWeek} this week`
 
 const noteFor = (habit: Habit, progress: HabitProgress): string => {
   if (!progress.tracked) return "Before tracking began · logging starts it here"
-  if (habit.kind === "avoid") return avoidNote(habit, progress)
+  if (habit.kind === "avoid") return avoidNote(progress)
   if (progress.makeUpFor !== null) return `Make up ${weekdayOf(progress.makeUpFor)} · ${thisWeek(habit, progress)}`
   if (habit.perWeek < 7) return thisWeek(habit, progress)
   if (habit.measure === "health") return "From Apple Health"
 
-  return habit.streak && progress.streak > 1 ? `${progress.streak} days in a row` : ""
+  return keepsStreak(habit) && progress.streak > 1 ? `${progress.streak} days in a row` : ""
 }
 
 export const boundsOf = (data: Data): Bounds => ({ today: data.counts.today, from: data.counts.from })

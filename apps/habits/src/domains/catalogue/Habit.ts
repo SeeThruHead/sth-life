@@ -125,3 +125,6 @@ export const dailyLimit = (habit: Habit): number => (habit.kind === "avoid" ? 1 
 
 export const covering = (habit: Habit, day: Day): Option.Option<Habit> =>
   day < habit.trackedSince ? Option.some({ ...habit, trackedSince: day }) : Option.none()
+
+export const keepsStreak = (habit: { readonly kind: HabitKind; readonly streak: boolean }): boolean =>
+  habit.kind === "avoid" || habit.streak
