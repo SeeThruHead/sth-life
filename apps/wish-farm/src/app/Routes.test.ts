@@ -257,6 +257,55 @@ describe("Routes", () => {
     }).pipe(Effect.provide(TestLayer))
   )
 
+  it.effect(
+    "with amounts hidden from agents, an agent's answers show no amounts or names, and what it adds is kept",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const actor = yield* signedIn
+        const identity = yield* Identity
+        const { secret: token } = yield* identity.issueApiToken(actor.userId, ApiTokenName.make("claude-code"))
+        const session = yield* identity.issueSession(actor.userId)
+        const fetch = yield* server
+        const opened = yield* mcp(fetch, token, initialize)
+        yield* mcp(fetch, token, { method: "notifications/initialized" }, opened.session ?? undefined)
+        const call = (id: number, name: string, args: object) =>
+          mcp(
+            fetch,
+            token,
+            { id, method: "tools/call", params: { name, arguments: args } },
+            opened.session ?? undefined
+          )
+        const answer = (id: number, name: string, args: object) =>
+          Effect.flatMap(call(id, name, args), (response) => Schema.decodeEffect(ToolCall)(response.body))
+
+        const shown = yield* answer(2, "AddWish", { name: "Mac mini", cost: { _tag: "Fixed", amount: 110000 } })
+        yield* identity.updatePreferences(actor.userId, { hideFromAgents: true })
+        const added = yield* answer(3, "AddWish", { name: "Electric board", cost: { _tag: "Fixed", amount: 340000 } })
+        const plan = JSON.stringify((yield* answer(4, "GetPlan", {})).result.structuredContent)
+        const forecast = JSON.stringify((yield* answer(5, "GetForecast", { months: 12 })).result.structuredContent)
+        const listed = (yield* mcp(fetch, token, { id: 6, method: "tools/list" }, opened.session ?? undefined)).body
+        const browser = yield* rpcClient(withHeader(fetch, "cookie", `${sessionCookie}=${session}`))
+        const real = yield* browser.GetPlan({})
+
+        assert.include(JSON.stringify(shown.result.structuredContent), '"name":"Mac mini"')
+        assert.notStrictEqual(added.result.isError, true)
+        assert.include(JSON.stringify(added.result.structuredContent), '"name":"hidden"')
+        ;[plan, forecast].forEach((output) => {
+          assert.include(output, '"hidden"')
+          ;["Mac mini", "Electric board", "110000", "340000"].forEach((secret) => assert.notInclude(output, secret))
+        })
+        assert.include(listed, '"hidden"')
+        assert.strictEqual(
+          JSON.stringify(real.wishes.map((wish) => [wish.name, wish.cost])),
+          JSON.stringify([
+            ["Mac mini", { _tag: "Fixed", amount: 110000 }],
+            ["Electric board", { _tag: "Fixed", amount: 340000 }]
+          ])
+        )
+      }).pipe(Effect.provide(TestLayer))
+  )
+
   it.effect("serves RPC to a signed-in session and rejects calls without one", () =>
     Effect.gen(function* () {
       yield* atNow

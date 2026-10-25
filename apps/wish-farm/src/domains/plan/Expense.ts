@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import * as Private from "@sth-life/framework/Private.ts"
 import { Day, addDays, daysBetween } from "@sth-life/kernel/Day.ts"
 import { inMonthOn, monthsFrom } from "../../kernel/Calendar.ts"
 import { ExpenseId } from "../../kernel/Ids.ts"
@@ -9,7 +10,7 @@ export const ExpenseName = Schema.String.check(
   Schema.isTrimmed({ message: "Remove the spaces at the start and end" }),
   Schema.isNonEmpty({ message: "Name the expense" }),
   Schema.isMaxLength(80, { message: "Use 80 characters or fewer" })
-).pipe(Schema.brand("ExpenseName"))
+).pipe(Schema.brand("ExpenseName"), Private.name)
 export type ExpenseName = typeof ExpenseName.Type
 
 export const ExpenseNameInput = Schema.Trim.pipe(Schema.decodeTo(ExpenseName))

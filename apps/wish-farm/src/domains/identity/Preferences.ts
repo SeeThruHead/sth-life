@@ -5,14 +5,15 @@ import { Effect, Schema } from "effect"
 
 export { Appearance, Look, Mode, Palette, defaultAppearance }
 
-export const Settings = Schema.Struct({ appearance: Appearance })
+export const Settings = Schema.Struct({ appearance: Appearance, hideFromAgents: Schema.Boolean })
 
 export type Settings = typeof Settings.Type
 
-export const defaultSettings: Settings = { appearance: defaultAppearance }
+export const defaultSettings: Settings = { appearance: defaultAppearance, hideFromAgents: false }
 
 export const StoredSettings = Schema.Struct({
-  appearance: Appearance.pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed(defaultSettings.appearance)))
+  appearance: Appearance.pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed(defaultSettings.appearance))),
+  hideFromAgents: Schema.Boolean.pipe(Schema.withDecodingDefaultTypeKey(Effect.succeed(defaultSettings.hideFromAgents)))
 })
 
 export const Preferences = Schema.Struct({ timeZone: TimeZoneName, ...Settings.fields })
@@ -23,7 +24,8 @@ export const defaultPreferences: Preferences = { timeZone: TimeZoneName.make("Am
 
 export const PreferencesPatch = Schema.Struct({
   timeZone: Schema.optionalKey(TimeZoneName),
-  appearance: Schema.optionalKey(Appearance)
+  appearance: Schema.optionalKey(Appearance),
+  hideFromAgents: Schema.optionalKey(Schema.Boolean)
 })
 
 export type PreferencesPatch = typeof PreferencesPatch.Type

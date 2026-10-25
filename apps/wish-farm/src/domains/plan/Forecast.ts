@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import * as Private from "@sth-life/framework/Private.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { ExpenseId, WishId } from "../../kernel/Ids.ts"
 import { addMonths } from "../../kernel/Calendar.ts"
@@ -22,7 +23,7 @@ export const ForecastView = Schema.Struct({
   missed: Schema.Array(WishId),
   ended: Schema.Array(Schema.Struct({ expenseId: ExpenseId, name: ExpenseName, day: Day })),
   ledger: Schema.Array(LedgerDay),
-  cash: Schema.Int
+  cash: Private.amount(Schema.Int)
 })
 export type ForecastView = typeof ForecastView.Type
 

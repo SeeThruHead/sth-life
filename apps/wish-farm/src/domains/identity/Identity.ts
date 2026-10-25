@@ -2,7 +2,7 @@ import { Context, DateTime, Duration, Effect, Layer, Option } from "effect"
 import { DayCutoffHour, dayOf } from "@sth-life/kernel/Day.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import type { Crypto } from "effect"
-import { ActorResolver } from "@sth-life/framework/Authentication.ts"
+import { ActorResolver, AgentPrivacy } from "@sth-life/framework/Authentication.ts"
 import { ApiTokenId, SessionId, UserId } from "../../kernel/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { IdentityRepo } from "./IdentityRepo.ts"
@@ -244,4 +244,17 @@ export class Identity extends Context.Service<
   )
 
   static readonly actorResolver = this.actorResolverNoDeps.pipe(Layer.provide(IdentityRepo.layer))
+
+  static readonly agentPrivacyNoDeps: Layer.Layer<AgentPrivacy, never, IdentityRepo> = Layer.effect(
+    AgentPrivacy,
+    Effect.gen(function* () {
+      const repo = yield* IdentityRepo
+
+      const hidesFromAgents = Effect.fn("AgentPrivacy.hidesFromAgents")(function* (userId: UserId) {
+        return Option.exists(yield* repo.findUser(userId), (user) => user.preferences.hideFromAgents)
+      }, Effect.orDie)
+
+      return AgentPrivacy.of({ hidesFromAgents })
+    })
+  )
 }

@@ -16,7 +16,8 @@ export const GetProfile = Action.query("GetProfile", {
 })
 
 export const UpdatePreferences = Action.command("UpdatePreferences", {
-  description: "Change preferences. Only the fields given change: appearance, time zone.",
+  description:
+    'Change preferences. Only the fields given change: appearance, time zone, and hideFromAgents (when on, every amount and name in an agent\'s answers reads "hidden").',
   input: PreferencesPatch.fields,
   success: Preferences,
   error: Schema.Never

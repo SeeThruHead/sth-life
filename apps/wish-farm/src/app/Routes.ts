@@ -63,6 +63,7 @@ export const Live = ServerStores.layer(schema).pipe(
 const Domains = Layer.mergeAll(
   Identity.layerNoDeps,
   Identity.actorResolverNoDeps,
+  Identity.agentPrivacyNoDeps,
   Admins.layer.pipe(Layer.provide(Identity.actorResolverNoDeps)),
   Plan.layerNoDeps,
   Budget.layerNoDeps,

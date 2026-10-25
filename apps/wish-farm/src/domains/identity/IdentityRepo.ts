@@ -39,7 +39,10 @@ const UsernameRow = Schema.Struct({ username: Username })
 
 const TokenRow = Schema.Struct({ id: ApiTokenId, name: ApiTokenName, created_at: Schema.String })
 
-const settingsOf = (preferences: Preferences): Settings => ({ appearance: preferences.appearance })
+const settingsOf = (preferences: Preferences): Settings => ({
+  appearance: preferences.appearance,
+  hideFromAgents: preferences.hideFromAgents
+})
 
 export class IdentityRepo extends Context.Service<
   IdentityRepo,

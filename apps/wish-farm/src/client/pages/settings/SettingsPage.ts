@@ -20,6 +20,7 @@ import type { ApiTokenSummary } from "../../../domains/identity/ApiToken.ts"
 import type { Preferences } from "../../../domains/identity/Preferences.ts"
 import { looks, palettes } from "@sth-life/framework/client/theme/themes.ts"
 import { Stepper } from "@sth-life/framework/client/components/controls/Stepper.ts"
+import { Toggle } from "@sth-life/framework/client/components/controls/Toggle.ts"
 import {
   borrowLimitStep,
   steppedBorrowLimit,
@@ -155,11 +156,28 @@ const secretLines = (props: Props, secret: string) => [
   `claude mcp add --transport http wish-farm ${props.origin}/mcp --header "Authorization: Bearer ${secret}"`
 ]
 
+const hideHint =
+  'Your agent sees the order of your wishes and the day each one is paid for, but every amount and name reads "hidden". It can still reorder wishes, set deadlines and mark things bought, but it can\'t tell you how much you need or which wish is which. Anything you tell it yourself, it knows. For complete privacy, use a local agent, so nothing leaves your network.'
+
 const agents = (h: HtmlBuilder<Message>, props: Props): Html =>
   group(h, props, "Agents", [
-    ...props.tokens.map((token, index) =>
+    SettingRow(h, {
+      first: true,
+      children: [
+        SettingText(h, {
+          label: "Hide amounts and names from agents",
+          hint: hideHint
+        }),
+        Toggle(h, {
+          label: "Hide amounts and names from agents",
+          on: props.preferences.hideFromAgents,
+          onToggle: Message.ChoseHideFromAgents({ on: !props.preferences.hideFromAgents })
+        })
+      ]
+    }),
+    ...props.tokens.map((token) =>
       SettingRow(h, {
-        first: index === 0,
+        first: false,
         children: [
           SettingText(h, { label: token.name, hint: "Can read and change your plan over MCP" }),
           Button(h, { label: "Revoke", onPress: Message.RevokedToken({ id: token.id }), tone: "danger" })
@@ -167,7 +185,7 @@ const agents = (h: HtmlBuilder<Message>, props: Props): Html =>
       })
     ),
     SettingRow(h, {
-      first: props.tokens.length === 0,
+      first: false,
       stacked: true,
       children: [
         SettingText(h, { label: "Connect an agent", hint: "Claude Code, Codex or Claude Desktop" }),

@@ -4,6 +4,7 @@ import { Actor } from "@sth-life/kernel/Actor.ts"
 import type * as Action from "./Action.ts"
 import type { Handler } from "./Handler.ts"
 import type { Outbox } from "./Outbox.ts"
+import * as Private from "./Private.ts"
 
 export const tool = Effect.fnUntraced(function* <A extends Action.Definition, R>(handler: Handler<A, R>) {
   const context = yield* Effect.context<Exclude<R | SqlClient.SqlClient | Outbox, Actor>>()
@@ -12,6 +13,8 @@ export const tool = Effect.fnUntraced(function* <A extends Action.Definition, R>
     const actor = yield* Effect.serviceOption(Actor)
     if (Option.isNone(actor)) return yield* Effect.die("MCP tool call reached a handler without an authenticated actor")
 
-    return yield* handler.run(params).pipe(Effect.provideService(Actor, actor.value), Effect.provideContext(context))
+    return yield* handler
+      .run(params)
+      .pipe(Effect.provideService(Actor, actor.value), Effect.provideContext(context), Private.show)
   })
 })

@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { Tool } from "effect/ai"
 import { Rpc } from "effect/rpc"
 import { Authenticated } from "./Auth.ts"
+import * as Private from "./Private.ts"
 
 export type Kind = "command" | "query"
 
@@ -37,7 +38,7 @@ const define = <
     tool: Tool.make(name, {
       description: options.description,
       parameters: input,
-      success: options.success,
+      success: Private.forAgents(options.success),
       failure: options.error,
       failureMode: "return"
     })

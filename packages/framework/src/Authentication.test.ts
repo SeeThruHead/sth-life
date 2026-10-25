@@ -7,6 +7,7 @@ import { Actor } from "@sth-life/kernel/Actor.ts"
 import { UserId } from "@sth-life/kernel/Ids.ts"
 import { Authenticated } from "./Auth.ts"
 import * as Authentication from "./Authentication.ts"
+import * as Private from "./Private.ts"
 
 const shane = UserId.make("01900000-0000-7000-8000-0000000000aa")
 const agent = UserId.make("01900000-0000-7000-8000-0000000000bb")
@@ -31,7 +32,21 @@ const Handlers = Group.toLayer({ WhoAmI: () => Effect.map(Actor, (actor) => acto
 
 const whoAmI = Effect.map(Actor, (actor) => HttpServerResponse.text(actor.userId))
 
+const hidden = Effect.map(Effect.service(Private.Hidden), (value) => HttpServerResponse.text(String(value)))
+
+const Privacy = Layer.succeed(Authentication.AgentPrivacy)(
+  Authentication.AgentPrivacy.of({ hidesFromAgents: (userId) => Effect.succeed(userId === agent) })
+)
+
 const Routes = Layer.mergeAll(
+  HttpRouter.add("GET", "/private", hidden).pipe(
+    Layer.provide(Authentication.bearerMiddleware.layer),
+    Layer.provide(Privacy)
+  ),
+  HttpRouter.add("GET", "/bearer-hidden", hidden).pipe(
+    Layer.provide(Layer.fresh(Authentication.bearerMiddleware.layer))
+  ),
+  HttpRouter.add("GET", "/session-hidden", hidden).pipe(Layer.provide(Authentication.sessionMiddleware.layer)),
   RpcServer.layerHttp({ group: Group, path: "/rpc", protocol: "http" }).pipe(
     Layer.provide([Handlers, Authentication.rpcLayer, RpcSerialization.layerNdjson])
   ),
@@ -114,6 +129,23 @@ describe("Authentication", () => {
       assert.strictEqual(yield* text(session), shane)
       assert.strictEqual(yield* text(token), agent)
       assert.deepStrictEqual([cookieOnBearer.status, anonymous.status], [401, 401])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("an agent's request hides amounts only when the app says that person hides them", () =>
+    Effect.gen(function* () {
+      const fetch = yield* server
+      const get = (path: string, headers: Record<string, string>) =>
+        Effect.flatMap(
+          Effect.promise(() => fetch(path, { headers })),
+          text
+        )
+
+      const agentHides = yield* get("/private", { authorization: "Bearer good-token" })
+      const noSetting = yield* get("/bearer-hidden", { authorization: "Bearer good-token" })
+      const browser = yield* get("/session-hidden", { cookie })
+
+      assert.deepStrictEqual([agentHides, noSetting, browser], ["true", "false", "false"])
     }).pipe(Effect.scoped)
   )
 })

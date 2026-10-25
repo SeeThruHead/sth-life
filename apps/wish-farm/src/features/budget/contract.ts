@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import * as Private from "@sth-life/framework/Private.ts"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { Cents } from "../../kernel/Money.ts"
@@ -6,6 +7,8 @@ import { BudgetUnavailable } from "../../domains/budget/Budget.ts"
 import { Connection } from "../../domains/budget/Connection.ts"
 
 export { Connection }
+
+const Label = Private.name(Schema.String)
 
 const Source = Schema.optionalKey(Schema.Literal("ynab"))
 
@@ -34,9 +37,9 @@ export const GetBudgetConnection = Action.query("GetBudgetConnection", {
 const Target = Schema.NullOr(Schema.Struct({ amount: Cents, by: Schema.NullOr(Day) }))
 
 export const TargetProposals = Schema.Struct({
-  changes: Schema.Array(Schema.Struct({ categoryId: Schema.String, name: Schema.String, now: Target, want: Target })),
-  missing: Schema.Array(Schema.String),
-  extra: Schema.Array(Schema.String)
+  changes: Schema.Array(Schema.Struct({ categoryId: Schema.String, name: Label, now: Target, want: Target })),
+  missing: Schema.Array(Label),
+  extra: Schema.Array(Label)
 })
 export type TargetProposals = typeof TargetProposals.Type
 
@@ -44,7 +47,7 @@ export const YnabPreview = Schema.Struct({
   changes: Schema.Array(
     Schema.Struct({
       kind: Schema.Literals(["target", "unschedule", "complete"]),
-      name: Schema.String,
+      name: Label,
       amount: Schema.NullOr(Cents),
       date: Schema.NullOr(Day)
     })
@@ -57,7 +60,7 @@ export const Refreshed = Schema.Struct({
   incomes: Schema.Int,
   expenses: Schema.Int,
   removed: Schema.Int,
-  skipped: Schema.Array(Schema.String),
+  skipped: Schema.Array(Label),
   targets: Schema.optionalKey(TargetProposals),
   ynab: Schema.optionalKey(YnabPreview)
 })

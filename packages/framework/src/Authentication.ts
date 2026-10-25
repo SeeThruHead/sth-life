@@ -3,6 +3,7 @@ import { Cookies, Headers, HttpRouter, HttpServerRequest, HttpServerResponse } f
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import type { UserId } from "@sth-life/kernel/Ids.ts"
 import { Authenticated, Unauthenticated } from "./Auth.ts"
+import * as Private from "./Private.ts"
 
 export class ActorResolver extends Context.Service<
   ActorResolver,
@@ -12,6 +13,11 @@ export class ActorResolver extends Context.Service<
     readonly subjectOf: (userId: UserId) => Effect.Effect<Option.Option<string>>
   }
 >()("sth-life/framework/Authentication/ActorResolver") {}
+
+export class AgentPrivacy extends Context.Service<
+  AgentPrivacy,
+  { readonly hidesFromAgents: (userId: UserId) => Effect.Effect<boolean> }
+>()("sth-life/framework/Authentication/AgentPrivacy") {}
 
 export class SessionCookie extends Context.Service<SessionCookie, { readonly name: string }>()(
   "sth-life/framework/Authentication/SessionCookie"
@@ -76,23 +82,34 @@ export const rpcLayer = Layer.effect(
   })
 )
 
+const shownToEveryone = (_userId: UserId) => Effect.succeed(false)
+
 const actorMiddleware = (
-  resolve: (identify: Identify, headers: Headers.Headers) => Effect.Effect<Option.Option<UserId>>
+  resolve: (identify: Identify, headers: Headers.Headers) => Effect.Effect<Option.Option<UserId>>,
+  privacy: Effect.Effect<(userId: UserId) => Effect.Effect<boolean>>
 ) =>
   HttpRouter.middleware<{ provides: Actor }>()(
     Effect.gen(function* () {
       const identify = yield* identity
+      const hides = yield* privacy
 
       return Effect.fnUntraced(function* (httpEffect) {
         const request = yield* HttpServerRequest.HttpServerRequest
         const userId = yield* resolve(identify, request.headers)
         if (Option.isNone(userId)) return HttpServerResponse.empty({ status: 401 })
 
-        return yield* Effect.provideService(httpEffect, Actor, Actor.of({ userId: userId.value }))
+        return yield* httpEffect.pipe(
+          Effect.provideService(Actor, Actor.of({ userId: userId.value })),
+          Effect.provideService(Private.Hidden, yield* hides(userId.value))
+        )
       })
     })
   )
 
-export const bearerMiddleware = actorMiddleware(resolveBearer)
+const agentPrivacy = Effect.map(Effect.serviceOption(AgentPrivacy), (privacy) =>
+  Option.match(privacy, { onNone: () => shownToEveryone, onSome: (found) => found.hidesFromAgents })
+)
 
-export const sessionMiddleware = actorMiddleware(resolveAny)
+export const bearerMiddleware = actorMiddleware(resolveBearer, agentPrivacy)
+
+export const sessionMiddleware = actorMiddleware(resolveAny, Effect.succeed(shownToEveryone))

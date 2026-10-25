@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import * as Private from "@sth-life/framework/Private.ts"
 import { Day, addDays, daysBetween } from "@sth-life/kernel/Day.ts"
 import { businessDayBefore, daysInMonth, inMonthOn, isWeekend, monthsFrom } from "../../kernel/Calendar.ts"
 import { Cents } from "../../kernel/Money.ts"
@@ -35,7 +36,7 @@ export const LumpSumName = Schema.String.check(
   Schema.isTrimmed({ message: "Remove the spaces at the start and end" }),
   Schema.isNonEmpty({ message: "Name it: a tax refund, a bonus" }),
   Schema.isMaxLength(80, { message: "Use 80 characters or fewer" })
-).pipe(Schema.brand("LumpSumName"))
+).pipe(Schema.brand("LumpSumName"), Private.name)
 export type LumpSumName = typeof LumpSumName.Type
 
 export const LumpSum = Schema.Struct({ id: LumpSumId, name: LumpSumName, amount: Cents, day: Day })
@@ -45,7 +46,7 @@ export const IncomeName = Schema.String.check(
   Schema.isTrimmed({ message: "Remove the spaces at the start and end" }),
   Schema.isNonEmpty({ message: "Name it: your pay, a bonus, a refund" }),
   Schema.isMaxLength(80, { message: "Use 80 characters or fewer" })
-).pipe(Schema.brand("IncomeName"))
+).pipe(Schema.brand("IncomeName"), Private.name)
 export type IncomeName = typeof IncomeName.Type
 
 export const IncomeNameInput = Schema.Trim.pipe(Schema.decodeTo(IncomeName))

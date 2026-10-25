@@ -1,4 +1,5 @@
 import { Array as Arr, Option, Schema } from "effect"
+import * as Private from "@sth-life/framework/Private.ts"
 import { constant } from "effect/Function"
 import { Day, addDays, daysBetween } from "@sth-life/kernel/Day.ts"
 import { ExpenseId, WishId } from "../../kernel/Ids.ts"
@@ -25,26 +26,30 @@ export type PlanInput = {
   readonly allocation: Allocation
 }
 
+const Label = Private.name(Schema.String)
+
+const Amount = Private.amount(Schema.Int)
+
 export const Movement = Schema.Union([
-  Schema.TaggedStruct("Income", { label: Schema.String, amount: Schema.Int, once: Schema.Boolean }),
-  Schema.TaggedStruct("Paid", { expenseId: ExpenseId, label: Schema.String, amount: Schema.Int }),
+  Schema.TaggedStruct("Income", { label: Label, amount: Amount, once: Schema.Boolean }),
+  Schema.TaggedStruct("Paid", { expenseId: ExpenseId, label: Label, amount: Amount }),
   Schema.TaggedStruct("Saved", {
     wishId: WishId,
-    label: Schema.String,
-    amount: Schema.Int,
-    balance: Schema.Int,
+    label: Label,
+    amount: Amount,
+    balance: Amount,
     funded: Schema.Boolean
   }),
-  Schema.TaggedStruct("Returned", { wishId: WishId, label: Schema.String, amount: Schema.Int }),
+  Schema.TaggedStruct("Returned", { wishId: WishId, label: Label, amount: Amount }),
   Schema.TaggedStruct("Ended", {
     expenseId: ExpenseId,
-    label: Schema.String,
+    label: Label,
     reason: Schema.Literals(["paidDown", "paidOff"])
   })
 ])
 export type Movement = typeof Movement.Type
 
-export const LedgerDay = Schema.Struct({ day: Day, movements: Schema.Array(Movement), cash: Schema.Int })
+export const LedgerDay = Schema.Struct({ day: Day, movements: Schema.Array(Movement), cash: Amount })
 export type LedgerDay = typeof LedgerDay.Type
 
 export type Forecast = {

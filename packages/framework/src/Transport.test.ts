@@ -5,6 +5,7 @@ import * as Action from "./Action.ts"
 import * as Handler from "./Handler.ts"
 import { Outbox } from "./Outbox.ts"
 import { OutboxRepo } from "./OutboxRepo.ts"
+import * as Private from "./Private.ts"
 import * as Transport from "./Transport.ts"
 
 const Echo = Action.query("Echo", {
@@ -15,6 +16,15 @@ const Echo = Action.query("Echo", {
 })
 
 const echo = Handler.make(Echo, (input) => Effect.succeed(input.text))
+
+const SeesHidden = Action.query("SeesHidden", {
+  description: "Says whether amounts are hidden while it runs.",
+  input: { text: Schema.String },
+  success: Schema.Boolean,
+  error: Schema.Never
+})
+
+const seesHidden = Handler.make(SeesHidden, () => Effect.service(Private.Hidden))
 
 const TestLayer = Outbox.withoutDeliveries.pipe(Layer.provide(OutboxRepo.layer), Layer.provideMerge(Infrastructure))
 
@@ -36,6 +46,15 @@ describe("Transport.tool", () => {
       const tool = yield* Transport.tool(echo)
 
       assert.strictEqual(yield* asSomeone(tool({ text: "hello" })), "hello")
+    }).pipe(Effect.provide(TestLayer))
+  )
+
+  it.effect("a handler stores real amounts even when the agent's answer will hide them", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const tool = yield* Transport.tool(seesHidden)
+
+      assert.isFalse(yield* asSomeone(tool({ text: "x" })).pipe(Private.hide))
     }).pipe(Effect.provide(TestLayer))
   )
 })

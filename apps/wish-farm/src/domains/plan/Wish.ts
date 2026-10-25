@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import * as Private from "@sth-life/framework/Private.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { monthStart } from "../../kernel/Calendar.ts"
 import { ExpenseId, WishId } from "../../kernel/Ids.ts"
@@ -8,7 +9,7 @@ export const WishName = Schema.String.check(
   Schema.isTrimmed({ message: "Remove the spaces at the start and end" }),
   Schema.isNonEmpty({ message: "Name the wish" }),
   Schema.isMaxLength(80, { message: "Use 80 characters or fewer" })
-).pipe(Schema.brand("WishName"))
+).pipe(Schema.brand("WishName"), Private.name)
 export type WishName = typeof WishName.Type
 
 export const WishNameInput = Schema.Trim.pipe(Schema.decodeTo(WishName))
@@ -38,7 +39,7 @@ export const Wish = Schema.Struct({
   kind: Schema.optionalKey(WishKind),
   saved: Schema.optionalKey(Saved),
   since: Schema.optionalKey(Day),
-  transferTo: Schema.optionalKey(Schema.String)
+  transferTo: Schema.optionalKey(Private.name(Schema.String))
 })
 export type Wish = typeof Wish.Type
 
