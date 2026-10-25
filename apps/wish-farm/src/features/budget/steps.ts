@@ -1,4 +1,5 @@
 import { Effect, Option, Schema } from "effect"
+import { monthStart } from "../../kernel/Calendar.ts"
 import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Budget } from "../../domains/budget/Budget.ts"
@@ -86,7 +87,7 @@ export const refreshFromBudget = Effect.fnUntraced(function* (
   )
 
   const connection = yield* budget.connection(userId)
-  const ynab = preview(syncPlan(wantedOf(funding), snapshot.value))
+  const ynab = preview(syncPlan(wantedOf(funding), snapshot.value, monthStart(today)))
   if (Option.exists(connection, (found) => found.keepInStep))
     yield* (yield* Outbox).enqueue(Budget.keepInStep, { userId, force: false })
 

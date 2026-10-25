@@ -1,6 +1,8 @@
+import type { Day } from "@sth-life/kernel/Day.ts"
+import { cents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import { keyOf } from "./Proposal.ts"
-import type { BudgetSnapshot, Target } from "./Snapshot.ts"
+import type { BudgetSnapshot, Target, WishCategory } from "./Snapshot.ts"
 
 export type Wanted = { readonly name: string; readonly thisMonth: Cents }
 
@@ -22,23 +24,28 @@ const sameTarget = (now: Target | null, want: Target | null): boolean => {
   return now.amount === want.amount && now.by === want.by
 }
 
-const targetFor = (wish: Wanted): Target | null => (wish.thisMonth > 0 ? { amount: wish.thisMonth, by: null } : null)
+const assignedIn = (category: WishCategory, month: Day): number =>
+  Math.max(0, category.months.find((each) => each.month === month)?.assigned ?? 0)
+
+const targetFor = (wish: Wanted, category: WishCategory, month: Day): Target | null =>
+  wish.thisMonth > 0 ? { amount: cents(assignedIn(category, month) + wish.thisMonth), by: null } : null
 
 const targetChange =
-  (current: Current) =>
+  (current: Current, month: Day) =>
   (wish: Wanted): ReadonlyArray<Change> => {
     const category = current.wishCategories.find(
       (each) => each.group === "farm" && keyOf(each.name) === keyOf(wish.name)
     )
-    const target = targetFor(wish)
-    if (category === undefined || sameTarget(category.target, target)) return []
+    if (category === undefined) return []
+    const target = targetFor(wish, category, month)
+    if (sameTarget(category.target, target)) return []
 
     return [{ _tag: "SetTarget", categoryId: category.categoryId, name: wish.name, target }]
   }
 
-export const syncPlan = (wanted: ReadonlyArray<Wanted>, current: Current): SyncPlan => ({
+export const syncPlan = (wanted: ReadonlyArray<Wanted>, current: Current, month: Day): SyncPlan => ({
   changes: [
-    ...wanted.flatMap(targetChange(current)),
+    ...wanted.flatMap(targetChange(current, month)),
     ...current.schedules
       .filter((each) => madeByWishFarm(each.memo))
       .map((each): Change => ({ _tag: "Unschedule", id: each.id, name: each.payee }))

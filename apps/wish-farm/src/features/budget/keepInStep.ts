@@ -1,4 +1,5 @@
 import { Effect, Exit, Option } from "effect"
+import { monthStart } from "../../kernel/Calendar.ts"
 import { DeliveryFailed } from "@sth-life/framework/Outbox.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
@@ -40,7 +41,7 @@ const round = Effect.fnUntraced(function* (userId: UserId, today: Day) {
     .snapshot(userId, since)
     .pipe(Effect.flatMap((found) => Effect.orDie(Effect.fromOption(found))))
 
-  return syncPlan(yield* wanted(userId, today), snapshot)
+  return syncPlan(yield* wanted(userId, today), snapshot, monthStart(today))
 })
 
 const settle: (
