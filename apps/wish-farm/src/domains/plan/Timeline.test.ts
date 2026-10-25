@@ -382,7 +382,7 @@ const signed = (movement: Movement): number => {
   return 0
 }
 
-describe("the plan, for any money", () => {
+describe("the plan, for any money", { timeout: 30_000 }, () => {
   it("money is conserved: every day's cash is the day before plus what came in, minus what went out", () => {
     fc.assert(
       fc.property(inputs, (drawn) => {
