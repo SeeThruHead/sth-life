@@ -2,5 +2,6 @@ import { AccountApi } from "@sth-life/framework/account/contract.ts"
 import { AdminApi } from "@sth-life/framework/AdminBackupContract.ts"
 import { ConfigurationApi } from "../features/configuration/contract.ts"
 import { MoneyApi } from "../features/money/contract.ts"
+import { TransactionsApi } from "../features/transactions/contract.ts"
 
-export const Api = AccountApi.merge(AdminApi, ConfigurationApi, MoneyApi)
+export const Api = AccountApi.merge(AdminApi, ConfigurationApi, MoneyApi, TransactionsApi)

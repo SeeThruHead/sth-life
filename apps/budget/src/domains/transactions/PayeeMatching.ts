@@ -119,3 +119,12 @@ export const confirmed = (answer: Answer, likely: ReadonlyArray<Suggestion>): Re
 
     return merge.length === 0 ? [] : [{ keep: group.keep, merge, confidence: "certain" as const }]
   })
+
+export const searched = <P extends { readonly name: string }>(
+  payees: ReadonlyArray<P>,
+  search: string
+): ReadonlyArray<P> => {
+  const wanted = search.trim().toLowerCase()
+
+  return payees.filter((payee) => payee.name.toLowerCase().includes(wanted))
+}

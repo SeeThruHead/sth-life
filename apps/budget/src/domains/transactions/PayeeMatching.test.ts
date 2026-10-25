@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
 import * as fc from "fast-check"
 import { PayeeId } from "../../kernel/Ids.ts"
-import { Answer, cleaned, closeNames, confirmed, promptFor, suggestions } from "./PayeeMatching.ts"
+import { Answer, cleaned, closeNames, confirmed, searched, promptFor, suggestions } from "./PayeeMatching.ts"
 import type { PayeeUse } from "./PayeeMatching.ts"
 import { Payee } from "./Transaction.ts"
 
@@ -98,5 +98,14 @@ describe("duplicate payees", () => {
       ]
     })
     assert.deepStrictEqual(confirmed(answer, likely), [{ keep: tim.id, merge: [timCoffee.id], confidence: "certain" }])
+  })
+
+  it("a search keeps the payees whose name contains it, ignoring case and spaces around it", () => {
+    const payees = [{ name: "Costco" }, { name: "Apartment rent" }, { name: "Cost Plus" }]
+    assert.deepStrictEqual(
+      searched(payees, " COST ").map((entry) => entry.name),
+      ["Costco", "Cost Plus"]
+    )
+    assert.deepStrictEqual(searched(payees, ""), payees)
   })
 })

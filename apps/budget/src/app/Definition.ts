@@ -12,6 +12,8 @@ import { ConfigurationTools } from "../features/configuration/contract.ts"
 import { ConfigurationHandlers, ConfigurationToolHandlers } from "../features/configuration/handlers.ts"
 import { MoneyTools } from "../features/money/contract.ts"
 import { MoneyHandlers, MoneyToolHandlers } from "../features/money/handlers.ts"
+import { TransactionsTools } from "../features/transactions/contract.ts"
+import { TransactionsHandlers, TransactionsToolHandlers } from "../features/transactions/handlers.ts"
 import { Api } from "./Api.ts"
 import { schema } from "./LiveSchema.ts"
 import { migrations } from "./migrations.ts"
@@ -24,9 +26,15 @@ export const declaration = {
   migrations,
   live: schema,
   api: Api,
-  handlers: Layer.mergeAll(AccountHandlers, AdminHandlers, ConfigurationHandlers, MoneyHandlers),
-  tools: Toolkit.merge(AccountTools, AdminTools, ConfigurationTools, MoneyTools),
-  toolHandlers: Layer.mergeAll(AccountToolHandlers, AdminToolHandlers, ConfigurationToolHandlers, MoneyToolHandlers),
+  handlers: Layer.mergeAll(AccountHandlers, AdminHandlers, ConfigurationHandlers, MoneyHandlers, TransactionsHandlers),
+  tools: Toolkit.merge(AccountTools, AdminTools, ConfigurationTools, MoneyTools, TransactionsTools),
+  toolHandlers: Layer.mergeAll(
+    AccountToolHandlers,
+    AdminToolHandlers,
+    ConfigurationToolHandlers,
+    MoneyToolHandlers,
+    TransactionsToolHandlers
+  ),
   domains: Layer.mergeAll(Configuration.layer, Transactions.layer),
   deliverers: Effect.succeed([]),
   jobs: Layer.empty,

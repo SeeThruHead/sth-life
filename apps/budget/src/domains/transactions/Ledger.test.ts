@@ -4,7 +4,15 @@ import { Day } from "@sth-life/kernel/Day.ts"
 import { AccountId, CategoryId } from "../../kernel/Ids.ts"
 import { dollars, milliunits } from "../../kernel/Money.ts"
 import { Month, addMonths } from "../../kernel/Month.ts"
-import { accountsRecalculated, linesOf, monthEntries, negated } from "./Ledger.ts"
+import {
+  SplitUnbalanced,
+  accountsRecalculated,
+  categoriesOf,
+  linesOf,
+  monthEntries,
+  negated,
+  splitTotal
+} from "./Ledger.ts"
 import type { Line } from "./Ledger.ts"
 import { Memo } from "./Transaction.ts"
 
@@ -129,6 +137,31 @@ describe("account balances by month", () => {
         lastStored: undefined
       }),
       [{ accountId: visa, month: february, cleared: dollars(-5), working: dollars(-5) }]
+    )
+  })
+})
+
+describe("placements", () => {
+  const housing = CategoryId.make("01900000-0000-7000-8000-0000000000c1")
+  const food = CategoryId.make("01900000-0000-7000-8000-0000000000c2")
+  const split = {
+    _tag: "Split" as const,
+    lines: [
+      { to: { _tag: "Category" as const, categoryId: housing }, amount: dollars(-30), memo: Memo.make("") },
+      { to: { _tag: "ReadyToAssign" as const }, amount: dollars(10), memo: Memo.make("") },
+      { to: { _tag: "Category" as const, categoryId: food }, amount: dollars(-5), memo: Memo.make("") }
+    ]
+  }
+
+  it("a placement names the categories it touches, and a split totals its lines", () => {
+    assert.deepStrictEqual(categoriesOf({ _tag: "Category", categoryId: housing }), [housing])
+    assert.deepStrictEqual(categoriesOf(split), [housing, food])
+    assert.deepStrictEqual([categoriesOf({ _tag: "ReadyToAssign" }), categoriesOf({ _tag: "None" })], [[], []])
+    assert.strictEqual(splitTotal(split, dollars(-99)), dollars(-25))
+    assert.strictEqual(splitTotal({ _tag: "None" }, dollars(-99)), dollars(-99))
+    assert.strictEqual(
+      new SplitUnbalanced({ amount: dollars(-99), total: dollars(-25) }).message,
+      "The split lines must add up to the transaction's amount"
     )
   })
 })

@@ -1,8 +1,18 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { AccountId, CategoryId, TransactionId } from "../../kernel/Ids.ts"
+import { AccountId, CategoryId, PayeeId, TransactionId } from "../../kernel/Ids.ts"
+import { Schema } from "effect"
 import { dollars } from "../../kernel/Money.ts"
-import { Memo, Payee, balancesOf, needsCategory, newestFirst } from "./Transaction.ts"
+import {
+  Memo,
+  Payee,
+  PayeeInput,
+  PayeeNotFound,
+  TransactionNotFound,
+  balancesOf,
+  needsCategory,
+  newestFirst
+} from "./Transaction.ts"
 import type { Cleared, Transaction } from "./Transaction.ts"
 
 const checking = AccountId.make("01900000-0000-7000-8000-000000000001")
@@ -48,6 +58,21 @@ describe("Transaction", () => {
     assert.deepStrictEqual(
       sorted.map((entry) => entry.date),
       ["2026-02-14", "2026-01-05"]
+    )
+  })
+})
+
+describe("payees and missing transactions", () => {
+  it("a typed payee is trimmed and a blank one refused, and missing ones say so", () => {
+    assert.strictEqual(Schema.decodeSync(PayeeInput)("  Costco "), "Costco")
+    assert.throws(() => Schema.decodeSync(PayeeInput)("   "), "Name the payee")
+    assert.strictEqual(
+      new PayeeNotFound({ payeeId: PayeeId.make("01900000-0000-7000-8000-0000000000d1") }).message,
+      "That payee doesn't exist"
+    )
+    assert.strictEqual(
+      new TransactionNotFound({ transactionId: TransactionId.make("01900000-0000-7000-8000-0000000000d2") }).message,
+      "That transaction doesn't exist"
     )
   })
 })

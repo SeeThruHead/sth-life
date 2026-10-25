@@ -4,6 +4,7 @@ import { newId } from "@sth-life/kernel/NewId.ts"
 import { AccountId, CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import type { Month } from "../../kernel/Month.ts"
+import { AccountClosed, AccountNotFound } from "./Account.ts"
 import type { Account, AccountKind, AccountName } from "./Account.ts"
 import { BeforeBudget, BudgetExists, NoBudget, budgets, nextPosition } from "./Budget.ts"
 import type { BudgetName, BudgetSetup, Currency } from "./Budget.ts"
@@ -23,16 +24,18 @@ const entryOf = (category: Stored["categories"][number]): CategoryEntry => ({
   hidden: category.hidden
 })
 
+const accountOf = (account: Stored["accounts"][number]): Account => ({
+  id: account.id,
+  name: account.name,
+  kind: account.kind,
+  onBudget: account.onBudget,
+  closed: account.closed,
+  note: account.note
+})
+
 const setupOf = (budget: StoredBudget, stored: Stored): BudgetSetup => ({
   ...budget,
-  accounts: stored.accounts.map((account) => ({
-    id: account.id,
-    name: account.name,
-    kind: account.kind,
-    onBudget: account.onBudget,
-    closed: account.closed,
-    note: account.note
-  })),
+  accounts: stored.accounts.map(accountOf),
   groups: stored.groups.map((group) => ({
     id: group.id,
     name: group.name,
@@ -60,6 +63,7 @@ export class Configuration extends Context.Service<
     ): Effect.Effect<CategoryEntry, CategoryNotFound>
     requireCategory(userId: UserId, categoryId: CategoryId): Effect.Effect<CategoryEntry, CategoryNotFound>
     requireMonth(userId: UserId, month: Month): Effect.Effect<void, NoBudget | BeforeBudget>
+    requireOpenAccount(userId: UserId, accountId: AccountId): Effect.Effect<Account, AccountNotFound | AccountClosed>
   }
 >()("budget/domains/configuration/Configuration") {
   static readonly layerNoDeps: Layer.Layer<Configuration, never, ConfigurationRepo | Crypto.Crypto> = Layer.effect(
@@ -158,6 +162,20 @@ export class Configuration extends Context.Service<
         if (!budgets(budget.firstMonth, month)) return yield* new BeforeBudget({ month, firstMonth: budget.firstMonth })
       })
 
+      const requireOpenAccount = Effect.fn("Configuration.requireOpenAccount")(function* (
+        userId: UserId,
+        accountId: AccountId
+      ) {
+        const current = yield* stored(userId)
+        const account = yield* Effect.fromOption(
+          Array.findFirst(current.accounts, (entry) => entry.id === accountId),
+          () => new AccountNotFound({ accountId })
+        )
+        if (account.closed) return yield* new AccountClosed({ accountId })
+
+        return accountOf(account)
+      })
+
       return Configuration.of({
         setup,
         createBudget,
@@ -166,7 +184,8 @@ export class Configuration extends Context.Service<
         addCategory,
         renameCategory,
         requireCategory,
-        requireMonth
+        requireMonth,
+        requireOpenAccount
       })
     })
   )

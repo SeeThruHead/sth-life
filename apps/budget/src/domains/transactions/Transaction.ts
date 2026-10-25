@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import * as Private from "@sth-life/framework/Private.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { AccountId, CategoryId, TransactionId } from "../../kernel/Ids.ts"
+import { AccountId, CategoryId, PayeeId, TransactionId } from "../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../kernel/Money.ts"
 
 export const Cleared = Schema.Literals(["uncleared", "cleared", "reconciled"])
@@ -60,3 +60,28 @@ export const needsCategory = (transaction: Transaction): boolean => transaction.
 
 export const newestFirst = (transactions: ReadonlyArray<Transaction>): ReadonlyArray<Transaction> =>
   transactions.toSorted((left, right) => right.date.localeCompare(left.date))
+
+export const PayeeInput = Schema.Trim.pipe(
+  Schema.decodeTo(Payee.check(Schema.isNonEmpty({ message: "Name the payee" })))
+)
+
+export const PayeeEntry = Schema.Struct({ id: PayeeId, name: Payee })
+export type PayeeEntry = typeof PayeeEntry.Type
+
+export class PayeeNotFound extends Schema.TaggedError<PayeeNotFound, { readonly brand: unique symbol }>()(
+  "PayeeNotFound",
+  { payeeId: PayeeId }
+) {
+  override get message() {
+    return "That payee doesn't exist"
+  }
+}
+
+export class TransactionNotFound extends Schema.TaggedError<TransactionNotFound, { readonly brand: unique symbol }>()(
+  "TransactionNotFound",
+  { transactionId: TransactionId }
+) {
+  override get message() {
+    return "That transaction doesn't exist"
+  }
+}

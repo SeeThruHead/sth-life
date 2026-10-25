@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
 import { AccountId } from "../../kernel/Ids.ts"
-import { AccountName, AccountNameInput, groupAccounts } from "./Account.ts"
+import { AccountClosed, AccountName, AccountNameInput, AccountNotFound, groupAccounts } from "./Account.ts"
 
 const account = (index: number, onBudget: boolean, closed: boolean) => ({
   id: AccountId.make(`01900000-0000-7000-8000-00000000000${index}`),
@@ -24,5 +24,11 @@ describe("Account", () => {
       [groups.cash, groups.tracking, groups.closed].map((group) => group.map((entry) => entry.name)),
       [["A1"], ["A2"], ["A3"]]
     )
+  })
+
+  it("a missing or closed account says so", () => {
+    const accountId = AccountId.make("01900000-0000-7000-8000-000000000009")
+    assert.strictEqual(new AccountNotFound({ accountId }).message, "That account doesn't exist")
+    assert.strictEqual(new AccountClosed({ accountId }).message, "That account is closed; reopen it first")
   })
 })

@@ -145,7 +145,8 @@ const ToolCall = Schema.fromJsonString(
   Schema.Struct({
     result: Schema.Struct({
       isError: Schema.optionalKey(Schema.Boolean),
-      structuredContent: Schema.optionalKey(Schema.Unknown)
+      structuredContent: Schema.optionalKey(Schema.Unknown),
+      content: Schema.optionalKey(Schema.Array(Schema.Struct({ text: Schema.optionalKey(Schema.String) })))
     })
   })
 )
@@ -436,7 +437,9 @@ describe("Routes", () => {
         )
         assert.notStrictEqual(reply.result.isError, true, name)
 
-        return JSON.stringify(reply.result.structuredContent)
+        return reply.result.structuredContent === undefined
+          ? (reply.result.content?.[0]?.text ?? "")
+          : JSON.stringify(reply.result.structuredContent)
       })
 
       const blank = yield* mcp(
@@ -456,6 +459,30 @@ describe("Routes", () => {
 
       assert.include(budget, '"name":"Home","currency":"CAD","firstMonth":"2026-10"')
       assert.include(budget, `"categories":[{"id":"${categoryId}","name":"Rent","hidden":false}]`)
+
+      const accountId = (yield* idOf(
+        yield* call(15, "OpenAccount", { name: "Chequing", kind: "checking", onBudget: true })
+      )).id
+      const payeeId = (yield* idOf(yield* call(16, "AddPayee", { name: "  Landlord " }))).id
+      yield* call(17, "RecordTransaction", {
+        accountId,
+        date: "2026-10-01",
+        amount: -1850000,
+        payeeId,
+        placement: {
+          _tag: "Split",
+          lines: [
+            { to: { _tag: "Category", categoryId }, amount: -1800000, memo: "" },
+            { to: { _tag: "ReadyToAssign" }, amount: -50000, memo: "late fee" }
+          ]
+        }
+      })
+      const listed = yield* call(18, "ListTransactions", { accountId })
+      const payees = yield* call(19, "ListPayees", { search: "land" })
+
+      assert.include(listed, `"payeeId":"${payeeId}","amount":-1850000`)
+      assert.include(listed, '"memo":"late fee"')
+      assert.include(payees, '"name":"Landlord"')
     }).pipe(Effect.provide(TestLayer))
   )
 

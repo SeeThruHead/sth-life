@@ -34,3 +34,21 @@ export const groupAccounts = (accounts: ReadonlyArray<Account>): AccountGroups =
   tracking: accounts.filter((account) => !account.closed && !account.onBudget),
   closed: accounts.filter((account) => account.closed)
 })
+
+export class AccountNotFound extends Schema.TaggedError<AccountNotFound, { readonly brand: unique symbol }>()(
+  "AccountNotFound",
+  { accountId: AccountId }
+) {
+  override get message() {
+    return "That account doesn't exist"
+  }
+}
+
+export class AccountClosed extends Schema.TaggedError<AccountClosed, { readonly brand: unique symbol }>()(
+  "AccountClosed",
+  { accountId: AccountId }
+) {
+  override get message() {
+    return "That account is closed; reopen it first"
+  }
+}

@@ -15,6 +15,10 @@ import { dollars } from "../src/kernel/Money.ts"
 import { Month } from "../src/kernel/Month.ts"
 import * as Configuration from "../src/features/configuration/handlers.ts"
 import * as Money from "../src/features/money/handlers.ts"
+import * as TransactionActions from "../src/features/transactions/handlers.ts"
+import { AccountName } from "../src/domains/configuration/Account.ts"
+import { Payee } from "../src/domains/transactions/Transaction.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 
 const Traced = TestServices.pipe(Layer.provideMerge(Traces.layer))
 
@@ -278,6 +282,54 @@ describe("traces", () => {
             ])
           ),
           "MoveMoney > LiveStore.commit"
+        ]
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
+  it.effect("recording a transaction checks the month, account, categories and payee, then records it", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+      const chequing = yield* Configuration.openAccount
+        .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
+        .pipe(run)
+      const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+      const rent = yield* Configuration.addCategory
+        .run({ groupId: bills.id, name: CategoryName.make("Rent") })
+        .pipe(run)
+      const landlord = yield* TransactionActions.addPayee.run({ name: Payee.make("Landlord") }).pipe(run)
+
+      assert.deepStrictEqual(
+        yield* traceOf(
+          TransactionActions.recordTransaction
+            .run({
+              accountId: chequing.id,
+              date: Day.make("2026-10-01"),
+              amount: dollars(-1800),
+              placement: { _tag: "Category", categoryId: rent.id },
+              payeeId: landlord.id
+            })
+            .pipe(run)
+        ),
+        [
+          ...under(
+            "RecordTransaction",
+            inTransaction([
+              ...under("Configuration.requireMonth", storedRead),
+              ...under("Configuration.requireOpenAccount", storedRead),
+              ...under("Configuration.requireCategory", storedRead),
+              ...under("Transactions.record", [
+                ...under("Transactions.payees", [
+                  "TransactionsRepo.payees",
+                  "TransactionsRepo.payees > LiveStore.query"
+                ]),
+                "TransactionsRepo.record"
+              ])
+            ])
+          ),
+          "RecordTransaction > LiveStore.commit"
         ]
       )
     }).pipe(Effect.provide(Traced))

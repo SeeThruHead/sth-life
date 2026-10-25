@@ -1,12 +1,22 @@
-import { Context, Effect, Layer } from "effect"
-import type { CategoryId, UserId } from "../../kernel/Ids.ts"
+import { Array, Context, Effect, Layer, Option } from "effect"
+import type { Crypto } from "effect"
+import type { Event } from "@sth-life/framework/Live.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
+import { newId } from "@sth-life/kernel/NewId.ts"
+import { PayeeId, TransactionId } from "../../kernel/Ids.ts"
+import type { AccountId, CategoryId, UserId } from "../../kernel/Ids.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
 import type { Month } from "../../kernel/Month.ts"
 import { MoveToItself, sameEnd } from "./Assigning.ts"
 import type { MovedAmount } from "./Assigning.ts"
 import { events } from "./Events.ts"
-import type { Budgeted } from "./Ledger.ts"
+import { SplitUnbalanced, splitTotal } from "./Ledger.ts"
+import type { Budgeted, Placement, Recorded } from "./Ledger.ts"
+import { cleaned } from "./PayeeMatching.ts"
+import { PayeeNotFound, TransactionNotFound } from "./Transaction.ts"
+import type { Cleared, Memo, Payee, PayeeEntry } from "./Transaction.ts"
 import { TransactionsRepo } from "./TransactionsRepo.ts"
+import type { EntryFilter } from "./TransactionsRepo.ts"
 
 export type Move = {
   readonly month: Month
@@ -15,17 +25,37 @@ export type Move = {
   readonly amount: MovedAmount
 }
 
+export type Draft = {
+  readonly accountId: AccountId
+  readonly date: Day
+  readonly payeeId: PayeeId | null
+  readonly amount: Milliunits
+  readonly memo: Memo
+  readonly placement: Placement
+  readonly cleared: Cleared
+}
+
 export class Transactions extends Context.Service<
   Transactions,
   {
     assign(userId: UserId, categoryId: CategoryId, month: Month, amount: Milliunits): Effect.Effect<void>
     move(userId: UserId, move: Move): Effect.Effect<void, MoveToItself>
+    payees(userId: UserId): Effect.Effect<ReadonlyArray<PayeeEntry>>
+    addPayee(userId: UserId, name: Payee): Effect.Effect<PayeeEntry>
+    renamePayee(userId: UserId, payeeId: PayeeId, name: Payee): Effect.Effect<PayeeEntry, PayeeNotFound>
+    record(userId: UserId, draft: Draft): Effect.Effect<Recorded, PayeeNotFound | SplitUnbalanced>
+    list(userId: UserId, filter: EntryFilter): Effect.Effect<ReadonlyArray<Recorded>>
+    remove(userId: UserId, ids: ReadonlyArray<TransactionId>): Effect.Effect<void, TransactionNotFound>
   }
 >()("budget/domains/transactions/Transactions") {
-  static readonly layerNoDeps: Layer.Layer<Transactions, never, TransactionsRepo> = Layer.effect(
+  static readonly layerNoDeps: Layer.Layer<Transactions, never, TransactionsRepo | Crypto.Crypto> = Layer.effect(
     Transactions,
     Effect.gen(function* () {
       const repo = yield* TransactionsRepo
+      const context = yield* Effect.context<Crypto.Crypto>()
+
+      const recorded = (userId: UserId, ...changes: ReadonlyArray<Event>) =>
+        repo.record(userId, ...changes).pipe(Effect.orDie)
 
       const assign = Effect.fn("Transactions.assign")(function* (
         userId: UserId,
@@ -33,15 +63,81 @@ export class Transactions extends Context.Service<
         month: Month,
         amount: Milliunits
       ) {
-        yield* repo.record(userId, events.moneyAssigned({ categoryId, month, amount }))
+        yield* recorded(userId, events.moneyAssigned({ categoryId, month, amount }))
       })
 
       const move = Effect.fn("Transactions.move")(function* (userId: UserId, change: Move) {
         if (sameEnd(change.from, change.to)) return yield* new MoveToItself()
-        yield* repo.record(userId, events.moneyMoved(change))
+        yield* recorded(userId, events.moneyMoved(change))
       })
 
-      return Transactions.of({ assign, move })
+      const payees = Effect.fn("Transactions.payees")(function* (userId: UserId) {
+        return yield* repo.payees(userId).pipe(Effect.orDie)
+      })
+
+      const findPayee = Effect.fnUntraced(function* (userId: UserId, payeeId: PayeeId) {
+        const all = yield* payees(userId)
+
+        return yield* Effect.fromOption(
+          Array.findFirst(all, (payee) => payee.id === payeeId),
+          () => new PayeeNotFound({ payeeId })
+        )
+      })
+
+      const addPayee = Effect.fn("Transactions.addPayee")(function* (userId: UserId, name: Payee) {
+        const all = yield* payees(userId)
+        const same = Array.findFirst(all, (payee) => cleaned(payee.name) === cleaned(name))
+        if (Option.isSome(same)) return same.value
+        const id = yield* newId(PayeeId)
+        yield* recorded(userId, events.payeeAdded({ id, name }))
+
+        return { id, name }
+      }, Effect.provideContext(context))
+
+      const renamePayee = Effect.fn("Transactions.renamePayee")(function* (
+        userId: UserId,
+        payeeId: PayeeId,
+        name: Payee
+      ) {
+        yield* findPayee(userId, payeeId)
+        yield* recorded(userId, events.payeeRenamed({ id: payeeId, name }))
+
+        return { id: payeeId, name }
+      })
+
+      const record = Effect.fn("Transactions.record")(function* (userId: UserId, draft: Draft) {
+        if (draft.payeeId !== null) yield* findPayee(userId, draft.payeeId)
+        const total = splitTotal(draft.placement, draft.amount)
+        if (total !== draft.amount) return yield* new SplitUnbalanced({ amount: draft.amount, total })
+        const transaction: Recorded = {
+          ...draft,
+          id: yield* newId(TransactionId),
+          flag: "none",
+          approved: true,
+          externalId: null
+        }
+        yield* recorded(userId, events.transactionRecorded({ transaction }))
+
+        return transaction
+      }, Effect.provideContext(context))
+
+      const list = Effect.fn("Transactions.list")(function* (userId: UserId, filter: EntryFilter) {
+        return yield* repo.entries(userId, filter).pipe(Effect.orDie)
+      })
+
+      const remove = Effect.fn("Transactions.remove")(function* (userId: UserId, ids: ReadonlyArray<TransactionId>) {
+        const found = yield* Effect.forEach(ids, (id) =>
+          repo.entry(userId, id).pipe(
+            Effect.orDie,
+            Effect.map((entry) => ({ id, entry }))
+          )
+        )
+        const missing = Array.findFirst(found, (item) => Option.isNone(item.entry))
+        if (Option.isSome(missing)) return yield* new TransactionNotFound({ transactionId: missing.value.id })
+        yield* recorded(userId, events.transactionDeleted({ ids }))
+      })
+
+      return Transactions.of({ assign, move, payees, addPayee, renamePayee, record, list, remove })
     })
   )
 

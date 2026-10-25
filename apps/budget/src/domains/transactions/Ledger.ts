@@ -203,3 +203,26 @@ export const accountsRecalculated = (change: AccountRecalculation): ReadonlyArra
     }, [])
   })
 }
+
+export const categoriesOf = (placement: Placement): ReadonlyArray<CategoryId> => {
+  switch (placement._tag) {
+    case "Category":
+      return [placement.categoryId]
+    case "Split":
+      return placement.lines.flatMap((line) => (line.to._tag === "Category" ? [line.to.categoryId] : []))
+    default:
+      return []
+  }
+}
+
+export const splitTotal = (placement: Placement, amount: Milliunits): Milliunits =>
+  placement._tag === "Split" ? sumOf(placement.lines.map((line) => line.amount)) : amount
+
+export class SplitUnbalanced extends Schema.TaggedError<SplitUnbalanced, { readonly brand: unique symbol }>()(
+  "SplitUnbalanced",
+  { amount: Milliunits, total: Milliunits }
+) {
+  override get message() {
+    return "The split lines must add up to the transaction's amount"
+  }
+}
