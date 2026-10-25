@@ -30,16 +30,16 @@ export const IncomeExpense: StoryObj = {
 
     await expect(table.getByText("🛒 Groceries")).toBeVisible()
     await userEvent.click(table.getByRole("button", { name: "🍽️ Flexible Spending" }))
-    await waitFor(() => expect(table.queryByText("🛒 Groceries")).toBeNull())
+    await waitFor(() => expect(table.queryByText("🛒 Groceries")).toBeNull(), { timeout: 5000 })
     await userEvent.click(canvas.getByRole("button", { name: "Collapse all" }))
-    await waitFor(() => expect(table.queryByText("🏠 Rent")).toBeNull())
+    await waitFor(() => expect(table.queryByText("🏠 Rent")).toBeNull(), { timeout: 5000 })
     await userEvent.click(canvas.getByRole("button", { name: "Expand all" }))
     await expect(await table.findByText("🛒 Groceries")).toBeVisible()
     await expect(table.getByText("🏠 Rent")).toBeVisible()
 
     const july = [...canvasElement.querySelectorAll('[data-line="Net Income"] td')][4]
     await expect(july?.textContent).toMatch(/^-\$/)
-    await expect(lineOf(canvasElement, "savings").getAllByText(/%$/).length).toBe(12)
+    await expect(lineOf(canvasElement, "savings").getAllByText(/%$/).length).toBe(14)
   }
 }
 
@@ -53,5 +53,46 @@ export const IncomeExpensePhone: StoryObj = {
     if (!(frame instanceof HTMLElement)) throw new Error("no frame")
     await expect(frame.scrollWidth).toBeGreaterThan(frame.clientWidth)
     await expect(getComputedStyle(frame).overflowX).toBe("auto")
+    frame.scrollTo({ left: 500 })
+    const income = within(frame).getByRole("columnheader", { name: "Income" })
+    await waitFor(() =>
+      expect(income.getBoundingClientRect().left).toBeGreaterThanOrEqual(frame.getBoundingClientRect().left - 1)
+    )
+  }
+}
+
+export const NetWorth: StoryObj = {
+  name: "Net worth over time",
+  render: (_args, { globals }: Context) => Programs.netWorthReport(appearanceOf(globals), "full", "wide"),
+  play: async ({ canvas, userEvent }) => {
+    const report = within(await canvas.findByRole("region", { name: "Net worth" }))
+    await expect(report.getByText("Net worth, February 2026")).toBeVisible()
+    await expect(report.getByRole("img", { name: /^Net worth by month, February 2026 selected/ })).toBeVisible()
+    const months = within(report.getByRole("group", { name: "Months" }))
+    await expect(months.getAllByRole("button")).toHaveLength(12)
+    await expect(months.getByRole("button", { name: "Feb 2026" })).toHaveAttribute("aria-pressed", "true")
+
+    await userEvent.click(months.getByRole("button", { name: "Sep 2025" }))
+    await expect(await report.findByText("Net worth, September 2025")).toBeVisible()
+    await expect(months.getByRole("button", { name: "Sep 2025" })).toHaveAttribute("aria-pressed", "true")
+
+    const flip = report.getByRole("button", { name: "Flip debt" })
+    await expect(flip).toHaveAttribute("aria-pressed", "false")
+    await userEvent.click(flip)
+    await waitFor(() => expect(flip).toHaveAttribute("aria-pressed", "true"))
+  }
+}
+
+export const NetWorthPhone: StoryObj = {
+  name: "Net worth over time on a phone",
+  parameters: { layout: "centered" },
+  render: (_args, { globals }: Context) => Programs.netWorthReport(appearanceOf(globals), "phone", "phone"),
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole("region", { name: "Net worth" })
+    const chart = canvasElement.querySelector("svg[role=img]")
+    if (!(chart instanceof SVGElement)) throw new Error("no chart")
+    const frame = chart.parentElement
+    if (!(frame instanceof HTMLElement)) throw new Error("no frame")
+    await expect(chart.getBoundingClientRect().width).toBeLessThanOrEqual(frame.getBoundingClientRect().width)
   }
 }

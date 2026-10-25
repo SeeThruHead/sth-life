@@ -27,6 +27,9 @@ import { incomeExpense } from "../../domains/transactions/IncomeExpense.ts"
 import * as IncomeExpensePage from "../pages/reports/IncomeExpensePage.ts"
 import * as ReportsUi from "../pages/reports/update.ts"
 import * as SampleReports from "../sample/reports.ts"
+import { netWorth } from "../../domains/transactions/NetWorth.ts"
+import * as NetWorthPage from "../pages/networth/NetWorthPage.ts"
+import * as NetWorthUi from "../pages/networth/update.ts"
 import { EmptyState } from "@sth-life/framework/client/components/layout/EmptyState.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import type { HtmlBuilder } from "foldkit/html"
@@ -615,5 +618,21 @@ export const incomeExpenseReport = (appearance: Appearance, name: string, frame:
     appearance,
     frame,
     id(appearance, `income-expense-${name}`)
+  )
+}
+
+export const netWorthReport = (appearance: Appearance, name: string, frame: "wide" | "phone") => {
+  const months = netWorth(SampleReports.balances, SampleReports.months)
+
+  return mount<NetWorthUi.Model, NetWorthUi.Message>(
+    {
+      Model: NetWorthUi.Model,
+      model: NetWorthUi.initial,
+      update: (model, message) => ({ model: NetWorthUi.update(model, message).model }),
+      view: (ui, h) => NetWorthPage.page({ months, ui }, h)
+    },
+    appearance,
+    frame,
+    id(appearance, `net-worth-${name}`)
   )
 }

@@ -1,5 +1,6 @@
 import { dollars } from "../../kernel/Money.ts"
 import { Month, addMonths } from "../../kernel/Month.ts"
+import { accountId } from "./accounts.ts"
 import type { Amount, GroupShape } from "../../domains/transactions/IncomeExpense.ts"
 
 export const months = Array.from({ length: 12 }, (_, index) => addMonths(Month.make("2025-03"), index))
@@ -54,4 +55,19 @@ export const spending: ReadonlyArray<Amount> = months.flatMap((month, index) => 
   { month, key: "coffee", amount: dollars(-wave(index + 7, 25, 55)) },
   ...(index % 4 === 2 ? [{ month, key: "games", amount: dollars(-wave(index, 20, 90)) }] : []),
   ...(index === 4 ? [{ month, key: "vacation", amount: dollars(-6400) }] : [])
+])
+
+const accountRow = (n: number, month: Month, working: number) => ({
+  accountId: accountId(n),
+  month,
+  cleared: dollars(working),
+  working: dollars(working)
+})
+
+export const balances = months.flatMap((month, index) => [
+  accountRow(1, month, 2000 + index * 150 + wave(index, 0, 400)),
+  accountRow(2, month, 5000 + index * 400),
+  accountRow(3, month, 10000 + index * 600 - (index === 6 ? 1500 : 0)),
+  accountRow(4, month, -18000 + index * 450),
+  accountRow(5, month, -800 + wave(index + 2, -300, 300))
 ])
