@@ -5,7 +5,11 @@ import { YnabClient } from "./YnabClient.ts"
 import * as YnabFixtures from "./YnabFixtures.ts"
 
 const Fixtures = YnabFixtures.clientFromConfig.pipe(
-  Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ YNAB_FIXTURES: "true" }))),
+  Layer.provide(
+    ConfigProvider.layer(
+      ConfigProvider.fromUnknown({ YNAB_FIXTURES: new URL("../fixtures", import.meta.url).pathname })
+    )
+  ),
   Layer.provide(FetchHttpClient.layer)
 )
 

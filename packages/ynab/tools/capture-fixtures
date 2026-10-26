@@ -1,27 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-out="$here/fixtures"
+raw="$HOME/tmp/investigations/fixtures/raw/ynab"
 header="$HOME/.config/sth-life/ynab-header"
-mkdir -p "$out" "$(dirname "$header")"
+mkdir -p "$raw" "$(dirname "$header")" "$here/fixtures"
 if [ ! -s "$header" ]; then
   read -r token < "$HOME/.local/share/ynab/token" || true
   umask 077
   printf 'Authorization: Bearer %s\n' "$token" > "$header"
   unset token
 fi
-scrub='walk(if type == "object" then
-  (if has("memo") and .memo != null then .memo = "memo" else . end)
-  | (if has("note") and .note != null then .note = "note" else . end)
-  | (if has("payee_name") and .payee_name != null then .payee_name = ("Payee " + ((.payee_id // "none")[0:8])) else . end)
-  else . end)'
-get() {
-  curl -sS --fail-with-body --max-time 30 -H @"$header" "https://api.ynab.com/v1/$1" | jq "$scrub" > "$out/$2.json"
-}
+get() { curl -sS --fail-with-body --max-time 30 -H @"$header" "https://api.ynab.com/v1/$1" -o "$raw/$2.json"; }
 get plans plans
-plan=$(jq -r '.data.plans | max_by(.last_modified_on) | .id' "$out/plans.json")
+plan=$(jq -r '.data.plans | max_by(.last_modified_on) | .id' "$raw/plans.json")
 get "plans/$plan/categories" categories
 get "plans/$plan/accounts" accounts
 get "plans/$plan/months/current" month-current
 get "plans/$plan/scheduled_transactions" scheduled_transactions
-ls -la "$out"
+bun "$here/tools/anonymize.ts" "$raw" "$anonymized"

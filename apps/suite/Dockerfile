@@ -23,7 +23,6 @@ COPY packages/platform/package.json packages/platform/
 COPY packages/platform/src packages/platform/src
 COPY packages/ynab/package.json packages/ynab/
 COPY packages/ynab/src packages/ynab/src
-COPY packages/ynab/fixtures packages/ynab/fixtures
 COPY apps/habits/package.json apps/habits/
 COPY apps/habits/src apps/habits/src
 COPY --from=build /repo/apps/habits/dist/client apps/habits/dist/client

@@ -1,0 +1,27 @@
+{
+  "data": {
+    "plans": [
+      {
+        "last_modified_on": "2026-10-31T12:00:00.000Z",
+        "date_format": {
+          "format": "YYYY-MM-DD"
+        },
+        "currency_format": {
+          "iso_code": "CAD",
+          "example_format": "123,456.78",
+          "decimal_digits": 2,
+          "decimal_separator": ".",
+          "symbol_first": true,
+          "group_separator": ",",
+          "currency_symbol": "$",
+          "display_symbol": true
+        },
+        "id": "1df7bcfc-3740-4f97-81d6-b9748e6c75ef",
+        "name": "Sample household",
+        "first_month": "2026-08-01",
+        "last_month": "2026-11-01"
+      }
+    ],
+    "default_plan": null
+  }
+}

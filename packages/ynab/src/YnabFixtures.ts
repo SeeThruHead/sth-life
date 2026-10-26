@@ -1,45 +1,51 @@
 import { Config, Effect, Layer, Option } from "effect"
-import { YnabClient } from "./YnabClient.ts"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import type { HttpClientRequest } from "effect/http"
-import accounts from "../fixtures/accounts.json"
-import categories from "../fixtures/categories.json"
-import month from "../fixtures/month-current.json"
-import plans from "../fixtures/plans.json"
-import scheduled from "../fixtures/scheduled_transactions.json"
+import { YnabClient } from "./YnabClient.ts"
+
+type Files = {
+  readonly plans: unknown
+  readonly categories: unknown
+  readonly accounts: unknown
+  readonly month: unknown
+  readonly scheduled: unknown
+}
 
 type Route = { readonly pattern: RegExp; readonly body: (match: ReadonlyArray<string>, sent: unknown) => unknown }
 
-const scheduledOne = (id: string) =>
-  Option.match(Option.fromNullishOr(scheduled.data.scheduled_transactions.find((entry) => entry.id === id)), {
+const at = (value: unknown, key: string): unknown =>
+  typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined
+
+const entriesOf = (files: Files): ReadonlyArray<unknown> =>
+  [at(at(files.scheduled, "data"), "scheduled_transactions")].flat()
+
+const scheduledOne = (files: Files, id: string) =>
+  Option.match(Option.fromNullishOr(entriesOf(files).find((entry) => at(entry, "id") === id)), {
     onNone: () => undefined,
     onSome: (found) => ({ data: { scheduled_transaction: found } })
   })
 
-const echoed = (sent: unknown, id: string) => ({
-  data: {
-    scheduled_transaction: {
-      ...scheduled.data.scheduled_transactions[0],
-      ...(typeof sent === "object" && sent !== null ? Reflect.get(sent, "scheduled_transaction") : {}),
-      id
-    }
-  }
+const echoed = (files: Files, sent: unknown, id: string) => ({
+  data: { scheduled_transaction: { ...Object(entriesOf(files)[0]), ...Object(at(sent, "scheduled_transaction")), id } }
 })
 
-const reads: ReadonlyArray<Route> = [
-  { pattern: /^\/plans$/, body: () => plans },
-  { pattern: /^\/plans\/[^/]+\/categories$/, body: () => categories },
-  { pattern: /^\/plans\/[^/]+\/accounts$/, body: () => accounts },
-  { pattern: /^\/plans\/[^/]+\/months\/[^/]+$/, body: () => month },
-  { pattern: /^\/plans\/[^/]+\/scheduled_transactions$/, body: () => scheduled },
-  { pattern: /^\/plans\/[^/]+\/scheduled_transactions\/([^/]+)$/, body: (match) => scheduledOne(String(match[1])) }
-]
-
-const writes: ReadonlyArray<Route> = [
-  { pattern: /^\/plans\/[^/]+\/scheduled_transactions$/, body: (_, sent) => echoed(sent, "fixture-scheduled") },
+const reads = (files: Files): ReadonlyArray<Route> => [
+  { pattern: /^\/plans$/, body: () => files.plans },
+  { pattern: /^\/plans\/[^/]+\/categories$/, body: () => files.categories },
+  { pattern: /^\/plans\/[^/]+\/accounts$/, body: () => files.accounts },
+  { pattern: /^\/plans\/[^/]+\/months\/[^/]+$/, body: () => files.month },
+  { pattern: /^\/plans\/[^/]+\/scheduled_transactions$/, body: () => files.scheduled },
   {
     pattern: /^\/plans\/[^/]+\/scheduled_transactions\/([^/]+)$/,
-    body: (match, sent) => echoed(sent, String(match[1]))
+    body: (match) => scheduledOne(files, String(match[1]))
+  }
+]
+
+const writes = (files: Files): ReadonlyArray<Route> => [
+  { pattern: /^\/plans\/[^/]+\/scheduled_transactions$/, body: (_, sent) => echoed(files, sent, "fixture-scheduled") },
+  {
+    pattern: /^\/plans\/[^/]+\/scheduled_transactions\/([^/]+)$/,
+    body: (match, sent) => echoed(files, sent, String(match[1]))
   },
   { pattern: /^\/plans\/[^/]+\/categories\/[^/]+$/, body: () => ({ data: {} }) }
 ]
@@ -57,30 +63,45 @@ const answer = (routes: ReadonlyArray<Route>, path: string, sent: unknown): Opti
 const sentBody = (request: HttpClientRequest.HttpClientRequest): unknown =>
   request.body._tag === "Uint8Array" ? JSON.parse(new TextDecoder().decode(request.body.body)) : undefined
 
-const respond = (request: HttpClientRequest.HttpClientRequest, url: URL) => {
+const notFound = (path: string) => ({ error: { id: "404", name: "not_found", detail: `no fixture for ${path}` } })
+
+const respond = (files: Files, request: HttpClientRequest.HttpClientRequest, url: URL) => {
   const path = url.pathname.replace(/^\/v1/, "")
-  const found = answer(request.method === "GET" ? reads : writes, path, sentBody(request))
-  const status = request.method === "DELETE" ? 200 : Option.isSome(found) ? 200 : 404
-  const body = Option.getOrElse(found, () => ({
-    error: { id: "404", name: "not_found", detail: `no fixture for ${path}` }
-  }))
+  const found = answer(request.method === "GET" ? reads(files) : writes(files), path, sentBody(request))
+  const deleted = request.method === "DELETE"
+  const body = deleted ? { data: {} } : Option.getOrElse(found, () => notFound(path))
 
   return HttpClientResponse.fromWeb(
     request,
-    new Response(JSON.stringify(request.method === "DELETE" ? { data: {} } : body), {
-      status,
+    new Response(JSON.stringify(body), {
+      status: deleted || Option.isSome(found) ? 200 : 404,
       headers: { "content-type": "application/json" }
     })
   )
 }
 
-export const http: Layer.Layer<HttpClient.HttpClient> = Layer.succeed(
-  HttpClient.HttpClient,
-  HttpClient.make((request, url) => Effect.succeed(respond(request, url)))
-)
+const read = (folder: string, name: string): Promise<unknown> => Bun.file(`${folder}/${name}.json`).json()
+
+const load = (folder: string) =>
+  Effect.promise(async (): Promise<Files> => {
+    const [plans, categories, accounts, month, scheduled] = await Promise.all(
+      ["plans", "categories", "accounts", "month-current", "scheduled_transactions"].map((name) => read(folder, name))
+    )
+
+    return { plans, categories, accounts, month, scheduled }
+  })
+
+export const http = (folder: string): Layer.Layer<HttpClient.HttpClient> =>
+  Layer.effect(
+    HttpClient.HttpClient,
+    Effect.map(load(folder), (files) => HttpClient.make((request, url) => Effect.succeed(respond(files, request, url))))
+  )
 
 export const clientFromConfig: Layer.Layer<YnabClient, Config.ConfigError, HttpClient.HttpClient> = Layer.unwrap(
-  Effect.map(Config.Boolean("YNAB_FIXTURES").pipe(Config.withDefault(false)), (fixtures) =>
-    fixtures ? YnabClient.layer.pipe(Layer.provide(http)) : YnabClient.layer
+  Effect.map(Config.option(Config.String("YNAB_FIXTURES")), (folder) =>
+    Option.match(folder, {
+      onNone: () => YnabClient.layer,
+      onSome: (path) => YnabClient.layer.pipe(Layer.provide(http(path)))
+    })
   )
 )
