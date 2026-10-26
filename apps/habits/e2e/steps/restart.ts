@@ -42,10 +42,9 @@ When("a new build is deployed", async () => {
 
 const entry = () => document.querySelector('script[type="module"][src]')?.getAttribute("src") ?? ""
 
-When("I put the page away", async ({ page }) => {
+When("I come back to the page after a deploy", async ({ page }) => {
   const loaded = page.waitForEvent("load")
   await page.evaluate(() => {
-    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" })
     document.dispatchEvent(new Event("visibilitychange"))
   })
   await loaded
