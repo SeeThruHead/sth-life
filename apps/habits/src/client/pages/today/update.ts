@@ -15,9 +15,7 @@ const Press = Schema.Struct({
   x: Schema.Finite,
   y: Schema.Finite,
   avoid: Schema.Boolean,
-  outcome: Outcome,
-  dx: Schema.Finite,
-  dy: Schema.Finite
+  outcome: Outcome
 })
 type Press = typeof Press.Type
 
@@ -49,6 +47,7 @@ export const Message = defineMessageUnion({
   LeftRow: { id: HabitId },
   KeyedRow: { id: HabitId, key: Schema.String, avoid: Schema.Boolean },
   PressedAddHabit: {},
+  SwipedRow: { id: HabitId },
   TouchedPage: { x: Schema.Finite, y: Schema.Finite },
   LiftedPage: { x: Schema.Finite, y: Schema.Finite },
   PressedEarlier: {},
@@ -110,29 +109,12 @@ const swipeOf = (start: Point, x: number, y: number): number => {
   return across > 0 ? -1 : 1
 }
 
-const deferring = (model: Model, bounds: Bounds, by: number): Option.Option<Press> => {
-  if (by !== 1) return Option.none()
-  if (!isToday(model, bounds)) return Option.none()
-
-  return Option.filter(model.press, (press) => !press.avoid)
-}
-
-const swiped = (model: Model, bounds: Bounds, by: number): Return =>
-  Option.match(deferring(model, bounds, by), {
-    onNone: () => ({ model: movedTo(model, bounds, by) }),
-    onSome: (press) => ({ model, outMessage: OutMessage.Deferred({ id: press.id }) })
-  })
-
 const lifted = (model: Model, bounds: Bounds, x: number, y: number): Return => {
-  const ended = {
-    ...model,
-    swipe: Option.none(),
-    press: Option.map(model.press, (press) => ({ ...press, dx: 0, dy: 0 }))
-  }
+  const ended = { ...model, swipe: Option.none() }
 
   return Option.match(model.swipe, {
     onNone: () => ({ model: ended }),
-    onSome: (start) => swiped(ended, bounds, swipeOf(start, x, y))
+    onSome: (start) => ({ model: movedTo(ended, bounds, swipeOf(start, x, y)) })
   })
 }
 
@@ -157,31 +139,11 @@ const held = (model: Model, id: HabitId, startedAt: number): Return =>
 const isScroll = (press: Press, x: number, y: number): boolean =>
   Math.hypot(x - press.x, y - press.y) > scrollSlopPixels
 
-const dragged = (press: Press, x: number, y: number): Press => {
-  const followed = { ...press, dx: x - press.x, dy: y - press.y }
-  if (press.outcome !== "pending") return followed
-
-  return isScroll(press, x, y) ? { ...followed, outcome: "cancelled" } : followed
-}
-
 const moved = (model: Model, id: HabitId, x: number, y: number): Model =>
-  Option.match(pressing(model, id), {
-    onNone: () => model,
-    onSome: (press) => ({ ...model, press: Option.some(dragged(press, x, y)) })
-  })
-
-const sideways = (press: Press): number => {
-  if (press.avoid) return 0
-  if (Math.abs(press.dx) < scrollSlopPixels) return 0
-  if (Math.abs(press.dx) < 2 * Math.abs(press.dy)) return 0
-
-  return Math.min(0, press.dx)
-}
-
-export const dragOffset = (model: Model, id: HabitId): number =>
-  Option.match(pressing(model, id), { onNone: () => 0, onSome: sideways })
-
-export const isArmed = (offset: number): boolean => offset <= -swipePixels
+  Option.match(
+    Option.filter(pressing(model, id), (press) => press.outcome === "pending" && isScroll(press, x, y)),
+    { onNone: () => model, onSome: (press) => settled(model, press, "cancelled") }
+  )
 
 const scrolled = (model: Model): Model =>
   Option.match(
@@ -218,7 +180,7 @@ const keyed = (model: Model, id: HabitId, key: string, avoid: boolean): Return =
 export const update = (model: Model, message: Message, bounds: Bounds): Return =>
   Message.match<Return>(message, {
     PressedRow: ({ id, at, x, y, avoid }) => ({
-      model: { ...model, press: Option.some({ id, startedAt: at, x, y, avoid, outcome: "pending", dx: 0, dy: 0 }) },
+      model: { ...model, press: Option.some({ id, startedAt: at, x, y, avoid, outcome: "pending" }) },
       commands: [WaitForHold({ id, startedAt: at })]
     }),
     HeldRow: ({ id, startedAt }) => held(model, id, startedAt),
@@ -229,6 +191,7 @@ export const update = (model: Model, message: Message, bounds: Bounds): Return =
     LeftRow: ({ id }) => ({ model: left(model, id) }),
     KeyedRow: ({ id, key, avoid }) => keyed(model, id, key, avoid),
     PressedAddHabit: () => ({ model, outMessage: OutMessage.AddHabit() }),
+    SwipedRow: ({ id }) => ({ model, outMessage: OutMessage.Deferred({ id }) }),
     TouchedPage: ({ x, y }) => ({ model: { ...model, swipe: Option.some({ x, y }) } }),
     LiftedPage: ({ x, y }) => lifted(model, bounds, x, y),
     PressedEarlier: () => ({ model: movedTo(model, bounds, -1) }),

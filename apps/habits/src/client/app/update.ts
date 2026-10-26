@@ -60,9 +60,17 @@ const signedOut = (model: Model): Return => ({
   model: { ...model, session: { _tag: "SignedOut", auth: Auth.initial } }
 })
 
+const isUnchanged = (session: Ready, next: Step): boolean => {
+  if (next.session !== session) return false
+
+  return (next.commands ?? []).length === 0
+}
+
 const onReady = (model: Model, step: (session: Ready) => Step): Return => {
   if (model.session._tag !== "Ready") return { model }
   const next = step(model.session)
+
+  if (isUnchanged(model.session, next)) return { model }
 
   return { model: { ...model, session: next.session }, commands: next.commands ?? [] }
 }
@@ -160,9 +168,17 @@ const auth = (model: Model, message: Auth.Message): Return => {
   return { model: { ...model, session }, commands: [Commands.Authenticate(next.outMessage)] }
 }
 
+const isQuiet = (session: Ready, next: Today.Return): boolean => {
+  if (next.model !== session.ui.today) return false
+  if (next.outMessage !== undefined) return false
+
+  return (next.commands ?? []).length === 0
+}
+
 const today = (session: Ready, message: Today.Message): Step => {
   const next = Today.update(session.ui.today, message, TodayProps.boundsOf(session.data))
   const commands = Command.mapMessages(next.commands, (lifted) => Message.GotToday({ message: lifted }))
+  if (isQuiet(session, next)) return { session }
   const base: Ready = { ...session, ui: { ...session.ui, today: next.model } }
   if (next.outMessage === undefined) return { session: base, commands }
 

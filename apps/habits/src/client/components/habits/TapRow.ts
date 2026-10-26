@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex"
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
+import type { MountAction } from "foldkit/mount"
 import { sx, sxv } from "@sth-life/framework/client/theme/sx.ts"
 import type { Look } from "@sth-life/framework/client/theme/themes.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
@@ -36,7 +37,11 @@ const styles = stylex.create({
   flat: { borderRadius: 0 },
   under: {
     position: "absolute",
-    inset: 0,
+    top: 0,
+    bottom: 0,
+    right: 0,
+    width: "calc(-1 * var(--drag, 0px))",
+    overflow: "hidden",
     display: "flex",
     alignItems: "center",
     justifyContent: "flex-end",
@@ -47,8 +52,7 @@ const styles = stylex.create({
     fontWeight: 750,
     letterSpacing: "0.02em"
   },
-  underLabel: { opacity: 0.6, transform: "scale(0.92)", transition: "opacity 120ms ease, transform 120ms ease" },
-  armed: { opacity: 1, transform: "scale(1)" },
+  underLabel: { opacity: "calc(0.45 + 0.55 * var(--reveal, 0))", whiteSpace: "nowrap" },
   face: {
     position: "relative",
     display: "flex",
@@ -56,12 +60,10 @@ const styles = stylex.create({
     gap: "14px",
     paddingBlock: shape.rowPadY,
     paddingInline: shape.rowPadX,
-    transform: "translateX(var(--drag))",
-    transition: "transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+    transform: "translateX(var(--drag, 0px))",
+    transition: "var(--drag-ease, transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1))",
     willChange: "transform"
   },
-  dragging: { transition: "none" },
-  bare: { backgroundColor: "var(--surface)" },
   divided: { boxShadow: `inset 0 1px 0 0 ${colors.line}` },
   soft: { backgroundColor: colors.surface },
   calm: { backgroundColor: "color-mix(in oklab, var(--cat) 13%, var(--surface))" },
@@ -111,8 +113,8 @@ export type TapRowProps<M> = {
   readonly label: string
   readonly done: boolean
   readonly deferred?: boolean
-  readonly drag?: number
-  readonly armed?: boolean
+  readonly swipe?: MountAction<M>
+  readonly swipeable?: boolean
   readonly swipeLabel?: string
   readonly first: boolean
   readonly holding: boolean
@@ -135,20 +137,23 @@ const moving =
   (x: number, y: number) =>
     Option.some(onMove(x, y))
 
-const underneath = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>, drag: number): ReadonlyArray<Html> =>
-  drag === 0
+const swiping = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>) => [
+  h.DataAttribute("swipe", props.swipeable === true ? "on" : "off"),
+  ...(props.swipe === undefined ? [] : [h.OnMount(props.swipe)])
+]
+
+const underneath = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>): ReadonlyArray<Html> =>
+  props.swipeable !== true
     ? []
     : [
         h.div(
           [...sx(h, styles.under), h.AriaHidden(true)],
-          [h.span(sx(h, styles.underLabel, props.armed === true && styles.armed), [props.swipeLabel ?? "Defer"])]
+          [h.span(sx(h, styles.underLabel), [props.swipeLabel ?? "Defer"])]
         )
       ]
 
-export const TapRow = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>): Html => {
-  const drag = props.drag ?? 0
-
-  return h.keyed("li")(
+export const TapRow = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>): Html =>
+  h.keyed("li")(
     props.id,
     [
       ...sx(h, styles.shell, props.look === "soft" && styles.flat),
@@ -156,6 +161,7 @@ export const TapRow = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>): Html => {
       h.Tabindex(0),
       h.AriaPressed(props.done ? "true" : "false"),
       h.AriaLabel(props.label),
+      ...swiping(h, props),
       h.OnPointerDown(primary(props.onPress)),
       h.OnPointerMove(moving(props.onMove)),
       h.OnPointerUp(() => Option.some(props.onRelease)),
@@ -164,31 +170,23 @@ export const TapRow = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>): Html => {
       h.OnKeyDown(props.onKey)
     ],
     [
-      ...underneath(h, props, drag),
+      ...underneath(h, props),
       h.div(
         sxv(
           h,
-          {
-            "--cat": props.hue,
-            "--surface": colors.surface,
-            "--drag": `${drag}px`,
-            ...(props.deferred === true ? deferredInk : {})
-          },
+          { "--cat": props.hue, "--surface": colors.surface, ...(props.deferred === true ? deferredInk : {}) },
           styles.face,
           props.look === "soft" && styles.soft,
           props.look !== "calm" && !props.first && styles.divided,
           props.look === "crisp" && props.first && styles.divided,
           props.look === "calm" && styles.calm,
           props.look === "calm" && props.done && styles.calmDone,
-          drag !== 0 && styles.dragging,
-          drag !== 0 && props.look === "crisp" && styles.bare,
           props.deferred === true && styles.deferred
         ),
         [h.div(sx(h, styles.holdFill, props.holding && styles.holding), []), ...props.children]
       )
     ]
   )
-}
 
 export const RowText = <M>(h: HtmlBuilder<M>, props: Children): Html => h.div(sx(h, styles.text), props.children)
 

@@ -3,18 +3,7 @@ import { Effect, Fiber, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { HabitId } from "../../../kernel/Ids.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import {
-  Message,
-  OutMessage,
-  dragOffset,
-  initial,
-  isArmed,
-  isHolding,
-  isPressing,
-  isToday,
-  shown,
-  update
-} from "./update.ts"
+import { Message, OutMessage, initial, isHolding, isPressing, isToday, shown, update } from "./update.ts"
 import type { Model } from "./update.ts"
 
 const id = HabitId.make("01900000-0000-7000-8000-0000000000a1")
@@ -175,51 +164,21 @@ describe("going back to an earlier day", () => {
     )
   })
 
-  it("a swipe left that starts on a row today puts that habit off, and the press ends without logging", () => {
-    const swipedRow = (from: Model, x: number) => {
-      const pressed = step(from, Message.PressedRow({ id, at: 1000, x: 200, y: 300, avoid: false })).model
-      const touched = step(pressed, Message.TouchedPage({ x: 200, y: 300 })).model
-      const moved = step(touched, Message.MovedRow({ id, x, y: 300 })).model
-      const released = step(moved, Message.ReleasedRow({ id })).model
-      const lifted = step(released, Message.LiftedPage({ x, y: 300 }))
+  it("a row swiped far enough puts that habit off, and the press that dragged it never logs", () => {
+    const pressed = step(initial, Message.PressedRow({ id, at: 1000, x: 200, y: 300, avoid: false })).model
+    const moved = step(pressed, Message.MovedRow({ id, x: 100, y: 300 })).model
+    const swiped = step(moved, Message.SwipedRow({ id }))
+    const released = step(swiped.model, Message.ReleasedRow({ id })).model
 
-      return { lifted, tapped: step(lifted.model, Message.TappedRow({ id, avoid: false })) }
-    }
-    const yesterday = { ...initial, day: Option.some(Day.make("2026-10-23")) }
-
-    assert.deepStrictEqual(swipedRow(initial, 100).lifted.outMessage, OutMessage.Deferred({ id }))
-    assert.isUndefined(swipedRow(initial, 100).tapped.outMessage)
-    assert.isUndefined(swipedRow(initial, 300).lifted.outMessage)
-    assert.isUndefined(swipedRow(yesterday, 100).lifted.outMessage)
-    assert.strictEqual(shown(swipedRow(yesterday, 100).lifted.model, bounds), "2026-10-24")
-  })
-})
-
-const pressedAt = (avoid = false) => step(initial, Message.PressedRow({ id, at: 1000, x: 200, y: 300, avoid })).model
-
-const draggedTo = (from: Model, x: number, y: number) => step(from, Message.MovedRow({ id, x, y })).model
-
-describe("dragging a row", () => {
-  it("follows the finger to the left once it moves sideways, and arms past the threshold", () => {
-    assert.strictEqual(dragOffset(initial, id), 0)
-    assert.deepStrictEqual(draggedTo(initial, 100, 300), initial)
-    assert.strictEqual(dragOffset(draggedTo(draggedTo(pressedAt(), 160, 300), 110, 300), id), -90)
-    assert.strictEqual(dragOffset(draggedTo(pressedAt(), 195, 300), id), 0)
-    assert.strictEqual(dragOffset(draggedTo(pressedAt(), 160, 300), id), -40)
-    assert.isFalse(isArmed(dragOffset(draggedTo(pressedAt(), 160, 300), id)))
-    assert.isTrue(isArmed(dragOffset(draggedTo(pressedAt(), 120, 305), id)))
+    assert.deepStrictEqual(swiped.outMessage, OutMessage.Deferred({ id }))
+    assert.isUndefined(step(released, Message.TappedRow({ id, avoid: false })).outMessage)
   })
 
-  it("stays put for a scroll, a drag to the right, or an avoided habit", () => {
-    assert.strictEqual(dragOffset(draggedTo(pressedAt(), 180, 360), id), 0)
-    assert.strictEqual(dragOffset(draggedTo(pressedAt(), 260, 300), id), 0)
-    assert.strictEqual(dragOffset(draggedTo(pressedAt(true), 120, 300), id), 0)
-  })
+  it("a page swipe to the left on today stays on today", () => {
+    const touched = step(initial, Message.TouchedPage({ x: 200, y: 300 })).model
+    const lifted = step(touched, Message.LiftedPage({ x: 100, y: 300 }))
 
-  it("springs back when the finger lifts", () => {
-    const touched = step(pressedAt(), Message.TouchedPage({ x: 200, y: 300 })).model
-    const lifted = step(draggedTo(touched, 170, 300), Message.LiftedPage({ x: 170, y: 300 })).model
-
-    assert.strictEqual(dragOffset(lifted, id), 0)
+    assert.isUndefined(lifted.outMessage)
+    assert.isTrue(isToday(lifted.model, bounds))
   })
 })

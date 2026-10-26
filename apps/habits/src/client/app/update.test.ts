@@ -75,10 +75,9 @@ const run = (model: Model, messages: ReadonlyArray<Message>): Return =>
 const swipe = (id: HabitId) =>
   [
     Today.Message.PressedRow({ id, at: 0, x: 200, y: 300, avoid: false }),
-    Today.Message.TouchedPage({ x: 200, y: 300 }),
     Today.Message.MovedRow({ id, x: 100, y: 300 }),
-    Today.Message.ReleasedRow({ id }),
-    Today.Message.LiftedPage({ x: 100, y: 300 })
+    Today.Message.SwipedRow({ id }),
+    Today.Message.ReleasedRow({ id })
   ].map((message) => Message.GotToday({ message }))
 
 const deferredNow = (model: Model) => sessionOf(model).data.counts.deferred ?? []
@@ -269,6 +268,17 @@ describe("today", () => {
     const loaded = update(phone, Message.Loaded({ data: withWeekly })).model
     const deferredRow = (model: Model, id: HabitId) =>
       required(todayRows(sessionOf(model).data).find((row) => row.id === id)).deferred
+
+    it("a finger moving over a row it has already let go of changes nothing, so the page doesn't redraw", () => {
+      const swiped = run(loaded, swipe(weekly.id))
+      const again = update(
+        swiped.model,
+        Message.GotToday({ message: Today.Message.MovedRow({ id: weekly.id, x: 50, y: 300 }) })
+      )
+
+      assert.strictEqual(again.model, swiped.model)
+      assert.deepStrictEqual(names(again), [])
+    })
 
     it("a swipe left defers a habit due today straight away and saves it", () => {
       const swiped = run(loaded, swipe(weekly.id))
