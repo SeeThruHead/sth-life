@@ -286,6 +286,7 @@ describe("the shell", () => {
     assert.deepStrictEqual(names(update(phone, Message.Resumed())), ["CheckVersion"])
     assert.deepStrictEqual(names(update(loadedOn(phone), Message.Resumed())), ["CheckVersion", "LoadAll"])
     assert.deepStrictEqual(names(update(phone, Message.VersionChecked())), [])
+    assert.deepStrictEqual(names(update(loadedOn(phone), Message.Ticked())), ["CheckVersion"])
   })
 
   it.effect("a plan page command comes back to the plan page", () =>

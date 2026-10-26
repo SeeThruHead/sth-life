@@ -18,6 +18,7 @@ export const Message = defineMessageUnion({
   Hidden: {},
   Resumed: {},
   VersionChecked: {},
+  Ticked: {},
   TelemetryFlushed: {},
   DismissedNotice: {},
   Navigated: { page: Page },

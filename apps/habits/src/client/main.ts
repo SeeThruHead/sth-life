@@ -81,6 +81,17 @@ const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => (
         )
     }
   ),
+  ticking: entry(
+    {},
+    {
+      modelToDependencies: () => ({}),
+      dependenciesToStream: () =>
+        Stream.tick("1 minute").pipe(
+          Stream.filter(() => document.visibilityState === "visible"),
+          Stream.map(() => Message.Ticked())
+        )
+    }
+  ),
   visible: entry(
     {},
     {

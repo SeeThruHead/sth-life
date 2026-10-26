@@ -107,7 +107,7 @@ export const FlushAndUpdate = Command.define("FlushAndUpdate", {
 
 export const CheckVersion = Command.define("CheckVersion", {
   messages: [Message.VersionChecked],
-  execute: Effect.flatMap(AppVersion, (version) => version.check).pipe(Effect.as(Message.VersionChecked()))
+  execute: Effect.flatMap(AppVersion, (version) => version.refresh).pipe(Effect.as(Message.VersionChecked()))
 })
 
 export const ConnectBudget = Command.define("ConnectBudget", {

@@ -247,6 +247,7 @@ describe("today", () => {
     assert.deepStrictEqual(names(resumed), ["CheckVersion", "LoadAll"])
     assert.deepStrictEqual(names(signedOut), ["CheckVersion"])
     assert.deepStrictEqual(update(resumed.model, Message.VersionChecked()).model, resumed.model)
+    assert.deepStrictEqual(names(update(loadedOn(phone), Message.Ticked())), ["CheckVersion"])
 
     const hidden = update(loadedOn(phone), Message.Hidden())
 

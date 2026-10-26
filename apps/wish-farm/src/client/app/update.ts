@@ -148,6 +148,7 @@ export const update = (model: Model, message: Message): Return =>
       commands: [Commands.CheckVersion(), ...(model.session._tag === "Ready" ? [Commands.LoadAll()] : [])]
     }),
     VersionChecked: () => ({ model }),
+    Ticked: () => ({ model, commands: [Commands.CheckVersion()] }),
     Authenticated: () => ({ model: { ...model, session: { _tag: "Loading" } }, commands: [Commands.LoadAll()] }),
     Failed: ({ error }) => ({
       model: { ...model, notice: Option.some(error) },
