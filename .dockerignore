@@ -12,3 +12,6 @@
 **/*.db-*
 .moon/cache
 dagger
+**/fixtures
+**/*.test.*
+**/*.stories.*
