@@ -29,7 +29,7 @@ import * as Progress from "../pages/progress/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import * as TodayProps from "../pages/today/props.ts"
 import * as Today from "../pages/today/update.ts"
-import { progressFor } from "../lib/progress.ts"
+import { deferringFor } from "../lib/progress.ts"
 import * as Commands from "./commands.ts"
 import { Message } from "./messages.ts"
 import { isWide, ready } from "./model.ts"
@@ -94,23 +94,25 @@ const tapped = (session: Ready, habitId: HabitId, press: Log.Press, today = sess
   }
 }
 
+const deferredIn = (data: Data) => data.counts.deferred ?? []
+
 const deferredToday = (session: Ready, habitId: HabitId): boolean =>
-  (session.data.counts.deferred ?? []).some(
-    (each) => each.habitId === habitId && each.day === session.data.counts.today
-  )
+  deferredIn(session.data).some((each) => each.habitId === habitId && each.day === session.data.counts.today)
 
-const deferrable = (session: Ready, habitId: HabitId): boolean => {
-  const habit = session.data.catalogue.habits.find((candidate) => candidate.id === habitId)
-  if (habit === undefined) return false
-
-  return progressFor(session.data.counts, session.data.catalogue)(habit).canDefer
-}
+const cycled = (session: Ready, habitId: HabitId, withdraw: ReadonlyArray<HabitId>): Step => ({
+  session: withData(session, (data) => ({
+    ...data,
+    counts: {
+      ...data.counts,
+      deferred: deferredIn(data).filter((each) => !withdraw.includes(each.habitId) || each.day !== data.counts.today)
+    }
+  })),
+  commands: [Commands.Defer({ habitId, undo: false })]
+})
 
 const deferral = (session: Ready, habitId: HabitId, undo: boolean): Step => ({
   session: withData(session, (data) => {
-    const others = (data.counts.deferred ?? []).filter(
-      (each) => each.habitId !== habitId || each.day !== data.counts.today
-    )
+    const others = deferredIn(data).filter((each) => each.habitId !== habitId || each.day !== data.counts.today)
 
     return {
       ...data,
@@ -120,10 +122,13 @@ const deferral = (session: Ready, habitId: HabitId, undo: boolean): Step => ({
   commands: [Commands.Defer({ habitId, undo })]
 })
 
-const deferred = (session: Ready, habitId: HabitId): Step =>
-  deferrable(session, habitId)
-    ? deferral(session, habitId, false)
-    : { session, commands: [Commands.Defer({ habitId, undo: false })] }
+const deferred = (session: Ready, habitId: HabitId): Step => {
+  const outcome = deferringFor(session.data.counts, session.data.catalogue, habitId)
+  if (outcome._tag === "Blocked") return { session, commands: [Commands.Defer({ habitId, undo: false })] }
+  if (outcome._tag === "Defer") return deferral(session, habitId, false)
+
+  return cycled(session, habitId, outcome.withdraw)
+}
 
 const undone = (session: Ready, habitId: HabitId): Step => {
   if (!Today.isToday(session.ui.today, TodayProps.boundsOf(session.data)))

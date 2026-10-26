@@ -205,6 +205,125 @@ describe("Plan", () => {
       assert.isTrue(moved.every((each) => each > day))
       assert.isTrue(gaps(all).every((gap) => gap >= 2))
     })
+
+    it.prop(
+      "whatever is put off, every session stays in its week, apart from the group's others and from its own last one",
+      {
+        rest0: Int(0, 3),
+        rest1: Int(0, 3),
+        rest2: Int(0, 3),
+        week0: Int(1, 3),
+        week1: Int(1, 3),
+        week2: Int(1, 3),
+        groupRest: Int(0, 2),
+        first: Int(0, 20),
+        second: Int(0, 20),
+        third: Int(0, 20),
+        salt: Int(0, 999),
+        fresh: Int(0, 1)
+      },
+      ({ rest0, rest1, rest2, week0, week1, week2, groupRest, first, second, third, salt, fresh }) => {
+        const rests = [rest0, rest1, rest2]
+        const perWeeks = [week0, week1, week2]
+        const putOff = [first, second, third].map((code) => [code % 3, Math.floor(code / 3)] as const)
+        const ids = [0, 1, 2].map((index) =>
+          HabitId.make(`01900000-0000-7000-8000-${String(salt).padStart(9, "0")}00${index}`)
+        )
+        const members = ids.map((id, index) => ({
+          ...daily,
+          id,
+          perWeek: perWeeks[index] ?? 1,
+          restDays: rests[index] ?? 0,
+          trackedSince: fresh === 1 ? sunday : addDays(sunday, -28)
+        }))
+        const begins = fresh === 1 ? sunday : addDays(sunday, -14)
+        const planned = spaced(members, [{ id: `p${salt}`, habitIds: ids, restDays: groupRest, startsOn: begins }])
+        const deferrals = (id: HabitId) =>
+          putOff.flatMap(([member, offset]) => (ids[member] === id ? [addDays(sunday, offset)] : []))
+        const plans = planned.map((member) => Plan.weeks(member, addDays(sunday, 6), deferrals))
+        const thisWeek = plans.map((weeks) => weeks.get(sunday) ?? [])
+        const all = thisWeek.flat().toSorted()
+
+        assert.isTrue(all.every((day) => weekStart(day) === sunday))
+        assert.isTrue(gaps(all).every((gap) => gap > groupRest))
+        assert.isTrue(thisWeek.every((days, index) => gaps(days).every((gap) => gap > (planned[index]?.restDays ?? 0))))
+      }
+    )
+
+    it("hands today to a group habit that has no session that week, and drops it once every habit has put it off", () => {
+      const trioIds = [gymId, pelotonId, HabitId.make("01900000-0000-7000-8000-a00000000006")]
+      const trio = [
+        { ...gym, perWeek: 1 },
+        { ...spinbike, perWeek: 1 },
+        { ...daily, id: trioIds[2] ?? gymId, perWeek: 2, restDays: 1, trackedSince: addDays(sunday, -120) }
+      ]
+      const members = spaced(trio, [{ ...group, habitIds: trioIds }])
+      const weeks = Array.from({ length: 30 }, (_, index) => addDays(weekStart(startsOn), index * 7))
+      const planOf = (start: Day, putOff: ReadonlyArray<HabitId>, day: Day) =>
+        members.map((member) => Plan.assigned(member, start, (id) => (putOff.includes(id) ? [day] : [])))
+      const ownerOf = (start: Day, putOff: ReadonlyArray<HabitId>, day: Day) =>
+        members.find((_, index) => (planOf(start, putOff, day)[index] ?? []).includes(day))?.id
+      const scenes = weeks.flatMap((start) => {
+        const plan = planOf(start, [], start)
+        const empty = members.find((_, index) => (plan[index] ?? []).length === 0)
+        const day = plan.flat().toSorted()[0]
+        if (empty === undefined) return []
+
+        return day === undefined ? [] : [{ start, day, empty }]
+      })
+      const scene = scenes[0]
+      if (scene === undefined) return assert.fail("no week leaves a group habit without a session")
+      const { start, day, empty } = scene
+      const first = ownerOf(start, [], day) ?? gymId
+      const second = ownerOf(start, [first], day) ?? gymId
+      const third = ownerOf(start, [first, second], day)
+      const everyone = trioIds.filter((id) => id !== undefined)
+
+      assert.strictEqual(third, empty.id)
+      assert.isUndefined(ownerOf(start, everyone, day))
+      assert.deepStrictEqual(planOf(start, [], addDays(day, 1)), planOf(start, [], start))
+    })
+
+    describe("with three habits filling the week", () => {
+      const pushupsId = HabitId.make("01900000-0000-7000-8000-a00000000005")
+      const pushups: Rules = { ...daily, id: pushupsId, perWeek: 2, restDays: 1, trackedSince: addDays(sunday, -120) }
+      const trio = { ...group, habitIds: [gymId, pelotonId, pushupsId] }
+      const [gymRules, pelotonRules, pushupsRules] = spaced([gym, spinbike, pushups], [trio])
+      const members = [gymRules ?? gym, pelotonRules ?? spinbike, pushupsRules ?? pushups]
+      const weeks = Array.from({ length: 30 }, (_, index) => addDays(weekStart(startsOn), index * 7))
+      const planOf = (start: Day, deferrals: Plan.Deferrals) =>
+        members.map((member) => Plan.assigned(member, start, deferrals))
+      const firstOwner = (start: Day, deferrals: Plan.Deferrals) => {
+        const plans = planOf(start, deferrals)
+        const first = plans.flat().toSorted()[0] ?? start
+
+        return { first, owner: members.find((_, index) => (plans[index] ?? []).includes(first)) }
+      }
+      const opening = weeks.filter((start) => {
+        const { owner } = firstOwner(start, () => [])
+
+        return owner?.id === gymId && planOf(start, () => []).flat().length === 3
+      })
+
+      it("hands the deferred day to the group's next session, then the one after, keeping every session and the spacing", () => {
+        assert.isAbove(opening.length, 0)
+        opening.forEach((start) => {
+          const { first } = firstOwner(start, () => [])
+          const once = (id: HabitId) => (id === gymId ? [first] : [])
+          const takenBy = firstOwner(start, once).owner
+          const twice = (id: HabitId) => (id === gymId || id === takenBy?.id ? [first] : [])
+          const third = firstOwner(start, twice).owner
+          const all = planOf(start, twice).flat().toSorted()
+
+          assert.notStrictEqual(takenBy?.id, gymId)
+          assert.isTrue(Plan.canDefer(members[0] ?? gym, first, () => []))
+          assert.notInclude([gymId, takenBy?.id], third?.id)
+          assert.lengthOf(all, 3)
+          assert.strictEqual(all[0], first)
+          assert.isTrue(gaps(all).every((gap) => gap >= 2))
+        })
+      })
+    })
   })
 
   describe("a deferred day", () => {

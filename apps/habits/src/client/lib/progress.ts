@@ -6,6 +6,7 @@ import type { GroupShape, Rules } from "../../domains/progress/Rules.ts"
 import * as Score from "../../domains/progress/Score.ts"
 import * as Summary from "../../domains/progress/Summary.ts"
 import * as Week from "../../domains/progress/Week.ts"
+import type { HabitId } from "../../kernel/Ids.ts"
 
 export type DayScore = Score.Score
 
@@ -75,16 +76,21 @@ export const scoreText = (score: number | null): string => (score === null ? "â€
 
 export type Scheduling = { readonly habits: ReadonlyArray<Rules>; readonly groups: ReadonlyArray<GroupShape> }
 
+const standingOf = (counts: Counts, scheduling: Scheduling): Summary.Standing => ({
+  habits: scheduling.habits,
+  groups: scheduling.groups,
+  today: counts.today,
+  rows: counts.counts,
+  deferrals: counts.deferred ?? []
+})
+
+export const deferringFor = (counts: Counts, scheduling: Scheduling, habitId: HabitId): Summary.Deferring =>
+  Summary.deferring(standingOf(counts, scheduling), habitId)
+
 export const progressFor = (counts: Counts, scheduling: Scheduling): ((rules: Rules) => HabitProgress) => {
   const history = historyOf(counts)
   const withGroups = new Map(spaced(scheduling.habits, scheduling.groups).map((habit) => [habit.id, habit]))
-  const standing = {
-    habits: scheduling.habits,
-    groups: scheduling.groups,
-    today: counts.today,
-    rows: counts.counts,
-    deferrals: counts.deferred ?? []
-  }
+  const standing = standingOf(counts, scheduling)
 
   return (rules) => ({
     ...of(withGroups.get(rules.id) ?? rules, history),

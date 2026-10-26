@@ -1,11 +1,12 @@
 import { assert, describe, it } from "@effect/vitest"
 import { DateTime, Effect } from "effect"
 import { asActor, at, atNow, givenCategory, givenHabit, now, signedIn, TestServices } from "../../../test/support.ts"
-import { PerWeek, Target } from "../../domains/catalogue/Habit.ts"
+import { PerWeek, RestDays, Target } from "../../domains/catalogue/Habit.ts"
+import { GroupName } from "../../domains/catalogue/Group.ts"
 import * as Plan from "../../domains/progress/Plan.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { DeviceId, EntryId, HabitId } from "../../kernel/Ids.ts"
-import { listHabits, updateHabit } from "../habits/handlers.ts"
+import { listHabits, saveGroup, updateHabit } from "../habits/handlers.ts"
 import { getProgress } from "../progress/handlers.ts"
 import {
   deferHabit,
@@ -280,7 +281,7 @@ describe("deferring", () => {
       const counts = yield* getCounts.run({}).pipe(run)
       const progress = yield* getProgress.run({ habitId: weekly.id }).pipe(run)
 
-      assert.strictEqual(deferral.forDay, sunday)
+      assert.strictEqual(deferral[0]?.forDay, sunday)
       assert.deepStrictEqual(counts.deferred, [{ habitId: weekly.id, day: sunday }])
       assert.strictEqual(progress[0]?.today, "Deferred")
     }).pipe(Effect.provide(TestServices))
@@ -322,7 +323,7 @@ describe("deferring", () => {
       const unknown = yield* undoDeferral.run({ habitId: missingHabit }).pipe(run, Effect.flip)
       const counts = yield* getCounts.run({}).pipe(run)
 
-      assert.strictEqual(withdrawal.withdraws, deferral.id)
+      assert.strictEqual(withdrawal.withdraws, deferral[0]?.id)
       assert.strictEqual(again._tag, "NothingDeferred")
       assert.strictEqual(unknown._tag, "HabitNotFound")
       assert.deepStrictEqual(counts.deferred, [])
@@ -358,6 +359,44 @@ describe("deferring", () => {
         [null, null, null, "CantDefer", "NothingDeferred"]
       )
       assert.deepStrictEqual(synced.counts.deferred, [{ habitId: weekly.id, day: sunday }])
+    }).pipe(Effect.provide(TestServices))
+  )
+})
+
+describe("deferring in a group", () => {
+  it.effect("hands today to each habit in the group in turn, and the last one puts everything back", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const actor = yield* signedIn
+      const run = asActor(actor)
+      const fitness = yield* givenCategory(actor.userId)
+      const gym = yield* givenHabit(actor.userId, fitness, "Gym", { perWeek: PerWeek.make(1) })
+      const bike = yield* givenHabit(actor.userId, fitness, "Bike", { perWeek: PerWeek.make(1) })
+      const pushups = yield* givenHabit(actor.userId, fitness, "Pushups", {
+        perWeek: PerWeek.make(2),
+        restDays: RestDays.make(1)
+      })
+      yield* saveGroup
+        .run({ name: GroupName.make("Workouts"), habitIds: [gym.id, bike.id, pushups.id], restDays: RestDays.make(1) })
+        .pipe(run)
+      const holder = Effect.map(getProgress.run({}).pipe(run), (all) =>
+        all.find((each) => each.today !== "Off" && each.today !== "Deferred")
+      )
+
+      const first = yield* holder
+      yield* deferHabit.run({ habitId: first?.habitId ?? gym.id }).pipe(run)
+      const second = yield* holder
+      yield* deferHabit.run({ habitId: second?.habitId ?? gym.id }).pipe(run)
+      const third = yield* holder
+      const back = yield* deferHabit.run({ habitId: third?.habitId ?? gym.id }).pipe(run)
+      const again = yield* holder
+      const counts = yield* getCounts.run({}).pipe(run)
+
+      assert.lengthOf(new Set([first?.habitId, second?.habitId, third?.habitId]), 3)
+      assert.lengthOf(back, 2)
+      assert.isTrue(back.every((each) => each.withdraws !== null))
+      assert.strictEqual(again?.habitId, first?.habitId)
+      assert.deepStrictEqual(counts.deferred, [])
     }).pipe(Effect.provide(TestServices))
   )
 })

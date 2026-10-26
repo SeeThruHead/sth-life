@@ -10,6 +10,8 @@ import * as Summary from "../../domains/progress/Summary.ts"
 import { CantDefer } from "../../domains/tracking/Deferral.ts"
 import type { DeferHabit, GetCounts, LogHabit, UndoDeferral, UndoEntry, UndoLast } from "./contract.ts"
 import { stampOf } from "./stamp.ts"
+import { EntryId } from "../../kernel/Ids.ts"
+import { newId } from "@sth-life/kernel/NewId.ts"
 
 export const historyDays = 26 * 7
 
@@ -75,10 +77,17 @@ export const deferTap = Effect.fnUntraced(function* (input: Action.Input<typeof 
   )
   const rows = yield* tracking.dayCounts(actor.userId, { from: today, to: today })
   const deferrals = yield* tracking.deferredDays(actor.userId, { from, to: today })
-  const blocked = Summary.deferBlock({ habits, groups, today, rows, deferrals }, habit.id)
-  if (blocked !== null) return yield* new CantDefer({ habitId: habit.id, forDay: today, reason: blocked })
+  const outcome = Summary.deferring({ habits, groups, today, rows, deferrals }, habit.id)
+  if (outcome._tag === "Blocked")
+    return yield* new CantDefer({ habitId: habit.id, forDay: today, reason: outcome.reason })
+  if (outcome._tag === "Defer")
+    return [yield* tracking.defer(actor.userId, { ...stamp, habitId: habit.id, forDay: today })]
 
-  return yield* tracking.defer(actor.userId, { ...stamp, habitId: habit.id, forDay: today })
+  return yield* Effect.forEach(outcome.withdraw, (habitId, index) =>
+    Effect.flatMap(index === 0 ? Effect.succeed(stamp.entryId) : newId(EntryId), (entryId) =>
+      tracking.withdrawDeferral(actor.userId, { ...stamp, entryId, habitId, forDay: today })
+    ).pipe(Effect.orDie)
+  )
 })
 
 export const undeferTap = Effect.fnUntraced(function* (input: Action.Input<typeof UndoDeferral>) {

@@ -39,9 +39,9 @@ export const UndoLast = Action.command("UndoLast", {
 
 export const DeferHabit = Action.command("DeferHabit", {
   description:
-    "Put off a habit that is due today: today stops counting against it, and the week's plan moves its session to another day later this week that still keeps its rest days. Only for a do habit asked for today and not yet done; refused with CantDefer when it isn't due today, is already done or put off, or no later day this week fits. Callers that retry pass their own entryId.",
+    "Put off a habit that is due today: today stops counting against it, and the week's plan moves its session to another day later this week that still keeps its rest days. In a group, today's session is handed to the group's next habit not yet put off today (it trades days with that habit's next session, or takes today if it has none this week); putting off the last one puts every deferral in the group back, so today returns to the habit first planned for it. Only for a do habit asked for today and not yet done; refused with CantDefer (and its reason) when it isn't due today, is already done or put off, or no later day this week fits. Returns what was recorded: the deferral, or the deferrals taken back. Callers that retry pass their own entryId.",
   input: { habitId: HabitId, ...Stamp },
-  success: Deferral,
+  success: Schema.Array(Deferral),
   error: Schema.Union([HabitNotFound, CantDefer])
 })
 

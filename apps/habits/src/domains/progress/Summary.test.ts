@@ -67,3 +67,62 @@ describe("Summary.deferBlock", () => {
     assert.strictEqual(blocked({ habits: [{ ...habit, perWeek: 7 }] }), "NoDayLeft")
   })
 })
+
+const groupOf = (salt: number) => {
+  const id = (n: number) => HabitId.make(`01900000-0000-7000-8000-${String(salt).padStart(6, "0")}00000${n}`)
+  const habits = [
+    { ...daily, id: id(1), perWeek: 1, trackedSince: daysAgo(60) },
+    { ...daily, id: id(2), perWeek: 1, trackedSince: daysAgo(60) },
+    { ...daily, id: id(3), perWeek: 2, restDays: 1, trackedSince: daysAgo(60) }
+  ]
+  const groups = [{ id: `g${salt}`, habitIds: habits.map((habit) => habit.id), restDays: 1, startsOn: daysAgo(30) }]
+
+  return { habits, groups }
+}
+
+type Shape = ReturnType<typeof groupOf>
+
+const standing = (shape: Shape, putOff: ReadonlyArray<HabitId>): Summary.Standing => ({
+  ...shape,
+  today,
+  rows: [],
+  deferrals: putOff.map((habitId) => ({ habitId, day: today }))
+})
+
+const holds = (shape: Shape, putOff: ReadonlyArray<HabitId>) => (id: HabitId) => {
+  if (putOff.includes(id)) return false
+
+  return Summary.deferBlock(standing(shape, putOff), id) !== "NotDue"
+}
+
+const holder = (shape: Shape, putOff: ReadonlyArray<HabitId>) =>
+  shape.habits.map((habit) => habit.id).find(holds(shape, putOff))
+
+const turns = (shape: Shape): ReadonlyArray<HabitId> =>
+  [0, 1, 2].reduce<ReadonlyArray<HabitId>>((taken) => {
+    const next = holder(shape, taken)
+
+    return next === undefined ? taken : [...taken, next]
+  }, [])
+
+describe("Summary.deferring in a group", () => {
+  const cycles = Array.from({ length: 80 }, (_, salt) => groupOf(salt)).flatMap((shape) => {
+    const [first, second, third] = turns(shape)
+    if (third === undefined) return []
+
+    return first === undefined || second === undefined ? [] : [{ shape, first, second, third }]
+  })
+
+  it("hands today on to each habit in turn, then puts every deferral back", () => {
+    const found = cycles[0]
+    if (found === undefined) return assert.fail("no group in the sample hands today on twice")
+    const { shape, first, second, third } = found
+
+    assert.deepStrictEqual(Summary.deferring(standing(shape, []), first), { _tag: "Defer" })
+    assert.deepStrictEqual(Summary.deferring(standing(shape, [first]), second), { _tag: "Defer" })
+    const last = Summary.deferring(standing(shape, [first, second]), third)
+
+    assert.strictEqual(last._tag, "Cycle")
+    assert.sameMembers(last._tag === "Cycle" ? [...last.withdraw] : [], [first, second])
+  })
+})

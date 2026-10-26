@@ -92,6 +92,7 @@ describe("progress for the client", () => {
     )(weekly)
 
     assert.deepInclude(open, { canDefer: true, deferred: false, due: true })
+    assert.deepStrictEqual(Progress.deferringFor(counts([]), scheduling, weekly.id), { _tag: "Defer" })
     assert.deepInclude(putOff, { canDefer: false, deferred: true, due: false, asked: true })
   })
 })

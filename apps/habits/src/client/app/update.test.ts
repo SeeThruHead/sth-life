@@ -81,6 +81,8 @@ const swipe = (id: HabitId) =>
     Today.Message.LiftedPage({ x: 100, y: 300 })
   ].map((message) => Message.GotToday({ message }))
 
+const deferredNow = (model: Model) => sessionOf(model).data.counts.deferred ?? []
+
 const valueOf = (model: Model, name: string) => {
   const session = sessionOf(model)
   const rows = todayRows(session.data)
@@ -303,6 +305,38 @@ describe("today", () => {
       ])
 
       assert.notInclude(names(back), "Defer")
+    })
+
+    it("in a group, deferring hands today to the next habit, and deferring that one puts both back", () => {
+      const sample = Sample.grouped(defaultPreferences.appearance)
+      const inGroup = sample.catalogue.groups.flatMap((group) => group.habitIds)
+      const grouped = {
+        ...sample,
+        catalogue: {
+          ...sample.catalogue,
+          habits: sample.catalogue.habits.map((habit) =>
+            inGroup.includes(habit.id) ? { ...habit, trackedSince: Sample.today } : habit
+          )
+        }
+      }
+      const start = update(phone, Message.Loaded({ data: grouped })).model
+      const groupIds = grouped.catalogue.groups.flatMap((group) => group.habitIds)
+      const dueInGroup = (model: Model) =>
+        todayRows(sessionOf(model).data)
+          .filter((row) => groupIds.includes(row.id) && row.due)
+          .map((row) => row.id)
+      const first = required(dueInGroup(start)[0])
+      const once = run(start, swipe(first))
+      const second = required(dueInGroup(once.model).find((id) => id !== first))
+      const twice = run(once.model, swipe(second))
+
+      assert.deepStrictEqual(
+        deferredNow(once.model).map((each) => each.habitId),
+        [first]
+      )
+      assert.deepStrictEqual(deferredNow(twice.model), [])
+      assert.deepStrictEqual(dueInGroup(twice.model), [first])
+      assert.deepStrictEqual(names(twice), ["WaitForHold", "Defer"])
     })
   })
 
