@@ -32,6 +32,19 @@ for how the apps run together and talk to each other.
 - Lefthook at the root: typecheck and lint of affected projects before a commit, tests of affected projects before a push, and the no-AI-attribution check on commit messages.
 - `bun run setup` at the root (run by `prepare` on install) patches TypeScript and oxlint with `@effect/tsgo` (`bun run patch`) and installs the Lefthook hooks. Dagger installs with `--ignore-scripts` and runs `bun run patch` itself. An unpatched oxlint has no `effecttsgo` rules, so `packages/lint/fixtures/floating-effect.ts` fails the lint tests with a `NoReport` error that says to run `bun run patch`. `bun run unpatch` restores the original binaries.
 
+## Fixtures
+
+Build and check against real data locally; never push to find out whether something works. Each outside system sth-life reads has captured, anonymized responses in the repo, with a tool to refresh them. Free text that can name people (YNAB memos, notes and payee names; bank descriptions) is replaced with stable placeholders. Shapes, ids, amounts, dates and balances stay real. Captures are read-only and never write to Shane's accounts.
+
+| System | Fixtures | Used by | Refresh |
+| --- | --- | --- | --- |
+| YNAB API | `packages/ynab/fixtures/*.json` (plans, categories, accounts, current month, scheduled transactions) | `YnabFixtures.test.ts` (every read decodes through `YnabClient`'s schemas); Wish Farm's `bun run dev:fixtures` | `packages/ynab/tools/capture-fixtures` (GETs only; reads the token from `~/.local/share/ynab/token` into a mode-600 header file, never onto a command line) |
+| Wealthsimple statements (Bank Feed) | `apps/bank-feed/fixtures/ws-cash-2026-09.csv` | `Statement.test.ts` (every row reads, balances chain) | `bun apps/bank-feed/tools/anonymize-statement.ts <statement.csv> <fixture.csv>` on a downloaded statement |
+| Pocket ID (OIDC) | none yet | the dev servers sign in with a password (no OIDC env); OIDC tests use a stub issuer | capture the public discovery document and JWKS when OIDC changes |
+| Web Push services | none | push tests stub the delivery | not capturable meaningfully; the browser and Apple/Google endpoints are exercised only on a device |
+
+`YNAB_FIXTURES=true` makes Wish Farm's YNAB client answer from the fixtures: reads return the captured responses, and writes are acknowledged without changing anything. `bun run dev:fixtures` in `apps/wish-farm` starts the server that way with a throwaway data folder and a dev-only vault key. Sign up, connect YNAB with any token, and Refresh brings in the captured plan. Add a fixture when code starts reading a new endpoint or file, in the same commit.
+
 ## Shared rules
 
 - Effect v4. Read `~/code/reference/effect/LLMS.md` and check APIs against `~/code/reference/effect/packages` before writing Effect, never from memory. LiveStore APIs are checked against `node_modules/@livestore/*/dist/**/*.d.ts`.

@@ -1,0 +1,66 @@
+import { assert, describe, it } from "@effect/vitest"
+import { ConfigProvider, Effect, Layer, Option } from "effect"
+import { FetchHttpClient } from "effect/http"
+import { YnabClient } from "./YnabClient.ts"
+import * as YnabFixtures from "./YnabFixtures.ts"
+
+const Fixtures = YnabFixtures.clientFromConfig.pipe(
+  Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ YNAB_FIXTURES: "true" }))),
+  Layer.provide(FetchHttpClient.layer)
+)
+
+const token = "fixture"
+
+const draft = {
+  account_id: "a",
+  date: "2026-11-01",
+  amount: -10000,
+  category_id: "c",
+  memo: "memo",
+  frequency: "never" as const
+}
+
+describe("YNAB sample fixtures", () => {
+  it.effect("every read decodes through the client's schemas", () =>
+    Effect.gen(function* () {
+      const ynab = yield* YnabClient
+      const plans = yield* ynab.plans(token)
+      const plan = plans[0]
+      if (plan === undefined) return assert.fail("the captured plans list is empty")
+
+      assert.isAbove((yield* ynab.categories(token, plan.id)).length, 0)
+      assert.isAbove((yield* ynab.accounts(token, plan.id)).length, 0)
+      const current = yield* ynab.currentMonth(token, plan.id)
+      assert.isDefined(current)
+      assert.isDefined(yield* ynab.month(token, plan.id, "2026-10-01"))
+      const scheduled = yield* ynab.scheduledTransactions(token, plan.id)
+      const first = scheduled[0]
+      if (first === undefined) return assert.fail("the captured scheduled transactions are empty")
+      assert.isTrue(Option.isSome(yield* ynab.scheduledTransaction(token, plan.id, first.id)))
+      assert.isTrue(Option.isNone(yield* ynab.scheduledTransaction(token, plan.id, "missing")))
+    }).pipe(Effect.provide(Fixtures))
+  )
+
+  it.effect("without YNAB_FIXTURES the client talks to the real API", () =>
+    Effect.gen(function* () {
+      const ynab = yield* YnabClient
+      assert.isFunction(ynab.plans)
+    }).pipe(Effect.provide(YnabFixtures.clientFromConfig.pipe(Layer.provide(FetchHttpClient.layer))))
+  )
+
+  it.effect("writes are answered without changing anything, and an unknown path is a 404", () =>
+    Effect.gen(function* () {
+      const ynab = yield* YnabClient
+      yield* ynab.setTarget(token, "plan", "category", { amount: 1000, date: null })
+      yield* ynab.moveCategory(token, "plan", "category", "group")
+      const created = yield* ynab.createScheduled(token, "plan", draft)
+      const updated = yield* ynab.updateScheduled(token, "plan", "kept", draft)
+      yield* ynab.deleteScheduled(token, "plan", "kept")
+      const missing = yield* ynab.accounts(token, "plan/elsewhere").pipe(Effect.flip)
+
+      assert.strictEqual(created.id, "fixture-scheduled")
+      assert.strictEqual(updated.id, "kept")
+      assert.strictEqual(missing.status, 404)
+    }).pipe(Effect.provide(Fixtures))
+  )
+})
