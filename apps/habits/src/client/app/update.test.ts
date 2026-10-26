@@ -288,15 +288,23 @@ describe("today", () => {
       assert.deepInclude(required(swiped.commands?.[1]).args ?? {}, { habitId: weekly.id, undo: false })
     })
 
-    it("a hold on a deferred habit takes the deferral back instead of undoing a tap", () => {
+    it('choosing "Take back putting it off" in the menu takes the deferral back, and opening the habit goes to its page', () => {
       const swiped = run(loaded, swipe(weekly.id))
       const held = run(swiped.model, [
-        Message.GotToday({ message: Today.Message.KeyedRow({ id: weekly.id, key: "Backspace", avoid: false }) })
+        Message.GotToday({ message: Today.Message.PressedMenu({ id: weekly.id }) }),
+        Message.GotToday({ message: Today.Message.TouchedMenu() }),
+        Message.GotToday({ message: Today.Message.ChoseAction({ id: weekly.id, action: "TakeBackPutOff" }) })
       ])
 
       assert.isFalse(deferredRow(held.model, weekly.id))
       assert.deepStrictEqual(names(held), ["Defer"])
       assert.deepInclude(required(held.commands?.[0]).args ?? {}, { habitId: weekly.id, undo: true })
+      const opened = run(swiped.model, [
+        Message.GotToday({ message: Today.Message.PressedMenu({ id: weekly.id }) }),
+        Message.GotToday({ message: Today.Message.TouchedMenu() }),
+        Message.GotToday({ message: Today.Message.ChoseAction({ id: weekly.id, action: "OpenHabit" }) })
+      ])
+      assert.strictEqual(sessionOf(opened.model).page, "habits")
     })
 
     it("a habit that can't be put off today stays as it is, and is still sent so the refusal can say why", () => {

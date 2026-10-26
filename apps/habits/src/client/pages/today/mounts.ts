@@ -1,4 +1,4 @@
-import { Effect, Stream } from "effect"
+import { Effect, Schema, Stream } from "effect"
 import * as Mount from "foldkit/mount"
 import { HabitId } from "../../../kernel/Ids.ts"
 import { idle, step } from "../../lib/swipe.ts"
@@ -83,4 +83,45 @@ export const SwipeToDefer = Mount.defineStream("SwipeToDefer", {
       Stream.filter((gesture) => gesture._tag === "Commit"),
       Stream.map(() => Message.SwipedRow({ id }))
     )
+})
+
+const gap = 6
+
+const edge = 8
+
+const placeUnder = (menu: Element, anchorId: string): void => {
+  const anchor = document.getElementById(anchorId)
+  if (anchor === null) return
+  if (!(menu instanceof HTMLElement)) return
+  const at = anchor.getBoundingClientRect()
+  const size = menu.getBoundingClientRect()
+  const below = at.bottom + gap
+  const top = below + size.height > window.innerHeight - edge ? at.top - gap - size.height : below
+  const left = Math.min(Math.max(edge, at.right - size.width), window.innerWidth - size.width - edge)
+  menu.style.setProperty("--menu-top", `${Math.max(edge, top)}px`)
+  menu.style.setProperty("--menu-left", `${left}px`)
+  menu.style.setProperty("--menu-shown", "1")
+}
+
+const placer = (menu: Element, anchorId: string) => () => placeUnder(menu, anchorId)
+
+export const PlaceMenu = Mount.define("PlaceMenu", {
+  args: { anchorId: Schema.String },
+  messages: [Message.PlacedMenu],
+  execute: ({ element, anchorId }) =>
+    Effect.acquireRelease(
+      Effect.sync(() => {
+        const again = placer(element, anchorId)
+        again()
+        window.addEventListener("resize", again)
+        window.addEventListener("scroll", again, true)
+
+        return again
+      }),
+      (again) =>
+        Effect.sync(() => {
+          window.removeEventListener("resize", again)
+          window.removeEventListener("scroll", again, true)
+        })
+    ).pipe(Effect.as(Message.PlacedMenu()))
 })

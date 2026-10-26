@@ -104,9 +104,6 @@ const tapped = (session: Ready, habitId: HabitId, press: Log.Press, today = sess
 
 const deferredIn = (data: Data) => data.counts.deferred ?? []
 
-const deferredToday = (session: Ready, habitId: HabitId): boolean =>
-  deferredIn(session.data).some((each) => each.habitId === habitId && each.day === session.data.counts.today)
-
 const cycled = (session: Ready, habitId: HabitId, withdraw: ReadonlyArray<HabitId>): Step => ({
   session: withData(session, (data) => ({
     ...data,
@@ -136,14 +133,6 @@ const deferred = (session: Ready, habitId: HabitId): Step => {
   if (outcome._tag === "Defer") return deferral(session, habitId, false)
 
   return cycled(session, habitId, outcome.withdraw)
-}
-
-const undone = (session: Ready, habitId: HabitId): Step => {
-  if (!Today.isToday(session.ui.today, TodayProps.boundsOf(session.data)))
-    return tapped(session, habitId, "undo", shownDay(session))
-  if (!deferredToday(session, habitId)) return tapped(session, habitId, "undo", shownDay(session))
-
-  return deferral(session, habitId, true)
 }
 
 const stored = (model: Model, fresh: Pick<Data, "catalogue" | "counts" | "boards">): Return =>
@@ -184,9 +173,21 @@ const today = (session: Ready, message: Today.Message): Step => {
 
   return Today.OutMessage.match<Step>(next.outMessage, {
     Logged: ({ id }) => withCommands(tapped(base, id, "log", shownDay(base)), commands),
-    Undone: ({ id }) => withCommands(undone(base, id), commands),
+    Undone: ({ id }) => withCommands(tapped(base, id, "undo", shownDay(base)), commands),
     Slipped: ({ id }) => withCommands(tapped(base, id, heldOnAvoided(base, id), shownDay(base)), commands),
     Deferred: ({ id }) => withCommands(deferred(base, id), commands),
+    Undeferred: ({ id }) => withCommands(deferral(base, id, true), commands),
+    OpenHabit: ({ id }) => ({
+      session: {
+        ...base,
+        page: "habits",
+        ui: {
+          ...base.ui,
+          habits: Habits.update(base.ui.habits, Habits.Message.OpenedHabit({ id }), context(base)).model
+        }
+      },
+      commands
+    }),
     AddHabit: () => ({
       session: {
         ...base,

@@ -3,7 +3,7 @@ import { Effect, Fiber, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { HabitId } from "../../../kernel/Ids.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { Message, OutMessage, initial, isHolding, isPressing, isToday, shown, update } from "./update.ts"
+import { Message, OutMessage, initial, isHolding, isPressing, isToday, openMenu, shown, update } from "./update.ts"
 import type { Model } from "./update.ts"
 
 const id = HabitId.make("01900000-0000-7000-8000-0000000000a1")
@@ -13,7 +13,7 @@ const bounds = { today: Day.make("2026-10-24"), from: Day.make("2026-10-20") }
 const step = (model: Model, message: Message) => update(model, message, bounds)
 
 describe("holding a row", () => {
-  it.effect("asks to undo only once the press has lasted the full hold time", () =>
+  it.effect("opens the row's menu only once the press has lasted the full hold time", () =>
     Effect.gen(function* () {
       const pressed = step(initial, Message.PressedRow({ id, at: 1000, x: 0, y: 0, avoid: false }))
       const timer = pressed.commands?.[0]
@@ -26,11 +26,12 @@ describe("holding a row", () => {
       yield* TestClock.adjust("1 millis")
       const held = yield* Fiber.join(fiber)
       assert.deepStrictEqual(held, Message.HeldRow({ id, startedAt: 1000 }))
-      assert.deepStrictEqual(step(pressed.model, held).outMessage?._tag, "Undone")
+      assert.isUndefined(step(pressed.model, held).outMessage)
+      assert.deepStrictEqual(openMenu(step(pressed.model, held).model), Option.some(id))
     })
   )
 
-  it.effect("an avoided habit ignores a tap, and a hold records or takes back the day's slip", () =>
+  it.effect("an avoided habit ignores a tap, and a hold opens its menu too", () =>
     Effect.gen(function* () {
       const pressed = step(initial, Message.PressedRow({ id, at: 1000, x: 0, y: 0, avoid: true }))
       const timer = pressed.commands?.[0]
@@ -40,7 +41,7 @@ describe("holding a row", () => {
       const fiber = yield* Effect.forkChild(timer.effect)
       yield* TestClock.adjust("450 millis")
       const held = yield* Fiber.join(fiber)
-      assert.deepStrictEqual(step(pressed.model, held).outMessage, OutMessage.Slipped({ id }))
+      assert.deepStrictEqual(openMenu(step(pressed.model, held).model), Option.some(id))
       assert.deepStrictEqual(
         step(initial, Message.KeyedRow({ id, key: "Enter", avoid: true })).outMessage,
         OutMessage.Slipped({ id })
@@ -68,7 +69,7 @@ describe("scrolling from a row", () => {
   it("a finger that stays within a few pixels still holds", () => {
     const jittered = step(pressed, Message.MovedRow({ id, x: 103, y: 404 })).model
 
-    assert.deepStrictEqual(heldAfter(jittered).outMessage, OutMessage.Slipped({ id }))
+    assert.deepStrictEqual(openMenu(heldAfter(jittered).model), Option.some(id))
   })
 
   it("the page scrolling cancels the press, even when the row hears nothing else", () => {
@@ -90,7 +91,8 @@ describe("letting go after a hold", () => {
     const left = step(held.model, Message.LeftRow({ id })).model
     const lifted = step(left, Message.ReleasedRow({ id })).model
 
-    assert.deepStrictEqual(held.outMessage, OutMessage.Undone({ id }))
+    assert.isUndefined(held.outMessage)
+    assert.deepStrictEqual(openMenu(lifted), Option.some(id))
     assert.isUndefined(step(lifted, Message.TappedRow({ id, avoid: false })).outMessage)
   })
 
@@ -124,7 +126,7 @@ describe("tapping a row", () => {
     const after = step(lifted, Message.TappedRow({ id, avoid: false }))
 
     assert.isUndefined(after.outMessage)
-    assert.deepStrictEqual(after.model, initial)
+    assert.deepStrictEqual(after.model, { ...initial, menu: Option.some(id) })
     assert.isUndefined(step(initial, Message.TappedRow({ id, avoid: true })).outMessage)
   })
 })
@@ -180,5 +182,62 @@ describe("going back to an earlier day", () => {
 
     assert.isUndefined(lifted.outMessage)
     assert.isTrue(isToday(lifted.model, bounds))
+  })
+})
+
+describe("a row's menu", () => {
+  const other = HabitId.make("01900000-0000-7000-8000-0000000000a2")
+  const opened = step(initial, Message.PressedMenu({ id })).model
+  const ready = step(opened, Message.TouchedMenu()).model
+  const chose = (from: Model, action: Parameters<typeof Message.ChoseAction>[0]["action"]) =>
+    step(from, Message.ChoseAction({ id, action }))
+
+  it("the ••• button opens it and closes it again, and a right-click or long-press opens it", () => {
+    assert.deepStrictEqual(openMenu(opened), Option.some(id))
+    assert.deepStrictEqual(openMenu(step(opened, Message.PressedMenu({ id })).model), Option.none())
+    assert.deepStrictEqual(openMenu(step(initial, Message.AskedMenu({ id })).model), Option.some(id))
+    assert.deepStrictEqual(openMenu(step(opened, Message.AskedMenu({ id })).model), Option.some(id))
+  })
+
+  it("the click from the ••• button or a long-press reaches the row without logging or closing the menu", () => {
+    const clicked = step(opened, Message.TappedRow({ id, avoid: false }))
+
+    assert.isUndefined(clicked.outMessage)
+    assert.deepStrictEqual(openMenu(clicked.model), Option.some(id))
+  })
+
+  it("ignores clicks until a press starts inside it, so the click that ends a long-press can't pick anything", () => {
+    assert.isUndefined(chose(opened, "PutOff").outMessage)
+    assert.deepStrictEqual(openMenu(step(opened, Message.ClosedMenu()).model), Option.some(id))
+    assert.deepStrictEqual(openMenu(step(ready, Message.ClosedMenu()).model), Option.none())
+  })
+
+  it("each choice closes the menu and asks for its action", () => {
+    const outcomes = (
+      ["PutOff", "TakeBackPutOff", "MarkDone", "Undo", "RecordSlip", "TakeBackSlip", "OpenHabit"] as const
+    ).map((action) => chose(ready, action))
+
+    assert.deepStrictEqual(
+      outcomes.map((each) => each.outMessage),
+      [
+        OutMessage.Deferred({ id }),
+        OutMessage.Undeferred({ id }),
+        OutMessage.Logged({ id }),
+        OutMessage.Undone({ id }),
+        OutMessage.Slipped({ id }),
+        OutMessage.Slipped({ id }),
+        OutMessage.OpenHabit({ id })
+      ]
+    )
+    assert.isTrue(outcomes.every((each) => Option.isNone(openMenu(each.model))))
+  })
+
+  it("tapping another row while it's open closes it without logging, and placing it changes nothing", () => {
+    const pressedOther = step(ready, Message.PressedRow({ id: other, at: 2000, x: 0, y: 0, avoid: false })).model
+    const tapped = step(pressedOther, Message.TappedRow({ id: other, avoid: false }))
+
+    assert.isUndefined(tapped.outMessage)
+    assert.deepStrictEqual(openMenu(tapped.model), Option.none())
+    assert.strictEqual(step(ready, Message.PlacedMenu()).model, ready)
   })
 })

@@ -1,5 +1,5 @@
 Feature: Counting a habit
-  A habit logged by count goes up by one with each tap toward its daily target, and holding takes one back.
+  A habit logged by count goes up by one with each tap toward its daily target; holding it opens a menu that can take one back.
 
   Background:
     Given I have the habit "Vitamins" in "Health"
@@ -12,10 +12,11 @@ Feature: Counting a habit
     And the "Tap" trace commits on the phone through "Tracking.recordDone"
     And the server stores the phone's "v1.EntryRecorded"
 
-  Scenario: Holding takes one back
+  Scenario: The menu takes one back
     When I tap "Water"
     And I tap "Water"
     And I hold "Water"
+    And I choose "Take one back"
     Then "Water" shows "1 of 3 glasses"
 
   Scenario: The count survives a reload

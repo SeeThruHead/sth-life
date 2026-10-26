@@ -335,3 +335,10 @@ When("I try to add the habit {string} without a category", async ({ page }, habi
   await page.getByLabel("Name", { exact: true }).fill(habit)
   await page.getByRole("button", { name: "Add habit" }).click()
 })
+
+When("I choose {string}", async ({ page }, action: string) => {
+  const item = page.locator("[role=dialog] button").filter({ hasText: new RegExp(`^${action}$`) })
+  await expect(item).toBeVisible()
+  await item.click()
+  await expect(page.locator("[role=dialog]")).toHaveCount(0)
+})

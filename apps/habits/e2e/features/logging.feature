@@ -1,5 +1,5 @@
 Feature: Logging a habit
-  Tapping a habit on Today logs it for today, and holding it takes the last tap back.
+  Tapping a habit on Today logs it for today; holding it opens a menu that can take the last tap back.
 
   Background:
     Given I have the habit "Vitamins" in "Health"
@@ -15,9 +15,10 @@ Feature: Logging a habit
     And I reload Today
     Then "Vitamins" is done
 
-  Scenario: Holding takes the tap back
+  Scenario: The menu takes the tap back
     When I tap "Vitamins"
     And I hold "Vitamins"
+    And I choose "Undo today's tap"
     Then "Vitamins" is not done
     And the "Tap" trace commits on the phone through "Tracking.undoLast"
     And the server stores the phone's "v1.EntryRecorded"

@@ -26,11 +26,11 @@ import { deskItems, deskPageOf, phoneTabs } from "./pages.ts"
 import type { Model, Page, Ready } from "./model.ts"
 import { currentBoard } from "./update.ts"
 
-const today = (h: HtmlBuilder<Message>, session: Ready): Html =>
+const today = (h: HtmlBuilder<Message>, session: Ready, wide: boolean): Html =>
   h.submodel({
     slotId: "today",
     view: TodayPage.view,
-    model: TodayProps.propsFrom(session.data, session.ui.today),
+    model: TodayProps.propsFrom(session.data, session.ui.today, wide),
     toParentMessage: (message) => Message.GotToday({ message })
   })
 
@@ -75,11 +75,11 @@ const phonePage = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html 
   if (session.page === "settings") return settings(h, model, session, false)
   if (session.page === "progress" || session.page === "board") return progress(h, session)
 
-  return today(h, session)
+  return today(h, session, false)
 }
 
 const deskPage = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html => {
-  if (session.page === "today") return Narrow(h, { children: [today(h, session)] })
+  if (session.page === "today") return Narrow(h, { children: [today(h, session, true)] })
   if (session.page === "habits") return habits(h, session, true)
   if (session.page === "settings") return settings(h, model, session, true)
 

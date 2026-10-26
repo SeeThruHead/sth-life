@@ -1,4 +1,7 @@
+import { Option } from "effect"
 import { counted } from "../../lib/wording.ts"
+import { actionsFor, labelOf } from "../../lib/rowActions.ts"
+import type { RowState } from "../../lib/rowActions.ts"
 import { keepsStreak } from "../../../domains/catalogue/Habit.ts"
 import type { Habit } from "../../../domains/catalogue/Habit.ts"
 import { longDate, weekdayOf } from "../../lib/derive.ts"
@@ -6,8 +9,8 @@ import { progressFor } from "../../lib/progress.ts"
 import type { HabitProgress } from "../../lib/progress.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import type { Data } from "../../app/model.ts"
-import type { Props, Row, RowKind } from "./TodayPage.ts"
-import { isToday, shown } from "./update.ts"
+import type { Props, Row, RowKind, RowMenu } from "./TodayPage.ts"
+import { isToday, openMenu, shown } from "./update.ts"
 import type { Bounds, Model } from "./update.ts"
 
 const rowKind = (habit: Habit): RowKind => {
@@ -69,17 +72,43 @@ export const rows = (data: Data, day: Day = data.counts.today): ReadonlyArray<Ro
     })
 }
 
-export const propsFrom = (data: Data, ui: Model): Props => {
+const stateOf = (row: Row, isOnToday: boolean): RowState => ({
+  avoid: row.kind === "avoid",
+  count: row.kind === "count",
+  done: row.done,
+  deferred: row.deferred,
+  value: row.value,
+  isToday: isOnToday
+})
+
+const menuOf = (row: Row, isOnToday: boolean): RowMenu => {
+  const state = stateOf(row, isOnToday)
+
+  return {
+    id: row.id,
+    title: row.name,
+    subtitle: row.note,
+    actions: actionsFor(state).map((action) => ({ action, label: labelOf(action, state) }))
+  }
+}
+
+export const propsFrom = (data: Data, ui: Model, wide = false): Props => {
   const bounds = boundsOf(data)
   const day = shown(ui, bounds)
+  const shownRows = rows(data, day)
+  const onToday = isToday(ui, bounds)
 
   return {
     ui,
     look: data.profile.profile.preferences.appearance.look,
     weekday: weekdayOf(day),
     date: longDate(day),
-    isToday: isToday(ui, bounds),
+    isToday: onToday,
     canGoBack: day !== bounds.from,
-    rows: rows(data, day)
+    wide,
+    rows: shownRows,
+    menu: Option.flatMap(openMenu(ui), (id) => Option.fromUndefinedOr(shownRows.find((row) => row.id === id))).pipe(
+      Option.map((row) => menuOf(row, onToday))
+    )
   }
 }

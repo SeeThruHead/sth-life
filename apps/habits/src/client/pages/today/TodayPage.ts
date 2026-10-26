@@ -1,3 +1,4 @@
+import { Option } from "effect"
 import { defineView } from "foldkit/submodel"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { CheckMark, ProgressMark, SlipMark } from "../../components/habits/Marks.ts"
@@ -5,6 +6,7 @@ import { DayNav, DaySwipe } from "../../components/habits/DayNav.ts"
 import { DayHeaderCalm, DayHeaderCrisp, DayHeaderSoft } from "../../components/habits/DayHeader.ts"
 import type { DayHeaderProps } from "../../components/habits/DayHeader.ts"
 import { Hint, RowName, RowNote, RowText, RowValue, TapList, TapRow } from "../../components/habits/TapRow.ts"
+import { ActionMenu, ActionSheet } from "../../components/habits/RowMenu.ts"
 import { EmptyState } from "@sth-life/framework/client/components/layout/EmptyState.ts"
 import { Screen } from "@sth-life/framework/client/components/layout/Screen.ts"
 import { Section } from "@sth-life/framework/client/components/layout/Section.ts"
@@ -12,8 +14,9 @@ import type { Slot } from "../../../domains/catalogue/Habit.ts"
 import type { Hue } from "../../../domains/catalogue/Hue.ts"
 import type { Look } from "@sth-life/framework/client/theme/themes.ts"
 import type { HabitId } from "../../../kernel/Ids.ts"
+import type { RowAction } from "../../lib/rowActions.ts"
 import { hueVar } from "../../theme/hues.ts"
-import { SwipeToDefer } from "./mounts.ts"
+import { PlaceMenu, SwipeToDefer } from "./mounts.ts"
 import { Message, isHolding } from "./update.ts"
 import type { Model } from "./update.ts"
 
@@ -34,6 +37,13 @@ export type Row = {
   readonly deferred: boolean
 }
 
+export type RowMenu = {
+  readonly id: HabitId
+  readonly title: string
+  readonly subtitle: string
+  readonly actions: ReadonlyArray<{ readonly action: RowAction; readonly label: string }>
+}
+
 export type Props = {
   readonly ui: Model
   readonly look: Look
@@ -41,6 +51,8 @@ export type Props = {
   readonly date: string
   readonly isToday: boolean
   readonly canGoBack: boolean
+  readonly wide: boolean
+  readonly menu: Option.Option<RowMenu>
   readonly rows: ReadonlyArray<Row>
 }
 
@@ -103,6 +115,16 @@ const habitRow = (h: HtmlBuilder<Message>, model: Props, row: Row, first: boolea
     deferred: row.deferred,
     swipe: SwipeToDefer({ id: row.id }),
     swipeable: isSwipeable(model, row),
+    ...(model.wide
+      ? {
+          more: {
+            id: moreId(row.id),
+            open: Option.contains(model.ui.menu, row.id),
+            label: `More for ${row.name}`,
+            onPress: Message.PressedMenu({ id: row.id })
+          }
+        }
+      : {}),
     first,
     holding: isHolding(model.ui, row.id),
     onPress: (at, x, y) => Message.PressedRow({ id: row.id, at, x, y, avoid: row.kind === "avoid" }),
@@ -111,6 +133,7 @@ const habitRow = (h: HtmlBuilder<Message>, model: Props, row: Row, first: boolea
     onTap: Message.TappedRow({ id: row.id, avoid: row.kind === "avoid" }),
     onLeave: Message.LeftRow({ id: row.id }),
     onKey: (key) => Message.KeyedRow({ id: row.id, key, avoid: row.kind === "avoid" }),
+    onMenu: Message.AskedMenu({ id: row.id }),
     children: [
       mark(h, model.look, row),
       RowText(h, {
@@ -155,16 +178,51 @@ const nav = (h: HtmlBuilder<Message>, model: Props): Html =>
     onToday: Message.PressedToday()
   })
 
-const hint = (model: Props): string =>
-  model.isToday
-    ? "Tap to log. Hold to undo. Hold an avoided habit to record a slip. Swipe a habit left to put it off to another day. Swipe right for yesterday."
-    : "Tap to log. Hold to undo. Hold an avoided habit to record a slip. Swipe right for the day before."
+const hint = (model: Props): string => {
+  if (model.wide) return "Click to log. Use ••• to put a habit off, undo it or record a slip."
+  if (model.isToday)
+    return "Tap to log. Hold a habit for more: undo, put it off, record a slip. Swipe a habit left to put it off. Swipe right for yesterday."
+
+  return "Tap to log. Hold a habit for more. Swipe right for the day before."
+}
 
 export const page = (model: Props, h: HtmlBuilder<Message>): Html =>
   DaySwipe(h, {
     onStart: (x, y) => Message.TouchedPage({ x, y }),
     onEnd: (x, y) => Message.LiftedPage({ x, y }),
     children: [screen(h, model)]
+  })
+
+const moreId = (id: HabitId): string => `more-${id}`
+
+const itemsOf = (menu: RowMenu) =>
+  menu.actions.map((each) => ({
+    label: each.label,
+    brick: each.action === "PutOff",
+    onPress: Message.ChoseAction({ id: menu.id, action: each.action })
+  }))
+
+const menuView = (h: HtmlBuilder<Message>, model: Props): ReadonlyArray<Html> =>
+  Option.match(model.menu, {
+    onNone: () => [],
+    onSome: (menu) => [
+      model.wide
+        ? ActionMenu(h, {
+            title: menu.title,
+            note: menu.subtitle,
+            items: itemsOf(menu),
+            onClose: Message.ClosedMenu(),
+            onTouch: Message.TouchedMenu(),
+            place: PlaceMenu({ anchorId: moreId(menu.id) })
+          })
+        : ActionSheet(h, {
+            title: menu.title,
+            note: menu.subtitle,
+            items: itemsOf(menu),
+            onClose: Message.ClosedMenu(),
+            onTouch: Message.TouchedMenu()
+          })
+    ]
   })
 
 const screen = (h: HtmlBuilder<Message>, model: Props): Html =>
@@ -195,7 +253,8 @@ const screen = (h: HtmlBuilder<Message>, model: Props): Html =>
               action: { label: "Add a habit", onPress: Message.PressedAddHabit() }
             })
           ]
-        : [Hint(h, { text: hint(model) })])
+        : [Hint(h, { text: hint(model) })]),
+      ...menuView(h, model)
     ]
   })
 

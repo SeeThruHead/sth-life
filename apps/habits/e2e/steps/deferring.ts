@@ -79,3 +79,17 @@ Then("a put-off habit doesn't move when dragged", async ({ page }) => {
   expect(await faceOffset(page, name)).toBe(0)
   await expect(page.locator(`li[role=button][aria-label^="${name}"]`)).toContainText("Deferred")
 })
+
+When("I open the menu for the last habit due today", async ({ page }) => {
+  const row = swipeable(page)
+  await expect(row).toBeVisible()
+  await row.evaluate((element) => element.setAttribute("data-dragged", "yes"))
+  const more = row.getByRole("button", { name: /^More for / })
+  if ((await more.count()) > 0) return more.click()
+  const box = await row.boundingBox()
+  if (box === null) throw new Error("the row is not on screen")
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(700)
+  await page.mouse.up()
+})

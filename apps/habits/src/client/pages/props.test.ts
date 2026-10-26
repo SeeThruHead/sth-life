@@ -175,6 +175,23 @@ describe("today rows", () => {
     })
   })
 
+  it("an open row menu names the habit and offers what that row can do, and the layout is passed through", () => {
+    const vitamins = habit("Vitamins")
+    const props = Today.propsFrom(loaded(data), { ...TodayUpdate.initial, menu: Option.some(vitamins.id) }, true)
+    const menu = Option.getOrUndefined(props.menu)
+    const shape = { ...data, counts: { ...data.counts, counts: [] } }
+    const empty = Today.propsFrom(loaded(shape), { ...TodayUpdate.initial, menu: Option.some(vitamins.id) })
+
+    assert.isTrue(props.wide)
+    assert.strictEqual(menu?.title, "Vitamins")
+    assert.isTrue((menu?.actions ?? []).some((each) => each.label === "Open habit"))
+    assert.deepStrictEqual(
+      Option.getOrUndefined(empty.menu)?.actions.map((each) => each.action),
+      ["PutOff", "MarkDone", "OpenHabit"].filter((action) => action !== "PutOff" || empty.isToday)
+    )
+    assert.isTrue(Option.isNone(Today.propsFrom(loaded(data), TodayUpdate.initial).menu))
+  })
+
   it("names the day in words", () => {
     assert.deepInclude(Today.propsFrom(loaded(data), TodayUpdate.initial), {
       weekday: "Sunday",

@@ -17,3 +17,8 @@ Feature: Putting a habit off
     When I drag the last habit due today 40% of the way left
     Then that habit is put off, or I am told why it can't be
     And a put-off habit doesn't move when dragged
+
+  Scenario: The habit's menu puts it off too
+    When I open the menu for the last habit due today
+    And I choose "Put off to later this week"
+    Then that habit is put off, or I am told why it can't be

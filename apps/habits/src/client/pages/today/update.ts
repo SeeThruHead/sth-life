@@ -4,8 +4,19 @@ import * as Command from "foldkit/command"
 import { defineMessageUnion } from "foldkit/message"
 import { Day, addDays, isAfter } from "@sth-life/kernel/Day.ts"
 import { HabitId } from "../../../kernel/Ids.ts"
+import type { RowAction } from "../../lib/rowActions.ts"
 
 export const holdMillis = 450
+
+const RowActionSchema = Schema.Literals([
+  "PutOff",
+  "TakeBackPutOff",
+  "MarkDone",
+  "Undo",
+  "RecordSlip",
+  "TakeBackSlip",
+  "OpenHabit"
+])
 
 const Outcome = Schema.Literals(["pending", "held", "cancelled"])
 
@@ -25,7 +36,9 @@ type Point = typeof Point.Type
 export const Model = Schema.Struct({
   press: Schema.Option(Press),
   day: Schema.Option(Day),
-  swipe: Schema.Option(Point)
+  swipe: Schema.Option(Point),
+  menu: Schema.Option(HabitId),
+  menuReady: Schema.Boolean
 })
 export type Model = typeof Model.Type
 
@@ -35,7 +48,13 @@ export const scrollSlopPixels = 10
 
 export const swipePixels = 60
 
-export const initial: Model = { press: Option.none(), day: Option.none(), swipe: Option.none() }
+export const initial: Model = {
+  press: Option.none(),
+  day: Option.none(),
+  swipe: Option.none(),
+  menu: Option.none(),
+  menuReady: false
+}
 
 export const Message = defineMessageUnion({
   PressedRow: { id: HabitId, at: Schema.Finite, x: Schema.Finite, y: Schema.Finite, avoid: Schema.Boolean },
@@ -48,6 +67,12 @@ export const Message = defineMessageUnion({
   KeyedRow: { id: HabitId, key: Schema.String, avoid: Schema.Boolean },
   PressedAddHabit: {},
   SwipedRow: { id: HabitId },
+  PressedMenu: { id: HabitId },
+  AskedMenu: { id: HabitId },
+  ClosedMenu: {},
+  TouchedMenu: {},
+  PlacedMenu: {},
+  ChoseAction: { id: HabitId, action: RowActionSchema },
   TouchedPage: { x: Schema.Finite, y: Schema.Finite },
   LiftedPage: { x: Schema.Finite, y: Schema.Finite },
   PressedEarlier: {},
@@ -61,11 +86,23 @@ export const OutMessage = defineMessageUnion({
   Undone: { id: HabitId },
   Slipped: { id: HabitId },
   Deferred: { id: HabitId },
+  Undeferred: { id: HabitId },
+  OpenHabit: { id: HabitId },
   AddHabit: {}
 })
 export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
+
+const outcomeOf = (id: HabitId, action: RowAction): OutMessage => {
+  if (action === "PutOff") return OutMessage.Deferred({ id })
+  if (action === "TakeBackPutOff") return OutMessage.Undeferred({ id })
+  if (action === "MarkDone") return OutMessage.Logged({ id })
+  if (action === "Undo") return OutMessage.Undone({ id })
+  if (action === "OpenHabit") return OutMessage.OpenHabit({ id })
+
+  return OutMessage.Slipped({ id })
+}
 
 const WaitForHold = Command.define("WaitForHold", {
   args: { id: HabitId, startedAt: Schema.Finite },
@@ -124,15 +161,12 @@ const isPending = (model: Model, id: HabitId): boolean =>
 const isLiveHold = (model: Model, id: HabitId, startedAt: number): boolean =>
   Option.exists(pressing(model, id), (press) => press.startedAt === startedAt && press.outcome === "pending")
 
-const holdOutcome = (avoid: boolean, id: HabitId): OutMessage =>
-  avoid ? OutMessage.Slipped({ id }) : OutMessage.Undone({ id })
-
 const held = (model: Model, id: HabitId, startedAt: number): Return =>
   Option.match(
     Option.filter(model.press, () => isLiveHold(model, id, startedAt)),
     {
       onNone: () => ({ model }),
-      onSome: (press) => ({ model: settled(model, press, "held"), outMessage: holdOutcome(press.avoid, id) })
+      onSome: (press) => ({ model: { ...settled(model, press, "held"), menu: Option.some(id), menuReady: false } })
     }
   )
 
@@ -162,8 +196,19 @@ const wasSettled = (model: Model, id: HabitId): boolean =>
 
 const release = (model: Model, id: HabitId): Return => ({ model: wasSettled(model, id) ? model : released(model) })
 
+const chose = (model: Model, id: HabitId, action: RowAction): Return =>
+  model.menuReady ? { model: { ...model, menu: Option.none() }, outMessage: outcomeOf(id, action) } : { model }
+
+const menuPressed = (model: Model, id: HabitId): Model => ({
+  ...model,
+  menuReady: false,
+  press: Option.some({ id, startedAt: 0, x: 0, y: 0, avoid: false, outcome: "cancelled" as const }),
+  menu: Option.contains(model.menu, id) ? Option.none() : Option.some(id)
+})
+
 const tapped = (model: Model, id: HabitId, avoid: boolean): Return => {
   if (wasSettled(model, id)) return { model: released(model) }
+  if (Option.isSome(model.menu)) return { model: { ...released(model), menu: Option.none() } }
   if (avoid) return { model: released(model) }
 
   return { model: released(model), outMessage: OutMessage.Logged({ id }) }
@@ -192,6 +237,12 @@ export const update = (model: Model, message: Message, bounds: Bounds): Return =
     KeyedRow: ({ id, key, avoid }) => keyed(model, id, key, avoid),
     PressedAddHabit: () => ({ model, outMessage: OutMessage.AddHabit() }),
     SwipedRow: ({ id }) => ({ model, outMessage: OutMessage.Deferred({ id }) }),
+    PressedMenu: ({ id }) => ({ model: menuPressed(model, id) }),
+    AskedMenu: ({ id }) => ({ model: { ...menuPressed(model, id), menu: Option.some(id) } }),
+    ClosedMenu: () => ({ model: model.menuReady ? { ...model, menu: Option.none() } : model }),
+    TouchedMenu: () => ({ model: { ...model, menuReady: true } }),
+    PlacedMenu: () => ({ model }),
+    ChoseAction: ({ id, action }) => chose(model, id, action),
     TouchedPage: ({ x, y }) => ({ model: { ...model, swipe: Option.some({ x, y }) } }),
     LiftedPage: ({ x, y }) => lifted(model, bounds, x, y),
     PressedEarlier: () => ({ model: movedTo(model, bounds, -1) }),
@@ -200,5 +251,7 @@ export const update = (model: Model, message: Message, bounds: Bounds): Return =
   })
 
 export const isHolding = isPending
+
+export const openMenu = (model: Model): Option.Option<HabitId> => model.menu
 
 export const isPressing = (model: Model): boolean => Option.exists(model.press, (press) => press.outcome === "pending")

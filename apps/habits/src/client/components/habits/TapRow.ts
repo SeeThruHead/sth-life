@@ -30,6 +30,7 @@ const styles = stylex.create({
     userSelect: "none",
     touchAction: "pan-y",
     WebkitTapHighlightColor: "transparent",
+    WebkitTouchCallout: "none",
     outline: "none",
     borderRadius: shape.radiusRow,
     ":focus-visible": { outline: `2px solid ${colors.accent}`, outlineOffset: "-2px" }
@@ -98,6 +99,26 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums"
   },
   strong: { color: `var(--row-ink, ${colors.ink})` },
+  more: {
+    marginLeft: "auto",
+    flex: "none",
+    width: "34px",
+    height: "34px",
+    borderRadius: "17px",
+    borderWidth: 0,
+    borderStyle: "none",
+    display: "grid",
+    placeItems: "center",
+    backgroundColor: "transparent",
+    color: colors.inkFaint,
+    fontSize: "16px",
+    letterSpacing: "1px",
+    cursor: "pointer",
+    position: "relative",
+    ":hover": { backgroundColor: colors.empty, color: colors.ink },
+    ":focus-visible": { outline: `2px solid ${colors.accent}`, outlineOffset: "1px" }
+  },
+  moreOpen: { backgroundColor: colors.empty, color: colors.ink },
   hint: { textAlign: "center", fontSize: "12px", color: colors.inkFaint, marginTop: "18px" }
 })
 
@@ -119,6 +140,7 @@ export type TapRowProps<M> = {
   readonly swipe?: MountAction<M>
   readonly swipeable?: boolean
   readonly swipeLabel?: string
+  readonly more?: { readonly id: string; readonly open: boolean; readonly label: string; readonly onPress: M }
   readonly first: boolean
   readonly holding: boolean
   readonly onPress: (at: number, x: number, y: number) => M
@@ -127,6 +149,7 @@ export type TapRowProps<M> = {
   readonly onTap: M
   readonly onLeave: M
   readonly onKey: (key: string) => M
+  readonly onMenu?: M
   readonly children: ReadonlyArray<Html>
 }
 
@@ -155,6 +178,23 @@ const underneath = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>): ReadonlyArray<
         )
       ]
 
+const moreButton = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>): ReadonlyArray<Html> =>
+  props.more === undefined
+    ? []
+    : [
+        h.button(
+          [
+            ...sx(h, styles.more, props.more.open && styles.moreOpen),
+            h.Id(props.more.id),
+            h.AriaLabel(props.more.label),
+            h.AriaHasPopup("menu"),
+            h.AriaExpanded(props.more.open),
+            h.OnClick(props.more.onPress)
+          ],
+          ["•••"]
+        )
+      ]
+
 export const TapRow = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>): Html =>
   h.keyed("li")(
     props.id,
@@ -170,7 +210,8 @@ export const TapRow = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>): Html =>
       h.OnPointerUp(() => Option.some(props.onRelease)),
       h.OnPointerLeave(() => Option.some(props.onLeave)),
       h.OnClick(props.onTap),
-      h.OnKeyDown(props.onKey)
+      h.OnKeyDown(props.onKey),
+      ...(props.onMenu === undefined ? [] : [h.OnContextMenu(props.onMenu)])
     ],
     [
       ...underneath(h, props),
@@ -186,7 +227,7 @@ export const TapRow = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>): Html =>
           props.look === "calm" && props.done && styles.calmDone,
           props.deferred === true && styles.deferred
         ),
-        [h.div(sx(h, styles.holdFill, props.holding && styles.holding), []), ...props.children]
+        [h.div(sx(h, styles.holdFill, props.holding && styles.holding), []), ...props.children, ...moreButton(h, props)]
       )
     ]
   )

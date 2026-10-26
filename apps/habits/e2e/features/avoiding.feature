@@ -1,5 +1,5 @@
 Feature: Avoiding a habit
-  An avoided habit shows as avoided until you hold it to record a slip, and holding it again takes the slip back.
+  An avoided habit shows as avoided until you hold it and choose to record a slip; holding it again lets you take the slip back.
   A tap does nothing, so a slip is never recorded by accident.
   It keeps a streak of avoided days counted from when it was tracked.
 
@@ -14,8 +14,9 @@ Feature: Avoiding a habit
     When I tap "Candy"
     Then "Candy" shows "Avoided"
 
-  Scenario: Holding records a slip
+  Scenario: Holding opens the menu, which records a slip
     When I hold "Candy"
+    And I choose "Record a slip"
     Then "Candy" shows "Slipped"
     And the "Tap" trace commits on the phone through "Tracking.recordDone"
     And the server stores the phone's "v1.EntryRecorded"
@@ -26,9 +27,11 @@ Feature: Avoiding a habit
     And I reload Today
     And "Candy" shows "Avoided"
 
-  Scenario: Holding again takes the slip back
+  Scenario: The menu takes the slip back
     When I hold "Candy"
+    And I choose "Record a slip"
     And I hold "Candy"
+    And I choose "Take back the slip"
     Then "Candy" shows "Avoided"
     And the "Tap" trace commits on the phone through "Tracking.undoLast"
     And the server stores the phone's "v1.EntryRecorded"
@@ -45,5 +48,6 @@ Feature: Avoiding a habit
   Scenario: A slip today ends the avoided days
     When I say "Candy" has been tracked since 8 days ago
     And I hold "Candy"
+    And I choose "Record a slip"
     Then "Candy" shows "Slipped"
     And "Candy" does not show "days avoided"
