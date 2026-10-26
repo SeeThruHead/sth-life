@@ -115,7 +115,8 @@ export const HabitRows: StoryObj = {
         note: string,
         value: string,
         mark: "open" | "done" | "progress" | "slip",
-        holding = false
+        holding = false,
+        deferred = false
       ) =>
       (h: HtmlBuilder<GalleryMessage>) =>
         TapRow(h, {
@@ -124,6 +125,7 @@ export const HabitRows: StoryObj = {
           hue: hueVar("sky"),
           label: name,
           done: mark === "done",
+          deferred,
           first: id === "open",
           holding,
           onPress: () => press(`press ${id}`),
@@ -156,7 +158,16 @@ export const HabitRows: StoryObj = {
                   row("done", "Meditate", "12-day streak", "", "done")(h),
                   row("count", "Water", "", "3 of 8 cups", "progress")(h),
                   row("slip", "Doomscrolling", "", "1 slip", "slip")(h),
-                  row("holding", "Read 20 minutes", "Holding to undo", "", "done", true)(h)
+                  row("holding", "Read 20 minutes", "Holding to undo", "", "done", true)(h),
+                  row(
+                    "deferred",
+                    "Gym",
+                    "Moved to another day this week · hold to take it back",
+                    "Deferred",
+                    "open",
+                    false,
+                    true
+                  )(h)
                 ]
               })
             ]

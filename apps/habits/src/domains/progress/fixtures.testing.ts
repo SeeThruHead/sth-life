@@ -28,9 +28,15 @@ export const historyOf = (counts: ReadonlyArray<readonly [number, number]>, from
     rows: counts.map(([ago, count]) => ({ habitId, day: daysAgo(ago), count }))
   })
 
-export const historyAt = (now: Day, counts: ReadonlyArray<readonly [Day, number]>, id = habitId) =>
+export const historyAt = (
+  now: Day,
+  counts: ReadonlyArray<readonly [Day, number]>,
+  id = habitId,
+  deferred: ReadonlyArray<Day> = []
+) =>
   History.make({
     today: now,
     from: addDays(now, -60),
-    rows: counts.map(([day, count]) => ({ habitId: id, day, count }))
+    rows: counts.map(([day, count]) => ({ habitId: id, day, count })),
+    deferrals: deferred.map((day) => ({ habitId: id, day }))
   })

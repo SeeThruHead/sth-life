@@ -3,6 +3,7 @@ import { DateTime, Effect } from "effect"
 import { freshStore, rows } from "../../../test/live.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { DeviceId, EntryId, HabitId } from "../../kernel/Ids.ts"
+import type { Deferral } from "./Deferral.ts"
 import type { Entry } from "./Entry.ts"
 import { events } from "./Events.ts"
 
@@ -57,6 +58,54 @@ describe("tracking events", () => {
         rows(store, "SELECT id, kind, retracts FROM tracking_entries ORDER BY rowid").map((row) => row["id"]),
         [id(1), id(2)]
       )
+    }).pipe(Effect.scoped)
+  )
+})
+
+const deferral = (n: number, withdraws: number | null = null, forDay = day): Deferral => ({
+  id: id(n),
+  habitId,
+  forDay,
+  occurredAt: at,
+  deviceId,
+  withdraws: withdraws === null ? null : id(withdraws)
+})
+
+const deferred = (each: Deferral) => events.deferralRecorded({ deferral: each, recordedAt: "2026-10-18T16:00:00.000Z" })
+
+const ids = (store: Effect.Success<typeof freshStore>) =>
+  rows(store, "SELECT id FROM tracking_deferrals ORDER BY rowid").map((row) => row["id"])
+
+describe("deferral events", () => {
+  it.effect("a day is deferred once, an id is kept once, and another day can be deferred too", () =>
+    Effect.gen(function* () {
+      const store = yield* freshStore
+
+      store.commit(
+        deferred(deferral(1)),
+        deferred(deferral(1)),
+        deferred(deferral(2)),
+        deferred(deferral(3, null, Day.make("2026-10-19")))
+      )
+
+      assert.deepStrictEqual(ids(store), [id(1), id(3)])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("a withdrawal takes back a deferral once, and then the day can be deferred again", () =>
+    Effect.gen(function* () {
+      const store = yield* freshStore
+
+      store.commit(
+        deferred(deferral(1)),
+        deferred(deferral(2, 1)),
+        deferred(deferral(3, 1)),
+        deferred(deferral(4, 9)),
+        deferred(deferral(5, 2)),
+        deferred(deferral(6))
+      )
+
+      assert.deepStrictEqual(ids(store), [id(1), id(2), id(6)])
     }).pipe(Effect.scoped)
   )
 })

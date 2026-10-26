@@ -164,6 +164,65 @@ describe("Tracking", () => {
     }).pipe(Effect.provide(TestLayer))
   )
 
+  describe("deferring", () => {
+    const stamped = Effect.fnUntraced(function* (habitId: HabitId, forDay: Day) {
+      return { entryId: yield* newId(EntryId), habitId, forDay, occurredAt: now, deviceId: device }
+    })
+    const deferredBetween = Effect.fnUntraced(function* (from: Day, to: Day) {
+      const tracking = yield* Tracking
+
+      return (yield* tracking.deferredDays(userId, { from, to })).map(
+        (row) => `${row.habitId === gym ? "gym" : "read"} ${row.day}`
+      )
+    })
+
+    it.effect("records a deferred day once, even when it is sent again or deferred twice", () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const tracking = yield* Tracking
+        const input = yield* stamped(gym, today)
+
+        const first = yield* tracking.defer(userId, input)
+        const retried = yield* tracking.defer(userId, input)
+        const twice = yield* tracking.defer(userId, yield* stamped(gym, today))
+        yield* tracking.defer(userId, yield* stamped(read, yesterday))
+
+        assert.strictEqual(retried.id, first.id)
+        assert.strictEqual(twice.id, first.id)
+        assert.deepStrictEqual(yield* deferredBetween(yesterday, today), ["read 2026-10-17", "gym 2026-10-18"])
+        assert.deepStrictEqual(yield* deferredBetween(today, today), ["gym 2026-10-18"])
+      }).pipe(Effect.provide(TestLayer))
+    )
+
+    it.effect("a deferral can be withdrawn once, and a retried withdrawal is kept once", () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const tracking = yield* Tracking
+        const deferral = yield* tracking.defer(userId, yield* stamped(gym, today))
+        const input = yield* stamped(gym, today)
+
+        const withdrawal = yield* tracking.withdrawDeferral(userId, input)
+        const retried = yield* tracking.withdrawDeferral(userId, input)
+        const again = yield* tracking.withdrawDeferral(userId, yield* stamped(gym, today)).pipe(Effect.flip)
+
+        assert.strictEqual(withdrawal.withdraws, deferral.id)
+        assert.strictEqual(retried.id, withdrawal.id)
+        assert.strictEqual(again._tag, "NothingDeferred")
+        assert.deepStrictEqual(yield* deferredBetween(today, today), [])
+      }).pipe(Effect.provide(TestLayer))
+    )
+
+    it.effect("repository failures surface as defects", () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const tracking = yield* Tracking
+        yield* breakStoreTable(userId, "tracking_deferrals")
+
+        assert.isTrue(Exit.hasDies(yield* tracking.defer(userId, yield* stamped(gym, today)).pipe(Effect.exit)))
+      }).pipe(Effect.provide(TestLayer))
+    )
+  })
+
   it.effect("repository failures surface as defects", () =>
     Effect.gen(function* () {
       yield* atNow

@@ -59,6 +59,7 @@ export const OutMessage = defineMessageUnion({
   Logged: { id: HabitId },
   Undone: { id: HabitId },
   Slipped: { id: HabitId },
+  Deferred: { id: HabitId },
   AddHabit: {}
 })
 export type OutMessage = typeof OutMessage.Type
@@ -107,12 +108,25 @@ const swipeOf = (start: Point, x: number, y: number): number => {
   return across > 0 ? -1 : 1
 }
 
-const lifted = (model: Model, bounds: Bounds, x: number, y: number): Model => {
+const deferring = (model: Model, bounds: Bounds, by: number): Option.Option<Press> => {
+  if (by !== 1) return Option.none()
+  if (!isToday(model, bounds)) return Option.none()
+
+  return Option.filter(model.press, (press) => !press.avoid)
+}
+
+const swiped = (model: Model, bounds: Bounds, by: number): Return =>
+  Option.match(deferring(model, bounds, by), {
+    onNone: () => ({ model: movedTo(model, bounds, by) }),
+    onSome: (press) => ({ model, outMessage: OutMessage.Deferred({ id: press.id }) })
+  })
+
+const lifted = (model: Model, bounds: Bounds, x: number, y: number): Return => {
   const ended = { ...model, swipe: Option.none() }
 
   return Option.match(model.swipe, {
-    onNone: () => ended,
-    onSome: (start) => movedTo(ended, bounds, swipeOf(start, x, y))
+    onNone: () => ({ model: ended }),
+    onSome: (start) => swiped(ended, bounds, swipeOf(start, x, y))
   })
 }
 
@@ -190,7 +204,7 @@ export const update = (model: Model, message: Message, bounds: Bounds): Return =
     KeyedRow: ({ id, key, avoid }) => keyed(model, id, key, avoid),
     PressedAddHabit: () => ({ model, outMessage: OutMessage.AddHabit() }),
     TouchedPage: ({ x, y }) => ({ model: { ...model, swipe: Option.some({ x, y }) } }),
-    LiftedPage: ({ x, y }) => ({ model: lifted(model, bounds, x, y) }),
+    LiftedPage: ({ x, y }) => lifted(model, bounds, x, y),
     PressedEarlier: () => ({ model: movedTo(model, bounds, -1) }),
     PressedLater: () => ({ model: movedTo(model, bounds, 1) }),
     PressedToday: () => ({ model: { ...model, day: Option.none() } })

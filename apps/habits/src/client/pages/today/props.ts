@@ -31,6 +31,7 @@ const thisWeek = (habit: Habit, progress: HabitProgress) => `${progress.doneThis
 const noteFor = (habit: Habit, progress: HabitProgress): string => {
   if (!progress.tracked) return "Before tracking began · logging starts it here"
   if (habit.kind === "avoid") return avoidNote(progress)
+  if (progress.deferred) return "Moved to another day this week · hold to take it back"
   if (progress.makeUpFor !== null) return `Make up ${weekdayOf(progress.makeUpFor)} · ${thisWeek(habit, progress)}`
   if (habit.perWeek < 7) return thisWeek(habit, progress)
   if (habit.measure === "health") return "From Apple Health"
@@ -61,7 +62,8 @@ export const rows = (data: Data, day: Day = data.counts.today): ReadonlyArray<Ro
           unit: habit.unit,
           note: noteFor(habit, today),
           done: today.done,
-          due: today.due
+          due: today.due,
+          deferred: today.deferred
         }
       ]
     })

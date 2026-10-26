@@ -66,6 +66,17 @@ describe("Streak", () => {
     )
   })
 
+  it("a deferred day passes over the streak instead of breaking it", () => {
+    const sunday = weekStart(today)
+    const weekly = { ...daily, perWeek: 1, trackedSince: addDays(sunday, -14) }
+    const lastWeek = Plan.assigned(weekly, addDays(sunday, -7)).map((day) => [day, 1] as const)
+    const asked = Plan.assigned(weekly, sunday)[0] ?? sunday
+    const after = addDays(asked, 1)
+
+    assert.strictEqual(Streak.of(weekly, historyAt(after, lastWeek, weekly.id, [asked])), 1)
+    assert.isBelow(Streak.of(weekly, historyAt(after, lastWeek)), 1)
+  })
+
   it("a streak never counts days the loaded history doesn't reach", () => {
     assert.strictEqual(Streak.of({ ...avoid, trackedSince: daysAgo(30) }, historyOf([], daysAgo(4))), 5)
   })

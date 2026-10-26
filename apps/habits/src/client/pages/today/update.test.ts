@@ -163,4 +163,23 @@ describe("going back to an earlier day", () => {
       )
     )
   })
+
+  it("a swipe left that starts on a row today puts that habit off, and the press ends without logging", () => {
+    const swipedRow = (from: Model, x: number) => {
+      const pressed = step(from, Message.PressedRow({ id, at: 1000, x: 200, y: 300, avoid: false })).model
+      const touched = step(pressed, Message.TouchedPage({ x: 200, y: 300 })).model
+      const moved = step(touched, Message.MovedRow({ id, x, y: 300 })).model
+      const released = step(moved, Message.ReleasedRow({ id })).model
+      const lifted = step(released, Message.LiftedPage({ x, y: 300 }))
+
+      return { lifted, tapped: step(lifted.model, Message.TappedRow({ id, avoid: false })) }
+    }
+    const yesterday = { ...initial, day: Option.some(Day.make("2026-10-23")) }
+
+    assert.deepStrictEqual(swipedRow(initial, 100).lifted.outMessage, OutMessage.Deferred({ id }))
+    assert.isUndefined(swipedRow(initial, 100).tapped.outMessage)
+    assert.isUndefined(swipedRow(initial, 300).lifted.outMessage)
+    assert.isUndefined(swipedRow(yesterday, 100).lifted.outMessage)
+    assert.strictEqual(shown(swipedRow(yesterday, 100).lifted.model, bounds), "2026-10-24")
+  })
 })

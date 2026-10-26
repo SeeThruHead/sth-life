@@ -57,8 +57,9 @@ export const getProgress = Handler.make(
       habits.map((habit) => habit.trackedSince)
     )
     const rows = yield* tracking.dayCounts(actor.userId, { from, to: today })
+    const deferrals = yield* tracking.deferredDays(actor.userId, { from, to: today })
 
-    return habits.map(report(History.make({ today, from, rows })))
+    return habits.map(report(History.make({ today, from, rows, deferrals })))
   })
 )
 
@@ -87,7 +88,8 @@ export const sendReminder = Handler.make(
       habits.map((habit) => habit.trackedSince)
     )
     const rows = yield* tracking.dayCounts(actor.userId, { from, to: day })
-    const history = History.make({ today: day, from, rows })
+    const deferrals = yield* tracking.deferredDays(actor.userId, { from, to: day })
+    const history = History.make({ today: day, from, rows, deferrals })
     const left = habits.filter((habit) => {
       const summary = Summary.of(habit, history)
 

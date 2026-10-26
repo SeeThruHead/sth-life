@@ -30,6 +30,7 @@ export type Row = {
   readonly note: string
   readonly done: boolean
   readonly due: boolean
+  readonly deferred: boolean
 }
 
 export type Props = {
@@ -62,6 +63,7 @@ const dayProgress = (model: Props): DayHeaderProps => {
 }
 
 const valueText = (row: Row): string => {
+  if (row.deferred) return "Deferred"
   if (row.kind === "count") return `${row.value} of ${row.target} ${row.unit}`
   if (row.kind === "measured") return row.value.toLocaleString("en-CA")
   if (row.kind === "avoid") return row.value === 0 ? "Avoided" : "Slipped"
@@ -89,6 +91,7 @@ const habitRow = (h: HtmlBuilder<Message>, model: Props, row: Row, first: boolea
     hue: hueVar(row.hue),
     label: [row.name, value, done ? "done" : ""].filter((part) => part !== "").join(", "),
     done,
+    deferred: row.deferred,
     first,
     holding: isHolding(model.ui, row.id),
     onPress: (at, x, y) => Message.PressedRow({ id: row.id, at, x, y, avoid: row.kind === "avoid" }),
@@ -142,7 +145,9 @@ const nav = (h: HtmlBuilder<Message>, model: Props): Html =>
   })
 
 const hint = (model: Props): string =>
-  `Tap to log. Hold to undo. Hold an avoided habit to record a slip. Swipe right for ${model.isToday ? "yesterday" : "the day before"}.`
+  model.isToday
+    ? "Tap to log. Hold to undo. Hold an avoided habit to record a slip. Swipe a habit left to put it off to another day. Swipe right for yesterday."
+    : "Tap to log. Hold to undo. Hold an avoided habit to record a slip. Swipe right for the day before."
 
 export const page = (model: Props, h: HtmlBuilder<Message>): Html =>
   DaySwipe(h, {

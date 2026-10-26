@@ -1,11 +1,22 @@
 import { assert, describe, it } from "@effect/vitest"
 import { DateTime, Effect } from "effect"
 import { asActor, at, atNow, givenCategory, givenHabit, now, signedIn, TestServices } from "../../../test/support.ts"
-import { Target } from "../../domains/catalogue/Habit.ts"
+import { PerWeek, Target } from "../../domains/catalogue/Habit.ts"
+import * as Plan from "../../domains/progress/Plan.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { DeviceId, EntryId, HabitId } from "../../kernel/Ids.ts"
 import { listHabits, updateHabit } from "../habits/handlers.ts"
-import { getCounts, historyDays, logHabit, syncEntries, undoEntry, undoLast } from "./handlers.ts"
+import { getProgress } from "../progress/handlers.ts"
+import {
+  deferHabit,
+  getCounts,
+  historyDays,
+  logHabit,
+  syncEntries,
+  undoDeferral,
+  undoEntry,
+  undoLast
+} from "./handlers.ts"
 
 const missingHabit = HabitId.make("01900000-0000-7000-8000-000000000002")
 
@@ -244,6 +255,109 @@ describe("log handlers", () => {
       const again = yield* undoEntry.run({ retracts: tap.id, entryId }).pipe(run)
 
       assert.deepStrictEqual(again, first)
+    }).pipe(Effect.provide(TestServices))
+  )
+})
+
+describe("deferring", () => {
+  const sunday = Day.make("2026-10-18")
+  const setUpWeekly = Effect.gen(function* () {
+    const { actor, gym, alcohol, run } = yield* setUp
+    const fitness = yield* givenCategory(actor.userId)
+    const candidates = yield* Effect.forEach(["Run", "Swim", "Bike", "Row"], (name) =>
+      givenHabit(actor.userId, fitness, name, { perWeek: PerWeek.make(6) })
+    )
+    const weekly = candidates.find((habit) => Plan.assigned(habit, sunday).includes(sunday)) ?? gym
+
+    return { gym, alcohol, weekly, run }
+  })
+
+  it.effect("puts off a habit due today, and the day shows as deferred in counts and progress", () =>
+    Effect.gen(function* () {
+      const { weekly, run } = yield* setUpWeekly
+
+      const deferral = yield* deferHabit.run({ habitId: weekly.id }).pipe(run)
+      const counts = yield* getCounts.run({}).pipe(run)
+      const progress = yield* getProgress.run({ habitId: weekly.id }).pipe(run)
+
+      assert.strictEqual(deferral.forDay, sunday)
+      assert.deepStrictEqual(counts.deferred, [{ habitId: weekly.id, day: sunday }])
+      assert.strictEqual(progress[0]?.today, "Deferred")
+    }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("refuses a daily habit, an avoided one, one already put off or done, and an unknown one", () =>
+    Effect.gen(function* () {
+      const { gym, alcohol, weekly, run } = yield* setUpWeekly
+      const refused = (habitId: HabitId) =>
+        deferHabit.run({ habitId }).pipe(
+          run,
+          Effect.flip,
+          Effect.map((error) => (error._tag === "CantDefer" ? error.reason : error._tag))
+        )
+
+      const daily = yield* refused(gym.id)
+      const avoided = yield* refused(alcohol.id)
+      const unknown = yield* refused(missingHabit)
+      yield* deferHabit.run({ habitId: weekly.id }).pipe(run)
+      const twice = yield* refused(weekly.id)
+      yield* undoDeferral.run({ habitId: weekly.id }).pipe(run)
+      yield* logHabit.run({ habitId: weekly.id }).pipe(run)
+      const done = yield* refused(weekly.id)
+
+      assert.deepStrictEqual(
+        [daily, avoided, unknown, twice, done],
+        ["NoDayLeft", "Avoided", "HabitNotFound", "AlreadyDeferred", "Done"]
+      )
+    }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("taking a deferral back makes the day due again, once", () =>
+    Effect.gen(function* () {
+      const { weekly, run } = yield* setUpWeekly
+      const deferral = yield* deferHabit.run({ habitId: weekly.id }).pipe(run)
+
+      const withdrawal = yield* undoDeferral.run({ habitId: weekly.id }).pipe(run)
+      const again = yield* undoDeferral.run({ habitId: weekly.id, forDay: sunday }).pipe(run, Effect.flip)
+      const unknown = yield* undoDeferral.run({ habitId: missingHabit }).pipe(run, Effect.flip)
+      const counts = yield* getCounts.run({}).pipe(run)
+
+      assert.strictEqual(withdrawal.withdraws, deferral.id)
+      assert.strictEqual(again._tag, "NothingDeferred")
+      assert.strictEqual(unknown._tag, "HabitNotFound")
+      assert.deepStrictEqual(counts.deferred, [])
+    }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("a device's queued deferrals and take-backs sync like taps", () =>
+    Effect.gen(function* () {
+      const { gym, weekly, run } = yield* setUpWeekly
+      const pending = (tag: "Defer" | "Undefer", habitId: HabitId, n: number) => ({
+        _tag: tag,
+        entryId: EntryId.make(`01900000-0000-7000-8000-0000000f00${String(n).padStart(2, "0")}`),
+        habitId,
+        forDay: sunday,
+        occurredAt: now,
+        deviceId: DeviceId.make("01900000-0000-7000-8000-00000000d001")
+      })
+
+      const synced = yield* syncEntries
+        .run({
+          entries: [
+            pending("Defer", weekly.id, 1),
+            pending("Undefer", weekly.id, 2),
+            pending("Defer", weekly.id, 3),
+            pending("Defer", gym.id, 4),
+            pending("Undefer", gym.id, 5)
+          ]
+        })
+        .pipe(run)
+
+      assert.deepStrictEqual(
+        synced.results.map((result) => result.reason),
+        [null, null, null, "CantDefer", "NothingDeferred"]
+      )
+      assert.deepStrictEqual(synced.counts.deferred, [{ habitId: weekly.id, day: sunday }])
     }).pipe(Effect.provide(TestServices))
   )
 })

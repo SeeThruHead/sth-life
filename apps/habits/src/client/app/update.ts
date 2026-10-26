@@ -29,6 +29,7 @@ import * as Progress from "../pages/progress/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import * as TodayProps from "../pages/today/props.ts"
 import * as Today from "../pages/today/update.ts"
+import { progressFor } from "../lib/progress.ts"
 import * as Commands from "./commands.ts"
 import { Message } from "./messages.ts"
 import { isWide, ready } from "./model.ts"
@@ -93,6 +94,45 @@ const tapped = (session: Ready, habitId: HabitId, press: Log.Press, today = sess
   }
 }
 
+const deferredToday = (session: Ready, habitId: HabitId): boolean =>
+  (session.data.counts.deferred ?? []).some(
+    (each) => each.habitId === habitId && each.day === session.data.counts.today
+  )
+
+const deferrable = (session: Ready, habitId: HabitId): boolean => {
+  const habit = session.data.catalogue.habits.find((candidate) => candidate.id === habitId)
+  if (habit === undefined) return false
+
+  return progressFor(session.data.counts, session.data.catalogue)(habit).canDefer
+}
+
+const deferral = (session: Ready, habitId: HabitId, undo: boolean): Step => ({
+  session: withData(session, (data) => {
+    const others = (data.counts.deferred ?? []).filter(
+      (each) => each.habitId !== habitId || each.day !== data.counts.today
+    )
+
+    return {
+      ...data,
+      counts: { ...data.counts, deferred: undo ? others : [...others, { habitId, day: data.counts.today }] }
+    }
+  }),
+  commands: [Commands.Defer({ habitId, undo })]
+})
+
+const deferred = (session: Ready, habitId: HabitId): Step =>
+  deferrable(session, habitId)
+    ? deferral(session, habitId, false)
+    : { session, commands: [Commands.Defer({ habitId, undo: false })] }
+
+const undone = (session: Ready, habitId: HabitId): Step => {
+  if (!Today.isToday(session.ui.today, TodayProps.boundsOf(session.data)))
+    return tapped(session, habitId, "undo", shownDay(session))
+  if (!deferredToday(session, habitId)) return tapped(session, habitId, "undo", shownDay(session))
+
+  return deferral(session, habitId, true)
+}
+
 const stored = (model: Model, fresh: Pick<Data, "catalogue" | "counts" | "boards">): Return =>
   onReady(model, (session) => ({ session: withData(session, (data) => ({ ...data, ...fresh })) }))
 
@@ -123,8 +163,9 @@ const today = (session: Ready, message: Today.Message): Step => {
 
   return Today.OutMessage.match<Step>(next.outMessage, {
     Logged: ({ id }) => withCommands(tapped(base, id, "log", shownDay(base)), commands),
-    Undone: ({ id }) => withCommands(tapped(base, id, "undo", shownDay(base)), commands),
+    Undone: ({ id }) => withCommands(undone(base, id), commands),
     Slipped: ({ id }) => withCommands(tapped(base, id, heldOnAvoided(base, id), shownDay(base)), commands),
+    Deferred: ({ id }) => withCommands(deferred(base, id), commands),
     AddHabit: () => ({
       session: {
         ...base,
@@ -283,6 +324,7 @@ export const update = (model: Model, message: Message): Return =>
       model: { ...model, notice: Option.some(error) },
       commands: model.session._tag === "Ready" ? [Commands.LoadAll()] : []
     }),
+    Refused: ({ reason }) => ({ model: { ...model, notice: Option.some(reason) } }),
     DismissedNotice: () => ({ model: { ...model, notice: Option.none() } }),
     Navigated: ({ page, board }) =>
       onReady(model, (session) => ({

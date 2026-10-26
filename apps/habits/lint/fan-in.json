@@ -4,6 +4,7 @@
   "domains/catalogue/Habit.ts": 8,
   "domains/catalogue/Hue.ts": 5,
   "domains/dashboards/Board.ts": 4,
+  "domains/progress/Summary.ts": 3,
   "domains/settings/Preferences.ts": 4,
   "domains/tracking/DayCount.ts": 2,
   "domains/tracking/Entry.ts": 2

@@ -16,6 +16,7 @@ export type Judgement =
   | { readonly _tag: "Extra" }
   | { readonly _tag: "Clean" }
   | { readonly _tag: "Slipped"; readonly slips: number }
+  | { readonly _tag: "Deferred" }
 
 type Week = {
   readonly rules: Rules
@@ -73,9 +74,14 @@ const owing = (week: Week, ledger: Ledger, day: Day): Judgement => {
 const onFree = (week: Week, ledger: Ledger, day: Day, count: number): Ledger =>
   isMet(week.rules, count) ? onFreeDone(week, ledger, day) : record(ledger, day, owing(week, ledger, day))
 
+const isDeferred = (week: Week, day: Day): boolean => History.deferredDays(week.history)(week.rules.id).includes(day)
+
+const deferred: Judgement = { _tag: "Deferred" }
+
 const step = (week: Week, ledger: Ledger, day: Day): Ledger => {
   if (!isTracked(week.rules, day)) return record(ledger, day, { _tag: "Untracked" })
   const count = History.countOn(week.history, week.rules.id, day)
+  if (isDeferred(week, day) && !isMet(week.rules, count)) return record(ledger, day, deferred)
 
   return week.plan.includes(day) ? onAsked(week, ledger, day, count) : onFree(week, ledger, day, count)
 }
@@ -90,7 +96,7 @@ const weekOf = (rules: Rules, history: History.History, plan: ReadonlyArray<Day>
 const avoided = (count: number): Judgement => (count === 0 ? { _tag: "Clean" } : { _tag: "Slipped", slips: count })
 
 const ledgerFor = (rules: Rules, history: History.History, days: ReadonlyArray<Day>): ReadonlyMap<Day, Judgement> => {
-  const plans = Plan.weeks(rules, history.today)
+  const plans = Plan.weeks(rules, history.today, History.deferredDays(history))
   const starts = [...new Set(days.map(weekStart))]
 
   return new Map(starts.flatMap((start) => weekOf(rules, history, plans.get(start) ?? [], start)))

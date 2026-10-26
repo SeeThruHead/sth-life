@@ -5,6 +5,8 @@ import { TrackingRepo } from "./TrackingRepo.ts"
 import type { Recorded } from "./TrackingRepo.ts"
 import { DayFull, EntryNotFound, FutureDay, NotUndoable, NothingToUndo } from "./Entry.ts"
 import type { DayCount } from "./DayCount.ts"
+import { NothingDeferred } from "./Deferral.ts"
+import type { Deferral, DeferredDay } from "./Deferral.ts"
 import type { Entry } from "./Entry.ts"
 import { canLog, isFuture } from "./Log.ts"
 
@@ -33,6 +35,23 @@ export type UndoLast = {
   readonly deviceId: DeviceId
 }
 
+export type Deferring = {
+  readonly entryId: EntryId
+  readonly habitId: HabitId
+  readonly forDay: Day
+  readonly occurredAt: DateTime.Utc
+  readonly deviceId: DeviceId
+}
+
+const deferralOf = (input: Deferring, withdraws: EntryId | null): Deferral => ({
+  id: input.entryId,
+  habitId: input.habitId,
+  forDay: input.forDay,
+  occurredAt: input.occurredAt,
+  deviceId: input.deviceId,
+  withdraws
+})
+
 const retraction = (
   original: Entry,
   input: { readonly entryId: EntryId; readonly occurredAt: DateTime.Utc; readonly deviceId: DeviceId }
@@ -56,6 +75,12 @@ export class Tracking extends Context.Service<
     history(userId: UserId, habitId: HabitId): Effect.Effect<ReadonlyArray<Entry>>
     backup(userId: UserId): Effect.Effect<ReadonlyArray<Recorded>>
     restore(userId: UserId, entries: ReadonlyArray<Recorded>): Effect.Effect<void>
+    defer(userId: UserId, input: Deferring): Effect.Effect<Deferral>
+    withdrawDeferral(userId: UserId, input: Deferring): Effect.Effect<Deferral, NothingDeferred>
+    deferredDays(
+      userId: UserId,
+      range: { readonly from: Day; readonly to: Day }
+    ): Effect.Effect<ReadonlyArray<DeferredDay>>
   }
 >()("habits/domains/tracking/Tracking") {
   static readonly layerNoDeps = Layer.effect(
@@ -133,7 +158,49 @@ export class Tracking extends Context.Service<
         })
       }, Effect.orDie)
 
-      return Tracking.of({ recordDone, retract, undoLast, dayCounts, history, backup, restore })
+      const storeDeferral = Effect.fnUntraced(function* (userId: UserId, deferral: Deferral) {
+        const now = yield* DateTime.now
+
+        return yield* repo.insertDeferral(userId, deferral, now)
+      }, Effect.orDie)
+
+      const defer = Effect.fn("Tracking.defer")(function* (userId: UserId, input: Deferring) {
+        const retried = yield* repo.findDeferral(userId, input.entryId).pipe(Effect.orDie)
+        if (Option.isSome(retried)) return retried.value
+        const active = yield* repo.activeDeferralOn(userId, input.habitId, input.forDay).pipe(Effect.orDie)
+        if (Option.isSome(active)) return active.value
+
+        return yield* storeDeferral(userId, deferralOf(input, null))
+      })
+
+      const withdrawDeferral = Effect.fn("Tracking.withdrawDeferral")(function* (userId: UserId, input: Deferring) {
+        const retried = yield* repo.findDeferral(userId, input.entryId).pipe(Effect.orDie)
+        if (Option.isSome(retried)) return retried.value
+        const active = yield* repo.activeDeferralOn(userId, input.habitId, input.forDay).pipe(Effect.orDie)
+        if (Option.isNone(active)) return yield* new NothingDeferred({ habitId: input.habitId, forDay: input.forDay })
+
+        return yield* storeDeferral(userId, deferralOf(input, active.value.id))
+      })
+
+      const deferredDays = Effect.fn("Tracking.deferredDays")(function* (
+        userId: UserId,
+        range: { readonly from: Day; readonly to: Day }
+      ) {
+        return yield* repo.deferredDays(userId, range.from, range.to)
+      }, Effect.orDie)
+
+      return Tracking.of({
+        recordDone,
+        retract,
+        undoLast,
+        dayCounts,
+        history,
+        backup,
+        restore,
+        defer,
+        withdrawDeferral,
+        deferredDays
+      })
     })
   )
 

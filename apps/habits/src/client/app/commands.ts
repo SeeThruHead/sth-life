@@ -126,6 +126,29 @@ export const Tap = Command.define("Tap", {
     press(habitId, forDay, undo).pipe(Effect.andThen(changed), Effect.catch(failed))
 })
 
+const putOff = Effect.fnUntraced(function* (habitId: HabitId, undo: boolean) {
+  const local = yield* LocalLog
+  const input = {
+    entryId: yield* newId(EntryId),
+    occurredAt: yield* DateTime.now,
+    deviceId: yield* local.deviceId,
+    habitId
+  }
+
+  yield* undo ? asUser(LogSteps.undeferTap(input)).pipe(Effect.ignore) : asUser(LogSteps.deferTap(input))
+})
+
+export const Defer = Command.define("Defer", {
+  args: { habitId: HabitId, undo: Schema.Boolean },
+  messages: [Message.StoreChanged, Message.Refused, Message.Failed],
+  execute: ({ habitId, undo }) =>
+    putOff(habitId, undo).pipe(
+      Effect.andThen(changed),
+      Effect.catchTag("CantDefer", (refused) => Effect.succeed(Message.Refused({ reason: refused.message }))),
+      Effect.catch(failed)
+    )
+})
+
 export const SaveHabit = Command.define("SaveHabit", {
   args: {
     save: Schema.Union([

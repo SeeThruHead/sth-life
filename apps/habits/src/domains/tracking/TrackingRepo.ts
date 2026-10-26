@@ -6,8 +6,10 @@ import type { Day as DayValue } from "@sth-life/kernel/Day.ts"
 import { HabitId } from "../../kernel/Ids.ts"
 import type { EntryId, UserId } from "../../kernel/Ids.ts"
 import { Count, DayCount } from "./DayCount.ts"
+import { Deferral } from "./Deferral.ts"
+import type { DeferredDay } from "./Deferral.ts"
 import { Entry } from "./Entry.ts"
-import { activeCountSql, events } from "./Events.ts"
+import { activeCountSql, activeDeferral, events } from "./Events.ts"
 
 export class TrackingRepoError extends Schema.TaggedError<TrackingRepoError, { readonly brand: unique symbol }>()(
   "TrackingRepoError",
@@ -57,6 +59,36 @@ const first = (userId: UserId, query: string, bind: { readonly [key: string]: st
     found[0] === undefined ? Effect.succeed(Option.none<Entry>()) : Effect.asSome(toEntry(found[0]))
   )
 
+const DeferralRow = Schema.Struct({
+  id: Schema.String,
+  habit_id: Schema.String,
+  for_day: Schema.String,
+  occurred_at: Schema.String,
+  device_id: Schema.String,
+  withdraws: Schema.NullOr(Schema.String)
+})
+
+const toDeferral = (row: typeof DeferralRow.Type) =>
+  Schema.decodeEffect(Deferral)({
+    id: row.id,
+    habitId: row.habit_id,
+    forDay: row.for_day,
+    occurredAt: row.occurred_at,
+    deviceId: row.device_id,
+    withdraws: row.withdraws
+  })
+
+const DeferralRows = Schema.Array(DeferralRow)
+
+const DeferredRows = Schema.Array(Schema.Struct({ habit_id: HabitId, for_day: Day }))
+
+const firstDeferral = (userId: UserId, query: string, bind: { readonly [key: string]: string }) =>
+  Effect.flatMap(storeOf(userId), (store) =>
+    Effect.flatMap(read(store, query, bind, DeferralRows), (found) =>
+      found[0] === undefined ? Effect.succeed(Option.none<Deferral>()) : Effect.asSome(toDeferral(found[0]))
+    )
+  )
+
 export class TrackingRepo extends Context.Service<
   TrackingRepo,
   {
@@ -76,6 +108,18 @@ export class TrackingRepo extends Context.Service<
     dayCounts(userId: UserId, from: DayValue, to: DayValue): Effect.Effect<ReadonlyArray<DayCount>, TrackingRepoError>
     countOn(userId: UserId, habitId: HabitId, day: DayValue): Effect.Effect<number, TrackingRepoError>
     allEntries(userId: UserId): Effect.Effect<ReadonlyArray<Recorded>, TrackingRepoError>
+    insertDeferral(userId: UserId, deferral: Deferral, now: DateTime.Utc): Effect.Effect<Deferral, TrackingRepoError>
+    findDeferral(userId: UserId, id: EntryId): Effect.Effect<Option.Option<Deferral>, TrackingRepoError>
+    activeDeferralOn(
+      userId: UserId,
+      habitId: HabitId,
+      day: DayValue
+    ): Effect.Effect<Option.Option<Deferral>, TrackingRepoError>
+    deferredDays(
+      userId: UserId,
+      from: DayValue,
+      to: DayValue
+    ): Effect.Effect<ReadonlyArray<DeferredDay>, TrackingRepoError>
   }
 >()("habits/domains/tracking/TrackingRepo") {
   static readonly layer: Layer.Layer<TrackingRepo, never, Stores> = Layer.effect(
@@ -172,7 +216,68 @@ export class TrackingRepo extends Context.Service<
         Effect.provideContext(context)
       )
 
-      return TrackingRepo.of({ insertEntry, findEntry, entriesFor, latestActive, dayCounts, countOn, allEntries })
+      const insertDeferral = Effect.fn("TrackingRepo.insertDeferral")(
+        function* (userId: UserId, deferral: Deferral, now: DateTime.Utc) {
+          const store = yield* storeOf(userId)
+
+          yield* commit(store, events.deferralRecorded({ deferral, recordedAt: DateTime.formatIso(now) }))
+
+          return deferral
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const findDeferral = Effect.fn("TrackingRepo.findDeferral")(
+        function* (userId: UserId, id: EntryId) {
+          return yield* firstDeferral(userId, "SELECT * FROM tracking_deferrals WHERE id = $id", { id })
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const activeDeferralOn = Effect.fn("TrackingRepo.activeDeferralOn")(
+        function* (userId: UserId, habitId: HabitId, day: DayValue) {
+          return yield* firstDeferral(
+            userId,
+            `SELECT * FROM tracking_deferrals d WHERE habit_id = $habitId AND for_day = $day AND ${activeDeferral}`,
+            { habitId, day }
+          )
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const deferredDays = Effect.fn("TrackingRepo.deferredDays")(
+        function* (userId: UserId, from: DayValue, to: DayValue) {
+          const store = yield* storeOf(userId)
+          const found = yield* read(
+            store,
+            `SELECT habit_id, for_day FROM tracking_deferrals d
+           WHERE ${activeDeferral} AND for_day BETWEEN $from AND $to ORDER BY for_day, habit_id`,
+            { from, to },
+            DeferredRows
+          )
+
+          return found.map((row) => ({ habitId: row.habit_id, day: row.for_day }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      return TrackingRepo.of({
+        insertEntry,
+        findEntry,
+        entriesFor,
+        latestActive,
+        dayCounts,
+        countOn,
+        allEntries,
+        insertDeferral,
+        findDeferral,
+        activeDeferralOn,
+        deferredDays
+      })
     })
   )
 }

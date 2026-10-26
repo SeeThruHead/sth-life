@@ -152,6 +152,29 @@ describe("today rows", () => {
     assert.strictEqual(gymOn(after, [])?.note, `Make up ${weekdayOf(first)} · 0 of 3 this week`)
   })
 
+  it("a habit put off today says so without naming the day it moved to", () => {
+    const gym = habit("Gym")
+    const start = weekStart(data.counts.today)
+    const first = Plan.assigned(gym, start)[0] ?? data.counts.today
+    const gymDeferred = (days: ReadonlyArray<typeof first>) =>
+      required(
+        todayRows({
+          ...data,
+          counts: {
+            ...data.counts,
+            today: first,
+            counts: data.counts.counts.filter((count) => count.habitId !== gym.id),
+            deferred: days.map((day) => ({ habitId: gym.id, day }))
+          }
+        }).find((candidate) => candidate.id === gym.id)
+      )
+
+    assert.deepInclude(gymDeferred([first]), {
+      deferred: true,
+      note: "Moved to another day this week · hold to take it back"
+    })
+  })
+
   it("names the day in words", () => {
     assert.deepInclude(Today.propsFrom(loaded(data), TodayUpdate.initial), {
       weekday: "Sunday",

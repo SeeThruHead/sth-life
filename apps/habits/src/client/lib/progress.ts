@@ -1,6 +1,6 @@
 import type { Day } from "@sth-life/kernel/Day.ts"
 import * as History from "../../domains/progress/History.ts"
-import type { HabitDay } from "../../domains/progress/History.ts"
+import type { DeferredDay, HabitDay } from "../../domains/progress/History.ts"
 import { spaced } from "../../domains/progress/Rules.ts"
 import type { GroupShape, Rules } from "../../domains/progress/Rules.ts"
 import * as Score from "../../domains/progress/Score.ts"
@@ -9,7 +9,12 @@ import * as Week from "../../domains/progress/Week.ts"
 
 export type DayScore = Score.Score
 
-export type Counts = { readonly today: Day; readonly from: Day; readonly counts: ReadonlyArray<HabitDay> }
+export type Counts = {
+  readonly today: Day
+  readonly from: Day
+  readonly counts: ReadonlyArray<HabitDay>
+  readonly deferred?: ReadonlyArray<DeferredDay>
+}
 
 export type HabitProgress = {
   readonly done: boolean
@@ -17,6 +22,8 @@ export type HabitProgress = {
   readonly asked: boolean
   readonly tracked: boolean
   readonly makeUpFor: Day | null
+  readonly deferred: boolean
+  readonly canDefer: boolean
   readonly count: number
   readonly streak: number
   readonly doneThisWeek: number
@@ -25,7 +32,7 @@ export type HabitProgress = {
 }
 
 export const historyOf = (counts: Counts): History.History =>
-  History.make({ today: counts.today, from: counts.from, rows: counts.counts })
+  History.make({ today: counts.today, from: counts.from, rows: counts.counts, deferrals: counts.deferred ?? [] })
 
 export const days = History.days
 
@@ -40,6 +47,8 @@ export const of = (rules: Rules, history: History.History): HabitProgress => {
     asked: Summary.isAskedToday(summary),
     tracked: summary.today._tag !== "Untracked",
     makeUpFor: summary.today._tag === "MakeUp" ? summary.today.for : null,
+    deferred: summary.today._tag === "Deferred",
+    canDefer: false,
     count: summary.count,
     streak: summary.streak,
     doneThisWeek: summary.doneThisWeek,
@@ -69,6 +78,16 @@ export type Scheduling = { readonly habits: ReadonlyArray<Rules>; readonly group
 export const progressFor = (counts: Counts, scheduling: Scheduling): ((rules: Rules) => HabitProgress) => {
   const history = historyOf(counts)
   const withGroups = new Map(spaced(scheduling.habits, scheduling.groups).map((habit) => [habit.id, habit]))
+  const standing = {
+    habits: scheduling.habits,
+    groups: scheduling.groups,
+    today: counts.today,
+    rows: counts.counts,
+    deferrals: counts.deferred ?? []
+  }
 
-  return (rules) => of(withGroups.get(rules.id) ?? rules, history)
+  return (rules) => ({
+    ...of(withGroups.get(rules.id) ?? rules, history),
+    canDefer: Summary.canDeferToday(standing, rules.id)
+  })
 }

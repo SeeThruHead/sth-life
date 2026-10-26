@@ -38,6 +38,7 @@ const styles = stylex.create({
   soft: { borderRadius: 0, backgroundColor: colors.surface },
   calm: { backgroundColor: "color-mix(in oklab, var(--cat) 13%, var(--surface))" },
   calmDone: { backgroundColor: "color-mix(in oklab, var(--cat) 30%, var(--surface))" },
+  deferred: { backgroundColor: `color-mix(in oklab, ${colors.clay} 16%, ${colors.surface})` },
   holdFill: {
     position: "absolute",
     inset: 0,
@@ -81,6 +82,7 @@ export type TapRowProps<M> = {
   readonly hue: string
   readonly label: string
   readonly done: boolean
+  readonly deferred?: boolean
   readonly first: boolean
   readonly holding: boolean
   readonly onPress: (at: number, x: number, y: number) => M
@@ -114,7 +116,8 @@ export const TapRow = <M>(h: HtmlBuilder<M>, props: TapRowProps<M>): Html =>
         props.look !== "calm" && !props.first && styles.divided,
         props.look === "crisp" && props.first && styles.divided,
         props.look === "calm" && styles.calm,
-        props.look === "calm" && props.done && styles.calmDone
+        props.look === "calm" && props.done && styles.calmDone,
+        props.deferred === true && styles.deferred
       ),
       h.Role("button"),
       h.Tabindex(0),

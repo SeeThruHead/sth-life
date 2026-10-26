@@ -15,6 +15,19 @@ const sunday = weekStart(today)
 
 const gaps = (days: ReadonlyArray<Day>) => days.slice(1).map((day, index) => daysBetween(days[index] ?? day, day))
 
+const candidates = (perWeek: number, restDays: number) =>
+  Array.from({ length: 40 }, (_, index) => ({
+    ...daily,
+    id: HabitId.make(`01900000-0000-7000-8000-c000000000${String(index).padStart(2, "0")}`),
+    perWeek,
+    restDays,
+    trackedSince: addDays(sunday, -30)
+  }))
+
+const none = () => []
+
+const deferring = (day: Day) => () => [day]
+
 const weeksAhead = (rules: Rules, from: Day, count: number) =>
   Array.from({ length: count }, (_, week) => Plan.assigned(rules, addDays(from, week * 7)))
 
@@ -171,5 +184,117 @@ describe("Plan", () => {
       assert.deepStrictEqual(spaced([gym, avoided], [group]), [gym, avoided])
       assert.deepStrictEqual(spaced([{ ...daily }], []), [daily])
     })
+
+    it("moves a deferred session to another day that keeps the group's spacing", () => {
+      const [gymRules, pelotonRules] = spaced([gym, spinbike], [group])
+      const gymPlanned = gymRules ?? gym
+      const pelotonPlanned = pelotonRules ?? spinbike
+      const weeks = Array.from({ length: 20 }, (_, index) => addDays(weekStart(startsOn), index * 7))
+      const week =
+        weeks.find((start) => {
+          const day = Plan.assigned(gymPlanned, start)[0] ?? start
+
+          return Plan.canDefer(gymPlanned, day, () => [])
+        }) ?? sunday
+      const day = Plan.assigned(gymPlanned, week)[0] ?? week
+      const deferrals = (id: HabitId) => (id === gymId ? [day] : [])
+      const moved = Plan.assigned(gymPlanned, week, deferrals)
+      const all = [...moved, ...Plan.assigned(pelotonPlanned, week, deferrals)].toSorted()
+
+      assert.lengthOf(moved, 1)
+      assert.isTrue(moved.every((each) => each > day))
+      assert.isTrue(gaps(all).every((gap) => gap >= 2))
+    })
+  })
+
+  describe("a deferred day", () => {
+    const early = candidates(1, 0).filter((habit) => (Plan.assigned(habit, sunday)[0] ?? sunday) <= addDays(sunday, 3))
+
+    it("moves the session to a later day of the same week, and not always the next one", () => {
+      const moves = early.map((habit) => {
+        const day = Plan.assigned(habit, sunday)[0] ?? sunday
+        const moved = Plan.assigned(habit, sunday, deferring(day))
+
+        assert.lengthOf(moved, 1)
+        assert.isTrue(moved.every((each) => each > day && weekStart(each) === sunday))
+
+        return daysBetween(day, moved[0] ?? day)
+      })
+
+      assert.isAbove(early.length, 3)
+      assert.isAbove(new Set(moves).size, 1)
+    })
+
+    it("moves to the same day every time it is asked", () => {
+      const habit = early[0] ?? daily
+      const day = Plan.assigned(habit, sunday)[0] ?? sunday
+
+      assert.deepStrictEqual(Plan.assigned(habit, sunday, deferring(day)), Plan.assigned(habit, sunday, deferring(day)))
+    })
+
+    it("never moves a session onto another day put off that week", () => {
+      const moved = early.map((habit) => {
+        const day = Plan.assigned(habit, sunday)[0] ?? sunday
+        const next = addDays(day, 1)
+
+        return { next, days: Plan.assigned(habit, sunday, () => [day, next]) }
+      })
+
+      assert.isTrue(moved.every(({ next, days }) => !days.includes(next)))
+      assert.isTrue(moved.some(({ days }) => days.length === 1))
+    })
+
+    it("keeps the sessions before it and changes nothing when the day wasn't asked for", () => {
+      const habit = candidates(3, 0).find((each) => (Plan.assigned(each, sunday)[1] ?? sunday) <= addDays(sunday, 4))
+      const planned = Plan.assigned(habit ?? daily, sunday)
+      const [first = sunday, second = sunday] = planned
+      const off = Array.from({ length: 7 }, (_, offset) => addDays(sunday, offset)).find(
+        (day) => !planned.includes(day)
+      )
+
+      assert.deepStrictEqual(Plan.assigned(habit ?? daily, sunday, deferring(second)).slice(0, 1), [first])
+      assert.notInclude(Plan.assigned(habit ?? daily, sunday, deferring(second)), second)
+      assert.deepStrictEqual(Plan.assigned(habit ?? daily, sunday, deferring(off ?? sunday)), planned)
+    })
+
+    it("can be deferred only when every session still fits later in the week", () => {
+      const habit = early[0] ?? daily
+      const day = Plan.assigned(habit, sunday)[0] ?? sunday
+      const saturday = addDays(sunday, 6)
+      const late = candidates(1, 0).find((each) => Plan.assigned(each, sunday)[0] === saturday)
+      const off = day === sunday ? addDays(sunday, 1) : sunday
+
+      assert.isTrue(Plan.canDefer(habit, day, none))
+      assert.isFalse(Plan.canDefer(habit, off, none))
+      assert.isFalse(Plan.canDefer(late ?? { ...daily, perWeek: 1, trackedSince: saturday }, saturday, none))
+      assert.isFalse(Plan.canDefer(daily, sunday, none))
+      assert.isFalse(Plan.canDefer({ ...habit, kind: "avoid" }, day, none))
+    })
+
+    it.prop(
+      "week after week, deferring a session keeps every session spaced by the rest days and off every deferred day",
+      { perWeek: Int(1, 4), restDays: Int(0, 2), id: Int(0, 9999), which: Int(0, 3) },
+      ({ perWeek, restDays, id, which }) => {
+        const habit = {
+          ...daily,
+          id: HabitId.make(`01900000-0000-7000-8000-${String(id).padStart(12, "0")}`),
+          perWeek,
+          restDays,
+          trackedSince: addDays(sunday, -7)
+        }
+        const starts = Array.from({ length: 6 }, (_, week) => addDays(sunday, week * 7))
+        const deferred = starts.flatMap((start) => {
+          const days = Plan.assigned(habit, start)
+
+          return days.slice(Math.min(which, days.length - 1), Math.min(which, days.length - 1) + 1)
+        })
+        const plan = Plan.weeks(habit, addDays(sunday, 42), () => deferred)
+        const all = starts.flatMap((start) => plan.get(start) ?? [])
+
+        assert.isTrue(gaps(all).every((gap) => gap > restDays))
+        assert.isTrue(all.every((day) => !deferred.includes(day)))
+        assert.isTrue(starts.every((start) => (plan.get(start) ?? []).every((day) => weekStart(day) === start)))
+      }
+    )
   })
 })

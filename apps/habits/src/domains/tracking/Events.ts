@@ -1,5 +1,6 @@
 import { Events, State } from "@livestore/livestore"
 import { DateTime, Schema } from "effect"
+import { Deferral } from "./Deferral.ts"
 import { Entry } from "./Entry.ts"
 import { canLog } from "./Log.ts"
 
@@ -22,6 +23,22 @@ export const tables = {
       { name: "tracking_entries_habit_day", columns: ["habit_id", "for_day"] },
       { name: "tracking_entries_retracts", columns: ["retracts"] }
     ]
+  }),
+  deferrals: State.SQLite.table({
+    name: "tracking_deferrals",
+    columns: {
+      id: text({ primaryKey: true }),
+      habit_id: text(),
+      for_day: text(),
+      occurred_at: text(),
+      recorded_at: text(),
+      device_id: text(),
+      withdraws: text({ nullable: true })
+    },
+    indexes: [
+      { name: "tracking_deferrals_habit_day", columns: ["habit_id", "for_day"] },
+      { name: "tracking_deferrals_withdraws", columns: ["withdraws"] }
+    ]
   })
 }
 
@@ -29,8 +46,16 @@ export const events = {
   entryRecorded: Events.synced({
     name: "v1.EntryRecorded",
     schema: Schema.Struct({ entry: Entry, recordedAt: Schema.String, limit: Schema.NullOr(Schema.Int) })
+  }),
+  deferralRecorded: Events.synced({
+    name: "v1.DeferralRecorded",
+    schema: Schema.Struct({ deferral: Deferral, recordedAt: Schema.String })
   })
 }
+
+export const activeDeferral = `
+  d.withdraws IS NULL AND NOT EXISTS (SELECT 1 FROM tracking_deferrals w WHERE w.withdraws = d.id)
+`
 
 export const activeCountSql = `
   SELECT COUNT(*) AS count FROM tracking_entries e
@@ -85,7 +110,41 @@ const row = (entry: Entry, recordedAt: string) => ({
   retracts: entry.retracts
 })
 
+const Found = Schema.Array(Schema.Unknown)
+
+const found = (query: Query, sql: string, bindValues: { readonly [key: string]: string }): boolean =>
+  Schema.decodeUnknownSync(Found)(query({ query: sql, bindValues })).length > 0
+
+const isDeferredAlready = (query: Query, deferral: Deferral): boolean =>
+  found(
+    query,
+    `SELECT 1 FROM tracking_deferrals d WHERE d.habit_id = $habitId AND d.for_day = $forDay AND ${activeDeferral}`,
+    { habitId: deferral.habitId, forDay: deferral.forDay }
+  )
+
+const isWithdrawable = (query: Query, withdraws: string): boolean =>
+  found(query, `SELECT 1 FROM tracking_deferrals d WHERE d.id = $id AND ${activeDeferral}`, { id: withdraws })
+
+const deferralAllowed = (query: Query, deferral: Deferral): boolean => {
+  if (found(query, "SELECT 1 FROM tracking_deferrals WHERE id = $id", { id: deferral.id })) return false
+  if (deferral.withdraws !== null) return isWithdrawable(query, deferral.withdraws)
+
+  return !isDeferredAlready(query, deferral)
+}
+
+const deferralRow = (deferral: Deferral, recordedAt: string) => ({
+  id: deferral.id,
+  habit_id: deferral.habitId,
+  for_day: deferral.forDay,
+  occurred_at: DateTime.formatIso(deferral.occurredAt),
+  recorded_at: recordedAt,
+  device_id: deferral.deviceId,
+  withdraws: deferral.withdraws
+})
+
 export const materializers = State.SQLite.materializers(events, {
   "v1.EntryRecorded": ({ entry, recordedAt, limit }, { query }) =>
-    isAllowed(query, entry, limit) ? tables.entries.insert(row(entry, recordedAt)) : []
+    isAllowed(query, entry, limit) ? tables.entries.insert(row(entry, recordedAt)) : [],
+  "v1.DeferralRecorded": ({ deferral, recordedAt }, { query }) =>
+    deferralAllowed(query, deferral) ? tables.deferrals.insert(deferralRow(deferral, recordedAt)) : []
 })

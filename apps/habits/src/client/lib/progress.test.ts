@@ -75,4 +75,23 @@ describe("progress for the client", () => {
     assert.isFalse(progress({ ...vitamins, id: other }).done)
     assert.strictEqual(Progress.recentDays, 28)
   })
+
+  it("says whether today can be put off, and once it is, that it was and the day it moved to", () => {
+    const weekly =
+      Array.from({ length: 20 }, (_, index) => ({
+        ...vitamins,
+        id: HabitId.make(`01900000-0000-7000-8000-f000000000${String(index).padStart(2, "0")}`),
+        perWeek: 3,
+        trackedSince: ago(30)
+      })).find((habit) => Plan.assigned(habit, today).includes(today)) ?? vitamins
+    const scheduling = { habits: [weekly], groups: [] }
+    const open = Progress.progressFor(counts([]), scheduling)(weekly)
+    const putOff = Progress.progressFor(
+      { ...counts([]), deferred: [{ habitId: weekly.id, day: today }] },
+      scheduling
+    )(weekly)
+
+    assert.deepInclude(open, { canDefer: true, deferred: false, due: true })
+    assert.deepInclude(putOff, { canDefer: false, deferred: true, due: false, asked: true })
+  })
 })

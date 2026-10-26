@@ -3,6 +3,7 @@ import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
 import { HabitNotFound } from "../../domains/catalogue/Habit.ts"
 import { DayCount } from "../../domains/tracking/DayCount.ts"
+import { CantDefer, Deferral, DeferredDay, NothingDeferred } from "../../domains/tracking/Deferral.ts"
 import { DayFull, Entry, EntryNotFound, FutureDay, NotUndoable, NothingToUndo } from "../../domains/tracking/Entry.ts"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
@@ -36,7 +37,28 @@ export const UndoLast = Action.command("UndoLast", {
   error: Schema.Union([HabitNotFound, NothingToUndo])
 })
 
-export const Counts = Schema.Struct({ today: Day, from: Day, to: Day, counts: Schema.Array(DayCount) })
+export const DeferHabit = Action.command("DeferHabit", {
+  description:
+    "Put off a habit that is due today: today stops counting against it, and the week's plan moves its session to another day later this week that still keeps its rest days. Only for a do habit asked for today and not yet done; refused with CantDefer when it isn't due today, is already done or put off, or no later day this week fits. Callers that retry pass their own entryId.",
+  input: { habitId: HabitId, ...Stamp },
+  success: Deferral,
+  error: Schema.Union([HabitNotFound, CantDefer])
+})
+
+export const UndoDeferral = Action.command("UndoDeferral", {
+  description: "Take back putting off a habit on a day (today when forDay is left out), so that day is due again.",
+  input: { habitId: HabitId, forDay: Schema.optionalKey(Day), ...Stamp },
+  success: Deferral,
+  error: Schema.Union([HabitNotFound, NothingDeferred])
+})
+
+export const Counts = Schema.Struct({
+  today: Day,
+  from: Day,
+  to: Day,
+  counts: Schema.Array(DayCount),
+  deferred: Schema.optionalKey(Schema.Array(DeferredDay))
+})
 export type Counts = typeof Counts.Type
 
 export const GetCounts = Action.query("GetCounts", {
@@ -57,7 +79,9 @@ const Recorded = {
 
 export const PendingEntry = Schema.Union([
   Schema.TaggedStruct("Log", Recorded),
-  Schema.TaggedStruct("UndoLast", Recorded)
+  Schema.TaggedStruct("UndoLast", Recorded),
+  Schema.TaggedStruct("Defer", Recorded),
+  Schema.TaggedStruct("Undefer", Recorded)
 ])
 export type PendingEntry = typeof PendingEntry.Type
 
@@ -70,12 +94,27 @@ export type SyncResult = typeof SyncResult.Type
 
 export const SyncEntries = Action.command("SyncEntries", {
   description:
-    "Send the taps (Log) and undos (UndoLast) a device recorded, possibly while offline, in the order they happened. Each is applied once: an entryId the server already has is ignored. An entry the server refuses (a full day, a future day, nothing to undo, an archived habit) is reported with its reason and dropped. Returns what happened to each entry and the counts afterwards.",
+    "Send the taps (Log), undos (UndoLast), deferrals (Defer) and taken-back deferrals (Undefer) a device recorded, possibly while offline, in the order they happened. Each is applied once: an entryId the server already has is ignored. An entry the server refuses (a full day, a future day, nothing to undo, an archived habit) is reported with its reason and dropped. Returns what happened to each entry and the counts afterwards.",
   input: { entries: Schema.Array(PendingEntry) },
   success: Schema.Struct({ results: Schema.Array(SyncResult), counts: Counts }),
   error: Schema.Never
 })
 
-export const LogApi = RpcGroup.make(LogHabit.rpc, UndoEntry.rpc, UndoLast.rpc, GetCounts.rpc, SyncEntries.rpc)
+export const LogApi = RpcGroup.make(
+  LogHabit.rpc,
+  UndoEntry.rpc,
+  UndoLast.rpc,
+  DeferHabit.rpc,
+  UndoDeferral.rpc,
+  GetCounts.rpc,
+  SyncEntries.rpc
+)
 
-export const LogTools = Toolkit.make(LogHabit.tool, UndoEntry.tool, UndoLast.tool, GetCounts.tool)
+export const LogTools = Toolkit.make(
+  LogHabit.tool,
+  UndoEntry.tool,
+  UndoLast.tool,
+  DeferHabit.tool,
+  UndoDeferral.tool,
+  GetCounts.tool
+)

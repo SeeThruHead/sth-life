@@ -27,6 +27,7 @@ import { Message } from "./messages.ts"
 import { initial } from "./model.ts"
 import type { Model, Ready } from "./model.ts"
 import { rows as todayRows } from "../pages/today/props.ts"
+import { progressFor } from "../lib/progress.ts"
 import { currentBoard, init, update } from "./update.ts"
 import type { Return } from "./update.ts"
 
@@ -71,6 +72,15 @@ const run = (model: Model, messages: ReadonlyArray<Message>): Return =>
     { model }
   )
 
+const swipe = (id: HabitId) =>
+  [
+    Today.Message.PressedRow({ id, at: 0, x: 200, y: 300, avoid: false }),
+    Today.Message.TouchedPage({ x: 200, y: 300 }),
+    Today.Message.MovedRow({ id, x: 100, y: 300 }),
+    Today.Message.ReleasedRow({ id }),
+    Today.Message.LiftedPage({ x: 100, y: 300 })
+  ].map((message) => Message.GotToday({ message }))
+
 const valueOf = (model: Model, name: string) => {
   const session = sessionOf(model)
   const rows = todayRows(session.data)
@@ -105,6 +115,13 @@ describe("loading", () => {
     assert.deepStrictEqual(names(failed), ["LoadAll"])
     assert.isTrue(Option.isNone(update(failed.model, Message.DismissedNotice()).model.notice))
     assert.deepStrictEqual(names(update(phone, Message.Failed({ error: "x" }))), [])
+  })
+
+  it("a refusal shows why and keeps the notice, since nothing changed that needs reloading", () => {
+    const refused = update(loadedOn(phone), Message.Refused({ reason: "It's already done today" }))
+
+    assert.deepStrictEqual(refused.model.notice, Option.some("It's already done today"))
+    assert.deepStrictEqual(names(refused), [])
   })
 })
 
@@ -234,6 +251,59 @@ describe("today", () => {
     assert.deepStrictEqual(names(hidden), ["FlushAndUpdate"])
     assert.deepStrictEqual(hidden.model, loadedOn(phone))
     assert.deepStrictEqual(update(hidden.model, Message.TelemetryFlushed()).model, hidden.model)
+  })
+
+  describe("putting a habit off", () => {
+    const laundry = required(Sample.habits.find((habit) => habit.name === "Laundry"))
+    const weekly = required(
+      Array.from({ length: 60 }, (_, index) => ({
+        ...laundry,
+        id: HabitId.make(`01900000-0000-7000-8000-fa00000000${String(index).padStart(2, "0")}`),
+        name: HabitName.make("Swim")
+      })).find((habit) => progressFor(data.counts, { habits: [habit], groups: [] })(habit).canDefer)
+    )
+    const withWeekly = { ...data, catalogue: { ...data.catalogue, habits: [...data.catalogue.habits, weekly] } }
+    const loaded = update(phone, Message.Loaded({ data: withWeekly })).model
+    const deferredRow = (model: Model, id: HabitId) =>
+      required(todayRows(sessionOf(model).data).find((row) => row.id === id)).deferred
+
+    it("a swipe left defers a habit due today straight away and saves it", () => {
+      const swiped = run(loaded, swipe(weekly.id))
+
+      assert.isTrue(deferredRow(swiped.model, weekly.id))
+      assert.deepStrictEqual(names(swiped), ["WaitForHold", "Defer"])
+      assert.deepInclude(required(swiped.commands?.[1]).args ?? {}, { habitId: weekly.id, undo: false })
+    })
+
+    it("a hold on a deferred habit takes the deferral back instead of undoing a tap", () => {
+      const swiped = run(loaded, swipe(weekly.id))
+      const held = run(swiped.model, [
+        Message.GotToday({ message: Today.Message.KeyedRow({ id: weekly.id, key: "Backspace", avoid: false }) })
+      ])
+
+      assert.isFalse(deferredRow(held.model, weekly.id))
+      assert.deepStrictEqual(names(held), ["Defer"])
+      assert.deepInclude(required(held.commands?.[0]).args ?? {}, { habitId: weekly.id, undo: true })
+    })
+
+    it("a habit that can't be put off today stays as it is, and is still sent so the refusal can say why", () => {
+      const swiped = run(loaded, swipe(stretch.id))
+      const unknown = run(loaded, swipe(HabitId.make("01900000-0000-7000-8000-fb0000000001")))
+
+      assert.isFalse(deferredRow(swiped.model, stretch.id))
+      assert.deepStrictEqual(names(swiped), ["WaitForHold", "Defer"])
+      assert.deepStrictEqual(names(unknown), ["WaitForHold", "Defer"])
+    })
+
+    it("on an earlier day, a hold on a habit deferred today undoes a tap, not the deferral", () => {
+      const swiped = run(loaded, swipe(weekly.id))
+      const back = run(swiped.model, [
+        Message.GotToday({ message: Today.Message.PressedEarlier() }),
+        Message.GotToday({ message: Today.Message.KeyedRow({ id: weekly.id, key: "Backspace", avoid: false }) })
+      ])
+
+      assert.notInclude(names(back), "Defer")
+    })
   })
 
   it("an undo takes the tap back, and does nothing when there is nothing to undo", () => {

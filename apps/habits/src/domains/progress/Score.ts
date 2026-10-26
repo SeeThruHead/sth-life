@@ -21,7 +21,8 @@ const fixed: { readonly [tag in Exclude<Judgement["_tag"], "Partial">]: Score } 
   MadeUp: null,
   Extra: null,
   Clean: 1,
-  Slipped: 0
+  Slipped: 0,
+  Deferred: null
 }
 
 export const ofJudgement = (judgement: Judgement): Score =>

@@ -99,6 +99,45 @@ describe("Judgement", () => {
     assert.deepStrictEqual(judge(once, historyAt(onceOn, [[onceOn, 1]], once.id), onceOn), { _tag: "Done" })
   })
 
+  describe("a deferred day", () => {
+    const movable =
+      Array.from({ length: 40 }, (_, index) => ({
+        ...daily,
+        id: HabitId.make(`01900000-0000-7000-8000-d000000000${String(index).padStart(2, "0")}`),
+        perWeek: 1
+      })).find((habit) => {
+        const day = Plan.assigned(habit, sunday)[0] ?? sunday
+
+        return day >= addDays(sunday, 1) && day <= addDays(sunday, 4)
+      }) ?? once
+    const deferredOn = Plan.assigned(movable, sunday)[0] ?? sunday
+    const movedTo = Plan.assigned(movable, sunday, () => [deferredOn])[0] ?? saturday
+    const deferredTags = (now: Day, counts: ReadonlyArray<readonly [Day, number]>, days: ReadonlyArray<Day>) =>
+      days.map((day) => judge(movable, historyAt(now, counts, movable.id, [deferredOn]), day)._tag)
+
+    it("is deferred, and its session is asked for on another day instead", () => {
+      assert.deepStrictEqual(judge(movable, historyAt(deferredOn, [], movable.id, [deferredOn]), deferredOn), {
+        _tag: "Deferred"
+      })
+      assert.deepStrictEqual(deferredTags(saturday, [[movedTo, 1]], [deferredOn, movedTo]), ["Deferred", "Done"])
+    })
+
+    it("never becomes a miss; only the day it moved to can be missed", () => {
+      assert.deepStrictEqual(deferredTags(addDays(saturday, 1), [], [deferredOn, movedTo]), ["Deferred", "Missed"])
+    })
+
+    it("is done if it was done anyway, and then the day it moved to is off", () => {
+      assert.deepStrictEqual(deferredTags(saturday, [[deferredOn, 1]], [deferredOn, movedTo]), ["Done", "Off"])
+    })
+
+    it("stays deferred even when no other day was left for it", () => {
+      const lastDay = addDays(sunday, 6)
+      const late = { ...movable, trackedSince: lastDay }
+
+      assert.deepStrictEqual(judge(late, historyAt(lastDay, [], late.id, [lastDay]), lastDay), { _tag: "Deferred" })
+    })
+  })
+
   it("days after today are off", () => {
     assert.deepStrictEqual(judge(daily, historyOf([]), addDays(today, 1)), { _tag: "Off" })
   })

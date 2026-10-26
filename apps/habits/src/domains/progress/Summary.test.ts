@@ -1,5 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
-import { avoid, daily, daysAgo, historyOf } from "./fixtures.testing.ts"
+import { weekStart } from "@sth-life/kernel/Day.ts"
+import { HabitId } from "../../kernel/Ids.ts"
+import { avoid, daily, daysAgo, historyOf, today } from "./fixtures.testing.ts"
+import * as Plan from "./Plan.ts"
 import * as Summary from "./Summary.ts"
 
 describe("Summary", () => {
@@ -32,5 +35,35 @@ describe("Summary", () => {
     assert.isFalse(Summary.isDoneToday(Summary.of(daily, history)))
     assert.isTrue(Summary.isDoneToday(Summary.of(daily, historyOf([[0, 1]]))))
     assert.isFalse(Summary.isDue(Summary.of({ ...daily, trackedSince: daysAgo(-1) }, history)))
+  })
+})
+
+describe("Summary.deferBlock", () => {
+  const weeklies = Array.from({ length: 60 }, (_, index) => ({
+    ...daily,
+    id: HabitId.make(`01900000-0000-7000-8000-e000000000${String(index).padStart(2, "0")}`),
+    perWeek: 1
+  }))
+  const weekly = weeklies.find((habit) => Plan.assigned(habit, weekStart(today))[0] === today)
+  const elsewhere = weeklies.find((habit) => Plan.assigned(habit, weekStart(today))[0] !== today)
+  const habit = weekly ?? { ...daily, perWeek: 1 }
+  const blocked = (overrides: Partial<Summary.Standing> = {}, id = habit.id) =>
+    Summary.deferBlock({ habits: [habit], groups: [], today, rows: [], deferrals: [], ...overrides }, id)
+
+  it("a habit asked for today and not done yet can be put off", () => {
+    assert.isDefined(weekly)
+    assert.isNull(blocked())
+    assert.isTrue(Summary.canDeferToday({ habits: [habit], groups: [], today, rows: [], deferrals: [] }, habit.id))
+  })
+
+  it("says why not: avoided, already put off, done, not due today, or no later day fits", () => {
+    const other = elsewhere ?? habit
+
+    assert.strictEqual(blocked({ habits: [{ ...habit, kind: "avoid" }] }), "Avoided")
+    assert.strictEqual(blocked({ deferrals: [{ habitId: habit.id, day: today }] }), "AlreadyDeferred")
+    assert.strictEqual(blocked({ rows: [{ habitId: habit.id, day: today, count: 1 }] }), "Done")
+    assert.strictEqual(blocked({ habits: [] }), "NotDue")
+    assert.strictEqual(blocked({ habits: [other] }, other.id), "NotDue")
+    assert.strictEqual(blocked({ habits: [{ ...habit, perWeek: 7 }] }), "NoDayLeft")
   })
 })
