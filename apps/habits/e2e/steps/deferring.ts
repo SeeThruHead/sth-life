@@ -55,6 +55,15 @@ Then("that habit springs back and is still due", async ({ page }) => {
   const name = await draggedName(page)
   await expect.poll(() => faceOffset(page, name)).toBe(0)
   await expect(page.locator(`li[role=button][aria-label^="${name}"]`)).not.toContainText("Deferred")
+  const strips = await page.evaluate(() =>
+    [...document.querySelectorAll("li[role=button][data-swipe=on]")].map(
+      (row) => row.firstElementChild?.getBoundingClientRect().width ?? 0
+    )
+  )
+  expect(
+    strips.every((width) => width === 0),
+    "a Defer strip shows on a row at rest"
+  ).toBe(true)
 })
 
 Then("that habit is put off, or I am told why it can't be", async ({ page }) => {

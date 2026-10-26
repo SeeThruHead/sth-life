@@ -45,14 +45,17 @@ const styles = stylex.create({
     display: "flex",
     alignItems: "center",
     justifyContent: "flex-end",
-    paddingInline: shape.rowPadX,
     backgroundColor: brick,
     color: colors.accentInk,
     fontSize: "15px",
     fontWeight: 750,
     letterSpacing: "0.02em"
   },
-  underLabel: { opacity: "calc(0.45 + 0.55 * var(--reveal, 0))", whiteSpace: "nowrap" },
+  underLabel: {
+    opacity: "calc(0.45 + 0.55 * var(--reveal, 0))",
+    whiteSpace: "nowrap",
+    paddingInline: shape.rowPadX
+  },
   face: {
     position: "relative",
     display: "flex",
