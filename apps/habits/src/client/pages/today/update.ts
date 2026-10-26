@@ -15,7 +15,9 @@ const Press = Schema.Struct({
   x: Schema.Finite,
   y: Schema.Finite,
   avoid: Schema.Boolean,
-  outcome: Outcome
+  outcome: Outcome,
+  dx: Schema.Finite,
+  dy: Schema.Finite
 })
 type Press = typeof Press.Type
 
@@ -122,7 +124,11 @@ const swiped = (model: Model, bounds: Bounds, by: number): Return =>
   })
 
 const lifted = (model: Model, bounds: Bounds, x: number, y: number): Return => {
-  const ended = { ...model, swipe: Option.none() }
+  const ended = {
+    ...model,
+    swipe: Option.none(),
+    press: Option.map(model.press, (press) => ({ ...press, dx: 0, dy: 0 }))
+  }
 
   return Option.match(model.swipe, {
     onNone: () => ({ model: ended }),
@@ -151,11 +157,31 @@ const held = (model: Model, id: HabitId, startedAt: number): Return =>
 const isScroll = (press: Press, x: number, y: number): boolean =>
   Math.hypot(x - press.x, y - press.y) > scrollSlopPixels
 
+const dragged = (press: Press, x: number, y: number): Press => {
+  const followed = { ...press, dx: x - press.x, dy: y - press.y }
+  if (press.outcome !== "pending") return followed
+
+  return isScroll(press, x, y) ? { ...followed, outcome: "cancelled" } : followed
+}
+
 const moved = (model: Model, id: HabitId, x: number, y: number): Model =>
-  Option.match(
-    Option.filter(pressing(model, id), (press) => press.outcome === "pending" && isScroll(press, x, y)),
-    { onNone: () => model, onSome: (press) => settled(model, press, "cancelled") }
-  )
+  Option.match(pressing(model, id), {
+    onNone: () => model,
+    onSome: (press) => ({ ...model, press: Option.some(dragged(press, x, y)) })
+  })
+
+const sideways = (press: Press): number => {
+  if (press.avoid) return 0
+  if (Math.abs(press.dx) < scrollSlopPixels) return 0
+  if (Math.abs(press.dx) < 2 * Math.abs(press.dy)) return 0
+
+  return Math.min(0, press.dx)
+}
+
+export const dragOffset = (model: Model, id: HabitId): number =>
+  Option.match(pressing(model, id), { onNone: () => 0, onSome: sideways })
+
+export const isArmed = (offset: number): boolean => offset <= -swipePixels
 
 const scrolled = (model: Model): Model =>
   Option.match(
@@ -192,7 +218,7 @@ const keyed = (model: Model, id: HabitId, key: string, avoid: boolean): Return =
 export const update = (model: Model, message: Message, bounds: Bounds): Return =>
   Message.match<Return>(message, {
     PressedRow: ({ id, at, x, y, avoid }) => ({
-      model: { ...model, press: Option.some({ id, startedAt: at, x, y, avoid, outcome: "pending" }) },
+      model: { ...model, press: Option.some({ id, startedAt: at, x, y, avoid, outcome: "pending", dx: 0, dy: 0 }) },
       commands: [WaitForHold({ id, startedAt: at })]
     }),
     HeldRow: ({ id, startedAt }) => held(model, id, startedAt),

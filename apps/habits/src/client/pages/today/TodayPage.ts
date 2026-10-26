@@ -13,7 +13,7 @@ import type { Hue } from "../../../domains/catalogue/Hue.ts"
 import type { Look } from "@sth-life/framework/client/theme/themes.ts"
 import type { HabitId } from "../../../kernel/Ids.ts"
 import { hueVar } from "../../theme/hues.ts"
-import { Message, isHolding } from "./update.ts"
+import { Message, dragOffset, isArmed, isHolding } from "./update.ts"
 import type { Model } from "./update.ts"
 
 export type RowKind = "check" | "count" | "measured" | "avoid"
@@ -81,6 +81,13 @@ const mark = (h: HtmlBuilder<Message>, look: Look, row: Row): Html => {
   return ProgressMark(h, { look, share: share(row) })
 }
 
+const dragOf = (model: Props, row: Row): number => {
+  if (!model.isToday) return 0
+  if (row.kind === "avoid") return 0
+
+  return dragOffset(model.ui, row.id)
+}
+
 const habitRow = (h: HtmlBuilder<Message>, model: Props, row: Row, first: boolean): Html => {
   const value = valueText(row)
   const done = row.done
@@ -92,6 +99,8 @@ const habitRow = (h: HtmlBuilder<Message>, model: Props, row: Row, first: boolea
     label: [row.name, value, done ? "done" : ""].filter((part) => part !== "").join(", "),
     done,
     deferred: row.deferred,
+    drag: dragOf(model, row),
+    armed: isArmed(dragOf(model, row)),
     first,
     holding: isHolding(model.ui, row.id),
     onPress: (at, x, y) => Message.PressedRow({ id: row.id, at, x, y, avoid: row.kind === "avoid" }),

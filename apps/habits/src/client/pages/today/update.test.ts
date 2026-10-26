@@ -3,7 +3,18 @@ import { Effect, Fiber, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { HabitId } from "../../../kernel/Ids.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { Message, OutMessage, initial, isHolding, isPressing, isToday, shown, update } from "./update.ts"
+import {
+  Message,
+  OutMessage,
+  dragOffset,
+  initial,
+  isArmed,
+  isHolding,
+  isPressing,
+  isToday,
+  shown,
+  update
+} from "./update.ts"
 import type { Model } from "./update.ts"
 
 const id = HabitId.make("01900000-0000-7000-8000-0000000000a1")
@@ -181,5 +192,34 @@ describe("going back to an earlier day", () => {
     assert.isUndefined(swipedRow(initial, 300).lifted.outMessage)
     assert.isUndefined(swipedRow(yesterday, 100).lifted.outMessage)
     assert.strictEqual(shown(swipedRow(yesterday, 100).lifted.model, bounds), "2026-10-24")
+  })
+})
+
+const pressedAt = (avoid = false) => step(initial, Message.PressedRow({ id, at: 1000, x: 200, y: 300, avoid })).model
+
+const draggedTo = (from: Model, x: number, y: number) => step(from, Message.MovedRow({ id, x, y })).model
+
+describe("dragging a row", () => {
+  it("follows the finger to the left once it moves sideways, and arms past the threshold", () => {
+    assert.strictEqual(dragOffset(initial, id), 0)
+    assert.deepStrictEqual(draggedTo(initial, 100, 300), initial)
+    assert.strictEqual(dragOffset(draggedTo(draggedTo(pressedAt(), 160, 300), 110, 300), id), -90)
+    assert.strictEqual(dragOffset(draggedTo(pressedAt(), 195, 300), id), 0)
+    assert.strictEqual(dragOffset(draggedTo(pressedAt(), 160, 300), id), -40)
+    assert.isFalse(isArmed(dragOffset(draggedTo(pressedAt(), 160, 300), id)))
+    assert.isTrue(isArmed(dragOffset(draggedTo(pressedAt(), 120, 305), id)))
+  })
+
+  it("stays put for a scroll, a drag to the right, or an avoided habit", () => {
+    assert.strictEqual(dragOffset(draggedTo(pressedAt(), 180, 360), id), 0)
+    assert.strictEqual(dragOffset(draggedTo(pressedAt(), 260, 300), id), 0)
+    assert.strictEqual(dragOffset(draggedTo(pressedAt(true), 120, 300), id), 0)
+  })
+
+  it("springs back when the finger lifts", () => {
+    const touched = step(pressedAt(), Message.TouchedPage({ x: 200, y: 300 })).model
+    const lifted = step(draggedTo(touched, 170, 300), Message.LiftedPage({ x: 170, y: 300 })).model
+
+    assert.strictEqual(dragOffset(lifted, id), 0)
   })
 })
