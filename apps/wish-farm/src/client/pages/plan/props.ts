@@ -1,7 +1,7 @@
 import type { Day } from "@sth-life/kernel/Day.ts"
 import type { ForecastView } from "../../../domains/plan/Forecast.ts"
 import type { PlanView } from "../../../features/plan/contract.ts"
-import { money } from "../../lib/format.ts"
+import { money, shortDay } from "../../lib/format.ts"
 import type { Look } from "@sth-life/framework/client/theme/themes.ts"
 import type { EventTone } from "../../components/plan/Days.ts"
 import { daysOf } from "./days.ts"
@@ -10,20 +10,60 @@ import type { Entry } from "./feed.ts"
 import type { DayEvent, EventKind, PlanDay } from "./days.ts"
 import type { Model as Ui } from "./update.ts"
 
+type Wish = PlanView["wishes"][number]
+
+type Bought = NonNullable<Wish["bought"]>
+
+export type BoughtEarly = { readonly name: string; readonly detail: string }
+
+export type Unmatched = { readonly lineId: string; readonly memo: string; readonly detail: string }
+
+export type WishChoice = { readonly value: string; readonly label: string }
+
 export type Props = {
   readonly look: Look
   readonly today: Day
   readonly started: boolean
   readonly feed: ReadonlyArray<Entry>
   readonly waiting: ReadonlyArray<string>
+  readonly boughtEarly: ReadonlyArray<BoughtEarly>
+  readonly unmatched: ReadonlyArray<Unmatched>
+  readonly wishChoices: ReadonlyArray<WishChoice>
 }
+
+const unlinkedNote = (plan: PlanView, bought: Bought): string =>
+  plan.expenses.some((expense) => expense.categoryId === bought.categoryId)
+    ? ""
+    : `. Link the expense you spend from ${bought.categoryName} to it in Setup, so Wish Farm can see it being put back`
+
+const boughtDetail = (plan: PlanView, wish: Wish, bought: Bought): string => {
+  const when = `Bought ${shortDay(bought.on, plan.today)}`
+  if (bought.own) return `${when} from its own savings`
+  const left = Math.max(0, bought.amount - (wish.saved?.amount ?? 0))
+
+  return `${when} from ${bought.categoryName}, ${money(left)} left to put back${unlinkedNote(plan, bought)}`
+}
+
+const boughtEarlyOf = (plan: PlanView): ReadonlyArray<BoughtEarly> =>
+  plan.wishes.flatMap((wish) =>
+    wish.bought === undefined ? [] : [{ name: wish.name, detail: boughtDetail(plan, wish, wish.bought) }]
+  )
 
 export const propsFrom = (plan: PlanView, forecast: ForecastView, look: Look): Props => ({
   look,
   today: forecast.today,
   started: [plan.incomes, plan.wishes, plan.expenses].some((list) => list.length > 0) || plan.schedule !== null,
   feed: feedOf(plan, forecast),
-  waiting: forecast.waiting.map((wish) => wish.name)
+  waiting: forecast.waiting.map((wish) => wish.name),
+  boughtEarly: boughtEarlyOf(plan),
+  unmatched: plan.unmatched.map((each) => ({
+    lineId: each.lineId,
+    memo: each.memo,
+    detail: `${shortDay(each.day, plan.today)}, ${money(each.amount)}`
+  })),
+  wishChoices: plan.wishes
+    .filter((wish) => wish.cost._tag === "Fixed")
+    .map((wish) => ({ value: wish.id, label: wish.name }))
 })
 
 export type Layout = "compact" | "medium" | "wide"

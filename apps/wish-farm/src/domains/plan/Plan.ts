@@ -1,4 +1,4 @@
-import { Array as Arr, Context, Effect, Layer, Option, Struct } from "effect"
+import { Array as Arr, Context, Effect, Layer, Option, Schema, Struct } from "effect"
 import type { Crypto } from "effect"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
@@ -17,6 +17,9 @@ import type { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { mergeExpense, mergeIncome } from "./Linked.ts"
 import type { LinkedExpense, LinkedIncome } from "./Linked.ts"
 import { PlanRepo } from "./PlanRepo.ts"
+import { TaggedPurchase, matchPurchases, settle } from "./Purchase.ts"
+import type { MonthAssigned, PurchasePick, SpentLine } from "./Purchase.ts"
+import { Wish as WishSchema } from "./Wish.ts"
 import type { Saved } from "./PlanRepo.ts"
 import { PayoffTaken, Priority, WishNotFound, payoffTaken, sinceOf } from "./Wish.ts"
 import type { Wish } from "./Wish.ts"
@@ -32,12 +35,18 @@ export type IncomeDetails = Omit<Income, "id" | "amounts" | "startsOn">
 
 export type FromBudget = {
   readonly savedFor: (wishName: string, since: Day | undefined) => Cents | undefined
+  readonly lines: ReadonlyArray<SpentLine>
+  readonly categories: ReadonlyArray<{ readonly categoryId: string; readonly name: string }>
+  readonly ownCategory: (wishName: string) => string | undefined
+  readonly monthsOf: (categoryId: string) => ReadonlyArray<MonthAssigned>
   readonly cash: SignedCents
   readonly incomes: ReadonlyArray<LinkedIncome>
   readonly expenses: ReadonlyArray<LinkedExpense>
 }
 
 export type Synced = {
+  readonly bought: ReadonlyArray<string>
+  readonly unmatched: number
   readonly incomes: number
   readonly expenses: number
   readonly removed: number
@@ -57,12 +66,18 @@ const startOf = (wish: Wish, today: Day): Day => sinceOf(wish) ?? monthStart(tod
 
 const savedNow = (wish: Wish, savedFor: FromBudget["savedFor"], today: Day): Wish => {
   const since = startOf(wish, today)
-  const amount = savedFor(wish.name, since)
+  const amount = savedFor(wish.name, since) ?? (wish.bought === undefined ? undefined : cents(0))
   if (amount === undefined) return wish
   if (wish.saved?.amount === amount && wish.since === since) return wish
 
   return { ...wish, since, saved: { amount, asOf: today } }
 }
+
+const sameWishes = Schema.toEquivalence(WishSchema)
+
+const sameWish = (wish: Wish, before: Wish | undefined): boolean => before !== undefined && sameWishes(wish, before)
+
+const sameUnmatched = Schema.toEquivalence(Schema.Array(TaggedPurchase))
 
 export const endedSchedules = (expenses: ReadonlyArray<Expense>, today: Day): ReadonlyArray<string> =>
   expenses.flatMap((expense) => (expense.budgetId !== undefined && isOver(expense, today) ? [expense.budgetId] : []))
@@ -111,6 +126,7 @@ export class Plan extends Context.Service<
     changeWish(userId: UserId, id: WishId, change: WishChange): Effect.Effect<Wish, WishNotFound | PayoffTaken>
     reorderWishes(userId: UserId, order: ReadonlyArray<WishId>): Effect.Effect<ReadonlyArray<Wish>>
     closeWish(userId: UserId, id: WishId, on: Day, outcome: "bought" | "dropped"): Effect.Effect<void, WishNotFound>
+    pickPurchase(userId: UserId, pick: PurchasePick): Effect.Effect<void, WishNotFound>
   }
 >()("wish-farm/domains/plan/Plan") {
   static readonly layerNoDeps: Layer.Layer<Plan, never, PlanRepo | Crypto.Crypto> = Layer.effect(
@@ -192,8 +208,27 @@ export class Plan extends Context.Service<
               )
             )
           )
-          const wishes = current.wishes.map((wish) => savedNow(wish, linked.savedFor, today))
-          const changedWishes = wishes.filter((wish, index) => wish !== current.wishes[index])
+          const own = current.wishes.map((wish) => savedNow(wish, linked.savedFor, today))
+          const matched = matchPurchases({
+            lines: linked.lines,
+            wishes: own.filter((wish) => wish.cost._tag === "Fixed"),
+            picks: current.picks,
+            categories: linked.categories,
+            ownCategory: linked.ownCategory
+          })
+          const settled = settle({
+            wishes: own,
+            bought: matched.bought,
+            expenses: current.expenses,
+            monthsOf: linked.monthsOf,
+            today
+          })
+          const closed = new Set(settled.closing.map((each) => each.id))
+          const changedWishes = settled.wishes.filter((wish, index) => !sameWish(wish, current.wishes[index]))
+          const wishes = settled.wishes.filter((wish) => !closed.has(wish.id))
+          const newlyBought = settled.wishes.filter(
+            (wish, index) => wish.bought !== undefined && current.wishes[index]?.bought === undefined
+          )
           const goneIncomes = current.incomes.filter(
             (known) => known.budgetId !== undefined && !incomeIds.has(known.budgetId)
           )
@@ -203,6 +238,8 @@ export class Plan extends Context.Service<
           yield* Effect.forEach(incomes, (each) => repo.saveIncome(userId, each))
           yield* Effect.forEach(expenses, (each) => repo.saveExpense(userId, each))
           yield* Effect.forEach(changedWishes, (each) => repo.saveWish(userId, each))
+          yield* Effect.forEach(settled.closing, (each) => repo.closeWish(userId, each.id, each.on, "bought"))
+          if (!sameUnmatched(matched.unmatched, current.unmatched)) yield* repo.noteUnmatched(userId, matched.unmatched)
           yield* Effect.forEach(goneIncomes, (each) => repo.removeIncome(userId, each.id))
           yield* Effect.forEach(goneExpenses, (each) => repo.removeExpense(userId, each.id))
           const floor = Option.match(current.cash, { onNone: () => cents(0), onSome: (cash) => cash.floor })
@@ -210,6 +247,8 @@ export class Plan extends Context.Service<
           yield* repo.countCash(userId, cash)
 
           return {
+            bought: newlyBought.map((wish) => wish.name),
+            unmatched: matched.unmatched.length,
             incomes: incomes.length,
             expenses: expenses.length,
             removed: goneIncomes.length + goneExpenses.length,
@@ -391,6 +430,11 @@ export class Plan extends Context.Service<
         if (!closed) return yield* new WishNotFound({ wishId: id })
       })
 
+      const pickPurchase = Effect.fn("Plan.pickPurchase")(function* (userId: UserId, pick: PurchasePick) {
+        yield* wishOf(userId, pick.wishId)
+        yield* repo.pickPurchase(userId, pick).pipe(Effect.orDie)
+      })
+
       return Plan.of({
         saved,
         setSchedule,
@@ -412,7 +456,8 @@ export class Plan extends Context.Service<
         addWish,
         changeWish,
         reorderWishes,
-        closeWish
+        closeWish,
+        pickPurchase
       })
     })
   )

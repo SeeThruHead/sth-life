@@ -29,6 +29,16 @@ export type Saved = typeof Saved.Type
 export const Priority = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).pipe(Schema.brand("Priority"))
 export type Priority = typeof Priority.Type
 
+export const Bought = Schema.Struct({
+  on: Day,
+  amount: Cents,
+  categoryId: Schema.String,
+  categoryName: Private.name(Schema.String),
+  own: Schema.Boolean,
+  lineIds: Schema.Array(Schema.String)
+})
+export type Bought = typeof Bought.Type
+
 export const Wish = Schema.Struct({
   id: WishId,
   name: WishName,
@@ -39,9 +49,12 @@ export const Wish = Schema.Struct({
   kind: Schema.optionalKey(WishKind),
   saved: Schema.optionalKey(Saved),
   since: Schema.optionalKey(Day),
-  transferTo: Schema.optionalKey(Private.name(Schema.String))
+  transferTo: Schema.optionalKey(Private.name(Schema.String)),
+  bought: Schema.optionalKey(Bought)
 })
 export type Wish = typeof Wish.Type
+
+export const priceOf = (wish: Wish, fixed: number): number => wish.bought?.amount ?? fixed
 
 export const kindOf = (wish: Wish): WishKind => wish.kind ?? (wish.cost._tag === "PaysOff" ? "saving" : "treat")
 

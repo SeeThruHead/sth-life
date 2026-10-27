@@ -24,6 +24,7 @@ export const addWish = Handler.make(Contract.AddWish, Steps.addWish)
 export const changeWish = Handler.make(Contract.ChangeWish, Steps.changeWish)
 export const reorderWishes = Handler.make(Contract.ReorderWishes, Steps.reorderWishes)
 export const closeWish = Handler.make(Contract.CloseWish, Steps.closeWish)
+export const pickPurchase = Handler.make(Contract.PickPurchase, Steps.pickPurchase)
 
 export const PlanHandlers = Contract.PlanApi.toLayer({
   GetPlan: getPlan.run,
@@ -44,7 +45,8 @@ export const PlanHandlers = Contract.PlanApi.toLayer({
   AddWish: addWish.run,
   ChangeWish: changeWish.run,
   ReorderWishes: reorderWishes.run,
-  CloseWish: closeWish.run
+  CloseWish: closeWish.run,
+  PickPurchase: pickPurchase.run
 })
 
 export const PlanToolHandlers = Contract.PlanTools.toLayer(
@@ -67,6 +69,7 @@ export const PlanToolHandlers = Contract.PlanTools.toLayer(
     AddWish: Transport.tool(addWish),
     ChangeWish: Transport.tool(changeWish),
     ReorderWishes: Transport.tool(reorderWishes),
-    CloseWish: Transport.tool(closeWish)
+    CloseWish: Transport.tool(closeWish),
+    PickPurchase: Transport.tool(pickPurchase)
   })
 )

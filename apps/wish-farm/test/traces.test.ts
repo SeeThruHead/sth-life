@@ -54,7 +54,7 @@ const findingToday = [
 const readingPlan = (prefix: string) => [
   `${prefix}Plan.saved`,
   `${prefix}Plan.saved > PlanRepo.saved`,
-  ...Array.from({ length: 7 }, () => `${prefix}Plan.saved > PlanRepo.saved > LiveStore.query`)
+  ...Array.from({ length: 9 }, () => `${prefix}Plan.saved > PlanRepo.saved > LiveStore.query`)
 ]
 
 const inTransaction = (steps: ReadonlyArray<string>) => under("sql.transaction", steps)
@@ -319,6 +319,20 @@ describe("traces", () => {
           "SetAllocation > LiveStore.commit"
         ]
       )
+      const tablet = (yield* Plan.getPlan.run({}).pipe(run)).wishes[0]
+      if (tablet === undefined) return yield* Effect.die("no wish")
+      assert.deepStrictEqual(yield* traceOf(Plan.pickPurchase.run({ lineId: "t-1", wishId: tablet.id }).pipe(run)), [
+        ...under(
+          "PickPurchase",
+          inTransaction([
+            ...findingToday,
+            "Plan.pickPurchase",
+            ...readingPlan("Plan.pickPurchase > "),
+            "Plan.pickPurchase > PlanRepo.pickPurchase"
+          ])
+        ),
+        "PickPurchase > LiveStore.commit"
+      ])
       assert.deepStrictEqual(
         yield* traceOf(Plan.getForecast.run({ months: 1 }).pipe(run)),
         under("GetForecast", inTransaction([...findingToday, ...readingPlan("")]))

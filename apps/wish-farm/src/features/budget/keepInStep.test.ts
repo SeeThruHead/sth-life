@@ -87,7 +87,7 @@ const FakeYnab = Layer.succeed(
               ...budgetSnapshot,
               completeGroupId: "g-done",
               schedules: state.schedules,
-              categories: [{ categoryId: "c-fun", name: "Discretionary", target: state.fun }],
+              categories: [{ categoryId: "c-fun", name: "Discretionary", target: state.fun, months: [] }],
               wishCategories: [
                 {
                   categoryId: "c-tablet",

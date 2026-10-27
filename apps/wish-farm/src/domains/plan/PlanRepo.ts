@@ -9,6 +9,7 @@ import { Expense } from "./Expense.ts"
 import { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { Wish } from "./Wish.ts"
 import { Allocation } from "./Allocation.ts"
+import { PurchasePick, TaggedPurchase } from "./Purchase.ts"
 
 export class PlanRepoError extends Schema.TaggedError<PlanRepoError, { readonly brand: unique symbol }>()(
   "PlanRepoError",
@@ -25,6 +26,8 @@ export type Saved = {
   readonly expenses: ReadonlyArray<Expense>
   readonly wishes: ReadonlyArray<Wish>
   readonly allocation: Option.Option<Allocation>
+  readonly picks: ReadonlyArray<PurchasePick>
+  readonly unmatched: ReadonlyArray<TaggedPurchase>
 }
 
 const Setting = <S extends Schema.Top>(schema: S) =>
@@ -56,6 +59,8 @@ export class PlanRepo extends Context.Service<
     removeExpense(userId: UserId, id: ExpenseId): Effect.Effect<boolean, PlanRepoError>
     saveWish(userId: UserId, wish: Wish): Effect.Effect<void, PlanRepoError>
     closeWish(userId: UserId, id: WishId, on: Day, outcome: "bought" | "dropped"): Effect.Effect<boolean, PlanRepoError>
+    pickPurchase(userId: UserId, pick: PurchasePick): Effect.Effect<void, PlanRepoError>
+    noteUnmatched(userId: UserId, unmatched: ReadonlyArray<TaggedPurchase>): Effect.Effect<void, PlanRepoError>
   }
 >()("wish-farm/domains/plan/PlanRepo") {
   static readonly layer: Layer.Layer<PlanRepo, never, Stores> = Layer.effect(
@@ -88,7 +93,14 @@ export class PlanRepo extends Context.Service<
             wishes: (yield* open("plan_wishes", Wish))
               .map((row) => row.data)
               .toSorted((a, b) => a.priority - b.priority),
-            allocation: first(yield* setting("allocation", Allocation))
+            allocation: first(yield* setting("allocation", Allocation)),
+            picks: (yield* read(
+              store,
+              "SELECT data FROM plan_settings WHERE key LIKE 'pick:%' ORDER BY key",
+              {},
+              Setting(PurchasePick)
+            )).map((row) => row.data),
+            unmatched: Option.getOrElse(first(yield* setting("unmatched", Schema.Array(TaggedPurchase))), () => [])
           }
         },
         repoError,
@@ -203,6 +215,22 @@ export class PlanRepo extends Context.Service<
         Effect.provideContext(context)
       )
 
+      const pickPurchase = Effect.fn("PlanRepo.pickPurchase")(
+        function* (userId: UserId, pick: PurchasePick) {
+          yield* committed(userId, events.purchasePicked(pick))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const noteUnmatched = Effect.fn("PlanRepo.noteUnmatched")(
+        function* (userId: UserId, unmatched: ReadonlyArray<TaggedPurchase>) {
+          yield* committed(userId, events.taggedPurchasesSeen({ unmatched }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
       return PlanRepo.of({
         saved,
         setSchedule,
@@ -216,7 +244,9 @@ export class PlanRepo extends Context.Service<
         saveExpense,
         removeExpense,
         saveWish,
-        closeWish
+        closeWish,
+        pickPurchase,
+        noteUnmatched
       })
     })
   )

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { dollars } from "../../kernel/Money.ts"
-import { keyOf, proposalsFor, savedIn } from "./Proposal.ts"
+import { farmCategoryOf, keyOf, proposalsFor, savedIn } from "./Proposal.ts"
 import type { WishCategory } from "./Snapshot.ts"
 
 const day = Day.make
@@ -115,5 +115,12 @@ describe("Wish Farm targets proposed from the plan", () => {
     expect(proposals.changes).toEqual([
       { categoryId: "c-Kayak", name: "Kayak", now: null, want: { amount: dollars(1200), by: day("2026-10-30") } }
     ])
+  })
+
+  it("a wish's own category is the Wish Farm category with its name", () => {
+    const own = farmCategoryOf([category("Tablet - 1200"), category("Kayak", null, "list")])
+
+    expect(own("Tablet")).toBe("c-Tablet - 1200")
+    expect(own("Kayak")).toBeUndefined()
   })
 })

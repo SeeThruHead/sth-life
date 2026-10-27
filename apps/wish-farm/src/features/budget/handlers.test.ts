@@ -27,6 +27,8 @@ describe("budget actions", () => {
       assert.strictEqual(connected.planName, "PAYEE")
       assert.deepStrictEqual(refreshed, {
         connected: true,
+        bought: [],
+        unmatched: 0,
         incomes: 1,
         expenses: 2,
         removed: 0,

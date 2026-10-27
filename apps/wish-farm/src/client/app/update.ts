@@ -74,7 +74,8 @@ const plan = (model: Model, message: PlanUi.Message): Return => {
   if (model.session._tag !== "Ready") return { model }
   const session = model.session
   const next = PlanUi.update(session.ui.plan, message)
-  const commands = Command.mapMessages(next.commands, (lifted) => Message.GotPlan({ message: lifted }))
+  const lifted = Command.mapMessages(next.commands, (each) => Message.GotPlan({ message: each }))
+  const commands = [...lifted, ...(next.outMessage === undefined ? [] : [Commands.PickPurchase(next.outMessage)])]
   if (next.model === session.ui.plan) return { model, commands }
 
   return { model: { ...model, session: { ...session, ui: { ...session.ui, plan: next.model } } }, commands }

@@ -145,7 +145,8 @@ const snapshot: BudgetSnapshot = {
     }
   ],
   wishCategories: [],
-  categories: []
+  categories: [],
+  lines: []
 }
 
 const rollup = (assigned?: ReadonlySet<string>) =>
@@ -204,7 +205,8 @@ describe("a budget turned into a plan", () => {
           schedules: [],
           targets: [],
           wishCategories: [],
-          categories: []
+          categories: [],
+          lines: []
         },
         day("2026-10-24")
       )
@@ -243,7 +245,8 @@ describe("a budget turned into a plan", () => {
         ],
         targets: [],
         wishCategories: [],
-        categories: []
+        categories: [],
+        lines: []
       },
       day("2026-10-24")
     )

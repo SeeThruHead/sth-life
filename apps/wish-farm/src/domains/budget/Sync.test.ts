@@ -166,7 +166,8 @@ describe("keeping YNAB in step with the plan", () => {
 const spending = (target: BudgetCategory["target"]): BudgetCategory => ({
   categoryId: "c-discretionary",
   name: "Discretionary",
-  target
+  target,
+  months: []
 })
 
 const current = (target: BudgetCategory["target"]) => ({
@@ -199,5 +200,38 @@ describe("keeping a category the plan spends from in step", () => {
 
   it("a category YNAB no longer has is skipped", () => {
     expect(syncPlan([], { ...current(null), categories: [] }, oct, [], fun(2000)).changes).toEqual([])
+  })
+
+  it("a wish bought early from the category clears its own target and adds this month's share to that category's", () => {
+    const wishes = [
+      { name: "Tablet", thisMonth: dollars(300), paidFrom: "c-discretionary" },
+      { name: "Savings 2026", thisMonth: dollars(100), paidFrom: null }
+    ]
+    const now = {
+      ...current(null),
+      wishCategories: [
+        category("c-tablet", "Tablet", { target: { amount: dollars(300), by: null } }),
+        category("c-savings", "Savings 2026")
+      ]
+    }
+
+    expect(syncPlan(wishes, now, oct, [], fun(2000)).changes).toEqual([
+      { _tag: "SetTarget", categoryId: "c-tablet", name: "Tablet", target: null },
+      { _tag: "SetTarget", categoryId: "c-savings", name: "Savings 2026", target: { amount: dollars(100), by: null } },
+      {
+        _tag: "SetTarget",
+        categoryId: "c-discretionary",
+        name: "Fun money",
+        target: { amount: dollars(2300), by: null }
+      }
+    ])
+    expect(
+      syncPlan([{ name: "Tablet", thisMonth: dollars(300), paidFrom: "c-discretionary" }], now, oct).changes
+    ).toContainEqual({
+      _tag: "SetTarget",
+      categoryId: "c-discretionary",
+      name: "Tablet",
+      target: { amount: dollars(300), by: null }
+    })
   })
 })

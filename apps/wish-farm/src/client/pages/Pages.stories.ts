@@ -78,6 +78,21 @@ export const Plan: StoryObj = {
   }
 }
 
+export const PlanPurchases: StoryObj = {
+  name: "iPhone, timeline with purchases tagged #wf",
+  render: (_args, { globals }: Context) => Programs.plan(appearanceOf(globals), "iphone", Sample.withPurchases),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText("Tagged in YNAB, not matched")).toBeVisible()
+    await expect(canvas.getByText("Thu 22 Oct, $80")).toBeVisible()
+    const which = canvas.getByLabelText("Which wish was Gift #wf for?")
+    await expect(which).toHaveDisplayValue("Which wish?")
+    await userEvent.selectOptions(which, "Tablet")
+    await expect(canvas.getByText("Bought early")).toBeVisible()
+    await expect(canvas.getByText("Bought Tue 20 Oct from Discretionary, $1,400 left to put back")).toBeVisible()
+    await expect(canvas.getByText("Bought Wed 21 Oct from its own savings")).toBeVisible()
+  }
+}
+
 export const PlanCalendarPhone: StoryObj = {
   name: "iPhone, calendar",
   render: (_args, { globals }: Context) => Programs.plan(appearanceOf(globals), "iphone", Sample.plan, calendarView),

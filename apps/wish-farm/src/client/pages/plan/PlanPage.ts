@@ -16,6 +16,7 @@ import { Feed, FeedHead, FeedItem, FeedLine, FeedNote, Shares } from "../../comp
 import type { FeedTone } from "../../components/plan/Feed.ts"
 import { Panes, ScrollLock } from "../../components/plan/Panes.ts"
 import { SettingRow, SettingText } from "@sth-life/framework/client/components/settings/SettingRow.ts"
+import { Select } from "@sth-life/framework/client/components/controls/Select.ts"
 import { money, shortDay } from "../../lib/format.ts"
 import { calendarMonths, monthGrid, monthName, totalsOf } from "./days.ts"
 import { freedText, onDay, progressOf, titleOf } from "./feed.ts"
@@ -109,7 +110,48 @@ const notYet = (h: H, props: PageProps): ReadonlyArray<Html> =>
         })
       ]
 
-const timeline = (h: H, props: PageProps): ReadonlyArray<Html> => [feedOf(h, props, props.feed), ...notYet(h, props)]
+const rowsCard = (h: H, props: PageProps, title: string, rows: ReadonlyArray<Html>): ReadonlyArray<Html> =>
+  rows.length === 0
+    ? []
+    : [Section(h, { look: props.look, title, spaced: true, children: [Card(h, { look: props.look, children: rows })] })]
+
+const unmatched = (h: H, props: PageProps): ReadonlyArray<Html> =>
+  rowsCard(
+    h,
+    props,
+    "Tagged in YNAB, not matched",
+    props.unmatched.map((each, index) =>
+      SettingRow(h, {
+        first: index === 0,
+        children: [
+          SettingText(h, { label: each.memo, hint: each.detail }),
+          Select(h, {
+            label: `Which wish was ${each.memo} for?`,
+            options: [{ value: "", label: "Which wish?" }, ...props.wishChoices],
+            selected: "",
+            onChoose: (wishId) => Message.PickedWish({ lineId: each.lineId, wishId })
+          })
+        ]
+      })
+    )
+  )
+
+const boughtEarly = (h: H, props: PageProps): ReadonlyArray<Html> =>
+  rowsCard(
+    h,
+    props,
+    "Bought early",
+    props.boughtEarly.map((each, index) =>
+      SettingRow(h, { first: index === 0, children: [SettingText(h, { label: each.name, hint: each.detail })] })
+    )
+  )
+
+const timeline = (h: H, props: PageProps): ReadonlyArray<Html> => [
+  ...unmatched(h, props),
+  ...boughtEarly(h, props),
+  feedOf(h, props, props.feed),
+  ...notYet(h, props)
+]
 
 const cellLabel = (props: PageProps, day: Day, count: number): string =>
   `${shortDay(day, props.today)}, ${count} ${count === 1 ? "event" : "events"}`

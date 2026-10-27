@@ -39,6 +39,8 @@ const nothingSaved = (): undefined => undefined
 
 const inYnab = (name: string) => (name === "Savings 2026" ? dollars(5020) : undefined)
 
+const noPurchases = { lines: [], categories: [], ownCategory: () => undefined, monthsOf: () => [] }
+
 describe("Plan", () => {
   it.effect("keeps the pay schedule, the cash count and lump sums, for each person apart", () =>
     Effect.gen(function* () {
@@ -96,7 +98,13 @@ describe("Plan", () => {
         const oldPay = { ...pay, budgetId: "s-old-pay", name: IncomeName.make("Old job") }
         const first = yield* plan.syncFromBudget(
           userId,
-          { cash: signedDollars(5.26), incomes: [pay, oldPay], expenses: [car, old], savedFor: nothingSaved },
+          {
+            cash: signedDollars(5.26),
+            incomes: [pay, oldPay],
+            expenses: [car, old],
+            savedFor: nothingSaved,
+            ...noPurchases
+          },
           today
         )
         const carId = (yield* plan.saved(userId)).expenses.find((each) => each.budgetId === "s-car")?.id
@@ -106,7 +114,8 @@ describe("Plan", () => {
             cash: signedDollars(10),
             incomes: [{ ...pay, amount: dollars(7500) }],
             expenses: [car],
-            savedFor: nothingSaved
+            savedFor: nothingSaved,
+            ...noPurchases
           },
           day("2026-10-25")
         )
@@ -134,7 +143,7 @@ describe("Plan", () => {
         const fresh = UserId.make("01900000-0000-7000-8000-000000000077")
         yield* plan.syncFromBudget(
           fresh,
-          { cash: signedDollars(1), incomes: [], expenses: [], savedFor: nothingSaved },
+          { cash: signedDollars(1), incomes: [], expenses: [], savedFor: nothingSaved, ...noPurchases },
           today
         )
         assert.deepStrictEqual(Option.getOrThrow((yield* plan.saved(fresh)).cash).floor, dollars(0))
@@ -158,7 +167,7 @@ describe("Plan", () => {
       })
       const synced = yield* plan.syncFromBudget(
         userId,
-        { cash: signedDollars(1), incomes: [], expenses: [], savedFor: inYnab },
+        { cash: signedDollars(1), incomes: [], expenses: [], savedFor: inYnab, ...noPurchases },
         today
       )
       const wishes = (yield* plan.saved(userId)).wishes
@@ -175,7 +184,7 @@ describe("Plan", () => {
 
       yield* plan.syncFromBudget(
         userId,
-        { cash: signedDollars(1), incomes: [], expenses: [], savedFor: inYnab },
+        { cash: signedDollars(1), incomes: [], expenses: [], savedFor: inYnab, ...noPurchases },
         day("2026-10-25")
       )
       assert.deepStrictEqual((yield* plan.saved(userId)).wishes.find((wish) => wish.id === savings.id)?.saved, {

@@ -7,6 +7,7 @@ import { Expense } from "./Expense.ts"
 import { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { Wish } from "./Wish.ts"
 import { Allocation } from "./Allocation.ts"
+import { PurchasePick, TaggedPurchase } from "./Purchase.ts"
 
 const { text } = State.SQLite
 
@@ -42,6 +43,11 @@ export const events = {
   incomeSaved: Events.synced({ name: "v1.IncomeSaved", schema: Schema.Struct({ income: Income }) }),
   incomeRemoved: Events.synced({ name: "v1.IncomeRemoved", schema: Schema.Struct({ id: IncomeId }) }),
   allocationSet: Events.synced({ name: "v1.AllocationSet", schema: Schema.Struct({ allocation: Allocation }) }),
+  purchasePicked: Events.synced({ name: "v1.PurchasePicked", schema: PurchasePick }),
+  taggedPurchasesSeen: Events.synced({
+    name: "v1.TaggedPurchasesSeen",
+    schema: Schema.Struct({ unmatched: Schema.Array(TaggedPurchase) })
+  }),
   wishClosed: Events.synced({
     name: "v1.WishClosed",
     schema: Schema.Struct({ id: WishId, on: Day, outcome: Schema.Literals(["bought", "dropped"]) })
@@ -54,6 +60,8 @@ const lumpSumJson = Schema.encodeSync(Schema.fromJsonString(LumpSum))
 const incomeJson = Schema.encodeSync(Schema.fromJsonString(Income))
 const expenseJson = Schema.encodeSync(Schema.fromJsonString(Expense))
 const wishJson = Schema.encodeSync(Schema.fromJsonString(Wish))
+const pickJson = Schema.encodeSync(Schema.fromJsonString(PurchasePick))
+const unmatchedJson = Schema.encodeSync(Schema.fromJsonString(Schema.Array(TaggedPurchase)))
 const allocationJson = Schema.encodeSync(Schema.fromJsonString(Allocation))
 
 export const materializers = State.SQLite.materializers(events, {
@@ -75,5 +83,9 @@ export const materializers = State.SQLite.materializers(events, {
   "v1.IncomeRemoved": ({ id }) => tables.incomes.delete().where({ id }),
   "v1.AllocationSet": ({ allocation }) =>
     tables.settings.insert({ key: "allocation", data: allocationJson(allocation) }).onConflict("key", "replace"),
+  "v1.PurchasePicked": (pick) =>
+    tables.settings.insert({ key: `pick:${pick.lineId}`, data: pickJson(pick) }).onConflict("key", "replace"),
+  "v1.TaggedPurchasesSeen": ({ unmatched }) =>
+    tables.settings.insert({ key: "unmatched", data: unmatchedJson(unmatched) }).onConflict("key", "replace"),
   "v1.WishClosed": ({ id, on }) => tables.wishes.update({ closed_on: on }).where({ id })
 })

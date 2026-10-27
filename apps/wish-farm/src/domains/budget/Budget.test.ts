@@ -20,7 +20,8 @@ const snapshot = {
   schedules: [],
   targets: [],
   wishCategories: [],
-  categories: []
+  categories: [],
+  lines: []
 }
 
 const source = (plans: ReadonlyArray<BudgetPlan>) =>

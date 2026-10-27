@@ -96,9 +96,10 @@ export const budgetSnapshot: BudgetSnapshot = {
   ],
   targets: [{ categoryId: "c-grocery", name: "🛒 Groceries", monthly: cents(10000), once: null, wish: false }],
   categories: [
-    { categoryId: "c-grocery", name: "🛒 Groceries", target: { amount: cents(10000), by: null } },
-    { categoryId: "c-fun", name: "Discretionary", target: null }
+    { categoryId: "c-grocery", name: "🛒 Groceries", target: { amount: cents(10000), by: null }, months: [] },
+    { categoryId: "c-fun", name: "Discretionary", target: null, months: [] }
   ],
+  lines: [],
   wishCategories: [
     { categoryId: "c-kayak", name: "Kayak - 1200", group: "farm", target: null, balance: cents(30000), months: [] },
     {

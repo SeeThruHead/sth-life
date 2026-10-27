@@ -25,7 +25,8 @@ const emptyPlanned: PlanView = {
   incomes: [],
   expenses: [],
   wishes: [],
-  allocation: defaultAllocation
+  allocation: defaultAllocation,
+  unmatched: []
 }
 
 const uuid = (prefix: string, index: number) =>
@@ -100,6 +101,7 @@ const proposal = monthly(4, "Consumer proposal", "debt", 245, 1, {
 export const plan: PlanView = {
   today: plannedDay,
   allocation: defaultAllocation,
+  unmatched: [],
   schedule: {
     cadence: { _tag: "SemiMonthly" },
     landing: "dayBefore",
@@ -144,6 +146,32 @@ export const plan: PlanView = {
     wish(7, "Electric board", { _tag: "Fixed", amount: dollars(5800) }),
     wish(8, "New laptop", { _tag: "Fixed", amount: dollars(5564) })
   ]
+}
+
+const bought = (on: string, amount: number, categoryName: string, own: boolean) => ({
+  on: Day.make(on),
+  amount: dollars(amount),
+  categoryId: own ? "c-own" : "c-fun",
+  categoryName,
+  own,
+  lineIds: ["t-1"]
+})
+
+export const withPurchases: PlanView = {
+  ...plan,
+  expenses: plan.expenses.map((each) => (each.kind === "fun" ? { ...each, categoryId: "c-fun" } : each)),
+  wishes: plan.wishes.map((each, index) => {
+    if (index === 0)
+      return {
+        ...each,
+        saved: { amount: dollars(400), asOf: plan.today },
+        bought: bought("2026-10-20", 1800, "Discretionary", false)
+      }
+    if (index === 1) return { ...each, bought: bought("2026-10-21", 587, "Meta Sunglasses Gen 2", true) }
+
+    return each
+  }),
+  unmatched: [{ lineId: "t-9", day: Day.make("2026-10-22"), amount: signedDollars(80), memo: "Gift #wf" }]
 }
 
 export const forecastFor = (planned: PlanView = plan, until: Day = Day.make("2029-10-23")): ForecastView =>

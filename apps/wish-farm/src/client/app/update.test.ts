@@ -199,6 +199,17 @@ describe("plan", () => {
     )
     assert.strictEqual(update(phone, Message.GotPlan({ message: PlanUi.Message.Revealed() })).model, phone)
   })
+
+  it("picking the wish for a tagged purchase sends the pick, then refreshes from the budget", () => {
+    const picked = update(
+      loadedOn(phone),
+      Message.GotPlan({
+        message: PlanUi.Message.PickedWish({ lineId: "t-9", wishId: "01900000-0000-7000-8000-a00000000001" })
+      })
+    )
+
+    assert.deepStrictEqual(names(picked), ["PickPurchase"])
+  })
 })
 
 describe("settings", () => {

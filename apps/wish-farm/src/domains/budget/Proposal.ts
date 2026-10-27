@@ -55,6 +55,11 @@ export const savedSince = (category: WishCategory, since: Day | undefined): Cent
   return cents(first.heldBefore + counted.reduce((sum, each) => sum + each.assigned, 0))
 }
 
+export const farmCategoryOf =
+  (categories: ReadonlyArray<WishCategory>) =>
+  (wishName: string): string | undefined =>
+    categories.find((each) => each.group === "farm" && keyOf(each.name) === keyOf(wishName))?.categoryId
+
 export const savedIn =
   (categories: ReadonlyArray<WishCategory>) =>
   (wishName: string, since: Day | undefined): Cents | undefined => {

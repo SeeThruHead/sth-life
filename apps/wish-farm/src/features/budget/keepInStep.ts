@@ -30,7 +30,7 @@ const wanted = Effect.fnUntraced(function* (userId: UserId, today: Day) {
   const plan = yield* Plan
   const funding = yield* plan.funding(userId, today)
 
-  return funding.map((each): Wanted => ({ name: each.name, thisMonth: each.thisMonth }))
+  return funding.map((each): Wanted => ({ name: each.name, thisMonth: each.thisMonth, paidFrom: each.paidFrom }))
 })
 
 const round = Effect.fnUntraced(function* (userId: UserId, today: Day) {

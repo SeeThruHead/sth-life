@@ -6,13 +6,22 @@ import type {
   CategoryGroup,
   MonthDetail,
   ScheduledTransaction,
+  Transaction,
   YnabError
 } from "@sth-life/ynab/YnabClient.ts"
 import { monthsThrough } from "../../kernel/Calendar.ts"
 import { cents, signedCents } from "../../kernel/Money.ts"
-import type { Cents } from "../../kernel/Money.ts"
+import type { Cents, SignedCents } from "../../kernel/Money.ts"
 import { BudgetSource, BudgetUnavailable } from "./Budget.ts"
-import type { BudgetCategory, BudgetSchedule, BudgetTarget, MonthMoney, WishCategory, WishGroup } from "./Snapshot.ts"
+import type {
+  BudgetCategory,
+  BudgetLine,
+  BudgetSchedule,
+  BudgetTarget,
+  MonthMoney,
+  WishCategory,
+  WishGroup
+} from "./Snapshot.ts"
 import type { Change } from "./Sync.ts"
 
 const fromMilliunits = (amount: number): Cents => cents(Math.abs(amount) / 10)
@@ -110,14 +119,52 @@ const wishCategoriesOf = (
 
 const notBudgeted = new Set(["Internal Master Category", "Credit Card Payments", "Hidden Categories"])
 
-const categoriesOf = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<BudgetCategory> =>
+const categoriesOf = (
+  groups: ReadonlyArray<CategoryGroup>,
+  history: (categoryId: string) => ReadonlyArray<MonthMoney>
+): ReadonlyArray<BudgetCategory> =>
   groups
     .filter((group) => live(group) && !isWishGroup(group) && !notBudgeted.has(group.name))
     .flatMap((group) =>
       group.categories
         .filter((category) => !category.hidden && !category.deleted)
-        .map((category) => ({ categoryId: category.id, name: category.name, target: targetOf(category) }))
+        .map((category) => ({
+          categoryId: category.id,
+          name: category.name,
+          target: targetOf(category),
+          months: history(category.id)
+        }))
     )
+
+const spentIn = (milliunits: number): SignedCents => signedCents(-milliunits / 10)
+
+const lineOf = (transaction: Transaction): ReadonlyArray<BudgetLine> => {
+  const split = transaction.subtransactions.filter((line) => !line.deleted)
+  if (split.length === 0)
+    return [
+      {
+        lineId: transaction.id,
+        day: Day.make(transaction.date),
+        spent: spentIn(transaction.amount),
+        memo: transaction.memo ?? "",
+        categoryId: transaction.category_id
+      }
+    ]
+
+  return split.map((line) => ({
+    lineId: line.id,
+    day: Day.make(transaction.date),
+    spent: spentIn(line.amount),
+    memo: line.memo ?? transaction.memo ?? "",
+    categoryId: line.category_id
+  }))
+}
+
+const linesOf = (transactions: ReadonlyArray<Transaction>): ReadonlyArray<BudgetLine> =>
+  transactions
+    .filter((transaction) => !transaction.deleted && transaction.transfer_account_id === null)
+    .flatMap(lineOf)
+    .filter((line) => line.memo.includes("#"))
 
 const scheduleOf =
   (wishCategories: ReadonlySet<string>) =>
@@ -168,6 +215,7 @@ export const YnabSource: Layer.Layer<BudgetSource, never, YnabClient> = Layer.ef
       )
       const counted = since === null ? [] : monthsThrough(since, Day.make(month.month))
       const months = yield* Effect.forEach(counted, (first) => ynab.month(token, planId, first), { concurrency: 4 })
+      const spending = yield* ynab.transactions(token, planId, since ?? month.month)
       const wishCategories = new Set(
         groups.filter(isWishGroup).flatMap((group) => group.categories.map((category) => category.id))
       )
@@ -185,7 +233,8 @@ export const YnabSource: Layer.Layer<BudgetSource, never, YnabClient> = Layer.ef
         schedules: scheduled.filter((each) => !each.deleted).map(scheduleOf(wishCategories)),
         targets: targetsOf(groups),
         wishCategories: wishCategoriesOf(groups, historyOf(months)),
-        categories: categoriesOf(groups)
+        categories: categoriesOf(groups, historyOf(months)),
+        lines: linesOf(spending)
       }
     }, Effect.mapError(unavailable))
 

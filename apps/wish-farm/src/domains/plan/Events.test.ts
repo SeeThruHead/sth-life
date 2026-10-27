@@ -131,4 +131,27 @@ describe("plan events", () => {
       assert.include(String(rows(store, "SELECT data FROM plan_incomes")[0]?.["data"]), '"endsOn":"2027-12-31"')
     }).pipe(Effect.scoped)
   )
+
+  it.effect(
+    "each pick is kept by the line it settles, and the latest tagged purchases left unmatched replace the last",
+    () =>
+      Effect.gen(function* () {
+        const store = yield* freshStore
+        const seen = { lineId: "t1", day: day("2026-10-20"), amount: signedDollars(30), memo: "#wf emergency" }
+
+        store.commit(
+          events.purchasePicked({ lineId: "t1", wishId }),
+          events.purchasePicked({ lineId: "t1", wishId }),
+          events.purchasePicked({ lineId: "t2", wishId }),
+          events.taggedPurchasesSeen({ unmatched: [seen] }),
+          events.taggedPurchasesSeen({ unmatched: [] })
+        )
+
+        assert.deepStrictEqual(rows(store, "SELECT key, data FROM plan_settings ORDER BY key"), [
+          { key: "pick:t1", data: JSON.stringify({ lineId: "t1", wishId }) },
+          { key: "pick:t2", data: JSON.stringify({ lineId: "t2", wishId }) },
+          { key: "unmatched", data: "[]" }
+        ])
+      }).pipe(Effect.scoped)
+  )
 })

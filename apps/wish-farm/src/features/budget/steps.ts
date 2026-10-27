@@ -4,7 +4,7 @@ import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Budget } from "../../domains/budget/Budget.ts"
 import type { Verified } from "../../domains/budget/Budget.ts"
-import { proposalsFor, savedIn } from "../../domains/budget/Proposal.ts"
+import { farmCategoryOf, proposalsFor, savedIn } from "../../domains/budget/Proposal.ts"
 import { planFrom } from "../../domains/budget/Snapshot.ts"
 import type { BudgetSnapshot, Planned } from "../../domains/budget/Snapshot.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
@@ -20,6 +20,11 @@ const caller = Effect.gen(function* () {
 
   return { userId: actor.userId, budget: yield* Budget }
 })
+
+const monthsIn = (snapshot: BudgetSnapshot) => (categoryId: string) =>
+  [...snapshot.categories, ...snapshot.wishCategories]
+    .filter((each) => each.categoryId === categoryId)
+    .flatMap((each) => each.months)
 
 const linked = <A>(decode: (planned: Planned) => Option.Option<A>, entries: ReadonlyArray<Planned>) => ({
   kept: entries.flatMap((entry) => Option.toArray(decode(entry))),
@@ -96,7 +101,11 @@ export const refreshFromBudget = Effect.fnUntraced(function* (
       cash: pulled.cash,
       incomes: incomes.kept,
       expenses: expenses.kept,
-      savedFor: savedIn(snapshot.value.wishCategories)
+      savedFor: savedIn(snapshot.value.wishCategories),
+      lines: snapshot.value.lines,
+      categories: [...snapshot.value.categories, ...snapshot.value.wishCategories],
+      ownCategory: farmCategoryOf(snapshot.value.wishCategories),
+      monthsOf: monthsIn(snapshot.value)
     },
     today
   )
@@ -124,10 +133,10 @@ export const refreshFromBudget = Effect.fnUntraced(function* (
   }
 })
 
-type Funded = { readonly name: string; readonly thisMonth: Wanted["thisMonth"] }
+type Funded = { readonly name: string; readonly thisMonth: Wanted["thisMonth"]; readonly paidFrom: string | null }
 
 const wantedOf = (funding: ReadonlyArray<Funded>): ReadonlyArray<Wanted> =>
-  funding.map((each) => ({ name: each.name, thisMonth: each.thisMonth }))
+  funding.map((each) => ({ name: each.name, thisMonth: each.thisMonth, paidFrom: each.paidFrom }))
 
 const viewOf = (change: Change): YnabPreview["changes"][number] => {
   if (change._tag === "SetTarget")

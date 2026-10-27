@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect"
 import { defineMessageUnion } from "foldkit/message"
 import { Day } from "@sth-life/kernel/Day.ts"
+import { WishId } from "../../../kernel/Ids.ts"
 
 export const View = Schema.Literals(["overview", "timeline", "calendar"])
 export type View = typeof View.Type
@@ -15,6 +16,12 @@ export const Message = defineMessageUnion({
   SelectedDay: { day: Day },
   ClosedDay: {},
   ToggledTogether: {},
-  Revealed: {}
+  Revealed: {},
+  PickedWish: { lineId: Schema.String, wishId: Schema.String }
 })
 export type Message = typeof Message.Type
+
+export const OutMessage = defineMessageUnion({
+  PickPurchase: { lineId: Schema.String, wishId: WishId }
+})
+export type OutMessage = typeof OutMessage.Type

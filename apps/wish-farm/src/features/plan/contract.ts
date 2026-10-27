@@ -27,6 +27,7 @@ import {
 } from "../../domains/plan/Income.ts"
 import { ForecastView } from "../../domains/plan/Forecast.ts"
 import { PayoffTaken, Wish, WishCost, WishKind, WishName, WishNotFound } from "../../domains/plan/Wish.ts"
+import { TaggedPurchase } from "../../domains/plan/Purchase.ts"
 import { Allocation } from "../../domains/plan/Allocation.ts"
 
 const cents =
@@ -40,14 +41,15 @@ export const PlanView = Schema.Struct({
   incomes: Schema.Array(Income),
   expenses: Schema.Array(Expense),
   wishes: Schema.Array(Wish),
-  allocation: Allocation
+  allocation: Allocation,
+  unmatched: Schema.Array(TaggedPurchase)
 })
 export type PlanView = typeof PlanView.Type
 
 export { ForecastView }
 
 export const GetPlan = Action.query("GetPlan", {
-  description: `The whole plan: income (and the older pay schedule and lump sums, if any), cash on hand and floor, expenses and wishes in priority order, and today's date. ${cents}`,
+  description: `The whole plan: income (and the older pay schedule and lump sums, if any), cash on hand and floor, expenses and wishes in priority order, and today's date. A wish bought early through a purchase tagged "#wf <words>" in YNAB carries bought (when, how much, which category paid); it stays open, putting its share back into that category, until it's paid back. unmatched lists tagged purchases that matched no open wish or more than one; settle them with PickPurchase. ${cents}`,
   input: { withClosed: Schema.optionalKey(Schema.Boolean) },
   success: PlanView,
   error: Schema.Never
@@ -232,6 +234,14 @@ export const CloseWish = Action.command("CloseWish", {
   error: WishNotFound
 })
 
+export const PickPurchase = Action.command("PickPurchase", {
+  description:
+    "Say which wish a purchase tagged #wf in YNAB was for, when its words matched no open wish or more than one (GetPlan's unmatched, by lineId). The next RefreshFromBudget counts it as bought for that wish.",
+  input: { lineId: Schema.String, wishId: WishId },
+  success: Schema.Void,
+  error: WishNotFound
+})
+
 export const PlanApi = RpcGroup.make(
   GetPlan.rpc,
   GetForecast.rpc,
@@ -251,7 +261,8 @@ export const PlanApi = RpcGroup.make(
   AddWish.rpc,
   ChangeWish.rpc,
   ReorderWishes.rpc,
-  CloseWish.rpc
+  CloseWish.rpc,
+  PickPurchase.rpc
 )
 
 export const PlanTools = Toolkit.make(
@@ -273,5 +284,6 @@ export const PlanTools = Toolkit.make(
   AddWish.tool,
   ChangeWish.tool,
   ReorderWishes.tool,
-  CloseWish.tool
+  CloseWish.tool,
+  PickPurchase.tool
 )

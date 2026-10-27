@@ -116,4 +116,36 @@ describe("the forecast view", () => {
     expect(funding[0]?.fundedOn).toBe("2026-10-23")
     expect(funding[4]?.fundedOn).toBeNull()
   })
+
+  it("a wish bought early from another category puts its money back there; one bought from its own savings doesn't", () => {
+    const bought = (categoryId: string, own: boolean) => ({
+      on: day("2026-10-20"),
+      amount: dollars(30),
+      categoryId,
+      categoryName: "Discretionary",
+      own,
+      lineIds: ["t1"]
+    })
+    const funding = fundingOf(
+      {
+        schedule: null,
+        cash: null,
+        lumpSums: [],
+        incomes: [],
+        expenses: [],
+        wishes: [
+          { ...wish(1, "Book", { _tag: "Fixed", amount: dollars(20) }), bought: bought("c-fun", false) },
+          { ...wish(2, "Pen", { _tag: "Fixed", amount: dollars(5) }), bought: bought("c-pen", true) },
+          wish(3, "Car", { _tag: "Fixed", amount: dollars(900) })
+        ]
+      },
+      day("2026-10-23")
+    )
+
+    expect(funding.map((each) => [each.name, each.cost, each.paidFrom])).toEqual([
+      ["Book", dollars(30), "c-fun"],
+      ["Pen", dollars(30), null],
+      ["Car", dollars(900), null]
+    ])
+  })
 })

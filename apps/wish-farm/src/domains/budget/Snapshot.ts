@@ -42,7 +42,20 @@ export type WishCategory = {
   readonly months: ReadonlyArray<MonthMoney>
 }
 
-export type BudgetCategory = { readonly categoryId: string; readonly name: string; readonly target: Target | null }
+export type BudgetCategory = {
+  readonly categoryId: string
+  readonly name: string
+  readonly target: Target | null
+  readonly months: ReadonlyArray<MonthMoney>
+}
+
+export type BudgetLine = {
+  readonly lineId: string
+  readonly day: Day
+  readonly spent: SignedCents
+  readonly memo: string
+  readonly categoryId: string | null
+}
 
 export type BudgetSnapshot = {
   readonly cash: SignedCents
@@ -52,6 +65,7 @@ export type BudgetSnapshot = {
   readonly targets: ReadonlyArray<BudgetTarget>
   readonly wishCategories: ReadonlyArray<WishCategory>
   readonly categories: ReadonlyArray<BudgetCategory>
+  readonly lines: ReadonlyArray<BudgetLine>
 }
 
 export type Cadence =

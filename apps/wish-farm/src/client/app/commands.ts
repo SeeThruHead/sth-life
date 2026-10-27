@@ -7,7 +7,7 @@ import * as Demo from "@sth-life/framework/client/Demo.ts"
 import * as SnapshotFormat from "@sth-life/framework/SnapshotFormat.ts"
 import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
 import { PreferencesPatch } from "@sth-life/framework/identity/Preferences.ts"
-import { ApiTokenId } from "../../kernel/Ids.ts"
+import { ApiTokenId, WishId } from "../../kernel/Ids.ts"
 import { ApiClient } from "../api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
@@ -249,4 +249,16 @@ export const LoadCategories = Command.define("LoadCategories", {
     Effect.orElseSucceed(() => []),
     Effect.map((categories) => Message.GotSetup({ message: Setup.Message.GotCategories({ categories }) }))
   )
+})
+
+export const PickPurchase = Command.define("PickPurchase", {
+  args: { lineId: Schema.String, wishId: WishId },
+  messages: [Message.BudgetRefreshed, Message.Failed],
+  execute: ({ lineId, wishId }) =>
+    Effect.flatMap(ApiClient, (api) =>
+      api.PickPurchase({ lineId, wishId }).pipe(Effect.andThen(api.RefreshFromBudget({})))
+    ).pipe(
+      Effect.map((refreshed) => Message.BudgetRefreshed({ refreshed })),
+      Effect.catch(failed)
+    )
 })

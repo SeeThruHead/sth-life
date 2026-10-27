@@ -22,3 +22,9 @@ The shared rules and the reviewers' checklist are in the root `AGENTS.md`.
 `lint/fanIn.test.ts` counts the consumers (features, client pages, client areas) of each concept module against `lint/fan-in.json`. A module may not gain consumers; when one loses some, lower its number in the file. A new module may have at most two (one feature and its client counterpart).
 
 Colour contrast is not checked by the accessibility rules in Storybook (`.storybook/preview.ts`): the palettes are chosen to look right, not to meet a contrast ratio. Every other accessibility rule fails a story.
+
+## YNAB: fun money and purchases tagged #wf
+
+- An expense can be linked to the YNAB category its money is assigned to (`categoryId`, Setup's "Spent from in YNAB"). Keeping YNAB in step sets that category's target to what the linked expenses come to this month, and a refresh leaves that category out of "Other budget targets".
+- A YNAB purchase whose memo has `#wf <words>` (or `#wishfarm`) is matched on every refresh (`domains/plan/Purchase.ts`): the open fixed-cost wish whose name holds every word, by the start of a word. No words, no wish or several wishes leave it in `unmatched` until a `PickPurchase`. Lines for one wish add up and refunds come off, so everything is recomputed from what YNAB holds each time.
+- A matched wish carries `bought` and is priced at what was paid. Bought from its own Wish Farm category, it closes on the purchase day once saved covers it. Bought from another category, it stays open: its share of each payday goes to that category's target instead of its own, money assigned there beyond the linked expenses counts as put back (shared in plan order), and it closes the day it's even. Nothing counts as put back into a category no expense is linked to.

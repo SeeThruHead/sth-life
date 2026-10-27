@@ -74,6 +74,8 @@ export const Refreshed = Schema.Struct({
   expenses: Schema.Int,
   removed: Schema.Int,
   skipped: Schema.Array(Label),
+  bought: Schema.optionalKey(Schema.Array(Label)),
+  unmatched: Schema.optionalKey(Schema.Int),
   targets: Schema.optionalKey(TargetProposals),
   ynab: Schema.optionalKey(YnabPreview)
 })

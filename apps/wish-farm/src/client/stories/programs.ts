@@ -31,7 +31,11 @@ export const plan = (appearance: Appearance, device: Device = "iphone", planned 
     {
       Model: PlanUi.Model,
       model: ui,
-      update: PlanUi.update,
+      update: (model, message) => {
+        const next = PlanUi.update(model, message)
+
+        return { model: next.model, commands: next.commands ?? [] }
+      },
       view: (state, h) =>
         PlanPage.page(PlanProps.pagePropsFrom(planned, forecast, appearance.look, state, pageWidth(device)), h)
     },

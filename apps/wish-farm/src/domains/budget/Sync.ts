@@ -4,7 +4,7 @@ import type { Cents } from "../../kernel/Money.ts"
 import { keyOf } from "./Proposal.ts"
 import type { BudgetCategory, BudgetSchedule, BudgetSnapshot, Target, WishCategory } from "./Snapshot.ts"
 
-export type Wanted = { readonly name: string; readonly thisMonth: Cents }
+export type Wanted = { readonly name: string; readonly thisMonth: Cents; readonly paidFrom?: string | null }
 
 export type Assigned = { readonly categoryId: string; readonly name: string; readonly thisMonth: Cents }
 
@@ -66,6 +66,27 @@ const ending =
     { _tag: "Unschedule", id: schedule.id, name: schedule.categoryName }
   ]
 
+const paidFromOf = (wish: Wanted): string | null => wish.paidFrom ?? null
+
+const ownShare = (wish: Wanted): Wanted => (paidFromOf(wish) === null ? wish : { ...wish, thisMonth: cents(0) })
+
+const repaying = (wanted: ReadonlyArray<Wanted>): ReadonlyArray<Assigned> =>
+  wanted.flatMap((wish) => {
+    const categoryId = paidFromOf(wish)
+
+    return categoryId === null ? [] : [{ categoryId, name: wish.name, thisMonth: wish.thisMonth }]
+  })
+
+const together = (assigned: ReadonlyArray<Assigned>): ReadonlyArray<Assigned> =>
+  assigned
+    .filter((each, index) => assigned.findIndex((other) => other.categoryId === each.categoryId) === index)
+    .map((first) => ({
+      ...first,
+      thisMonth: cents(
+        assigned.filter((each) => each.categoryId === first.categoryId).reduce((sum, each) => sum + each.thisMonth, 0)
+      )
+    }))
+
 export const syncPlan = (
   wanted: ReadonlyArray<Wanted>,
   current: Current,
@@ -74,8 +95,8 @@ export const syncPlan = (
   assigned: ReadonlyArray<Assigned> = []
 ): SyncPlan => ({
   changes: [
-    ...wanted.flatMap(targetChange(current, month)),
-    ...assigned.flatMap(assignedChange(current.categories)),
+    ...wanted.map(ownShare).flatMap(targetChange(current, month)),
+    ...together([...assigned, ...repaying(wanted)]).flatMap(assignedChange(current.categories)),
     ...current.schedules
       .filter((each) => madeByWishFarm(each.memo))
       .map((each): Change => ({ _tag: "Unschedule", id: each.id, name: each.payee })),

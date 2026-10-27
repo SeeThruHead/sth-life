@@ -17,6 +17,7 @@ import type {
   ChangeExpenseAmount,
   ChangeWish,
   CloseWish,
+  PickPurchase,
   CountCash,
   EndExpense,
   GetForecast,
@@ -46,8 +47,15 @@ export const getPlan = Effect.fnUntraced(function* () {
     incomes: saved.incomes,
     expenses: saved.expenses,
     wishes: saved.wishes,
-    allocation: Option.getOrElse(saved.allocation, () => defaultAllocation)
+    allocation: Option.getOrElse(saved.allocation, () => defaultAllocation),
+    unmatched: saved.unmatched
   }
+})
+
+export const pickPurchase = Effect.fnUntraced(function* (input: Action.Input<typeof PickPurchase>) {
+  const { userId, plan } = yield* caller
+
+  yield* plan.pickPurchase(userId, { lineId: input.lineId, wishId: input.wishId })
 })
 
 export const getForecast = Effect.fnUntraced(function* (input: Action.Input<typeof GetForecast>) {

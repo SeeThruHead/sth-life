@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Fiber, Layer, Ref } from "effect"
 import { TestClock } from "effect/testing"
 import { YnabClient, YnabError } from "@sth-life/ynab/YnabClient.ts"
-import type { Category, CategoryGroup, ScheduledTransaction } from "@sth-life/ynab/YnabClient.ts"
+import type { Category, CategoryGroup, ScheduledTransaction, Transaction } from "@sth-life/ynab/YnabClient.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { dollars, signedDollars } from "../../kernel/Money.ts"
 import { BudgetSource } from "./Budget.ts"
@@ -106,6 +106,41 @@ const scheduled = (id: string, amount: number, extra: Partial<ScheduledTransacti
   ...extra
 })
 
+const spent = (id: string, amount: number, memo: string | null, extra: Partial<Transaction> = {}): Transaction => ({
+  id,
+  date: "2026-10-20",
+  amount,
+  memo,
+  account_id: "a-cash",
+  payee_name: "Shop",
+  category_id: "c-fun",
+  transfer_account_id: null,
+  deleted: false,
+  subtransactions: [],
+  ...extra
+})
+
+const spending: ReadonlyArray<Transaction> = [
+  spent("t-ipad", -1299990, "#wf ipad"),
+  spent("t-lunch", -12000, "Lunch"),
+  spent("t-cash", -2000, null),
+  spent("t-split", -60000, "#wf glasses", {
+    category_id: null,
+    subtransactions: [
+      { id: "s-1", transaction_id: "t-split", amount: -40000, memo: null, category_id: "c-fun", deleted: false },
+      { id: "s-2", transaction_id: "t-split", amount: -20000, memo: "#wf mic", category_id: "c-gift", deleted: false },
+      { id: "s-3", transaction_id: "t-split", amount: -1000, memo: "#wf gone", category_id: "c-fun", deleted: true }
+    ]
+  }),
+  spent("t-refund", 400000, null, {
+    subtransactions: [
+      { id: "s-4", transaction_id: "t-refund", amount: 400000, memo: null, category_id: "c-fun", deleted: false }
+    ]
+  }),
+  spent("t-gone", -5000, "#wf ipad", { deleted: true }),
+  spent("t-move", -5000, "#wf ipad", { transfer_account_id: "a-savings" })
+]
+
 const client = (failing: boolean) =>
   Layer.succeed(
     YnabClient,
@@ -158,7 +193,7 @@ const client = (failing: boolean) =>
       createScheduled: () => Effect.die("not used"),
       updateScheduled: () => Effect.die("not used"),
       deleteScheduled: () => Effect.void,
-      transactions: () => Effect.succeed([]),
+      transactions: () => Effect.succeed(spending),
       scheduledTransactions: () =>
         Effect.succeed([
           scheduled("s-pay", 7312730, { payee_name: "Income Employer", frequency: "twiceAMonth" }),
@@ -203,10 +238,34 @@ describe("YNAB as a budget source", () => {
           snapshot.categories.map((each) => each.categoryId),
           ["c-rent", "c-car", "c-coffee", "c-balance", "c-blank", "c-blank-date", "c-musicapp", "c-tax", "c-odd"]
         )
+        assert.deepStrictEqual(snapshot.lines, [
+          {
+            lineId: "t-ipad",
+            day: Day.make("2026-10-20"),
+            spent: signedDollars(1299.99),
+            memo: "#wf ipad",
+            categoryId: "c-fun"
+          },
+          {
+            lineId: "s-1",
+            day: Day.make("2026-10-20"),
+            spent: signedDollars(40),
+            memo: "#wf glasses",
+            categoryId: "c-fun"
+          },
+          {
+            lineId: "s-2",
+            day: Day.make("2026-10-20"),
+            spent: signedDollars(20),
+            memo: "#wf mic",
+            categoryId: "c-gift"
+          }
+        ])
         assert.deepStrictEqual(snapshot.categories[0], {
           categoryId: "c-rent",
           name: "🏠 Housing",
-          target: { amount: dollars(1149.14), by: null }
+          target: { amount: dollars(1149.14), by: null },
+          months: []
         })
         assert.deepStrictEqual(snapshot.wishCategories, [
           {

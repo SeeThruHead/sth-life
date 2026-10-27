@@ -9,7 +9,7 @@ import { dueDates } from "./Expense.ts"
 import type { Due, Expense } from "./Expense.ts"
 import { incomeDays, paydays } from "./Income.ts"
 import type { Income, LumpSum, PaySchedule } from "./Income.ts"
-import { kindOf } from "./Wish.ts"
+import { kindOf, priceOf } from "./Wish.ts"
 import type { Wish, WishKind } from "./Wish.ts"
 import type { Allocation } from "./Allocation.ts"
 
@@ -177,7 +177,7 @@ const owing = (expense: Expense, day: Day, state: State): boolean => {
 const valueIn = <K>(values: ReadonlyMap<K, number>, key: K): number => values.get(key) ?? 0
 
 const cost = (wish: Wish, state: State): number =>
-  wish.cost._tag === "Fixed" ? wish.cost.amount : valueIn(state.balances, wish.cost.expenseId)
+  wish.cost._tag === "Fixed" ? priceOf(wish, wish.cost.amount) : valueIn(state.balances, wish.cost.expenseId)
 
 const remaining = (wish: Wish, state: State): number => Math.max(0, cost(wish, state) - valueIn(state.saved, wish.id))
 
@@ -384,7 +384,7 @@ const openingBalances = (input: PlanInput): ReadonlyMap<ExpenseId, number> =>
   )
 
 const startingCost = (wish: Wish, input: PlanInput): number =>
-  wish.cost._tag === "Fixed" ? wish.cost.amount : (openingBalances(input).get(wish.cost.expenseId) ?? 0)
+  wish.cost._tag === "Fixed" ? priceOf(wish, wish.cost.amount) : (openingBalances(input).get(wish.cost.expenseId) ?? 0)
 
 export const forecast = (input: PlanInput): Forecast => {
   const calendar = calendarOf(input)

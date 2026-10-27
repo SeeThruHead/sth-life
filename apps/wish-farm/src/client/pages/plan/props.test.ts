@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { Struct } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { dollars } from "../../../kernel/Money.ts"
 import * as Sample from "../../sample/sample.ts"
@@ -76,5 +77,35 @@ describe("plan days on screen", () => {
       { tone: "ends", label: "X", amount: "Payments stop", brief: "" },
       { tone: "warning", label: "X", amount: "Deadline missed", brief: "" }
     ])
+  })
+
+  it("wishes bought early say when and from where, with what's left to put back; tagged purchases nobody matched are listed with the wishes to pick from", () => {
+    const props = propsFrom(Sample.withPurchases, Sample.forecastFor(Sample.withPurchases), "soft")
+
+    expect(props.boughtEarly).toEqual([
+      { name: "Tablet", detail: "Bought Tue 20 Oct from Discretionary, $1,400 left to put back" },
+      { name: "Meta Sunglasses Gen 2", detail: "Bought Wed 21 Oct from its own savings" }
+    ])
+    expect(props.unmatched).toEqual([{ lineId: "t-9", memo: "Gift #wf", detail: "Thu 22 Oct, $80" }])
+    expect(props.wishChoices.map((each) => each.label)).toEqual([
+      "Tablet",
+      "Meta Sunglasses Gen 2",
+      "Savings 2026",
+      "Buffer fund",
+      "Electric board",
+      "New laptop"
+    ])
+    expect(propsFrom(Sample.plan, forecast, "soft").boughtEarly).toEqual([])
+    const unsaved = {
+      ...Sample.withPurchases,
+      wishes: Sample.withPurchases.wishes.map((wish) => Struct.omit(wish, ["saved"]))
+    }
+    expect(propsFrom(unsaved, forecast, "soft").boughtEarly[0]?.detail).toBe(
+      "Bought Tue 20 Oct from Discretionary, $1,800 left to put back"
+    )
+    const unlinked = { ...Sample.withPurchases, expenses: [] }
+    expect(propsFrom(unlinked, forecast, "soft").boughtEarly[0]?.detail).toBe(
+      "Bought Tue 20 Oct from Discretionary, $1,400 left to put back. Link the expense you spend from Discretionary to it in Setup, so Wish Farm can see it being put back"
+    )
   })
 })

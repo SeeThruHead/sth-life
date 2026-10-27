@@ -4,7 +4,7 @@ import * as Form from "@sth-life/framework/Form.ts"
 import { ExpenseId, WishId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { PayoffTaken, Priority, WishName, WishNotFound, payoffTaken, sinceOf } from "./Wish.ts"
+import { PayoffTaken, Priority, WishName, WishNotFound, payoffTaken, priceOf, sinceOf } from "./Wish.ts"
 
 describe("wishes", () => {
   it("a wish has a short trimmed name and a priority from 1", () => {
@@ -55,5 +55,26 @@ describe("wishes", () => {
     expect(payoffTaken([payoff], { _tag: "PaysOff", expenseId: car }, payoff.id)).toBe(false)
     expect(payoffTaken([payoff], { _tag: "Fixed", amount: dollars(1) })).toBe(false)
     expect(new PayoffTaken({ expenseId: car }).message).toBe("Another wish already pays off that debt")
+  })
+
+  it("a wish bought early costs what was paid for it, not what it was expected to cost", () => {
+    const wish = {
+      id: WishId.make("01900000-0000-7000-8000-000000000001"),
+      name: WishName.make("Tablet"),
+      cost: { _tag: "Fixed" as const, amount: dollars(1200) },
+      priority: Priority.make(1),
+      after: []
+    }
+    const bought = {
+      on: Day.make("2026-10-20"),
+      amount: dollars(1299.99),
+      categoryId: "c-fun",
+      categoryName: "Discretionary",
+      own: false,
+      lineIds: ["t1"]
+    }
+
+    expect(priceOf(wish, dollars(1200))).toBe(dollars(1200))
+    expect(priceOf({ ...wish, bought }, dollars(1200))).toBe(dollars(1299.99))
   })
 })

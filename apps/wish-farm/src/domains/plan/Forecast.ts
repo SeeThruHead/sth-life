@@ -10,7 +10,7 @@ import { ExpenseName } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
 import type { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { LedgerDay, forecast } from "./Timeline.ts"
-import { WishName } from "./Wish.ts"
+import { WishName, priceOf } from "./Wish.ts"
 import type { Wish } from "./Wish.ts"
 import { defaultAllocation } from "./Allocation.ts"
 import type { Allocation } from "./Allocation.ts"
@@ -79,10 +79,11 @@ export type Funding = {
   readonly cost: Cents | null
   readonly fundedOn: Day | null
   readonly thisMonth: Cents
+  readonly paidFrom: string | null
 }
 
 const costOf = (wish: Wish, expenses: ReadonlyArray<Expense>): Cents | null => {
-  if (wish.cost._tag === "Fixed") return wish.cost.amount
+  if (wish.cost._tag === "Fixed") return cents(priceOf(wish, wish.cost.amount))
   const paysOff = wish.cost.expenseId
 
   return expenses.find((expense) => expense.id === paysOff)?.balance?.amount ?? null
@@ -99,6 +100,12 @@ const putInThisMonth = (view: ForecastView, wishId: string): Cents =>
       )
   )
 
+const paidFromOf = (wish: Wish): string | null => {
+  if (wish.bought === undefined) return null
+
+  return wish.bought.own ? null : wish.bought.categoryId
+}
+
 export const fundingOf = (planned: Planned, today: Day): ReadonlyArray<Funding> => {
   const view = forecastView(planned, today, addMonths(today, 36))
 
@@ -106,6 +113,7 @@ export const fundingOf = (planned: Planned, today: Day): ReadonlyArray<Funding> 
     wishId: wish.id,
     thisMonth: putInThisMonth(view, wish.id),
     name: wish.name,
+    paidFrom: paidFromOf(wish),
     cost: costOf(wish, planned.expenses),
     fundedOn: view.funded.find((funded) => funded.wishId === wish.id)?.day ?? null
   }))
