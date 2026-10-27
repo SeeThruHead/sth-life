@@ -93,3 +93,17 @@ When("I open the menu for the last habit due today", async ({ page }) => {
   await page.waitForTimeout(700)
   await page.mouse.up()
 })
+
+Then("nothing on Today can be selected", async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const texts = [...document.querySelectorAll("h1, h2, p, li[role=button]")]
+    const selectable = texts.filter((element) => {
+      const style = getComputedStyle(element)
+      return style.userSelect !== "none" && style.webkitUserSelect !== "none"
+    })
+    return { selected: window.getSelection()?.toString() ?? "", selectable: selectable.length, checked: texts.length }
+  })
+  expect(result.selected).toBe("")
+  expect(result.checked).toBeGreaterThan(0)
+  expect(result.selectable).toBe(0)
+})

@@ -5,7 +5,13 @@ import { sx } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
 const styles = stylex.create({
-  swipe: { touchAction: "pan-y", minHeight: "100%" },
+  swipe: {
+    touchAction: "pan-y",
+    minHeight: "100%",
+    userSelect: "none",
+    WebkitUserSelect: "none",
+    WebkitTouchCallout: "none"
+  },
   bar: { display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" },
   spacer: { flexGrow: 1 },
   step: {

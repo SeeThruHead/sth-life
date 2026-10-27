@@ -20,5 +20,6 @@ Feature: Putting a habit off
 
   Scenario: The habit's menu puts it off too
     When I open the menu for the last habit due today
+    Then nothing on Today can be selected
     And I choose "Put off to later this week"
     Then that habit is put off, or I am told why it can't be
