@@ -40,13 +40,15 @@ export const Model = Schema.Struct({
   pocketId: Schema.Boolean,
   session: Session,
   notice: Schema.Option(Schema.String),
-  offline: Schema.Boolean
+  offline: Schema.Boolean,
+  demo: Schema.Boolean
 })
 export type Model = typeof Model.Type
 
 export const isWide = (model: Model): boolean => model.width >= wideAt
 
-export const initial = (width: number, origin: string, pocketId: boolean): Model => ({
+export const initial = (width: number, origin: string, pocketId: boolean, demo = false): Model => ({
+  demo,
   width,
   origin,
   pocketId,

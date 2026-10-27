@@ -29,6 +29,7 @@ export type Props = {
   readonly displayName: string
   readonly username: string | null
   readonly origin: string
+  readonly demo: boolean
 }
 
 const group = (h: HtmlBuilder<Message>, props: Props, title: string, rows: ReadonlyArray<Html>): Html =>
@@ -108,6 +109,20 @@ const secretLines = (props: Props, secret: string) => [
 
 const hideHint =
   'Every amount and name your agent reads says "hidden". It can still change things you describe, but it can\'t tell you how much is in a category or which one is which. Anything you tell it yourself, it knows. For complete privacy, use a local agent, so nothing leaves your network.'
+
+const demoHint =
+  "Hides every amount on screen in this browser, so you can show Budget without your numbers. Nothing you have saved changes, and amounts can't be typed while it's on."
+
+const demoMode = (h: HtmlBuilder<Message>, props: Props): Html =>
+  group(h, props, "Showing the app", [
+    SettingRow(h, {
+      first: true,
+      children: [
+        SettingText(h, { label: "Demo mode", hint: demoHint }),
+        Toggle(h, { label: "Demo mode", on: props.demo, onToggle: Message.ChoseDemoMode({ on: !props.demo }) })
+      ]
+    })
+  ])
 
 const agents = (h: HtmlBuilder<Message>, props: Props): Html =>
   group(h, props, "Agents", [
@@ -192,6 +207,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
     children: [
       PageHeader(h, { look: props.preferences.appearance.look, title: "Settings" }),
       appearance(h, props),
+      demoMode(h, props),
       money(h, props),
       agents(h, props),
       ...admin(h, props),
@@ -208,7 +224,10 @@ export const deskPage = (props: Props, h: HtmlBuilder<Message>): Html =>
         template: "repeat(2, minmax(0, 1fr))",
         gap: 28,
         children: [
-          Stack(h, { gap: 0, children: [appearance(h, props), agents(h, props), ...admin(h, props)] }),
+          Stack(h, {
+            gap: 0,
+            children: [appearance(h, props), demoMode(h, props), agents(h, props), ...admin(h, props)]
+          }),
           Stack(h, { gap: 0, children: [money(h, props), account(h, props)] })
         ]
       })

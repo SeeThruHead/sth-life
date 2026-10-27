@@ -1,3 +1,4 @@
+import { maskAmounts } from "@sth-life/framework/client/Demo.ts"
 import { Option, Schema } from "effect"
 import { defineMessageUnion } from "foldkit/message"
 import * as ShellView from "../pages/shell/ShellPage.ts"
@@ -110,9 +111,9 @@ export const auth = (appearance: Appearance, mode: AuthUpdate.Mode, error: strin
     id(appearance, `auth-${mode}-${pocketId}`)
   )
 
-export const app = (appearance: Appearance, width: number) => {
+export const app = (appearance: Appearance, width: number, demo = false) => {
   const loaded = AppUpdate.update(
-    AppModel.initial(width, "https://budget.example", false),
+    AppModel.initial(width, "https://budget.example", false, demo),
     AppMessages.Message.Loaded({ data: Sample.data(appearance) })
   ).model
 
@@ -121,11 +122,11 @@ export const app = (appearance: Appearance, width: number) => {
       Model: AppModel.Model,
       model: loaded,
       update: (model, message) => ({ model: AppUpdate.update(model, message).model }),
-      view: AppView.body
+      view: (model, h) => AppView.shown(model, AppView.body(model, h))
     },
     appearance,
     width >= AppModel.wideAt ? "wide" : "phone",
-    id(appearance, `app-${width}`)
+    id(appearance, `app-${width}${demo ? "-demo" : ""}`)
   )
 }
 
@@ -551,16 +552,21 @@ export const appLayout = (
   appearance: Appearance,
   name: string,
   accounts = SampleAccounts.accounts,
-  at: ShellUi.Destination = { _tag: "Budget" }
+  at: ShellUi.Destination = { _tag: "Budget" },
+  demo = false
 ) =>
   mount<AppStory, AppMessage>(
     {
       ...appProgram(accounts, at),
-      view: (story, h) => BudgetLayout(h, { sidebar: shellView(story, h, false), main: mainView(appearance, story, h) })
+      view: (story, h) => {
+        const page = BudgetLayout(h, { sidebar: shellView(story, h, false), main: mainView(appearance, story, h) })
+
+        return demo ? maskAmounts(page) : page
+      }
     },
     appearance,
     "wide",
-    id(appearance, `app-layout-${name}`)
+    id(appearance, `app-layout-${name}${demo ? "-demo" : ""}`)
   )
 
 type PhoneTab = "budget" | "accounts" | "settings"

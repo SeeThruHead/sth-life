@@ -3,6 +3,7 @@ import { Option } from "effect"
 import { expect, waitFor } from "storybook/test"
 import * as Settings from "./settings/update.ts"
 import * as Sample from "../sample/sample.ts"
+import * as SampleAccounts from "../sample/accounts.ts"
 import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
 import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
 import * as Programs from "../stories/programs.ts"
@@ -169,5 +170,46 @@ export const DeskApp: StoryObj = {
     await expect(await canvas.findByRole("group", { name: "Palette" })).toBeVisible()
     await expect(canvas.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-current", "page")
     await expect(canvas.getByRole("button", { name: "Budget" })).toHaveAttribute("aria-current", "false")
+  }
+}
+
+const noAmountsIn = async (element: HTMLElement) => {
+  await waitFor(() => expect(element.innerText).toContain("$•••"))
+  await expect(element.innerText).not.toMatch(/\$\s?\d/)
+  await expect(element.innerText).not.toMatch(/\d[\d,]*\.\d{2}/)
+}
+
+export const BudgetDemoMode: StoryObj = {
+  name: "Budget, Demo mode",
+  parameters: { layout: "fullscreen" },
+  render: (_args, { globals }: Context) =>
+    Programs.appLayout(appearanceOf(globals), "demo-budget", undefined, { _tag: "Budget" }, true),
+  play: async ({ canvasElement }) => {
+    await noAmountsIn(canvasElement)
+  }
+}
+
+export const RegisterDemoMode: StoryObj = {
+  name: "Account register, Demo mode",
+  parameters: { layout: "fullscreen" },
+  render: (_args, { globals }: Context) =>
+    Programs.appLayout(
+      appearanceOf(globals),
+      "demo-register",
+      undefined,
+      { _tag: "Account", accountId: SampleAccounts.accountId(1) },
+      true
+    ),
+  play: async ({ canvasElement }) => {
+    await noAmountsIn(canvasElement)
+  }
+}
+
+export const SettingsDemoMode: StoryObj = {
+  name: "App on a phone, Demo mode on in Settings",
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390, true),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Settings" }))
+    await expect(await canvas.findByRole("switch", { name: "Demo mode" })).toHaveAttribute("aria-checked", "true")
   }
 }

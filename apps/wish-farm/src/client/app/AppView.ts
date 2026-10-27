@@ -1,4 +1,5 @@
 import { Option } from "effect"
+import { maskAmounts } from "@sth-life/framework/client/Demo.ts"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { Centered } from "@sth-life/framework/client/components/layout/Centered.ts"
 import { DeskShell } from "../components/layout/DeskShell.ts"
@@ -24,7 +25,7 @@ const settings = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: b
   h.submodel({
     slotId: wide ? "settings-desk" : "settings",
     view: wide ? SettingsPage.deskView : SettingsPage.view,
-    model: SettingsProps.propsFrom(session.data, session.ui.settings, model.origin),
+    model: SettingsProps.propsFrom(session.data, session.ui.settings, model.origin, model.demo),
     toParentMessage: (message) => Message.GotSettings({ message })
   })
 
@@ -104,5 +105,7 @@ export const body = (model: Model, h: HtmlBuilder<Message>): Html => {
 const appearanceOf = (model: Model) =>
   model.session._tag === "Ready" ? model.session.data.profile.profile.preferences.appearance : defaultAppearance
 
+export const shown = (model: Model, html: Html): Html => (model.demo ? maskAmounts(html) : html)
+
 export const view = (model: Model, h: HtmlBuilder<Message>): Html =>
-  Themed(h, { appearance: appearanceOf(model), children: [body(model, h), ...notice(h, model)] })
+  shown(model, Themed(h, { appearance: appearanceOf(model), children: [body(model, h), ...notice(h, model)] }))

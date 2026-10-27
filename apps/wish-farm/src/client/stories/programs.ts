@@ -44,7 +44,8 @@ export const settings = (
   appearance: Appearance,
   frame: "phone" | "wide",
   ui = SettingsUpdate.initial,
-  data = Sample.data(appearance)
+  data = Sample.data(appearance),
+  demo = false
 ) =>
   mount<SettingsUpdate.Model, SettingsUpdate.Message>(
     {
@@ -55,13 +56,13 @@ export const settings = (
       }),
       view: (state, h) =>
         (frame === "phone" ? SettingsPage.page : SettingsPage.deskPage)(
-          SettingsProps.propsFrom(data, state, "https://wish-farm.example"),
+          SettingsProps.propsFrom(data, state, "https://wish-farm.example", demo),
           h
         )
     },
     appearance,
     frame === "phone" ? "phone" : "panel",
-    id(appearance, `settings-${frame}`)
+    id(appearance, `settings-${frame}${demo ? "-demo" : ""}`)
   )
 
 export const setup = (appearance: Appearance, planned = Sample.plan, name = "setup") =>
@@ -93,9 +94,9 @@ export const auth = (appearance: Appearance, mode: AuthUpdate.Mode, error: strin
     id(appearance, `auth-${mode}-${pocketId}`)
   )
 
-export const app = (appearance: Appearance, width: number) => {
+export const app = (appearance: Appearance, width: number, demo = false) => {
   const loaded = AppUpdate.update(
-    AppModel.initial(width, "https://wish-farm.example", false),
+    AppModel.initial(width, "https://wish-farm.example", false, demo),
     AppMessages.Message.Loaded({ data: Sample.data(appearance, Sample.plan) })
   ).model
 
@@ -104,10 +105,10 @@ export const app = (appearance: Appearance, width: number) => {
       Model: AppModel.Model,
       model: loaded,
       update: (model, message) => ({ model: AppUpdate.update(model, message).model }),
-      view: AppView.body
+      view: (model, h) => AppView.shown(model, AppView.body(model, h))
     },
     appearance,
     width >= AppModel.wideAt ? "wide" : "phone",
-    id(appearance, `app-${width}`)
+    id(appearance, `app-${width}${demo ? "-demo" : ""}`)
   )
 }

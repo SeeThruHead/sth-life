@@ -132,7 +132,8 @@ const settings = (session: Ready, message: Settings.Message): Step => {
       session: withData(base, (data) => ({ ...data, plan: { ...data.plan, allocation } })),
       commands: [Commands.SetAllocation({ allocation })]
     }),
-    Admin: ({ request }) => ({ session: base, commands: [adminCommand(request)] })
+    Admin: ({ request }) => ({ session: base, commands: [adminCommand(request)] }),
+    ChoseDemoMode: ({ on }) => ({ session: base, commands: [Commands.RememberDemoMode({ on })] })
   })
 }
 
@@ -149,6 +150,7 @@ export const update = (model: Model, message: Message): Return =>
     }),
     VersionChecked: () => ({ model }),
     Ticked: () => ({ model, commands: [Commands.CheckVersion()] }),
+    DemoModeChanged: ({ on }) => ({ model: { ...model, demo: on } }),
     Authenticated: () => ({ model: { ...model, session: { _tag: "Loading" } }, commands: [Commands.LoadAll()] }),
     Failed: ({ error }) => ({
       model: { ...model, notice: Option.some(error) },

@@ -8,6 +8,7 @@ import * as Subscription from "foldkit/subscription"
 import { ApiClient } from "./api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
+import * as Demo from "@sth-life/framework/client/Demo.ts"
 import { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
 import * as BrowserStore from "./api/LocalStore.browser.ts"
 import { UserId } from "../kernel/Ids.ts"
@@ -86,7 +87,15 @@ const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => (
 Runtime.run(
   Runtime.makeApplication({
     Model,
-    init: () => init(initial(globalThis.innerWidth, origin, import.meta.env["VITE_POCKET_ID"] === "true")),
+    init: () =>
+      init(
+        initial(
+          globalThis.innerWidth,
+          origin,
+          import.meta.env["VITE_POCKET_ID"] === "true",
+          Demo.isOn(globalThis.localStorage)
+        )
+      ),
     update,
     view: (model, h) => ({ title, body: view(model, h) }),
     subscriptions,

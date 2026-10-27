@@ -15,6 +15,7 @@ export const Message = defineMessageUnion({
   Hidden: {},
   Resumed: {},
   VersionChecked: {},
+  DemoModeChanged: { on: Schema.Boolean },
   TelemetryFlushed: {},
   DismissedNotice: {},
   Navigated: { page: Page },

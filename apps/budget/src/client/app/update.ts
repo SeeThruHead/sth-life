@@ -91,7 +91,8 @@ const settings = (session: Ready, message: Settings.Message): Step => {
       commands: [Commands.RevokeToken({ tokenId: id })]
     }),
     LogOut: () => ({ session: base, commands: [Commands.LogOut()] }),
-    Admin: ({ request }) => ({ session: base, commands: [adminCommand(request)] })
+    Admin: ({ request }) => ({ session: base, commands: [adminCommand(request)] }),
+    ChoseDemoMode: ({ on }) => ({ session: base, commands: [Commands.RememberDemoMode({ on })] })
   })
 }
 
@@ -107,6 +108,7 @@ export const update = (model: Model, message: Message): Return =>
       commands: [Commands.CheckVersion(), ...(model.session._tag === "Ready" ? [Commands.LoadAll()] : [])]
     }),
     VersionChecked: () => ({ model }),
+    DemoModeChanged: ({ on }) => ({ model: { ...model, demo: on } }),
     Authenticated: () => ({ model: { ...model, session: { _tag: "Loading" } }, commands: [Commands.LoadAll()] }),
     Failed: ({ error }) => ({
       model: { ...model, notice: Option.some(error) },

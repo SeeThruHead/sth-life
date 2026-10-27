@@ -207,6 +207,17 @@ describe("the shell", () => {
     assert.deepStrictEqual(names(update(phone, Message.VersionChecked())), [])
   })
 
+  it("Demo mode chosen in Settings is remembered in this browser, then hides every amount the app draws", () => {
+    const chosen = update(loadedOn(phone), settingsMessage(Settings.Message.ChoseDemoMode({ on: true })))
+    const on = update(chosen.model, Message.DemoModeChanged({ on: true })).model
+
+    assert.deepStrictEqual(names(chosen), ["RememberDemoMode"])
+    assert.isFalse(loadedOn(phone).demo)
+    assert.isTrue(on.demo)
+    assert.isFalse(update(on, Message.DemoModeChanged({ on: false })).model.demo)
+    assert.isTrue(initial(390, "https://budget.test", false, true).demo)
+  })
+
   it.effect("the commands it issues can run against the phone's services", () =>
     Effect.gen(function* () {
       const flushed = yield* Effect.flatMap(OtlpExporter.Flusher, (flusher) => flusher.flush)

@@ -3,6 +3,7 @@ import { OtlpExporter } from "effect/observability"
 import * as Command from "foldkit/command"
 import * as File from "foldkit/file"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
+import * as Demo from "@sth-life/framework/client/Demo.ts"
 import * as SnapshotFormat from "@sth-life/framework/SnapshotFormat.ts"
 import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
 import { PreferencesPatch } from "@sth-life/framework/identity/Preferences.ts"
@@ -157,4 +158,10 @@ export const RestoreAdminBackup = Command.define("RestoreAdminBackup", {
       Effect.as(toAdmin(AdminBackup.Message.Restored())),
       Effect.catch(adminFailed)
     )
+})
+
+export const RememberDemoMode = Command.define("RememberDemoMode", {
+  args: { on: Schema.Boolean },
+  messages: [Message.DemoModeChanged],
+  execute: ({ on }) => Demo.remember(on).pipe(Effect.as(Message.DemoModeChanged({ on })))
 })

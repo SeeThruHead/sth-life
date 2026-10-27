@@ -56,6 +56,14 @@ Build and check against realistic data locally; never push to find out whether s
 - Test first, 100% coverage per suite, and read the trace of a flow before calling it done.
 - Work is tracked with `tk`: monorepo work in `.tickets/` at the root, app work in the app's own `.tickets/`. Put the ticket id first in every commit subject, one ticket per commit.
 
+## Demo mode
+
+Settings has a "Demo mode" switch in each app that shows money (Wish Farm, Budget), so the app can be shown without real numbers. It is per browser (`localStorage`, read before the first render so nothing flashes), changes only what the screen shows, and is separate from "Hide amounts and names from agents", which redacts what agents read on the server.
+
+- The app's root view goes through `maskAmounts` (`packages/framework/src/client/Demo.ts`) when it is on. Every amount written with a `$` in text, tooltips, labels and placeholders reads `$•••`, sign included, and any input holding a plain number shows `•••` and can't be edited. So an amount is masked by being formatted with the app's money formatter; one drawn without a `$` (an axis label, a bare number) is not, and is a defect.
+- Each app with Demo mode has a story with it on and an e2e scenario asserting that no amount, with or without a `$`, appears in the page text or in any field.
+- Habits shows no amounts and its habit names are its content, so it has no Demo mode. Meals and projects decide when they are built.
+
 ## Forms
 
 Every form is built the same way, with `packages/framework/src/Form.ts`. Never write a validation message in client code, and never keep a form error as a loose string.

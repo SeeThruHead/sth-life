@@ -41,6 +41,7 @@ export type Props = {
   readonly origin: string
   readonly budget: Connection | null
   readonly allocation: Allocation
+  readonly demo: boolean
 }
 
 const group = (h: HtmlBuilder<Message>, props: Props, title: string, rows: ReadonlyArray<Html>): Html =>
@@ -158,6 +159,20 @@ const secretLines = (props: Props, secret: string) => [
 
 const hideHint =
   'Your agent sees the order of your wishes and the day each one is paid for, but every amount and name reads "hidden". It can still reorder wishes, set deadlines and mark things bought, but it can\'t tell you how much you need or which wish is which. Anything you tell it yourself, it knows. For complete privacy, use a local agent, so nothing leaves your network.'
+
+const demoHint =
+  "Hides every amount on screen in this browser, so you can show Wish Farm without your numbers. Nothing you have saved changes, and amounts can't be typed while it's on."
+
+const demoMode = (h: HtmlBuilder<Message>, props: Props): Html =>
+  group(h, props, "Showing the app", [
+    SettingRow(h, {
+      first: true,
+      children: [
+        SettingText(h, { label: "Demo mode", hint: demoHint }),
+        Toggle(h, { label: "Demo mode", on: props.demo, onToggle: Message.ChoseDemoMode({ on: !props.demo }) })
+      ]
+    })
+  ])
 
 const agents = (h: HtmlBuilder<Message>, props: Props): Html =>
   group(h, props, "Agents", [
@@ -320,6 +335,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
     children: [
       PageHeader(h, { look: props.preferences.appearance.look, title: "Settings" }),
       appearance(h, props),
+      demoMode(h, props),
       wishFarm(h, props),
       money(h, props),
       budget(h, props),
@@ -338,7 +354,10 @@ export const deskPage = (props: Props, h: HtmlBuilder<Message>): Html =>
         template: "repeat(2, minmax(0, 1fr))",
         gap: 28,
         children: [
-          Stack(h, { gap: 0, children: [appearance(h, props), agents(h, props), ...admin(h, props)] }),
+          Stack(h, {
+            gap: 0,
+            children: [appearance(h, props), demoMode(h, props), agents(h, props), ...admin(h, props)]
+          }),
           Stack(h, { gap: 0, children: [wishFarm(h, props), money(h, props), budget(h, props), account(h, props)] })
         ]
       })

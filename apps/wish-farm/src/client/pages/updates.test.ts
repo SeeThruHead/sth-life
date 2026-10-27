@@ -33,6 +33,13 @@ describe("settings", () => {
     })
   })
 
+  it("Demo mode is chosen in Settings and handed to the app, not saved as a preference", () => {
+    const chosen = settingsAfter(Settings.initial, Settings.Message.ChoseDemoMode({ on: true }))
+
+    expect(chosen.outMessage).toEqual(Settings.OutMessage.ChoseDemoMode({ on: true }))
+    expect(chosen.model).toBe(Settings.initial)
+  })
+
   it("hides amounts and names from agents, or shows them again", () => {
     expect(patchFor(Settings.Message.ChoseHideFromAgents({ on: true }))).toMatchObject({
       patch: { hideFromAgents: true }

@@ -289,6 +289,20 @@ describe("the shell", () => {
     assert.deepStrictEqual(names(update(loadedOn(phone), Message.Ticked())), ["CheckVersion"])
   })
 
+  it("Demo mode chosen in Settings is remembered in this browser, then hides every amount the app draws", () => {
+    const chosen = update(
+      loadedOn(phone),
+      Message.GotSettings({ message: Settings.Message.ChoseDemoMode({ on: true }) })
+    )
+    const on = update(chosen.model, Message.DemoModeChanged({ on: true })).model
+
+    assert.deepStrictEqual(names(chosen), ["RememberDemoMode"])
+    assert.isFalse(loadedOn(phone).demo)
+    assert.isTrue(on.demo)
+    assert.isFalse(update(on, Message.DemoModeChanged({ on: false })).model.demo)
+    assert.isTrue(initial(390, "https://wish-farm.test", false, true).demo)
+  })
+
   it.effect("a plan page command comes back to the plan page", () =>
     Effect.gen(function* () {
       const picked = update(

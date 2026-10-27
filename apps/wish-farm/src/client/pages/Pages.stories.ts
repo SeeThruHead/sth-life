@@ -584,3 +584,45 @@ export const SetupEmpty: StoryObj = {
     await expect(canvas.queryByRole("button", { name: "An amount" })).toBeNull()
   }
 }
+
+const noAmountsIn = async (element: HTMLElement) => {
+  await expect(element.innerText).not.toMatch(/\$\s?\d/)
+  await expect(element.innerText).toContain("$•••")
+}
+
+export const PhoneAppDemoMode: StoryObj = {
+  name: "App on a phone, Demo mode",
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390, true),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(await canvas.findByRole("heading", { name: "Plan" })).toBeVisible()
+    await noAmountsIn(canvasElement)
+    await userEvent.click(canvas.getByRole("button", { name: "Calendar" }))
+    await canvas.findByRole("group", { name: "October 2026" })
+    await noAmountsIn(canvasElement)
+    await userEvent.click(canvas.getByRole("button", { name: "Settings" }))
+    await expect(await canvas.findByRole("switch", { name: "Demo mode" })).toHaveAttribute("aria-checked", "true")
+  }
+}
+
+export const DeskAppDemoMode: StoryObj = {
+  name: "App on a desktop, Demo mode",
+  parameters: { layout: "fullscreen" },
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 1400, true),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await expect(await canvas.findByRole("heading", { name: "Plan" })).toBeVisible()
+    await noAmountsIn(canvasElement)
+    await userEvent.click(canvas.getByRole("button", { name: "Calendar" }))
+    await canvas.findByRole("group", { name: "October 2026" })
+    await noAmountsIn(canvasElement)
+  }
+}
+
+export const SettingsDemoMode: StoryObj = {
+  name: "Settings, Demo mode on",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(appearanceOf(globals), "phone", undefined, undefined, true),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("switch", { name: "Demo mode" })).toHaveAttribute("aria-checked", "true")
+    await expect(canvas.getByText(/Hides every amount on screen in this browser/)).toBeVisible()
+  }
+}
