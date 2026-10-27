@@ -82,6 +82,30 @@ export const ScheduledTransaction = Schema.Struct({
 })
 export type ScheduledTransaction = typeof ScheduledTransaction.Type
 
+export const SubTransaction = Schema.Struct({
+  id: Schema.String,
+  transaction_id: Schema.String,
+  amount: Schema.Int,
+  memo: Schema.NullOr(Schema.String),
+  category_id: Schema.NullOr(Schema.String),
+  deleted: Schema.Boolean
+})
+export type SubTransaction = typeof SubTransaction.Type
+
+export const Transaction = Schema.Struct({
+  id: Schema.String,
+  date: Schema.String,
+  amount: Schema.Int,
+  memo: Schema.NullOr(Schema.String),
+  account_id: Schema.String,
+  payee_name: Schema.NullOr(Schema.String),
+  category_id: Schema.NullOr(Schema.String),
+  transfer_account_id: Schema.NullOr(Schema.String),
+  deleted: Schema.Boolean,
+  subtransactions: Schema.Array(SubTransaction)
+})
+export type Transaction = typeof Transaction.Type
+
 export type NewScheduled = {
   readonly account_id: string
   readonly date: string
@@ -114,6 +138,7 @@ const AccountsBody = data(Schema.Struct({ accounts: Schema.Array(Account) }))
 const MonthBody = data(Schema.Struct({ month: Month }))
 const MonthDetailBody = data(Schema.Struct({ month: MonthDetail }))
 const ScheduledBody = data(Schema.Struct({ scheduled_transactions: Schema.Array(ScheduledTransaction) }))
+const TransactionsBody = data(Schema.Struct({ transactions: Schema.Array(Transaction) }))
 const OneScheduledBody = data(Schema.Struct({ scheduled_transaction: ScheduledTransaction }))
 
 const unreadable = (error: Schema.SchemaError) => new YnabError({ status: 200, detail: error.message })
@@ -150,6 +175,7 @@ export class YnabClient extends Context.Service<
       planId: string,
       id: string
     ): Effect.Effect<Option.Option<ScheduledTransaction>, YnabError>
+    transactions(token: string, planId: string, sinceDate: string): Effect.Effect<ReadonlyArray<Transaction>, YnabError>
     setTarget(token: string, planId: string, categoryId: string, target: Target | null): Effect.Effect<void, YnabError>
     moveCategory(token: string, planId: string, categoryId: string, groupId: string): Effect.Effect<void, YnabError>
     createScheduled(
@@ -236,6 +262,16 @@ export class YnabClient extends Context.Service<
             onNone: () => Effect.succeedNone,
             onSome: (body) => Effect.asSome(oneScheduled(body))
           })
+        }),
+        transactions: Effect.fn("YnabClient.transactions")(function* (
+          token: string,
+          planId: string,
+          sinceDate: string
+        ) {
+          const body = yield* json(token, `/plans/${planId}/transactions?since_date=${encodeURIComponent(sinceDate)}`)
+
+          return (yield* Schema.decodeUnknownEffect(TransactionsBody)(body).pipe(Effect.mapError(unreadable))).data
+            .transactions
         }),
         setTarget: Effect.fn("YnabClient.setTarget")(function* (
           token: string,

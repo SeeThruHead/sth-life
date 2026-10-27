@@ -9,7 +9,31 @@ const money = (key: string, lowDollars: number, highDollars: number, sign: numbe
   sign * Math.round((lowDollars + roll(key) * (highDollars - lowDollars)) * 100) * 10
 
 const read = async (name: string): Promise<Json> => Bun.file(`${rawDir}/${name}.json`).json()
-const write = (name: string, body: unknown) => Bun.write(`${outDir}/${name}.json`, `${JSON.stringify(body, null, 2)}\n`)
+const formatted = (milliunits: number): string =>
+  `${milliunits < 0 ? "-" : ""}$${(Math.abs(milliunits) / 1000).toFixed(2)}`
+
+const derived = (value: Json, key: string): unknown => {
+  const base = value[key.replace(/_(formatted|currency)$/, "")]
+  if (typeof base !== "number") return value[key] === undefined ? undefined : null
+  if (key.endsWith("_currency")) return base / 1000
+
+  return formatted(base)
+}
+
+const scrub = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(scrub)
+  if (typeof value !== "object" || value === null) return value
+  const json = value as Json
+
+  return Object.fromEntries(
+    Object.entries(json).map(([key, inner]) =>
+      /_(formatted|currency)$/.test(key) ? [key, derived(json, key)] : [key, scrub(inner)]
+    )
+  )
+}
+
+const write = (name: string, body: unknown) =>
+  Bun.write(`${outDir}/${name}.json`, `${JSON.stringify(scrub(body), null, 2)}\n`)
 const list = (value: unknown): ReadonlyArray<Json> => (Array.isArray(value) ? value : [])
 const field = (value: Json, key: string): unknown => value[key]
 const text = (value: Json, key: string): string => String(field(value, key) ?? "")
@@ -22,8 +46,8 @@ const kept = new Set([
   "Uncategorized"
 ])
 
-const [plans, categories, accounts, month, scheduled] = await Promise.all(
-  ["plans", "categories", "accounts", "month-current", "scheduled_transactions"].map(read)
+const [plans, categories, accounts, month, scheduled, transactions] = await Promise.all(
+  ["plans", "categories", "accounts", "month-current", "scheduled_transactions", "transactions"].map(read)
 )
 const dataOf = (body: Json | undefined): Json => (body === undefined ? {} : (body["data"] as Json))
 
@@ -117,6 +141,43 @@ const fakeScheduled = (entry: Json): Json => {
   }
 }
 
+const payee = (value: Json, key: string): string | null =>
+  field(value, key) === null ? null : `Payee ${text(value, "payee_id").slice(0, 8)}`
+
+const description = (value: Json, key: string, id: string): string | null =>
+  field(value, key) === null || field(value, key) === undefined ? null : `SPEND ${id.slice(0, 6)}`
+
+const fakeTransaction = (entry: Json): Json => {
+  const id = text(entry, "id")
+  const sign = Number(field(entry, "amount") ?? 0) < 0 ? -1 : 1
+  const subtransactions = list(field(entry, "subtransactions")).map((sub) => ({
+    ...sub,
+    amount: money(`${text(sub, "id")}:amount`, 5, 400, sign),
+    memo: field(sub, "memo") === null ? null : "memo",
+    payee_name: payee(sub, "payee_name"),
+    category_name: categoryNames.get(text(sub, "category_id")) ?? field(sub, "category_name"),
+    transfer_account_name: null
+  }))
+  const amount =
+    subtransactions.length > 0
+      ? subtransactions.reduce((sum, sub) => sum + Number(sub["amount"]), 0)
+      : money(`${id}:amount`, 2, 900, sign)
+
+  return {
+    ...entry,
+    amount,
+    memo: field(entry, "memo") === null ? null : "memo",
+    payee_name: payee(entry, "payee_name"),
+    import_payee_name: description(entry, "import_payee_name", id),
+    import_payee_name_original: description(entry, "import_payee_name_original", id),
+    flag_name: field(entry, "flag_name") === null ? null : "flag",
+    import_id: field(entry, "import_id") === null ? null : `YNAB:fixture:${id.slice(0, 8)}`,
+    account_name: accountNames.get(text(entry, "account_id")) ?? field(entry, "account_name"),
+    category_name: categoryNames.get(text(entry, "category_id")) ?? field(entry, "category_name"),
+    subtransactions
+  }
+}
+
 const monthBody = dataOf(month)["month"] as Json
 const monthCategories = list(monthBody["categories"]).map(fakeCategory)
 const sum = (key: string) => monthCategories.reduce((total, category) => total + Number(category[key] ?? 0), 0)
@@ -157,6 +218,12 @@ await Promise.all([
     data: {
       ...dataOf(scheduled),
       scheduled_transactions: list(dataOf(scheduled)["scheduled_transactions"]).map(fakeScheduled)
+    }
+  }),
+  write("transactions", {
+    data: {
+      ...dataOf(transactions),
+      transactions: list(dataOf(transactions)["transactions"]).map(fakeTransaction)
     }
   })
 ])

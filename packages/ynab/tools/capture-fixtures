@@ -17,4 +17,5 @@ get "plans/$plan/categories" categories
 get "plans/$plan/accounts" accounts
 get "plans/$plan/months/current" month-current
 get "plans/$plan/scheduled_transactions" scheduled_transactions
+get "plans/$plan/transactions?since_date=$(date -v-60d +%F)" transactions
 bun "$here/tools/anonymize.ts" "$raw" "$anonymized"

@@ -82,13 +82,49 @@ const bodies: { readonly [path: string]: unknown } = {
         }
       ]
     }
+  },
+  [`/v1/plans/${plan}/transactions`]: {
+    data: {
+      transactions: [
+        {
+          id: "t1",
+          date: "2026-10-20",
+          amount: -1299990,
+          memo: "#wf ipad",
+          account_id: "a1",
+          payee_name: "Apple",
+          category_id: "c7",
+          transfer_account_id: null,
+          deleted: false,
+          subtransactions: []
+        },
+        {
+          id: "t2",
+          date: "2026-10-21",
+          amount: -60000,
+          memo: null,
+          account_id: "a1",
+          payee_name: "Shop",
+          category_id: null,
+          transfer_account_id: null,
+          deleted: false,
+          subtransactions: [
+            { id: "t2a", transaction_id: "t2", amount: -40000, memo: "#wf ray-ban", category_id: "c7", deleted: false },
+            { id: "t2b", transaction_id: "t2", amount: -20000, memo: null, category_id: "c1", deleted: false }
+          ]
+        }
+      ]
+    }
   }
 }
 
 const fake = Effect.gen(function* () {
   const seen = yield* Ref.make<ReadonlyArray<string>>([])
   const answer = Effect.fn(function* (request: HttpClientRequest.HttpClientRequest, url: URL) {
-    yield* Ref.update(seen, (all) => [...all, `${request.method} ${url.pathname} ${request.headers["authorization"]}`])
+    yield* Ref.update(seen, (all) => [
+      ...all,
+      `${request.method} ${url.pathname}${url.search} ${request.headers["authorization"]}`
+    ])
     const body = bodies[url.pathname]
     const status = body === undefined ? 401 : 200
     const payload = body ?? { error: { id: "401", name: "unauthorized", detail: "Unauthorized" } }
@@ -102,7 +138,7 @@ const fake = Effect.gen(function* () {
 
 describe("the YNAB client", () => {
   it.effect(
-    "reads plans, categories with their targets, accounts, this month, schedules and any month's categories, with the token",
+    "reads plans, categories with their targets, accounts, this month, schedules, any month's categories and the transactions since a day, split lines included, with the token",
     () =>
       Effect.gen(function* () {
         const { seen, layer } = yield* fake
@@ -115,10 +151,11 @@ describe("the YNAB client", () => {
             accounts: ynab.accounts("secret", plan),
             month: ynab.currentMonth("secret", plan),
             scheduled: ynab.scheduledTransactions("secret", plan),
-            october: ynab.month("secret", plan, "2026-10-01")
+            october: ynab.month("secret", plan, "2026-10-01"),
+            spent: ynab.transactions("secret", plan, "2026-10-01")
           })
         }).pipe(Effect.provide(layer))
-        const { plans, groups, accounts, month, scheduled, october } = yield* read
+        const { plans, groups, accounts, month, scheduled, october, spent } = yield* read
 
         assert.strictEqual(plans[0]?.name, "PAYEE")
         assert.strictEqual(groups[0]?.categories[0]?.goal_target, 1149140)
@@ -134,8 +171,23 @@ describe("the YNAB client", () => {
           `GET /v1/plans/${plan}/accounts Bearer secret`,
           `GET /v1/plans/${plan}/months/current Bearer secret`,
           `GET /v1/plans/${plan}/scheduled_transactions Bearer secret`,
-          `GET /v1/plans/${plan}/months/2026-10-01 Bearer secret`
+          `GET /v1/plans/${plan}/months/2026-10-01 Bearer secret`,
+          `GET /v1/plans/${plan}/transactions?since_date=2026-10-01 Bearer secret`
         ])
+        assert.deepStrictEqual(
+          spent.map((each) => [each.id, each.memo, each.category_id, each.amount]),
+          [
+            ["t1", "#wf ipad", "c7", -1299990],
+            ["t2", null, null, -60000]
+          ]
+        )
+        assert.deepStrictEqual(
+          spent[1]?.subtransactions.map((line) => [line.id, line.memo, line.category_id, line.amount]),
+          [
+            ["t2a", "#wf ray-ban", "c7", -40000],
+            ["t2b", null, "c1", -20000]
+          ]
+        )
       })
   )
 

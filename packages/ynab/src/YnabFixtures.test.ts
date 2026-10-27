@@ -37,6 +37,9 @@ describe("YNAB sample fixtures", () => {
       const current = yield* ynab.currentMonth(token, plan.id)
       assert.isDefined(current)
       assert.isDefined(yield* ynab.month(token, plan.id, "2026-10-01"))
+      const spent = yield* ynab.transactions(token, plan.id, "2026-08-01")
+      assert.isAbove(spent.length, 0)
+      assert.isTrue(spent.every((each) => each.memo === null || each.memo === "memo"))
       const scheduled = yield* ynab.scheduledTransactions(token, plan.id)
       const first = scheduled[0]
       if (first === undefined) return assert.fail("the captured scheduled transactions are empty")
