@@ -85,3 +85,24 @@ export const propsFrom = (plan: PlanView, ui: Model): Props => ({
     .map((expense) => ({ id: expense.id, label: expense.name })),
   editor: ui.editor
 })
+
+type ExpenseEditor = Extract<Editor, { readonly _tag: "Expense" }>
+
+export type CategoryChoice = { readonly value: string; readonly label: string }
+
+const missing = (editor: ExpenseEditor): ReadonlyArray<CategoryChoice> => {
+  if (editor.categoryId === "") return []
+  if (editor.categories.some((category) => category.categoryId === editor.categoryId)) return []
+
+  return [{ value: editor.categoryId, label: "The category it's linked to now" }]
+}
+
+export const categoryChoices = (editor: ExpenseEditor): ReadonlyArray<CategoryChoice> => {
+  if (editor.linked) return []
+  const choices = [
+    ...missing(editor),
+    ...editor.categories.map((category) => ({ value: category.categoryId, label: category.name }))
+  ]
+
+  return choices.length === 0 ? [] : [{ value: "", label: "Not linked" }, ...choices]
+}

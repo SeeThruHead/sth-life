@@ -555,6 +555,24 @@ export const SetupDebt: StoryObj = {
   }
 }
 
+export const SetupSpentFrom: StoryObj = {
+  name: "Setup, fun money spent from a YNAB category",
+  render: (_args, { globals }: Context) =>
+    Programs.setup(appearanceOf(globals), Sample.plan, "setup-spent-from", [
+      { categoryId: "c-fun", name: "Discretionary" },
+      { categoryId: "c-food", name: "Groceries" }
+    ]),
+  play: async ({ canvas, userEvent }) => {
+    const adds = await canvas.findAllByRole("button", { name: "Add" })
+    await userEvent.click(adds[1] ?? canvas.getByRole("dialog"))
+    const spentFrom = await canvas.findByLabelText("Spent from in YNAB")
+    await expect(spentFrom).toHaveDisplayValue("Not linked")
+    await userEvent.selectOptions(spentFrom, "Discretionary")
+    await expect(canvas.getByLabelText("Spent from in YNAB")).toHaveDisplayValue("Discretionary")
+    await expect(canvas.getByText(/sets this category's target/)).toBeVisible()
+  }
+}
+
 export const SetupWish: StoryObj = {
   name: "Setup, editing a wish",
   render: (_args, { globals }: Context) => Programs.setup(appearanceOf(globals), Sample.plan, "setup-wish"),

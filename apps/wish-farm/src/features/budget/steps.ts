@@ -9,7 +9,7 @@ import { planFrom } from "../../domains/budget/Snapshot.ts"
 import type { BudgetSnapshot, Planned } from "../../domains/budget/Snapshot.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import { LinkedExpense, LinkedIncome } from "../../domains/plan/Linked.ts"
-import { Plan, endedSchedules, savingSince } from "../../domains/plan/Plan.ts"
+import { Plan, assignedCategories, assignedThisMonth, endedSchedules, savingSince } from "../../domains/plan/Plan.ts"
 import type { ConnectBudget, SetBudgetSync, YnabPreview } from "./contract.ts"
 import { Outbox } from "@sth-life/framework/Outbox.ts"
 import { syncPlan } from "../../domains/budget/Sync.ts"
@@ -58,21 +58,36 @@ export const fetchBudget = Effect.fnUntraced(function* () {
   const identity = yield* Identity
   const plan = yield* Plan
   const today = yield* identity.today(userId)
-  const since = savingSince((yield* plan.saved(userId)).wishes, today)
+  const saved = yield* plan.saved(userId)
+  const snapshot = yield* budget.snapshot(userId, savingSince(saved.wishes, today))
 
-  return yield* budget.snapshot(userId, since)
+  return { snapshot, assigned: assignedCategories(saved.expenses) }
 })
+
+export const fetchCategories = Effect.fnUntraced(function* () {
+  const { userId, budget } = yield* caller
+
+  return yield* budget.snapshot(userId, null)
+})
+
+export const budgetCategories = (_input: unknown, snapshot: Option.Option<BudgetSnapshot>) =>
+  Effect.succeed(
+    Option.match(snapshot, {
+      onNone: () => [],
+      onSome: (found) => found.categories.map((category) => ({ categoryId: category.categoryId, name: category.name }))
+    })
+  )
 
 export const refreshFromBudget = Effect.fnUntraced(function* (
   _input: unknown,
-  snapshot: Option.Option<BudgetSnapshot>
+  { snapshot, assigned }: { readonly snapshot: Option.Option<BudgetSnapshot>; readonly assigned: ReadonlySet<string> }
 ) {
   if (Option.isNone(snapshot)) return { connected: false, incomes: 0, expenses: 0, removed: 0, skipped: [] }
   const { userId, budget } = yield* caller
   const identity = yield* Identity
   const plan = yield* Plan
   const today = yield* identity.today(userId)
-  const pulled = planFrom(snapshot.value, today)
+  const pulled = planFrom(snapshot.value, today, assigned)
   const incomes = linked(Schema.decodeUnknownOption(LinkedIncome), pulled.incomes)
   const expenses = linked(Schema.decodeUnknownOption(LinkedExpense), pulled.expenses)
   const { funding, ...synced } = yield* plan.syncFromBudget(
@@ -87,8 +102,16 @@ export const refreshFromBudget = Effect.fnUntraced(function* (
   )
 
   const connection = yield* budget.connection(userId)
-  const ended = endedSchedules((yield* plan.saved(userId)).expenses, today)
-  const ynab = preview(syncPlan(wantedOf(funding), snapshot.value, monthStart(today), ended))
+  const saved = (yield* plan.saved(userId)).expenses
+  const ynab = preview(
+    syncPlan(
+      wantedOf(funding),
+      snapshot.value,
+      monthStart(today),
+      endedSchedules(saved, today),
+      assignedThisMonth(saved, today)
+    )
+  )
   if (Option.exists(connection, (found) => found.keepInStep))
     yield* (yield* Outbox).enqueue(Budget.keepInStep, { userId, force: false })
 

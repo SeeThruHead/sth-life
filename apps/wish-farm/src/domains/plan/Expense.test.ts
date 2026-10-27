@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { ExpenseId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
-import { ExpenseName, ExpenseNotFound, dueDates, isOver, lastPaymentOf } from "./Expense.ts"
+import { ExpenseName, ExpenseNotFound, assignedIn, dueDates, isOver, lastPaymentOf } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
 import { DayOfMonth } from "./Income.ts"
 
@@ -124,5 +124,42 @@ describe("when an expense is over", () => {
         balance: { amount: dollars(1_000_000), asOf: Day.make("2026-10-24") }
       })
     ).toBeNull()
+  })
+})
+
+describe("what an expense assigns to its budget category", () => {
+  it("fun money assigned to a category asks for everything due in the month, and expenses with no category ask for nothing", () => {
+    const fun = expense({
+      name: ExpenseName.make("Fun money"),
+      kind: "fun",
+      cadence: { _tag: "Biweekly", from: day("2026-10-02") },
+      amounts: [{ from: day("2026-01-01"), amount: dollars(100) }],
+      categoryId: "c-discretionary"
+    })
+
+    expect(assignedIn([fun, expense({})], day("2026-10-01"))).toEqual([
+      { categoryId: "c-discretionary", name: "Fun money", thisMonth: dollars(300) }
+    ])
+    expect(assignedIn([fun], day("2026-11-01"))).toEqual([
+      { categoryId: "c-discretionary", name: "Fun money", thisMonth: dollars(200) }
+    ])
+  })
+
+  it("two expenses in one category ask for their total, and one that has ended asks for nothing", () => {
+    const shared = { categoryId: "c-fun" }
+    const both = [
+      expense({ ...shared, name: ExpenseName.make("Games") }),
+      expense({
+        ...shared,
+        name: ExpenseName.make("Dinners"),
+        amounts: [{ from: day("2026-01-01"), amount: dollars(20) }]
+      }),
+      expense({ categoryId: "c-old", endsOn: day("2026-09-30") })
+    ]
+
+    expect(assignedIn(both, day("2026-10-01"))).toEqual([
+      { categoryId: "c-fun", name: "Games", thisMonth: dollars(70) },
+      { categoryId: "c-old", name: "Gym", thisMonth: dollars(0) }
+    ])
   })
 })

@@ -76,7 +76,8 @@ describe("setup changes as server requests", () => {
       kind: "debt" as const,
       cadence: { _tag: "Biweekly" as const, from: Day.make("2026-10-30") },
       amount: dollars(229),
-      balance: dollars(12749)
+      balance: dollars(12749),
+      categoryId: null
     }
 
     expect(requestOf(OutMessage.SaveExpense(carSaved), plan)).toMatchObject({
@@ -138,5 +139,33 @@ describe("setup changes as server requests", () => {
       ...wish,
       clearDeadline: true
     })
+  })
+
+  it("an expense linked to a budget category sends it, and one without leaves it out so the link is cleared", () => {
+    const fun = {
+      id: null,
+      name: ExpenseName.make("Fun money"),
+      kind: "fun" as const,
+      cadence: monthly9,
+      amount: dollars(2000),
+      balance: null,
+      categoryId: "c-fun"
+    }
+
+    expect(requestOf(OutMessage.SaveExpense(fun), plan)).toEqual({
+      _tag: "AddExpense",
+      name: "Fun money",
+      kind: "fun",
+      cadence: monthly9,
+      amount: dollars(2000),
+      categoryId: "c-fun"
+    })
+    expect(requestOf(OutMessage.SaveExpense({ ...fun, id: gym }), plan)).toMatchObject({
+      _tag: "ChangeExpense",
+      categoryId: "c-fun"
+    })
+    expect(requestOf(OutMessage.SaveExpense({ ...fun, id: gym, categoryId: null }), plan)).not.toHaveProperty(
+      "categoryId"
+    )
   })
 })

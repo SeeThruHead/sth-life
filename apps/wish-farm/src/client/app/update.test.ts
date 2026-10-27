@@ -58,6 +58,14 @@ const settingsMessage = (message: Settings.Message) => Message.GotSettings({ mes
 
 const setupMessage = (message: Setup.Message) => Message.GotSetup({ message })
 
+const ynabConnection = {
+  source: "ynab" as const,
+  planName: "Plan",
+  connectedAt: "2026-10-24T00:00:00Z",
+  keepInStep: true,
+  lastSync: null
+}
+
 describe("loading", () => {
   it("starts by loading everything", () => {
     assert.deepStrictEqual(names(init(phone)), ["LoadAll"])
@@ -360,6 +368,19 @@ describe("what each change sends", () => {
       { name: "ChangePlan", args: { request: { _tag: "CountCash", cash: 250000, floor: data.plan.cash?.floor ?? 0 } } }
     ])
     assert.deepStrictEqual(names(update(typed.model, Message.PlanChanged())), ["LoadAll"])
+  })
+
+  it("with YNAB connected, opening an expense in setup asks the budget for its categories and hands them to the editor", () => {
+    const connected = update(phone, Message.Loaded({ data: { ...data, budget: ynabConnection } })).model
+    const opened = update(connected, setupMessage(Setup.Message.OpenedExpense({ id: null })))
+    const categories = [{ categoryId: "c-fun", name: "Discretionary" }]
+    const loaded = update(opened.model, setupMessage(Setup.Message.GotCategories({ categories }))).model
+
+    assert.deepStrictEqual(names(opened), ["LoadCategories"])
+    assert.deepStrictEqual(
+      Option.map(sessionOf(loaded).ui.setup.editor, (editor) => (editor._tag === "Expense" ? editor.categories : [])),
+      Option.some(categories)
+    )
   })
 
   it("moving between pages and typing in the sign in form send nothing", () => {

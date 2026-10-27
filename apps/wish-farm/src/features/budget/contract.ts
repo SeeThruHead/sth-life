@@ -36,6 +36,17 @@ export const GetBudgetConnection = Action.query("GetBudgetConnection", {
   error: Schema.Never
 })
 
+export const BudgetCategoryView = Schema.Struct({ categoryId: Schema.String, name: Label })
+export type BudgetCategoryView = typeof BudgetCategoryView.Type
+
+export const GetBudgetCategories = Action.query("GetBudgetCategories", {
+  description:
+    "The connected budget's spending categories (not Wish Farm's own, not hidden), to link fun money or another hand-entered expense to the category its money is assigned to (AddExpense or ChangeExpense categoryId). Empty when no budget is connected.",
+  input: { source: Source },
+  success: Schema.Array(BudgetCategoryView),
+  error: BudgetUnavailable
+})
+
 const Target = Schema.NullOr(Schema.Struct({ amount: Cents, by: Schema.NullOr(Day) }))
 
 export const TargetProposals = Schema.Struct({
@@ -78,7 +89,7 @@ export const RefreshFromBudget = Action.command("RefreshFromBudget", {
 
 export const SetBudgetSync = Action.command("SetBudgetSync", {
   description:
-    "Turn keeping YNAB in step on or off. When on, every refresh sets each Wish Farm category's target to what the plan puts into that wish this month (set aside that much more this month), and clears the target of a wish the plan isn't funding this month. It never adds scheduled transactions, and removes any it made before.",
+    "Turn keeping YNAB in step on or off. When on, every refresh sets each Wish Farm category's target to what the plan puts into that wish this month (set aside that much more this month), clears the target of a wish the plan isn't funding this month, and sets the target of each category an expense is linked to (fun money's category) to what that expense comes to this month. It never adds scheduled transactions, and removes any it made before.",
   input: { keepInStep: Schema.Boolean },
   success: Schema.NullOr(Connection),
   error: Schema.Never
@@ -96,6 +107,7 @@ export const BudgetApi = RpcGroup.make(
   ConnectBudget.rpc,
   DisconnectBudget.rpc,
   GetBudgetConnection.rpc,
+  GetBudgetCategories.rpc,
   RefreshFromBudget.rpc,
   SetBudgetSync.rpc,
   KeepBudgetInStep.rpc
@@ -105,6 +117,7 @@ export const BudgetTools = Toolkit.make(
   ConnectBudget.tool,
   DisconnectBudget.tool,
   GetBudgetConnection.tool,
+  GetBudgetCategories.tool,
   RefreshFromBudget.tool,
   SetBudgetSync.tool,
   KeepBudgetInStep.tool

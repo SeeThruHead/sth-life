@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import * as Private from "@sth-life/framework/Private.ts"
 import { Day, addDays, daysBetween } from "@sth-life/kernel/Day.ts"
-import { inMonthOn, monthsFrom } from "../../kernel/Calendar.ts"
+import { addMonths, inMonthOn, monthsFrom } from "../../kernel/Calendar.ts"
 import { ExpenseId } from "../../kernel/Ids.ts"
 import { Cents } from "../../kernel/Money.ts"
 import { DayOfMonth, Month } from "./Income.ts"
@@ -41,7 +41,8 @@ export const Expense = Schema.Struct({
   startsOn: Day,
   endsOn: Schema.optionalKey(Day),
   balance: Schema.optionalKey(Balance),
-  budgetId: Schema.optionalKey(Schema.String)
+  budgetId: Schema.optionalKey(Schema.String),
+  categoryId: Schema.optionalKey(Schema.String)
 })
 export type Expense = typeof Expense.Type
 
@@ -85,6 +86,31 @@ export const dueDates = (expense: Expense, from: Day, to: Day): ReadonlyArray<Du
 
     return amount !== undefined && inWindow && active(expense, day) ? [{ day, amount }] : []
   })
+
+export type Assigned = { readonly categoryId: string; readonly name: string; readonly thisMonth: Cents }
+
+const dueIn = (expense: Expense, month: Day): number =>
+  dueDates(expense, month, addDays(addMonths(month, 1), -1)).reduce((sum, due) => sum + due.amount, 0)
+
+type Spending = Expense & { readonly categoryId: string }
+
+const isSpending = (expense: Expense): expense is Spending => expense.categoryId !== undefined
+
+export const assignedIn = (expenses: ReadonlyArray<Expense>, month: Day): ReadonlyArray<Assigned> => {
+  const spending = expenses.filter(isSpending)
+
+  return spending
+    .filter((expense, index) => spending.findIndex((other) => other.categoryId === expense.categoryId) === index)
+    .map((first) => ({
+      categoryId: first.categoryId,
+      name: first.name,
+      thisMonth: Cents.make(
+        spending
+          .filter((expense) => expense.categoryId === first.categoryId)
+          .reduce((sum, expense) => sum + dueIn(expense, month), 0)
+      )
+    }))
+}
 
 const lastByBalance = (expense: Expense): Day | null => {
   const balance = expense.balance

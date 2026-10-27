@@ -15,6 +15,7 @@ import { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { Request } from "../pages/setup/requests.ts"
+import * as Setup from "../pages/setup/update.ts"
 import { Message } from "./messages.ts"
 import { PlanView } from "../../features/plan/contract.ts"
 import { signedCents } from "../../kernel/Money.ts"
@@ -240,4 +241,12 @@ export const RememberDemoMode = Command.define("RememberDemoMode", {
   args: { on: Schema.Boolean },
   messages: [Message.DemoModeChanged],
   execute: ({ on }) => Demo.remember(on).pipe(Effect.as(Message.DemoModeChanged({ on })))
+})
+
+export const LoadCategories = Command.define("LoadCategories", {
+  messages: [Message.GotSetup],
+  execute: Effect.flatMap(ApiClient, (api) => api.GetBudgetCategories({})).pipe(
+    Effect.orElseSucceed(() => []),
+    Effect.map((categories) => Message.GotSetup({ message: Setup.Message.GotCategories({ categories }) }))
+  )
 })

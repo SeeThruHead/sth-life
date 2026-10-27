@@ -2,9 +2,11 @@ import type { Day } from "@sth-life/kernel/Day.ts"
 import { cents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import { keyOf } from "./Proposal.ts"
-import type { BudgetSchedule, BudgetSnapshot, Target, WishCategory } from "./Snapshot.ts"
+import type { BudgetCategory, BudgetSchedule, BudgetSnapshot, Target, WishCategory } from "./Snapshot.ts"
 
 export type Wanted = { readonly name: string; readonly thisMonth: Cents }
+
+export type Assigned = { readonly categoryId: string; readonly name: string; readonly thisMonth: Cents }
 
 export type Change =
   | { readonly _tag: "SetTarget"; readonly categoryId: string; readonly name: string; readonly target: Target | null }
@@ -17,7 +19,7 @@ const prefix = "Wish Farm: "
 
 export const madeByWishFarm = (memo: string): boolean => memo.startsWith(prefix)
 
-type Current = Pick<BudgetSnapshot, "schedules" | "wishCategories" | "completeGroupId">
+type Current = Pick<BudgetSnapshot, "schedules" | "wishCategories" | "completeGroupId" | "categories">
 
 const sameTarget = (now: Target | null, want: Target | null): boolean => {
   if (now === null || want === null) return now === want
@@ -44,6 +46,17 @@ const targetChange =
     return [{ _tag: "SetTarget", categoryId: category.categoryId, name: wish.name, target }]
   }
 
+const assignedChange =
+  (categories: ReadonlyArray<BudgetCategory>) =>
+  (assigned: Assigned): ReadonlyArray<Change> => {
+    const category = categories.find((each) => each.categoryId === assigned.categoryId)
+    if (category === undefined) return []
+    const target = assigned.thisMonth > 0 ? { amount: assigned.thisMonth, by: null } : null
+    if (sameTarget(category.target, target)) return []
+
+    return [{ _tag: "SetTarget", categoryId: category.categoryId, name: assigned.name, target }]
+  }
+
 const ending =
   (groupId: string | null) =>
   (schedule: BudgetSchedule): ReadonlyArray<Change> => [
@@ -57,10 +70,12 @@ export const syncPlan = (
   wanted: ReadonlyArray<Wanted>,
   current: Current,
   month: Day,
-  over: ReadonlyArray<string> = []
+  over: ReadonlyArray<string> = [],
+  assigned: ReadonlyArray<Assigned> = []
 ): SyncPlan => ({
   changes: [
     ...wanted.flatMap(targetChange(current, month)),
+    ...assigned.flatMap(assignedChange(current.categories)),
     ...current.schedules
       .filter((each) => madeByWishFarm(each.memo))
       .map((each): Change => ({ _tag: "Unschedule", id: each.id, name: each.payee })),

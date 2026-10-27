@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { dollars } from "../../kernel/Money.ts"
-import type { BudgetSchedule, WishCategory } from "./Snapshot.ts"
+import type { BudgetCategory, BudgetSchedule, WishCategory } from "./Snapshot.ts"
 import { madeByWishFarm, syncPlan } from "./Sync.ts"
 
 const category = (id: string, name: string, extra: Partial<WishCategory> = {}): WishCategory => ({
@@ -50,7 +50,7 @@ describe("keeping YNAB in step with the plan", () => {
           { name: "Tablet", thisMonth: dollars(529.63) },
           { name: "Savings 2026", thisMonth: dollars(0) }
         ],
-        { completeGroupId: null, schedules: [], wishCategories: categories }
+        { completeGroupId: null, schedules: [], wishCategories: categories, categories: [] }
       ).changes
     ).toEqual([
       { _tag: "SetTarget", categoryId: "c-tablet", name: "Tablet", target: { amount: dollars(529.63), by: null } }
@@ -74,7 +74,7 @@ describe("keeping YNAB in step with the plan", () => {
           { name: "Savings 2026", thisMonth: dollars(1031.89) },
           { name: "Tablet", thisMonth: dollars(100) }
         ],
-        { completeGroupId: null, schedules: [], wishCategories: [moved, pulled] }
+        { completeGroupId: null, schedules: [], wishCategories: [moved, pulled], categories: [] }
       ).changes
     ).toEqual([
       {
@@ -96,7 +96,8 @@ describe("keeping YNAB in step with the plan", () => {
       planFor([{ name: "Savings 2026", thisMonth: dollars(0) }], {
         completeGroupId: null,
         schedules: [],
-        wishCategories: dated
+        wishCategories: dated,
+        categories: []
       }).changes
     ).toEqual([{ _tag: "SetTarget", categoryId: "c-savings", name: "Savings 2026", target: null }])
   })
@@ -110,14 +111,15 @@ describe("keeping YNAB in step with the plan", () => {
           { name: "Tablet", thisMonth: dollars(529.63) },
           { name: "Boat", thisMonth: dollars(100) }
         ],
-        { completeGroupId: null, schedules: [], wishCategories: matching }
+        { completeGroupId: null, schedules: [], wishCategories: matching, categories: [] }
       ).changes
     ).toEqual([])
     expect(
       planFor([{ name: "Tablet", thisMonth: dollars(5) }], {
         completeGroupId: null,
         schedules: [],
-        wishCategories: [category("c-tablet", "Tablet", { group: "list" })]
+        wishCategories: [category("c-tablet", "Tablet", { group: "list" })],
+        categories: []
       }).changes
     ).toEqual([])
   })
@@ -127,7 +129,8 @@ describe("keeping YNAB in step with the plan", () => {
       planFor([], {
         completeGroupId: null,
         schedules: [schedule("s1", "Wish Farm: w-tablet"), schedule("s-rent", "rent")],
-        wishCategories: []
+        wishCategories: [],
+        categories: []
       }).changes
     ).toEqual([{ _tag: "Unschedule", id: "s1", name: "Tablet" }])
   })
@@ -141,17 +144,60 @@ describe("keeping YNAB in step with the plan", () => {
     const unfiled = { ...schedule("s-loose", "Loose payment"), categoryId: null, categoryName: "Loose" }
 
     expect(
-      syncPlan([], { completeGroupId: "g-done", schedules: [landlord, unfiled], wishCategories: [] }, oct, [
-        "s-landlord",
-        "s-loose"
-      ]).changes
+      syncPlan(
+        [],
+        { completeGroupId: "g-done", schedules: [landlord, unfiled], wishCategories: [], categories: [] },
+        oct,
+        ["s-landlord", "s-loose"]
+      ).changes
     ).toEqual([
       { _tag: "MoveCategory", categoryId: "c-landlord", groupId: "g-done", name: "Landlord" },
       { _tag: "Unschedule", id: "s-landlord", name: "Landlord" },
       { _tag: "Unschedule", id: "s-loose", name: "Loose" }
     ])
     expect(
-      syncPlan([], { completeGroupId: null, schedules: [landlord], wishCategories: [] }, oct, ["s-landlord"]).changes
+      syncPlan([], { completeGroupId: null, schedules: [landlord], wishCategories: [], categories: [] }, oct, [
+        "s-landlord"
+      ]).changes
     ).toEqual([{ _tag: "Unschedule", id: "s-landlord", name: "Landlord" }])
+  })
+})
+
+const spending = (target: BudgetCategory["target"]): BudgetCategory => ({
+  categoryId: "c-discretionary",
+  name: "Discretionary",
+  target
+})
+
+const current = (target: BudgetCategory["target"]) => ({
+  completeGroupId: null,
+  schedules: [],
+  wishCategories: [],
+  categories: [spending(target)]
+})
+
+const fun = (thisMonth: number) => [{ categoryId: "c-discretionary", name: "Fun money", thisMonth: dollars(thisMonth) }]
+
+describe("keeping a category the plan spends from in step", () => {
+  it("the category fun money is spent from gets this month's fun money as its target", () => {
+    expect(syncPlan([], current(null), oct, [], fun(2000)).changes).toEqual([
+      {
+        _tag: "SetTarget",
+        categoryId: "c-discretionary",
+        name: "Fun money",
+        target: { amount: dollars(2000), by: null }
+      }
+    ])
+  })
+
+  it("a target that already matches is left alone, and one with nothing due this month is cleared", () => {
+    expect(syncPlan([], current({ amount: dollars(2000), by: null }), oct, [], fun(2000)).changes).toEqual([])
+    expect(syncPlan([], current({ amount: dollars(2000), by: null }), oct, [], fun(0)).changes).toEqual([
+      { _tag: "SetTarget", categoryId: "c-discretionary", name: "Fun money", target: null }
+    ])
+  })
+
+  it("a category YNAB no longer has is skipped", () => {
+    expect(syncPlan([], { ...current(null), categories: [] }, oct, [], fun(2000)).changes).toEqual([])
   })
 })

@@ -15,6 +15,7 @@ import {
 import { ExpenseCadence, ExpenseKind, ExpenseName, ExpenseNameInput } from "../../../domains/plan/Expense.ts"
 import { IncomeCadence, IncomeName, IncomeNameInput, PayLanding } from "../../../domains/plan/Income.ts"
 import { WishCost, WishName, WishNameInput } from "../../../domains/plan/Wish.ts"
+import { BudgetCategoryView } from "../../../features/budget/contract.ts"
 import type { PlanView } from "../../../features/plan/contract.ts"
 import { ExpenseId, IncomeId, WishId } from "../../../kernel/Ids.ts"
 import { Cents, MoneyInput } from "../../../kernel/Money.ts"
@@ -48,6 +49,9 @@ export const Editor = Schema.Union([
     id: Schema.NullOr(ExpenseId),
     choice: ExpenseChoice,
     kind: ExpenseKind,
+    linked: Schema.Boolean,
+    categoryId: Schema.String,
+    categories: Schema.Array(BudgetCategoryView),
     texts: Texts
   }),
   Schema.TaggedStruct("Wish", {
@@ -74,6 +78,8 @@ export const Message = defineMessageUnion({
   ChoseIncome: { choice: IncomeChoice },
   ChoseExpense: { choice: ExpenseChoice },
   ChoseKind: { kind: ExpenseKind },
+  ChoseCategory: { categoryId: Schema.String },
+  GotCategories: { categories: Schema.Array(BudgetCategoryView) },
   ToggledDayBefore: {},
   ChosePayoff: { expenseId: Schema.String },
   ToggledDeadline: {},
@@ -101,8 +107,10 @@ export const OutMessage = defineMessageUnion({
     kind: ExpenseKind,
     cadence: ExpenseCadence,
     amount: Cents,
-    balance: Schema.NullOr(Cents)
+    balance: Schema.NullOr(Cents),
+    categoryId: Schema.NullOr(Schema.String)
   },
+  LoadCategories: {},
   RemoveExpense: { id: ExpenseId },
   SaveWish: { id: Schema.NullOr(WishId), name: WishName, cost: WishCost, deadline: Schema.NullOr(Day) },
   CloseWish: { id: WishId, outcome: Schema.Literals(["bought", "dropped"]) },
@@ -112,7 +120,7 @@ export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
 
-export type Context = { readonly plan: PlanView; readonly today: Day }
+export type Context = { readonly plan: PlanView; readonly today: Day; readonly connected: boolean }
 
 const asMoney = (amount: number): string => (amount / 100).toFixed(2)
 
@@ -164,14 +172,25 @@ const expenseChoiceOf = (cadence: ExpenseCadence): ExpenseChoice => {
 
 const expenseEditor = (context: Context, id: ExpenseId | null): Editor => {
   const expense = context.plan.expenses.find((each) => each.id === id)
+  const unlinked = { linked: false, categoryId: "", categories: [] }
   if (expense === undefined)
-    return { _tag: "Expense", id: null, choice: "monthly", kind: "bill", texts: texts({ on: context.today }) }
+    return {
+      _tag: "Expense",
+      id: null,
+      choice: "monthly",
+      kind: "bill",
+      ...unlinked,
+      texts: texts({ on: context.today })
+    }
 
   return {
     _tag: "Expense",
     id: expense.id,
     choice: expenseChoiceOf(expense.cadence),
     kind: expense.kind,
+    linked: expense.budgetId !== undefined,
+    categoryId: expense.categoryId ?? "",
+    categories: [],
     texts: texts({
       name: expense.name,
       amount: asMoney(latest(expense.amounts)),
@@ -290,7 +309,8 @@ const outOf = (editor: Editor, context: Context): Option.Option<OutMessage> => {
           kind: editor.kind,
           cadence: charged.cadence,
           amount: charged.amount,
-          balance: Option.getOrNull(balance)
+          balance: Option.getOrNull(balance),
+          categoryId: editor.categoryId === "" ? null : editor.categoryId
         })
       }
     )
@@ -361,11 +381,19 @@ const change = (model: Model, step: (editor: Editor) => Editor): Return => ({
   model: { editor: Option.map(model.editor, step) }
 })
 
+const openedExpense = (context: Context, id: ExpenseId | null): Return => {
+  const editor = expenseEditor(context, id)
+  const model = { editor: Option.some(editor) }
+  if (!context.connected) return { model }
+
+  return editor._tag === "Expense" && !editor.linked ? { model, outMessage: OutMessage.LoadCategories() } : { model }
+}
+
 export const update = (model: Model, message: Message, context: Context): Return =>
   Message.match<Return>(message, {
     OpenedCash: () => ({ model: { editor: Option.some(cashEditor(context)) } }),
     OpenedIncome: ({ id }) => ({ model: { editor: Option.some(incomeEditor(context, id)) } }),
-    OpenedExpense: ({ id }) => ({ model: { editor: Option.some(expenseEditor(context, id)) } }),
+    OpenedExpense: ({ id }) => openedExpense(context, id),
     OpenedWish: ({ id }) => ({ model: { editor: Option.some(wishEditor(context, id)) } }),
     Edited: ({ field, value }) => change(model, (editor) => edited(editor, field, value)),
     Left: ({ field }) => change(model, (editor) => left(editor, field)),
@@ -373,6 +401,10 @@ export const update = (model: Model, message: Message, context: Context): Return
     ChoseExpense: ({ choice }) =>
       change(model, (editor) => (editor._tag === "Expense" ? { ...editor, choice } : editor)),
     ChoseKind: ({ kind }) => change(model, (editor) => (editor._tag === "Expense" ? { ...editor, kind } : editor)),
+    ChoseCategory: ({ categoryId }) =>
+      change(model, (editor) => (editor._tag === "Expense" ? { ...editor, categoryId } : editor)),
+    GotCategories: ({ categories }) =>
+      change(model, (editor) => (editor._tag === "Expense" ? { ...editor, categories } : editor)),
     ToggledDayBefore: () =>
       change(model, (editor) => (editor._tag === "Income" ? { ...editor, dayBefore: !editor.dayBefore } : editor)),
     ChosePayoff: ({ expenseId }) =>

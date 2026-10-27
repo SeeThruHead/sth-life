@@ -14,6 +14,7 @@ import * as SettingsProps from "../pages/settings/props.ts"
 import * as SettingsUpdate from "../pages/settings/update.ts"
 import * as SetupPage from "../pages/setup/SetupPage.ts"
 import * as SetupProps from "../pages/setup/props.ts"
+import type { BudgetCategoryView } from "../../features/budget/contract.ts"
 import * as SetupUpdate from "../pages/setup/update.ts"
 import * as Sample from "../sample/sample.ts"
 import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
@@ -65,14 +66,29 @@ export const settings = (
     id(appearance, `settings-${frame}${demo ? "-demo" : ""}`)
   )
 
-export const setup = (appearance: Appearance, planned = Sample.plan, name = "setup") =>
+const setupStep =
+  (planned: typeof Sample.plan, categories: ReadonlyArray<BudgetCategoryView> | null) =>
+  (model: SetupUpdate.Model, message: SetupUpdate.Message): SetupUpdate.Model => {
+    const context = { plan: planned, today: planned.today, connected: categories !== null }
+    const next = SetupUpdate.update(model, message, context)
+
+    return next.outMessage?._tag === "LoadCategories"
+      ? SetupUpdate.update(next.model, SetupUpdate.Message.GotCategories({ categories: categories ?? [] }), context)
+          .model
+      : next.model
+  }
+
+export const setup = (
+  appearance: Appearance,
+  planned = Sample.plan,
+  name = "setup",
+  categories: ReadonlyArray<BudgetCategoryView> | null = null
+) =>
   mount<SetupUpdate.Model, SetupUpdate.Message>(
     {
       Model: SetupUpdate.Model,
       model: SetupUpdate.initial,
-      update: (model, message) => ({
-        model: SetupUpdate.update(model, message, { plan: planned, today: planned.today }).model
-      }),
+      update: (model, message) => ({ model: setupStep(planned, categories)(model, message) }),
       view: (state, h) => SetupPage.page({ ...SetupProps.propsFrom(planned, state), look: appearance.look }, h)
     },
     appearance,

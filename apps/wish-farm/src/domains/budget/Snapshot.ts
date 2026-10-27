@@ -42,6 +42,8 @@ export type WishCategory = {
   readonly months: ReadonlyArray<MonthMoney>
 }
 
+export type BudgetCategory = { readonly categoryId: string; readonly name: string; readonly target: Target | null }
+
 export type BudgetSnapshot = {
   readonly cash: SignedCents
   readonly completeGroupId: string | null
@@ -49,6 +51,7 @@ export type BudgetSnapshot = {
   readonly schedules: ReadonlyArray<BudgetSchedule>
   readonly targets: ReadonlyArray<BudgetTarget>
   readonly wishCategories: ReadonlyArray<WishCategory>
+  readonly categories: ReadonlyArray<BudgetCategory>
 }
 
 export type Cadence =
@@ -110,11 +113,22 @@ const rollup = (amount: number): ReadonlyArray<Planned> =>
       ]
     : []
 
-export const planFrom = (snapshot: BudgetSnapshot, today: Day): PlanFromBudget => {
+const counted = (target: BudgetTarget, scheduled: ReadonlySet<string>, assigned: ReadonlySet<string>): boolean => {
+  if (target.wish) return false
+  if (scheduled.has(target.categoryId)) return false
+
+  return !assigned.has(target.categoryId)
+}
+
+export const planFrom = (
+  snapshot: BudgetSnapshot,
+  today: Day,
+  assigned: ReadonlySet<string> = new Set()
+): PlanFromBudget => {
   const schedules = snapshot.schedules.filter((schedule) => !schedule.wish)
   const outflows = schedules.filter((schedule) => !schedule.inflow)
   const scheduled = new Set(outflows.flatMap((schedule) => (schedule.categoryId === null ? [] : [schedule.categoryId])))
-  const unscheduled = snapshot.targets.filter((target) => !target.wish && !scheduled.has(target.categoryId))
+  const unscheduled = snapshot.targets.filter((target) => counted(target, scheduled, assigned))
   const onceTargets = unscheduled.flatMap((target) =>
     target.once === null || target.once.day < today
       ? []

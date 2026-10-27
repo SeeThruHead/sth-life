@@ -12,6 +12,11 @@ export const refreshFromBudget = Handler.prepared(
   Steps.fetchBudget,
   Steps.refreshFromBudget
 )
+export const getBudgetCategories = Handler.prepared(
+  Contract.GetBudgetCategories,
+  Steps.fetchCategories,
+  Steps.budgetCategories
+)
 export const setBudgetSync = Handler.make(Contract.SetBudgetSync, Steps.setBudgetSync)
 export const keepBudgetInStep = Handler.make(Contract.KeepBudgetInStep, Steps.keepBudgetInStep)
 
@@ -19,6 +24,7 @@ export const BudgetHandlers = Contract.BudgetApi.toLayer({
   ConnectBudget: connectBudget.run,
   DisconnectBudget: disconnectBudget.run,
   GetBudgetConnection: getBudgetConnection.run,
+  GetBudgetCategories: getBudgetCategories.run,
   RefreshFromBudget: refreshFromBudget.run,
   SetBudgetSync: setBudgetSync.run,
   KeepBudgetInStep: keepBudgetInStep.run
@@ -29,6 +35,7 @@ export const BudgetToolHandlers = Contract.BudgetTools.toLayer(
     ConnectBudget: Transport.tool(connectBudget),
     DisconnectBudget: Transport.tool(disconnectBudget),
     GetBudgetConnection: Transport.tool(getBudgetConnection),
+    GetBudgetCategories: Transport.tool(getBudgetCategories),
     RefreshFromBudget: Transport.tool(refreshFromBudget),
     SetBudgetSync: Transport.tool(setBudgetSync),
     KeepBudgetInStep: Transport.tool(keepBudgetInStep)

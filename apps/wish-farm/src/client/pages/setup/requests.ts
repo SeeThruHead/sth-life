@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Match, Schema } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { Balance, ExpenseCadence, ExpenseKind, ExpenseName } from "../../../domains/plan/Expense.ts"
 import type { Expense } from "../../../domains/plan/Expense.ts"
@@ -7,7 +7,7 @@ import { WishCost, WishName } from "../../../domains/plan/Wish.ts"
 import type { PlanView } from "../../../features/plan/contract.ts"
 import { ExpenseId, IncomeId, WishId } from "../../../kernel/Ids.ts"
 import { Cents } from "../../../kernel/Money.ts"
-import { OutMessage } from "./update.ts"
+import type { OutMessage } from "./update.ts"
 
 const kept = { endsOn: Schema.optionalKey(Day), budgetId: Schema.optionalKey(Schema.String) }
 
@@ -28,7 +28,8 @@ export const Request = Schema.Union([
     kind: ExpenseKind,
     cadence: ExpenseCadence,
     amount: Cents,
-    balance: Schema.optionalKey(Balance)
+    balance: Schema.optionalKey(Balance),
+    categoryId: Schema.optionalKey(Schema.String)
   }),
   Schema.TaggedStruct("ChangeExpense", {
     expenseId: ExpenseId,
@@ -37,6 +38,7 @@ export const Request = Schema.Union([
     cadence: ExpenseCadence,
     balance: Schema.optionalKey(Balance),
     newAmount: Schema.NullOr(Schema.Struct({ amount: Cents, from: Day })),
+    categoryId: Schema.optionalKey(Schema.String),
     ...kept
   }),
   Schema.TaggedStruct("RemoveExpense", { expenseId: ExpenseId }),
@@ -74,10 +76,14 @@ const changedAmount = (existing: Expense | undefined, amount: Cents, from: Day) 
 
 const deadlineOf = (deadline: Day | null) => (deadline === null ? {} : { deadline })
 
-export const requestOf = (change: OutMessage, plan: PlanView): Request =>
-  OutMessage.match<Request>(change, {
-    SaveCash: ({ cash, floor }) => ({ _tag: "CountCash", cash, floor }),
-    SaveIncome: ({ id, name, cadence, landing, amount }) =>
+export type Change = Exclude<OutMessage, { readonly _tag: "LoadCategories" }>
+
+const categoryOf = (categoryId: string | null) => (categoryId === null ? {} : { categoryId })
+
+export const requestOf = (change: Change, plan: PlanView): Request =>
+  Match.valueTags(change, {
+    SaveCash: ({ cash, floor }): Request => ({ _tag: "CountCash", cash, floor }),
+    SaveIncome: ({ id, name, cadence, landing, amount }): Request =>
       id === null
         ? { _tag: "AddIncome", name, cadence, landing, amount }
         : {
@@ -89,11 +95,19 @@ export const requestOf = (change: OutMessage, plan: PlanView): Request =>
             amount,
             ...keptOf(plan.incomes.find((income) => income.id === id))
           },
-    RemoveIncome: ({ id }) => ({ _tag: "RemoveIncome", incomeId: id }),
-    SaveExpense: ({ id, name, kind, cadence, amount, balance }) => {
+    RemoveIncome: ({ id }): Request => ({ _tag: "RemoveIncome", incomeId: id }),
+    SaveExpense: ({ id, name, kind, cadence, amount, balance, categoryId }): Request => {
       const existing = plan.expenses.find((expense) => expense.id === id)
       if (id === null)
-        return { _tag: "AddExpense", name, kind, cadence, amount, ...balanceOf(balance, existing, plan.today) }
+        return {
+          _tag: "AddExpense",
+          name,
+          kind,
+          cadence,
+          amount,
+          ...balanceOf(balance, existing, plan.today),
+          ...categoryOf(categoryId)
+        }
 
       return {
         _tag: "ChangeExpense",
@@ -103,11 +117,12 @@ export const requestOf = (change: OutMessage, plan: PlanView): Request =>
         cadence,
         newAmount: changedAmount(existing, amount, plan.today),
         ...balanceOf(balance, existing, plan.today),
-        ...keptOf(existing)
+        ...keptOf(existing),
+        ...categoryOf(categoryId)
       }
     },
-    RemoveExpense: ({ id }) => ({ _tag: "RemoveExpense", expenseId: id }),
-    SaveWish: ({ id, name, cost, deadline }) =>
+    RemoveExpense: ({ id }): Request => ({ _tag: "RemoveExpense", expenseId: id }),
+    SaveWish: ({ id, name, cost, deadline }): Request =>
       id === null
         ? { _tag: "AddWish", name, cost, ...deadlineOf(deadline) }
         : {
@@ -117,6 +132,6 @@ export const requestOf = (change: OutMessage, plan: PlanView): Request =>
             cost,
             ...(deadline === null ? { clearDeadline: true } : { deadline })
           },
-    CloseWish: ({ id, outcome }) => ({ _tag: "CloseWish", wishId: id, outcome }),
-    ReorderWishes: ({ order }) => ({ _tag: "ReorderWishes", order })
+    CloseWish: ({ id, outcome }): Request => ({ _tag: "CloseWish", wishId: id, outcome }),
+    ReorderWishes: ({ order }): Request => ({ _tag: "ReorderWishes", order })
   })

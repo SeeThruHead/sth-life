@@ -139,7 +139,8 @@ export const addExpense = Effect.fnUntraced(function* (input: Action.Input<typeo
     amounts: [{ from: startsOn, amount: input.amount }],
     startsOn,
     ...(input.endsOn === undefined ? {} : { endsOn: input.endsOn }),
-    ...(input.balance === undefined ? {} : { balance: input.balance })
+    ...(input.balance === undefined ? {} : { balance: input.balance }),
+    ...(input.categoryId === undefined ? {} : { categoryId: input.categoryId })
   })
 })
 

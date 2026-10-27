@@ -132,8 +132,11 @@ export const RemoveLumpSum = Action.command("RemoveLumpSum", {
   error: LumpSumNotFound
 })
 
+const spentFrom =
+  "categoryId is the budget category the money is assigned to (for fun money, the category it's spent from, from GetBudgetCategories): keeping YNAB in step sets that category's target to what this expense comes to this month, and refreshes don't count that category's own target again."
+
 export const AddExpense = Action.command("AddExpense", {
-  description: `Add a bill, a debt or fun money: its cadence (Monthly on a day, Biweekly from a date, Yearly on a month and day, Once on a date), its amount, when it starts (default today) and optionally when it ends. A debt takes a balance; it stops by itself when paid down. ${cents}`,
+  description: `Add a bill, a debt or fun money: its cadence (Monthly on a day, Biweekly from a date, Yearly on a month and day, Once on a date), its amount, when it starts (default today) and optionally when it ends. A debt takes a balance; it stops by itself when paid down. ${spentFrom} ${cents}`,
   input: {
     name: ExpenseName,
     kind: ExpenseKind,
@@ -141,15 +144,15 @@ export const AddExpense = Action.command("AddExpense", {
     amount: Cents,
     startsOn: Schema.optionalKey(Day),
     endsOn: Schema.optionalKey(Day),
-    balance: Schema.optionalKey(Balance)
+    balance: Schema.optionalKey(Balance),
+    categoryId: Schema.optionalKey(Schema.String)
   },
   success: Expense,
   error: Schema.Never
 })
 
 export const ChangeExpense = Action.command("ChangeExpense", {
-  description:
-    "Change an expense's name, kind, cadence, end date and debt balance in place, keeping its id so wishes that pay it off still point at it. Leave out endsOn or balance to clear them. budgetId links it to a budget entry so RefreshFromBudget updates it in place; leave it out to unlink. Amounts change with ChangeExpenseAmount.",
+  description: `Change an expense's name, kind, cadence, end date and debt balance in place, keeping its id so wishes that pay it off still point at it. Leave out endsOn or balance to clear them. budgetId links it to a budget entry so RefreshFromBudget updates it in place; leave it out to unlink. ${spentFrom} Leave categoryId out to unlink it. Amounts change with ChangeExpenseAmount.`,
   input: {
     expenseId: ExpenseId,
     name: ExpenseName,
@@ -157,7 +160,8 @@ export const ChangeExpense = Action.command("ChangeExpense", {
     cadence: ExpenseCadence,
     endsOn: Schema.optionalKey(Day),
     balance: Schema.optionalKey(Balance),
-    budgetId: Schema.optionalKey(Schema.String)
+    budgetId: Schema.optionalKey(Schema.String),
+    categoryId: Schema.optionalKey(Schema.String)
   },
   success: Expense,
   error: ExpenseNotFound

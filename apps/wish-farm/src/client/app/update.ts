@@ -80,12 +80,21 @@ const plan = (model: Model, message: PlanUi.Message): Return => {
   return { model: { ...model, session: { ...session, ui: { ...session.ui, plan: next.model } } }, commands }
 }
 
+const setupCommand = (outMessage: Setup.OutMessage, session: Ready) =>
+  outMessage._tag === "LoadCategories"
+    ? Commands.LoadCategories()
+    : Commands.ChangePlan({ request: requestOf(outMessage, session.data.plan) })
+
 const setup = (session: Ready, message: Setup.Message): Step => {
-  const next = Setup.update(session.ui.setup, message, { plan: session.data.plan, today: session.data.plan.today })
+  const next = Setup.update(session.ui.setup, message, {
+    plan: session.data.plan,
+    today: session.data.plan.today,
+    connected: session.data.budget !== null
+  })
   const base: Ready = { ...session, ui: { ...session.ui, setup: next.model } }
   if (next.outMessage === undefined) return { session: base }
 
-  return { session: base, commands: [Commands.ChangePlan({ request: requestOf(next.outMessage, session.data.plan) })] }
+  return { session: base, commands: [setupCommand(next.outMessage, session)] }
 }
 
 const reported = (session: Ready, refreshed: Refreshed): Step => ({

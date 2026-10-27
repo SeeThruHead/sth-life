@@ -23,6 +23,8 @@ import { Vault } from "../../domains/budget/Vault.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { WishName } from "../../domains/plan/Wish.ts"
+import { ExpenseName } from "../../domains/plan/Expense.ts"
+import { DayOfMonth } from "../../domains/plan/Income.ts"
 import * as Plan from "../plan/handlers.ts"
 import * as Budget from "./handlers.ts"
 import { keepInStep } from "./keepInStep.ts"
@@ -34,6 +36,7 @@ type Ynab = {
   readonly refuse: boolean
   readonly down: boolean
   readonly moved: ReadonlyArray<string>
+  readonly fun: Target | null
 }
 
 const leftover: BudgetSchedule = {
@@ -57,11 +60,13 @@ const fresh: Ynab = {
   lose: 0,
   refuse: false,
   down: false,
-  moved: []
+  moved: [],
+  fun: null
 }
 
 const after = (state: Ynab, change: Change): Ynab => {
-  if (change._tag === "SetTarget") return { ...state, target: change.target }
+  if (change._tag === "SetTarget")
+    return change.categoryId === "c-fun" ? { ...state, fun: change.target } : { ...state, target: change.target }
   if (change._tag === "MoveCategory") return { ...state, moved: [...state.moved, change.categoryId] }
 
   return { ...state, schedules: state.schedules.filter((each) => each.id !== change.id) }
@@ -82,6 +87,7 @@ const FakeYnab = Layer.succeed(
               ...budgetSnapshot,
               completeGroupId: "g-done",
               schedules: state.schedules,
+              categories: [{ categoryId: "c-fun", name: "Discretionary", target: state.fun }],
               wishCategories: [
                 {
                   categoryId: "c-tablet",
@@ -173,6 +179,32 @@ describe("keeping YNAB in step", () => {
       assert.deepStrictEqual(dropped.ynab, { changes: [] })
       assert.strictEqual(yield* lastSync(userId), "YNAB matched the plan on 2026-10-24.")
     }).pipe(Effect.provide(TestYnab))
+  )
+
+  it.effect(
+    "the category fun money is spent from gets this month's fun money as its target, and once unlinked Wish Farm leaves that target alone",
+    () =>
+      Effect.gen(function* () {
+        const { userId, run } = yield* setUp
+        const fun = yield* Plan.addExpense
+          .run({
+            name: ExpenseName.make("Fun money"),
+            kind: "fun",
+            cadence: { _tag: "Monthly", day: DayOfMonth.make(28) },
+            amount: dollars(400),
+            categoryId: "c-fun"
+          })
+          .pipe(run)
+        yield* keepInStep({ userId, force: true })
+        const linked = (yield* Ref.get(ynab)).fun
+        yield* Plan.changeExpense
+          .run({ expenseId: fun.id, name: fun.name, kind: fun.kind, cadence: fun.cadence })
+          .pipe(run)
+        yield* keepInStep({ userId, force: true })
+
+        assert.deepStrictEqual(linked, { amount: dollars(400), by: null })
+        assert.deepStrictEqual((yield* Ref.get(ynab)).fun, { amount: dollars(400), by: null })
+      }).pipe(Effect.provide(TestYnab))
   )
 
   it.effect("a wish the plan stops funding this month loses its target", () =>

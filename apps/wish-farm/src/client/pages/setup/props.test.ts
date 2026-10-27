@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest"
+import * as Form from "@sth-life/framework/Form.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { DayOfMonth, IncomeName } from "../../../domains/plan/Income.ts"
 import { IncomeId } from "../../../kernel/Ids.ts"
 import { dollars } from "../../../kernel/Money.ts"
 import * as Sample from "../../sample/sample.ts"
-import { cadenceText, propsFrom } from "./props.ts"
+import { cadenceText, categoryChoices, propsFrom } from "./props.ts"
 import { initial } from "./update.ts"
 
 const today = Day.make("2026-10-24")
@@ -94,5 +95,39 @@ describe("setup rows", () => {
 
     expect(props.incomes[0]?.detail).toBe("$192.34 monthly on the 9th")
     expect(props.wishes[3]?.detail).toBe("Pays off a debt")
+  })
+
+  it("the YNAB category choice lists the budget's categories, keeps a link YNAB didn't list, and is hidden for a YNAB expense or when there is nothing to choose", () => {
+    const editor = {
+      _tag: "Expense" as const,
+      id: null,
+      choice: "monthly" as const,
+      kind: "fun" as const,
+      linked: false,
+      categoryId: "",
+      categories: [{ categoryId: "c-fun", name: "Discretionary" }],
+      texts: {
+        cash: Form.blank,
+        floor: Form.blank,
+        name: Form.blank,
+        amount: Form.blank,
+        on: Form.blank,
+        balance: Form.blank,
+        cost: Form.blank,
+        deadline: Form.blank
+      }
+    }
+
+    expect(categoryChoices(editor)).toEqual([
+      { value: "", label: "Not linked" },
+      { value: "c-fun", label: "Discretionary" }
+    ])
+    expect(categoryChoices({ ...editor, categoryId: "c-fun" })).toHaveLength(2)
+    expect(categoryChoices({ ...editor, categoryId: "c-old", categories: [] })).toEqual([
+      { value: "", label: "Not linked" },
+      { value: "c-old", label: "The category it's linked to now" }
+    ])
+    expect(categoryChoices({ ...editor, categories: [] })).toEqual([])
+    expect(categoryChoices({ ...editor, linked: true })).toEqual([])
   })
 })

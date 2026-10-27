@@ -13,6 +13,9 @@ import { Sheet } from "@sth-life/framework/client/components/layout/Sheet.ts"
 import { Stack } from "@sth-life/framework/client/components/layout/Stack.ts"
 import { SettingRow, SettingText } from "@sth-life/framework/client/components/settings/SettingRow.ts"
 import type { Look } from "@sth-life/framework/client/theme/themes.ts"
+import { Select } from "@sth-life/framework/client/components/controls/Select.ts"
+import { Field as FieldBox, FieldNote } from "@sth-life/framework/client/components/controls/Field.ts"
+import { categoryChoices } from "./props.ts"
 import type { Props, Row } from "./props.ts"
 import { Message } from "./update.ts"
 import type { Editor, Field } from "./update.ts"
@@ -128,6 +131,29 @@ const incomeFields = (h: H, props: PageProps, editor: Extract<Editor, { _tag: "I
   switchRow(h, "Lands the business day before", editor.dayBefore, Message.ToggledDayBefore())
 ]
 
+const spentFrom = (h: H, editor: Extract<Editor, { _tag: "Expense" }>): ReadonlyArray<Html> => {
+  const choices = categoryChoices(editor)
+
+  return choices.length === 0
+    ? []
+    : [
+        FieldBox(h, {
+          label: "Spent from in YNAB",
+          children: [
+            Select(h, {
+              label: "Spent from in YNAB",
+              options: choices,
+              selected: editor.categoryId,
+              onChoose: (categoryId) => Message.ChoseCategory({ categoryId })
+            }),
+            FieldNote(h, {
+              text: "Keeping YNAB in step sets this category's target to what this comes to each month, so the money is there to spend."
+            })
+          ]
+        })
+      ]
+}
+
 const expenseFields = (h: H, props: PageProps, editor: Extract<Editor, { _tag: "Expense" }>): ReadonlyArray<Html> => [
   text(h, editor, "name", "Name", "Rent"),
   Segmented(h, {
@@ -156,7 +182,8 @@ const expenseFields = (h: H, props: PageProps, editor: Extract<Editor, { _tag: "
     onChoose: (choice) => Message.ChoseExpense({ choice })
   }),
   text(h, editor, "on", "Next on", "", true),
-  ...(editor.kind === "debt" ? [text(h, editor, "balance", "Balance left", "0.00")] : [])
+  ...(editor.kind === "debt" ? [text(h, editor, "balance", "Balance left", "0.00")] : []),
+  ...spentFrom(h, editor)
 ]
 
 const wishFields = (h: H, props: PageProps, editor: Extract<Editor, { _tag: "Wish" }>): ReadonlyArray<Html> => [

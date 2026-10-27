@@ -137,4 +137,41 @@ describe("budget actions", () => {
         assert.isDefined(kayakDay)
       }).pipe(Effect.provide(TestServices))
   )
+
+  it.effect(
+    "fun money linked to the category it's spent from: the category is listed, its own target stops counting as another expense, and YNAB is asked to set it",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const run = asActor(yield* signedIn)
+        const unconnected = yield* Budget.getBudgetCategories.run({}).pipe(run)
+        yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
+        const listed = yield* Budget.getBudgetCategories.run({ source: "ynab" }).pipe(run)
+        const fun = yield* Plan.addExpense
+          .run({
+            name: ExpenseName.make("Fun money"),
+            kind: "fun",
+            cadence: { _tag: "Monthly", day: DayOfMonth.make(28) },
+            amount: dollars(2000),
+            categoryId: "c-grocery"
+          })
+          .pipe(run)
+        const refreshed = yield* Budget.refreshFromBudget.run({}).pipe(run)
+        const plan = yield* Plan.getPlan.run({}).pipe(run)
+
+        assert.deepStrictEqual(unconnected, [])
+        assert.deepStrictEqual(listed, [
+          { categoryId: "c-grocery", name: "🛒 Groceries" },
+          { categoryId: "c-fun", name: "Discretionary" }
+        ])
+        assert.strictEqual(fun.categoryId, "c-grocery")
+        assert.deepStrictEqual(
+          plan.expenses.map((each) => each.name),
+          ["Fun money", "🏠 Housing"]
+        )
+        assert.deepStrictEqual(refreshed.ynab, {
+          changes: [{ kind: "target", name: "Fun money", amount: dollars(2000), date: null }]
+        })
+      }).pipe(Effect.provide(TestServices))
+  )
 })

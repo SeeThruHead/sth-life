@@ -144,8 +144,12 @@ const snapshot: BudgetSnapshot = {
       wish: true
     }
   ],
-  wishCategories: []
+  wishCategories: [],
+  categories: []
 }
+
+const rollup = (assigned?: ReadonlySet<string>) =>
+  planFrom(snapshot, day("2026-10-24"), assigned).expenses.find((expense) => expense.budgetId === "targets")
 
 describe("a budget turned into a plan", () => {
   it("scheduled inflows become income on the budget's days and cadence", () => {
@@ -193,7 +197,15 @@ describe("a budget turned into a plan", () => {
   it("with nothing left over to add up, there is no roll-up expense", () => {
     expect(
       planFrom(
-        { cash: signedDollars(0), completeGroupId: null, accounts: [], schedules: [], targets: [], wishCategories: [] },
+        {
+          cash: signedDollars(0),
+          completeGroupId: null,
+          accounts: [],
+          schedules: [],
+          targets: [],
+          wishCategories: [],
+          categories: []
+        },
         day("2026-10-24")
       )
     ).toEqual({
@@ -230,11 +242,18 @@ describe("a budget turned into a plan", () => {
           { ...shared("s-claude", " Claude "), categoryId: "c-claude", categoryName: "Software - 26 " }
         ],
         targets: [],
-        wishCategories: []
+        wishCategories: [],
+        categories: []
       },
       day("2026-10-24")
     )
 
     expect(plan.expenses.map((expense) => expense.name)).toEqual(["Charity", "Community chat", "Software - 26"])
+  })
+
+  it("a category the plan already assigns to, like the one fun money is spent from, isn't counted again in the other targets", () => {
+    expect(rollup()?.amount).toEqual(dollars(183.33))
+    expect(rollup(new Set(["c-grocery"]))?.amount).toEqual(dollars(83.33))
+    expect(rollup(new Set(["c-grocery", "c-musicapp"]))).toBeUndefined()
   })
 })

@@ -5,8 +5,8 @@ import { Segmented } from "@sth-life/framework/client/components/controls/Segmen
 import { sx } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 import type { Look } from "@sth-life/framework/client/theme/themes.ts"
-import { Select } from "../controls/Select.ts"
-import type { SelectOption } from "../controls/Select.ts"
+import { Select } from "@sth-life/framework/client/components/controls/Select.ts"
+import type { SelectOption } from "@sth-life/framework/client/components/controls/Select.ts"
 import { SmallButton } from "../controls/SmallButton.ts"
 
 const styles = stylex.create({

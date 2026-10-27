@@ -341,6 +341,25 @@ describe("traces", () => {
       }).pipe(Effect.provide(Traced))
   )
 
+  it.effect("listing the budget's categories reads the budget once, outside the transaction", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
+
+      assert.deepStrictEqual(
+        yield* traceOf(Budget.getBudgetCategories.run({}).pipe(run)),
+        under("GetBudgetCategories", [
+          "Budget.snapshot",
+          "Budget.snapshot > BudgetRepo.connection",
+          "Budget.snapshot > BudgetRepo.connection > sqlite",
+          "Budget.snapshot > Vault.open",
+          ...inTransaction([])
+        ])
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
   it.effect("choosing how YNAB is kept in step saves it and queues one job; asking for it now queues one job", () =>
     Effect.gen(function* () {
       yield* atNow

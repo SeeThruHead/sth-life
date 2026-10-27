@@ -12,7 +12,7 @@ import { monthsThrough } from "../../kernel/Calendar.ts"
 import { cents, signedCents } from "../../kernel/Money.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import { BudgetSource, BudgetUnavailable } from "./Budget.ts"
-import type { BudgetSchedule, BudgetTarget, MonthMoney, WishCategory, WishGroup } from "./Snapshot.ts"
+import type { BudgetCategory, BudgetSchedule, BudgetTarget, MonthMoney, WishCategory, WishGroup } from "./Snapshot.ts"
 import type { Change } from "./Sync.ts"
 
 const fromMilliunits = (amount: number): Cents => cents(Math.abs(amount) / 10)
@@ -108,6 +108,17 @@ const wishCategoriesOf = (
       }))
   })
 
+const notBudgeted = new Set(["Internal Master Category", "Credit Card Payments", "Hidden Categories"])
+
+const categoriesOf = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<BudgetCategory> =>
+  groups
+    .filter((group) => live(group) && !isWishGroup(group) && !notBudgeted.has(group.name))
+    .flatMap((group) =>
+      group.categories
+        .filter((category) => !category.hidden && !category.deleted)
+        .map((category) => ({ categoryId: category.id, name: category.name, target: targetOf(category) }))
+    )
+
 const scheduleOf =
   (wishCategories: ReadonlySet<string>) =>
   (scheduled: ScheduledTransaction): BudgetSchedule => ({
@@ -173,7 +184,8 @@ export const YnabSource: Layer.Layer<BudgetSource, never, YnabClient> = Layer.ef
           })),
         schedules: scheduled.filter((each) => !each.deleted).map(scheduleOf(wishCategories)),
         targets: targetsOf(groups),
-        wishCategories: wishCategoriesOf(groups, historyOf(months))
+        wishCategories: wishCategoriesOf(groups, historyOf(months)),
+        categories: categoriesOf(groups)
       }
     }, Effect.mapError(unavailable))
 

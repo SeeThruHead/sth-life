@@ -25,7 +25,7 @@ const plan = {
     }
   ]
 }
-const context: Context = { plan, today }
+const context: Context = { plan, today, connected: false }
 const car = ExpenseId.make("01900000-0000-7000-8000-e00000000003")
 const rent = ExpenseId.make("01900000-0000-7000-8000-e00000000001")
 const Tablet = WishId.make("01900000-0000-7000-8000-a00000000001")
@@ -132,7 +132,8 @@ describe("the setup page", () => {
         kind: "debt",
         cadence: { _tag: "Biweekly", from: Day.make("2026-11-05") },
         amount: dollars(226.07),
-        balance: dollars(12749)
+        balance: dollars(12749),
+        categoryId: null
       })
     )
     expect(
@@ -207,7 +208,7 @@ describe("the setup page", () => {
   })
 
   it("cash with nothing counted yet starts at zero; yearly and one-off expenses open as they are", () => {
-    const fresh = { plan: Sample.emptyPlan, today }
+    const fresh = { plan: Sample.emptyPlan, today, connected: false }
     const yearly = {
       id: ExpenseId.make("01900000-0000-7000-8000-e00000000091"),
       name: ExpenseName.make("Music app"),
@@ -221,7 +222,7 @@ describe("the setup page", () => {
       id: ExpenseId.make("01900000-0000-7000-8000-e00000000092"),
       cadence: { _tag: "Once" as const, day: Day.make("2026-11-30") }
     }
-    const withBoth: Context = { plan: { ...plan, expenses: [yearly, once] }, today }
+    const withBoth: Context = { plan: { ...plan, expenses: [yearly, once] }, today, connected: false }
 
     expect(editorOf(update(initial, Message.OpenedCash(), fresh).model).texts.floor.value).toBe("0.00")
     expect(editorOf(update(initial, Message.OpenedExpense({ id: yearly.id }), withBoth).model)).toMatchObject({
@@ -261,7 +262,9 @@ describe("the setup page", () => {
       Message.ChoseExpense({ choice: "once" }),
       Message.ToggledDayBefore(),
       Message.ChosePayoff({ expenseId: car }),
-      Message.ToggledDeadline()
+      Message.ToggledDeadline(),
+      Message.ChoseCategory({ categoryId: "c-fun" }),
+      Message.GotCategories({ categories: [] })
     ].map((message) => run(cash, message).model)
 
     expect(unchanged).toEqual(unchanged.map(() => cash))
@@ -272,5 +275,42 @@ describe("the setup page", () => {
       OutMessage.CloseWish({ id: Tablet, outcome: "dropped" })
     )
     expect(run(initial, Message.OpenedIncome({ id: joonId }), Message.Dropped())).toEqual({ model: initial })
+  })
+
+  it("with YNAB connected, a hand-entered expense loads the budget's categories and can be linked to the one it's spent from", () => {
+    const connected: Context = { ...context, connected: true }
+    const step = (model: Model, message: Message) => update(model, message, connected)
+    const opened = step(initial, Message.OpenedExpense({ id: rent }))
+    const categories = [
+      { categoryId: "c-fun", name: "Discretionary" },
+      { categoryId: "c-food", name: "Groceries" }
+    ]
+    const loaded = step(opened.model, Message.GotCategories({ categories }))
+    const chosen = step(loaded.model, Message.ChoseCategory({ categoryId: "c-fun" }))
+
+    expect(opened.outMessage).toEqual(OutMessage.LoadCategories())
+    expect(editorOf(loaded.model)).toMatchObject({ categories, categoryId: "" })
+    expect(step(chosen.model, Message.Saved()).outMessage).toMatchObject({ _tag: "SaveExpense", categoryId: "c-fun" })
+    expect(step(initial, Message.OpenedExpense({ id: null })).outMessage).toEqual(OutMessage.LoadCategories())
+  })
+
+  it("an expense from YNAB, or any expense while YNAB isn't connected, loads no categories; a linked one opens linked", () => {
+    const linkedPlan = {
+      ...plan,
+      expenses: plan.expenses.map((expense) =>
+        expense.id === rent ? { ...expense, budgetId: "s-rent" } : { ...expense, categoryId: "c-fun" }
+      )
+    }
+    const connected: Context = { plan: linkedPlan, today, connected: true }
+
+    expect(update(initial, Message.OpenedExpense({ id: rent }), connected).outMessage).toBeUndefined()
+    expect(update(initial, Message.OpenedExpense({ id: car }), context).outMessage).toBeUndefined()
+    expect(editorOf(update(initial, Message.OpenedExpense({ id: car }), connected).model)).toMatchObject({
+      linked: false,
+      categoryId: "c-fun"
+    })
+    expect(editorOf(update(initial, Message.OpenedExpense({ id: rent }), connected).model)).toMatchObject({
+      linked: true
+    })
   })
 })

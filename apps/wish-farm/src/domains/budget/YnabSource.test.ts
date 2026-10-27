@@ -87,7 +87,8 @@ const groups: ReadonlyArray<CategoryGroup> = [
   group("Wish List", [category("c-hobby gear", "Hobby gear - 4000")]),
   group("Wishes Funded", [category("c-rode", "Mic arm")]),
   group("Wishes someday", [category("c-someday", "Someday")]),
-  group("Old", [category("c-old", "Old", { goal_type: "NEED", goal_target: 1, goal_cadence: 1 })], true)
+  group("Old", [category("c-old", "Old", { goal_type: "NEED", goal_target: 1, goal_cadence: 1 })], true),
+  group("Internal Master Category", [category("c-inflow", "Inflow: Ready to Assign")])
 ]
 
 const scheduled = (id: string, amount: number, extra: Partial<ScheduledTransaction> = {}): ScheduledTransaction => ({
@@ -198,6 +199,15 @@ describe("YNAB as a budget source", () => {
             ["Tablet", dollars(0), { day: Day.make("2026-11-13"), amount: dollars(2203.1) }, true]
           ]
         )
+        assert.deepStrictEqual(
+          snapshot.categories.map((each) => each.categoryId),
+          ["c-rent", "c-car", "c-coffee", "c-balance", "c-blank", "c-blank-date", "c-musicapp", "c-tax", "c-odd"]
+        )
+        assert.deepStrictEqual(snapshot.categories[0], {
+          categoryId: "c-rent",
+          name: "🏠 Housing",
+          target: { amount: dollars(1149.14), by: null }
+        })
         assert.deepStrictEqual(snapshot.wishCategories, [
           {
             categoryId: "c-tablet",
