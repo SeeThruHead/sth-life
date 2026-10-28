@@ -20,7 +20,7 @@ import type { PlanView } from "../../../features/plan/contract.ts"
 import { ExpenseId, IncomeId, WishId } from "../../../kernel/Ids.ts"
 import { Cents, MoneyInput } from "../../../kernel/Money.ts"
 
-const fields = ["cash", "floor", "name", "amount", "on", "balance", "cost", "deadline"] as const
+const fields = ["cash", "floor", "name", "amount", "on", "balance", "cost", "deadline", "starts"] as const
 
 export const Field = Schema.Literals(fields)
 export type Field = typeof Field.Type
@@ -33,7 +33,8 @@ export const Texts = Schema.Struct({
   on: Form.Text,
   balance: Form.Text,
   cost: Form.Text,
-  deadline: Form.Text
+  deadline: Form.Text,
+  starts: Form.Text
 })
 export type Texts = typeof Texts.Type
 
@@ -58,6 +59,7 @@ export const Editor = Schema.Union([
     id: Schema.NullOr(WishId),
     payoff: Schema.String,
     hasDeadline: Schema.Boolean,
+    hasStart: Schema.Boolean,
     texts: Texts
   })
 ])
@@ -83,6 +85,7 @@ export const Message = defineMessageUnion({
   ToggledDayBefore: {},
   ChosePayoff: { expenseId: Schema.String },
   ToggledDeadline: {},
+  ToggledStart: {},
   Saved: {},
   Removed: {},
   Dropped: {},
@@ -112,7 +115,13 @@ export const OutMessage = defineMessageUnion({
   },
   LoadCategories: {},
   RemoveExpense: { id: ExpenseId },
-  SaveWish: { id: Schema.NullOr(WishId), name: WishName, cost: WishCost, deadline: Schema.NullOr(Day) },
+  SaveWish: {
+    id: Schema.NullOr(WishId),
+    name: WishName,
+    cost: WishCost,
+    deadline: Schema.NullOr(Day),
+    startsOn: Schema.NullOr(Day)
+  },
   CloseWish: { id: WishId, outcome: Schema.Literals(["bought", "dropped"]) },
   ReorderWishes: { order: Schema.Array(WishId) }
 })
@@ -137,7 +146,8 @@ const texts = (given: Partial<{ readonly [field in Field]: string }>): Texts => 
   on: filled(given.on),
   balance: filled(given.balance),
   cost: filled(given.cost),
-  deadline: filled(given.deadline)
+  deadline: filled(given.deadline),
+  starts: filled(given.starts)
 })
 
 const cashEditor = (context: Context): Editor => ({
@@ -203,16 +213,25 @@ const expenseEditor = (context: Context, id: ExpenseId | null): Editor => {
 const wishEditor = (context: Context, id: WishId | null): Editor => {
   const wish = context.plan.wishes.find((each) => each.id === id)
   if (wish === undefined)
-    return { _tag: "Wish", id: null, payoff: "", hasDeadline: false, texts: texts({ deadline: context.today }) }
+    return {
+      _tag: "Wish",
+      id: null,
+      payoff: "",
+      hasDeadline: false,
+      hasStart: false,
+      texts: texts({ deadline: context.today, starts: context.today })
+    }
 
   return {
     _tag: "Wish",
     id: wish.id,
     payoff: wish.cost._tag === "PaysOff" ? wish.cost.expenseId : "",
     hasDeadline: wish.deadline !== undefined,
+    hasStart: wish.startsOn !== undefined,
     texts: texts({
       name: wish.name,
       deadline: wish.deadline ?? context.today,
+      starts: wish.startsOn ?? context.today,
       ...(wish.cost._tag === "Fixed" ? { cost: asMoney(wish.cost.amount) } : {})
     })
   }
@@ -228,7 +247,7 @@ const nameRule = (editor: Editor): Form.Rule => {
 const ruleOf = (editor: Editor, field: Field): Form.Rule => {
   if (field === "name") return nameRule(editor)
 
-  return field === "on" || field === "deadline" ? DayInput : MoneyInput
+  return ["on", "deadline", "starts"].includes(field) ? DayInput : MoneyInput
 }
 
 const neededFields = (editor: Editor): ReadonlyArray<Field> => {
@@ -240,7 +259,8 @@ const neededFields = (editor: Editor): ReadonlyArray<Field> => {
   return [
     "name",
     ...(editor.payoff === "" ? (["cost"] as const) : []),
-    ...(editor.hasDeadline ? (["deadline"] as const) : [])
+    ...(editor.hasDeadline ? (["deadline"] as const) : []),
+    ...(editor.hasStart ? (["starts"] as const) : [])
   ]
 }
 
@@ -324,10 +344,17 @@ const outOf = (editor: Editor, context: Context): Option.Option<OutMessage> => {
           : Option.some<WishCost>({ _tag: "PaysOff", expenseId: ExpenseId.make(editor.payoff) }),
       deadline: editor.hasDeadline
         ? Option.map(valueOf(DayInput, all.deadline), Option.some)
-        : Option.some(Option.none())
+        : Option.some(Option.none()),
+      startsOn: editor.hasStart ? Option.map(valueOf(DayInput, all.starts), Option.some) : Option.some(Option.none())
     }),
-    ({ name, cost, deadline }) =>
-      OutMessage.SaveWish({ id: editor.id, name, cost, deadline: Option.getOrNull(deadline) })
+    ({ name, cost, deadline, startsOn }) =>
+      OutMessage.SaveWish({
+        id: editor.id,
+        name,
+        cost,
+        deadline: Option.getOrNull(deadline),
+        startsOn: Option.getOrNull(startsOn)
+      })
   )
 }
 
@@ -411,6 +438,8 @@ export const update = (model: Model, message: Message, context: Context): Return
       change(model, (editor) => (editor._tag === "Wish" ? { ...editor, payoff: expenseId } : editor)),
     ToggledDeadline: () =>
       change(model, (editor) => (editor._tag === "Wish" ? { ...editor, hasDeadline: !editor.hasDeadline } : editor)),
+    ToggledStart: () =>
+      change(model, (editor) => (editor._tag === "Wish" ? { ...editor, hasStart: !editor.hasStart } : editor)),
     Saved: () => saved(model, context),
     Removed: () => removed(model, removalOf),
     Dropped: () => removed(model, droppedOf),

@@ -181,6 +181,28 @@ describe("the plan, worked through", () => {
     expect(result.missed).toEqual([])
   })
 
+  it("a wish that starts on a date gets nothing before it, then spreads its deadline over the paydays from there", () => {
+    const result = plan(
+      input({
+        until: day("2027-03-01"),
+        wishes: [
+          wish(1, "FHSA 2026", 2000, { kind: "saving", deadline: day("2026-12-31") }),
+          wish(2, "FHSA 2027", 8000, { kind: "saving", deadline: day("2027-12-31"), startsOn: day("2027-01-01") })
+        ]
+      })
+    )
+    const early = movements(result).filter(
+      ({ day: when, movement }) => when < "2027-01-01" && movement._tag === "Saved" && movement.label === "FHSA 2027"
+    )
+
+    const first = movements(result).find(
+      ({ movement }) => movement._tag === "Saved" && movement.label === "FHSA 2027" && movement.amount > 0
+    )
+
+    expect(early).toEqual([])
+    expect(first?.day.slice(0, 7)).toBe("2027-01")
+  })
+
   it("with only treats or only savings left, that side gets everything", () => {
     const treats = plan(input({ wishes: [wish(1, "Tablet", 8000)] }))
     const savings = plan(input({ wishes: [wish(1, "Savings", 8000, { kind: "saving" })] }))

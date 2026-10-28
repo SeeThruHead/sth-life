@@ -42,13 +42,20 @@ export const Request = Schema.Union([
     ...kept
   }),
   Schema.TaggedStruct("RemoveExpense", { expenseId: ExpenseId }),
-  Schema.TaggedStruct("AddWish", { name: WishName, cost: WishCost, deadline: Schema.optionalKey(Day) }),
+  Schema.TaggedStruct("AddWish", {
+    name: WishName,
+    cost: WishCost,
+    deadline: Schema.optionalKey(Day),
+    startsOn: Schema.optionalKey(Day)
+  }),
   Schema.TaggedStruct("ChangeWish", {
     wishId: WishId,
     name: WishName,
     cost: WishCost,
     deadline: Schema.optionalKey(Day),
-    clearDeadline: Schema.optionalKey(Schema.Boolean)
+    clearDeadline: Schema.optionalKey(Schema.Boolean),
+    startsOn: Schema.optionalKey(Day),
+    clearStartsOn: Schema.optionalKey(Schema.Boolean)
   }),
   Schema.TaggedStruct("CloseWish", { wishId: WishId, outcome: Schema.Literals(["bought", "dropped"]) }),
   Schema.TaggedStruct("ReorderWishes", { order: Schema.Array(WishId) })
@@ -122,15 +129,16 @@ export const requestOf = (change: Change, plan: PlanView): Request =>
       }
     },
     RemoveExpense: ({ id }): Request => ({ _tag: "RemoveExpense", expenseId: id }),
-    SaveWish: ({ id, name, cost, deadline }): Request =>
+    SaveWish: ({ id, name, cost, deadline, startsOn }): Request =>
       id === null
-        ? { _tag: "AddWish", name, cost, ...deadlineOf(deadline) }
+        ? { _tag: "AddWish", name, cost, ...deadlineOf(deadline), ...(startsOn === null ? {} : { startsOn }) }
         : {
             _tag: "ChangeWish",
             wishId: id,
             name,
             cost,
-            ...(deadline === null ? { clearDeadline: true } : { deadline })
+            ...(deadline === null ? { clearDeadline: true } : { deadline }),
+            ...(startsOn === null ? { clearStartsOn: true } : { startsOn })
           },
     CloseWish: ({ id, outcome }): Request => ({ _tag: "CloseWish", wishId: id, outcome }),
     ReorderWishes: ({ order }): Request => ({ _tag: "ReorderWishes", order })

@@ -263,6 +263,7 @@ describe("the setup page", () => {
       Message.ToggledDayBefore(),
       Message.ChosePayoff({ expenseId: car }),
       Message.ToggledDeadline(),
+      Message.ToggledStart(),
       Message.ChoseCategory({ categoryId: "c-fun" }),
       Message.GotCategories({ categories: [] })
     ].map((message) => run(cash, message).model)
@@ -312,5 +313,31 @@ describe("the setup page", () => {
     expect(editorOf(update(initial, Message.OpenedExpense({ id: rent }), connected).model)).toMatchObject({
       linked: true
     })
+  })
+
+  it("a wish can start later: it opens with its start day, needs one when switched on, and saves it", () => {
+    const later: Context = {
+      ...context,
+      plan: {
+        ...plan,
+        wishes: plan.wishes.map((wish) => (wish.id === Tablet ? { ...wish, startsOn: Day.make("2027-01-01") } : wish))
+      }
+    }
+    const opened = update(initial, Message.OpenedWish({ id: Tablet }), later).model
+    const fresh = run(initial, Message.OpenedWish({ id: null }), Message.Edited({ field: "name", value: "FHSA 2027" }))
+    const blank = run(
+      fresh.model,
+      Message.Edited({ field: "cost", value: "8000" }),
+      Message.ToggledStart(),
+      Message.Edited({ field: "starts", value: "" }),
+      Message.Saved()
+    )
+
+    expect(editorOf(opened)).toMatchObject({ hasStart: true })
+    expect(editorOf(opened).texts.starts.value).toBe("2027-01-01")
+    expect(blank.outMessage).toBeUndefined()
+    expect(
+      run(blank.model, Message.Edited({ field: "starts", value: "2027-01-01" }), Message.Saved()).outMessage
+    ).toMatchObject({ _tag: "SaveWish", startsOn: "2027-01-01" })
   })
 })

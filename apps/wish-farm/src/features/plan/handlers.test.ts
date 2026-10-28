@@ -179,6 +179,16 @@ describe("plan actions", () => {
       const changed = yield* Plan.changeWish.run({ wishId: second.id, name: WishName.make("Bee") }).pipe(run)
       const dated = yield* Plan.changeWish.run({ wishId: second.id, deadline: day("2027-01-31") }).pipe(run)
       const undated = yield* Plan.changeWish.run({ wishId: second.id, clearDeadline: true }).pipe(run)
+      const later2027 = yield* Plan.changeWish.run({ wishId: second.id, startsOn: day("2027-01-01") }).pipe(run)
+      const startsNow = yield* Plan.changeWish.run({ wishId: second.id, clearStartsOn: true }).pipe(run)
+      const fhsa = yield* Plan.addWish
+        .run({
+          name: WishName.make("FHSA 2027"),
+          cost: { _tag: "Fixed", amount: dollars(8000) },
+          startsOn: day("2027-01-01")
+        })
+        .pipe(run)
+      yield* Plan.closeWish.run({ wishId: fhsa.id, outcome: "dropped" }).pipe(run)
       const ordered = yield* Plan.reorderWishes.run({ order: [second.id] }).pipe(run)
       yield* Plan.closeWish.run({ wishId: first.id, outcome: "dropped" }).pipe(run)
       yield* Plan.closeWish.run({ wishId: second.id, outcome: "bought", on: day("2026-10-20") }).pipe(run)
@@ -193,6 +203,10 @@ describe("plan actions", () => {
       assert.strictEqual(dated.deadline, "2027-01-31")
       assert.notProperty(undated, "deadline")
       assert.notProperty(undated, "clearDeadline")
+      assert.strictEqual(later2027.startsOn, "2027-01-01")
+      assert.notProperty(startsNow, "startsOn")
+      assert.notProperty(startsNow, "clearStartsOn")
+      assert.strictEqual(fhsa.startsOn, "2027-01-01")
       assert.strictEqual(undated.name, "Bee")
       assert.strictEqual(ended.endsOn, "2026-10-23")
       assert.strictEqual(later.endsOn, "2026-12-31")

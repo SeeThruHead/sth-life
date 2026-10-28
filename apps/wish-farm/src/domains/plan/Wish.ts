@@ -45,6 +45,7 @@ export const Wish = Schema.Struct({
   cost: WishCost,
   priority: Priority,
   deadline: Schema.optionalKey(Day),
+  startsOn: Schema.optionalKey(Day),
   after: Schema.Array(WishId),
   kind: Schema.optionalKey(WishKind),
   saved: Schema.optionalKey(Saved),

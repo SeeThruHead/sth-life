@@ -115,29 +115,37 @@ describe("setup changes as server requests", () => {
     })
   })
 
-  it("a wish is added or changed with its deadline when it has one", () => {
+  it("a wish is added or changed with its deadline and start day when it has them", () => {
     const wish = { name: WishName.make("Kayak"), cost: { _tag: "Fixed" as const, amount: dollars(1200) } }
+    const jan = Day.make("2027-01-01")
 
-    expect(requestOf(OutMessage.SaveWish({ id: null, ...wish, deadline: null }), plan)).toEqual({
+    expect(requestOf(OutMessage.SaveWish({ id: null, ...wish, deadline: null, startsOn: null }), plan)).toEqual({
       _tag: "AddWish",
       ...wish
     })
-    expect(requestOf(OutMessage.SaveWish({ id: Tablet, ...wish, deadline: today }), plan)).toEqual({
+    expect(requestOf(OutMessage.SaveWish({ id: null, ...wish, deadline: null, startsOn: jan }), plan)).toEqual({
+      _tag: "AddWish",
+      ...wish,
+      startsOn: jan
+    })
+    expect(requestOf(OutMessage.SaveWish({ id: Tablet, ...wish, deadline: today, startsOn: jan }), plan)).toEqual({
       _tag: "ChangeWish",
       wishId: Tablet,
       ...wish,
-      deadline: today
+      deadline: today,
+      startsOn: jan
     })
   })
 
-  it("a changed wish without a deadline has its deadline cleared", () => {
+  it("a changed wish without a deadline or start day has them cleared", () => {
     const wish = { name: WishName.make("Kayak"), cost: { _tag: "Fixed" as const, amount: dollars(1200) } }
 
-    expect(requestOf(OutMessage.SaveWish({ id: Tablet, ...wish, deadline: null }), plan)).toEqual({
+    expect(requestOf(OutMessage.SaveWish({ id: Tablet, ...wish, deadline: null, startsOn: null }), plan)).toEqual({
       _tag: "ChangeWish",
       wishId: Tablet,
       ...wish,
-      clearDeadline: true
+      clearDeadline: true,
+      clearStartsOn: true
     })
   })
 

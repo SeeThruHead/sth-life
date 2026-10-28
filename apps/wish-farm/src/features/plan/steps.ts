@@ -188,6 +188,7 @@ export const addWish = Effect.fnUntraced(function* (input: Action.Input<typeof A
     cost: input.cost,
     after: input.after ?? [],
     ...(input.deadline === undefined ? {} : { deadline: input.deadline }),
+    ...(input.startsOn === undefined ? {} : { startsOn: input.startsOn }),
     ...(input.kind === undefined ? {} : { kind: input.kind })
   })
 })

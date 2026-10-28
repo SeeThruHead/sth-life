@@ -192,11 +192,12 @@ export const RemoveExpense = Action.command("RemoveExpense", {
 })
 
 export const AddWish = Action.command("AddWish", {
-  description: `Add a wish to the end of the list: a Fixed cost, or PaysOff a debt (its cost is that debt's balance, and funding it ends the debt's payments). Optionally a deadline, the wishes it must wait for, and its kind: treat (something to buy) or saving (money put away, a payoff); without one, a payoff is a saving and anything else a treat. ${cents}`,
+  description: `Add a wish to the end of the list: a Fixed cost, or PaysOff a debt (its cost is that debt's balance, and funding it ends the debt's payments). Optionally a deadline, a day it starts on (it gets nothing before then, like next year's FHSA), the wishes it must wait for, and its kind: treat (something to buy) or saving (money put away, a payoff); without one, a payoff is a saving and anything else a treat. ${cents}`,
   input: {
     name: WishName,
     cost: WishCost,
     deadline: Schema.optionalKey(Day),
+    startsOn: Schema.optionalKey(Day),
     after: Schema.optionalKey(Schema.Array(WishId)),
     kind: Schema.optionalKey(WishKind)
   },
@@ -205,13 +206,15 @@ export const AddWish = Action.command("AddWish", {
 })
 
 export const ChangeWish = Action.command("ChangeWish", {
-  description: `Change a wish's name, cost, deadline, the wishes it waits for, or its kind (treat or saving). Only the fields given change; clearDeadline takes its deadline away. ${cents}`,
+  description: `Change a wish's name, cost, deadline, the day it starts on, the wishes it waits for, or its kind (treat or saving). Only the fields given change; clearDeadline takes its deadline away and clearStartsOn lets it start now. ${cents}`,
   input: {
     wishId: WishId,
     name: Schema.optionalKey(WishName),
     cost: Schema.optionalKey(WishCost),
     deadline: Schema.optionalKey(Day),
     clearDeadline: Schema.optionalKey(Schema.Boolean),
+    startsOn: Schema.optionalKey(Day),
+    clearStartsOn: Schema.optionalKey(Schema.Boolean),
     after: Schema.optionalKey(Schema.Array(WishId)),
     kind: Schema.optionalKey(WishKind)
   },

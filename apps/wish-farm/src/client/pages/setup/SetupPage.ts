@@ -204,7 +204,9 @@ const wishFields = (h: H, props: PageProps, editor: Extract<Editor, { _tag: "Wis
       ]),
   ...(editor.payoff === "" ? [text(h, editor, "cost", "Cost", "0.00")] : []),
   switchRow(h, "Has a deadline", editor.hasDeadline, Message.ToggledDeadline()),
-  ...(editor.hasDeadline ? [text(h, editor, "deadline", "Deadline", "", true)] : [])
+  ...(editor.hasDeadline ? [text(h, editor, "deadline", "Deadline", "", true)] : []),
+  switchRow(h, "Starts later", editor.hasStart, Message.ToggledStart()),
+  ...(editor.hasStart ? [text(h, editor, "starts", "Starts on", "", true)] : [])
 ]
 
 const fieldsOf = (h: H, props: PageProps, editor: Editor): ReadonlyArray<Html> => {

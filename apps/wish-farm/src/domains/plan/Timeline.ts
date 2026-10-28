@@ -183,7 +183,11 @@ const remaining = (wish: Wish, state: State): number => Math.max(0, cost(wish, s
 
 const pending = (wish: Wish, state: State): boolean => !state.funded.has(wish.id)
 
-const ready = (wish: Wish, state: State): boolean => wish.after.every((other) => state.funded.has(other))
+const ready = (wish: Wish, state: State, day: Day): boolean => {
+  if (wish.startsOn !== undefined && day < wish.startsOn) return false
+
+  return wish.after.every((other) => state.funded.has(other))
+}
 
 const withMovement = (state: State, movement: Movement): State => ({
   ...state,
@@ -352,7 +356,7 @@ const allocate = (
   calendar: Calendar,
   wishes: ReadonlyArray<Wish>
 ): { readonly grants: ReadonlyArray<Grant>; readonly owed: number } => {
-  const queue = wishes.filter((wish) => pending(wish, state) && ready(wish, state))
+  const queue = wishes.filter((wish) => pending(wish, state) && ready(wish, state, day))
   const start: Split = {
     grants: queue.filter((wish) => remaining(wish, state) === 0).map((wish) => ({ wish, amount: 0 })),
     left: allowance(state, day, input, calendar),

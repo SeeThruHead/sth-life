@@ -114,7 +114,8 @@ describe("setup rows", () => {
         on: Form.blank,
         balance: Form.blank,
         cost: Form.blank,
-        deadline: Form.blank
+        deadline: Form.blank,
+        starts: Form.blank
       }
     }
 

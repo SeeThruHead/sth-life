@@ -602,6 +602,8 @@ export const SetupWish: StoryObj = {
     await expect(await canvas.findByLabelText("Cost")).toBeVisible()
     await userEvent.click(canvas.getByRole("switch", { name: "Has a deadline" }))
     await expect(await canvas.findByLabelText("Deadline")).toBeVisible()
+    await userEvent.click(canvas.getByRole("switch", { name: "Starts later" }))
+    await expect(await canvas.findByLabelText("Starts on")).toBeVisible()
     await userEvent.type(canvas.getByLabelText("Name"), "!")
     await userEvent.tab()
   }
