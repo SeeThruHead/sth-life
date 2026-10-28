@@ -41,7 +41,9 @@ export type Declaration<
   DR,
   XR,
   JE,
-  JR
+  JR,
+  IE = never,
+  IR = never
 > = {
   readonly name: string
   readonly version: string
@@ -55,6 +57,7 @@ export type Declaration<
   readonly deliverers: Effect.Effect<ReadonlyArray<Deliverer>, never, XR>
   readonly jobs: Layer.Layer<never, JE, JR>
   readonly newUserPreferences: Preferences
+  readonly internal?: Layer.Layer<never, IE, IR>
 }
 
 export type Options = {
@@ -135,9 +138,11 @@ export const services = <
   DR,
   XR,
   JE,
-  JR
+  JR,
+  IE = never,
+  IR = never
 >(
-  declaration: Declaration<R, Tools, HE, HR, TE, TR, DOut, DE, DR, XR, JE, JR>,
+  declaration: Declaration<R, Tools, HE, HR, TE, TR, DOut, DE, DR, XR, JE, JR, IE, IR>,
   passwords: Layer.Layer<Passwords>
 ) => {
   const identity = Layer.mergeAll(
@@ -168,9 +173,11 @@ export const endpoints = <
   DR,
   XR,
   JE,
-  JR
+  JR,
+  IE = never,
+  IR = never
 >(
-  declaration: Declaration<R, Tools, HE, HR, TE, TR, DOut, DE, DR, XR, JE, JR>,
+  declaration: Declaration<R, Tools, HE, HR, TE, TR, DOut, DE, DR, XR, JE, JR, IE, IR>,
   settings: Options
 ) => {
   const rpc = RpcServer.layerHttp({ group: declaration.api, path: "/rpc", protocol: "http" }).pipe(
@@ -192,7 +199,16 @@ export const endpoints = <
     Layer.provide(Authentication.quietSessionMiddleware.layer)
   )
 
-  return Layer.mergeAll(rpc, SyncRoutes.layer, mcp, health, login(settings), telemetry, client(settings.clientRoot))
+  return Layer.mergeAll(
+    rpc,
+    SyncRoutes.layer,
+    mcp,
+    health,
+    login(settings),
+    telemetry,
+    client(settings.clientRoot),
+    declaration.internal ?? Layer.empty
+  )
 }
 
 export const assemble = <
@@ -207,9 +223,11 @@ export const assemble = <
   DR,
   XR,
   JE,
-  JR
+  JR,
+  IE = never,
+  IR = never
 >(
-  declaration: Declaration<R, Tools, HE, HR, TE, TR, DOut, DE, DR, XR, JE, JR>,
+  declaration: Declaration<R, Tools, HE, HR, TE, TR, DOut, DE, DR, XR, JE, JR, IE, IR>,
   settings: Options
 ) =>
   Layer.mergeAll(
@@ -232,9 +250,11 @@ export const app = <
   DR,
   XR,
   JE,
-  JR
+  JR,
+  IE = never,
+  IR = never
 >(
-  declaration: Declaration<R, Tools, HE, HR, TE, TR, DOut, DE, DR, XR, JE, JR>
+  declaration: Declaration<R, Tools, HE, HR, TE, TR, DOut, DE, DR, XR, JE, JR, IE, IR>
 ) => ({
   name: declaration.name,
   version: declaration.version,
@@ -254,9 +274,11 @@ export const routes = <
   DR,
   XR,
   JE,
-  JR
+  JR,
+  IE = never,
+  IR = never
 >(
-  declaration: Declaration<R, Tools, HE, HR, TE, TR, DOut, DE, DR, XR, JE, JR>,
+  declaration: Declaration<R, Tools, HE, HR, TE, TR, DOut, DE, DR, XR, JE, JR, IE, IR>,
   settings: Options,
   passwords: Layer.Layer<Passwords>
 ) => endpoints(declaration, settings).pipe(Layer.provide(services(declaration, passwords)))

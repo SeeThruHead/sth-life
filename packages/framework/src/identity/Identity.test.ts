@@ -235,6 +235,8 @@ describe("Identity", () => {
       })
 
       assert.deepStrictEqual(yield* resolver.subjectOf(userId), Option.some("pocket-id|b"))
+      assert.deepStrictEqual(yield* resolver.userOf("pocket-id|b"), Option.some(userId))
+      assert.isTrue(Option.isNone(yield* resolver.userOf("pocket-id|nobody")))
       assert.deepStrictEqual(
         yield* resolver.subjectOf(UserId.make("01900000-0000-7000-8000-0000000000ff")),
         Option.none()

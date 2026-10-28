@@ -4,7 +4,7 @@ import { ExpenseId, WishId } from "../../kernel/Ids.ts"
 import { dollars, signedDollars } from "../../kernel/Money.ts"
 import { ExpenseName } from "./Expense.ts"
 import { DayOfMonth } from "./Income.ts"
-import { forecastView, fundingOf } from "./Forecast.ts"
+import { currentWish, forecastView, fundingOf } from "./Forecast.ts"
 import { Priority, WishName } from "./Wish.ts"
 
 const day = Day.make
@@ -147,5 +147,28 @@ describe("the forecast view", () => {
       ["Pen", dollars(30), null],
       ["Car", dollars(900), null]
     ])
+  })
+
+  it("the wish being funded now is the first of its kind, in plan order, that has started and isn't saved up yet", () => {
+    const today = day("2026-10-28")
+    const full = {
+      ...wish(1, "Book", { _tag: "Fixed", amount: dollars(20) }),
+      saved: { amount: dollars(20), asOf: today }
+    }
+    const later = {
+      ...wish(2, "FHSA 2027", { _tag: "Fixed", amount: dollars(8000) }),
+      kind: "saving" as const,
+      startsOn: day("2027-01-01")
+    }
+    const fhsa = { ...wish(3, "FHSA 2026", { _tag: "Fixed", amount: dollars(16000) }), kind: "saving" as const }
+    const loanGone = wish(4, "Loan gone", { _tag: "PaysOff", expenseId: gym.id })
+    const pen = wish(5, "Pen", { _tag: "Fixed", amount: dollars(5) })
+    const planned = { wishes: [full, later, loanGone, fhsa, pen], expenses: [loan, gym] }
+
+    expect([currentWish(planned, "treat", today)?.name, currentWish(planned, "saving", today)?.name]).toEqual([
+      "Pen",
+      "FHSA 2026"
+    ])
+    expect(currentWish({ wishes: [full], expenses: [] }, "treat", today)).toBeUndefined()
   })
 })

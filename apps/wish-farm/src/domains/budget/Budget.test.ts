@@ -48,7 +48,11 @@ const sourceRecording = (down: boolean) =>
             ? Effect.fail(new BudgetUnavailable({ reason: "down" }))
             : record(`disconnect ${person}`).pipe(Effect.provideContext(context)),
         snapshot: (person) => Effect.as(record(`snapshot ${person}`), snapshot).pipe(Effect.provideContext(context)),
-        apply: (person, change) => record(`apply ${person} ${change._tag}`).pipe(Effect.provideContext(context))
+        apply: (person, change) => record(`apply ${person} ${change._tag}`).pipe(Effect.provideContext(context)),
+        assign: (person, assigning) =>
+          record(
+            `assign ${person} ${assigning.commandId} ${assigning.categoryId} ${assigning.month} ${assigning.change}`
+          ).pipe(Effect.provideContext(context))
       })
     )
   )
@@ -58,6 +62,7 @@ const people = Layer.succeed(
   ActorResolver.of({
     fromApiToken: () => Effect.succeedNone,
     fromSession: () => Effect.succeedNone,
+    userOf: () => Effect.succeedNone,
     subjectOf: (id) => Effect.succeed(id === userId ? Option.some("https://id.example/|shane") : Option.none())
   })
 )

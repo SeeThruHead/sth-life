@@ -133,6 +133,7 @@ export const FakeBudget = Layer.succeed(
         ? Effect.succeed({ planName: "PAYEE" })
         : Effect.fail(new BudgetUnavailable({ reason: "YNAB refused the token" })),
     disconnect: () => Effect.void,
+    assign: () => Effect.void,
     snapshot: (person) =>
       person.endsWith("|someone")
         ? Effect.fail(new BudgetUnavailable({ reason: "YNAB refused the token" }))

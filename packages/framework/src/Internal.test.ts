@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { ConfigProvider, Effect, Layer, Schema } from "effect"
+import { ConfigProvider, Effect, Layer, Option, Schema } from "effect"
 import { HttpClient, HttpClientResponse, HttpRouter } from "effect/http"
 import { Rpc, RpcGroup } from "effect/rpc"
 import * as Internal from "./Internal.ts"
@@ -50,6 +50,21 @@ describe("calls between units", () => {
     })
   )
 
+  it.effect("a unit started without a suite key refuses every internal call", () =>
+    Effect.gen(function* () {
+      const keyless = Internal.serve(Api, handlers).pipe(Layer.provide(environment({})))
+      const { handler, dispose } = HttpRouter.toWebHandler(keyless, { disableLogger: true })
+      yield* Effect.addFinalizer(() => Effect.promise(dispose))
+      const status = yield* Effect.promise(() =>
+        handler(
+          new Request("http://ynab.test/internal/rpc", { method: "POST", headers: { "x-suite-key": "" }, body: "" })
+        ).then((response) => response.status)
+      )
+
+      assert.strictEqual(status, 401)
+    }).pipe(Effect.scoped)
+  )
+
   it.effect("a peer the runner didn't name can't be called", () =>
     Effect.gen(function* () {
       const missing = yield* Effect.flip(call("s3cret", "wish-farm=http://wf.test", "hi"))
@@ -73,5 +88,13 @@ describe("calls between units", () => {
     assert.strictEqual(Internal.personOf("wish-farm", "password|shane"), "wish-farm/password|shane")
     assert.isTrue(Internal.isShared(Internal.personOf("habits", "https://id.example/|abc")))
     assert.isFalse(Internal.isShared(Internal.personOf("wish-farm", "password|shane")))
+    assert.deepStrictEqual(
+      [
+        Internal.subjectFor("wish-farm", Internal.personOf("habits", "https://id.example/|abc")),
+        Internal.subjectFor("wish-farm", Internal.personOf("wish-farm", "password|shane")),
+        Internal.subjectFor("wish-farm", Internal.personOf("habits", "password|shane"))
+      ],
+      [Option.some("https://id.example/|abc"), Option.some("password|shane"), Option.none()]
+    )
   })
 })

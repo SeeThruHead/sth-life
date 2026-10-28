@@ -17,6 +17,7 @@ const Resolver = Layer.succeed(ActorResolver)(
   ActorResolver.of({
     fromSession: () => Effect.succeedNone,
     fromApiToken: () => Effect.succeedNone,
+    userOf: () => Effect.succeedNone,
     subjectOf: (userId) => Effect.succeed(Option.fromNullishOr(subjects.get(userId)))
   })
 )

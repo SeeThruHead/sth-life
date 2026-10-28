@@ -33,6 +33,29 @@ const Row = Schema.Struct({
 
 export type SyncSettings = { readonly keepInStep: boolean }
 
+export const Funding = Schema.Struct({
+  commandId: Schema.String,
+  userId: UserId,
+  wishId: Schema.String,
+  wishName: Schema.String,
+  categoryId: Schema.String,
+  fromCategoryId: Schema.String,
+  amount: Schema.Int,
+  month: Schema.String
+})
+export type Funding = typeof Funding.Type
+
+const FundingRow = Schema.Struct({
+  command_id: Schema.String,
+  user_id: UserId,
+  wish_id: Schema.String,
+  wish_name: Schema.String,
+  category_id: Schema.String,
+  from_category_id: Schema.String,
+  amount: Schema.Int,
+  month: Schema.String
+})
+
 export class BudgetRepo extends Context.Service<
   BudgetRepo,
   {
@@ -47,6 +70,8 @@ export class BudgetRepo extends Context.Service<
     readonly connectedUsers: Effect.Effect<ReadonlyArray<UserId>, BudgetRepoError>
     readonly tokenHolders: Effect.Effect<ReadonlyArray<UserId>, BudgetRepoError>
     clearToken(userId: UserId): Effect.Effect<void, BudgetRepoError>
+    funding(commandId: string): Effect.Effect<Option.Option<Funding>, BudgetRepoError>
+    recordFunding(funding: Funding): Effect.Effect<void, BudgetRepoError>
   }
 >()("wish-farm/domains/budget/BudgetRepo") {
   static readonly layer: Layer.Layer<BudgetRepo, never, SqlClient.SqlClient> = Layer.effect(
@@ -136,6 +161,37 @@ export class BudgetRepo extends Context.Service<
         )
       })
 
+      const findFunding = SqlSchema.findOneOption({
+        Request: Schema.String,
+        Result: FundingRow,
+        execute: (commandId) => sql`SELECT * FROM budget_fundings WHERE command_id = ${commandId}`
+      })
+
+      const funding = Effect.fn("BudgetRepo.funding")(function* (commandId: string) {
+        const row = yield* findFunding(commandId).pipe(repoError)
+
+        return Option.map(row, (found) => ({
+          commandId: found.command_id,
+          userId: found.user_id,
+          wishId: found.wish_id,
+          wishName: found.wish_name,
+          categoryId: found.category_id,
+          fromCategoryId: found.from_category_id,
+          amount: found.amount,
+          month: found.month
+        }))
+      })
+
+      const recordFunding = Effect.fn("BudgetRepo.recordFunding")(function* (entry: Funding) {
+        yield* sql`
+          INSERT INTO budget_fundings
+            (command_id, user_id, wish_id, wish_name, category_id, from_category_id, amount, month)
+          VALUES (${entry.commandId}, ${entry.userId}, ${entry.wishId}, ${entry.wishName}, ${entry.categoryId},
+            ${entry.fromCategoryId}, ${entry.amount}, ${entry.month})
+          ON CONFLICT (command_id) DO NOTHING
+        `.pipe(repoError)
+      })
+
       return BudgetRepo.of({
         connection,
         connect,
@@ -144,7 +200,9 @@ export class BudgetRepo extends Context.Service<
         disconnect,
         connectedUsers,
         tokenHolders,
-        clearToken
+        clearToken,
+        funding,
+        recordFunding
       })
     })
   )

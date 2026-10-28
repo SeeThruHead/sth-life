@@ -6,7 +6,8 @@ import type { Day } from "@sth-life/kernel/Day.ts"
 import { UserId } from "../../kernel/Ids.ts"
 import { defineTopic } from "@sth-life/framework/Outbox.ts"
 import { BudgetRepo } from "./BudgetRepo.ts"
-import type { StoredConnection, SyncSettings } from "./BudgetRepo.ts"
+import type { Funding, StoredConnection, SyncSettings } from "./BudgetRepo.ts"
+import type { Cents } from "../../kernel/Money.ts"
 import type { Connection } from "./Connection.ts"
 import type { BudgetSnapshot } from "./Snapshot.ts"
 import type { Change } from "./Sync.ts"
@@ -29,8 +30,24 @@ export class BudgetSource extends Context.Service<
     disconnect(person: Person): Effect.Effect<void, BudgetUnavailable>
     snapshot(person: Person, since: Day | null): Effect.Effect<BudgetSnapshot, BudgetUnavailable>
     apply(person: Person, change: Change): Effect.Effect<void, BudgetUnavailable>
+    assign(person: Person, assigning: Assigning): Effect.Effect<void, BudgetUnavailable>
   }
 >()("wish-farm/domains/budget/BudgetSource") {}
+
+export type Assigning = {
+  readonly commandId: string
+  readonly categoryId: string
+  readonly month: string
+  readonly change: number
+}
+
+export type Moving = {
+  readonly commandId: string
+  readonly from: string
+  readonly to: string
+  readonly month: string
+  readonly amount: Cents
+}
 
 const viewOf = (stored: StoredConnection): Connection => ({
   source: stored.source,
@@ -56,6 +73,9 @@ export class Budget extends Context.Service<
     setSync(userId: UserId, settings: SyncSettings): Effect.Effect<void>
     recordSync(userId: UserId, outcome: string): Effect.Effect<void>
     apply(userId: UserId, change: Change): Effect.Effect<void, BudgetUnavailable>
+    move(userId: UserId, moving: Moving): Effect.Effect<void, BudgetUnavailable>
+    funding(commandId: string): Effect.Effect<Option.Option<Funding>>
+    recordFunding(funding: Funding): Effect.Effect<void>
   }
 >()("wish-farm/domains/budget/Budget") {
   static readonly keepInStep = defineTopic(
@@ -128,6 +148,32 @@ export class Budget extends Context.Service<
           yield* source.apply(yield* personFor(userId), change)
         })
 
+        const move = Effect.fn("Budget.move")(function* (userId: UserId, moving: Moving) {
+          if (!(yield* connected(userId))) return yield* new BudgetUnavailable({ reason: "no budget is connected" })
+          const person = yield* personFor(userId)
+          const milliunits = moving.amount * 10
+          yield* source.assign(person, {
+            commandId: `${moving.commandId}:from`,
+            categoryId: moving.from,
+            month: moving.month,
+            change: -milliunits
+          })
+          yield* source.assign(person, {
+            commandId: `${moving.commandId}:to`,
+            categoryId: moving.to,
+            month: moving.month,
+            change: milliunits
+          })
+        })
+
+        const funding = Effect.fn("Budget.funding")(function* (commandId: string) {
+          return yield* repo.funding(commandId)
+        }, Effect.orDie)
+
+        const recordFunding = Effect.fn("Budget.recordFunding")(function* (entry: Funding) {
+          yield* repo.recordFunding(entry)
+        }, Effect.orDie)
+
         const handOver = Effect.fn("Budget.handOver")(function* (userId: UserId) {
           const stored = yield* repo.connection(userId).pipe(Effect.orDie)
           if (Option.isNone(stored)) return
@@ -162,7 +208,10 @@ export class Budget extends Context.Service<
           handOver,
           setSync,
           recordSync,
-          apply
+          apply,
+          move,
+          funding,
+          recordFunding
         })
       })
     )

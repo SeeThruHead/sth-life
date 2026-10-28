@@ -17,6 +17,13 @@ export const personOf = (app: string, subject: string): Person =>
 
 export const isShared = (person: Person): boolean => !person.includes(`/${passwordPrefix}`)
 
+export const subjectFor = (app: string, person: Person): Option.Option<string> => {
+  const local = `${app}/${passwordPrefix}`
+  if (person.startsWith(local)) return Option.some(person.slice(app.length + 1))
+
+  return isShared(person) ? Option.some(person) : Option.none()
+}
+
 export class PeerMissing extends Schema.TaggedError<PeerMissing, { readonly brand: unique symbol }>()("PeerMissing", {
   peer: Schema.String
 }) {
@@ -41,12 +48,15 @@ const Peers = Config.String("SUITE_PEERS").pipe(Config.withDefault(""), Config.m
 
 const guard = HttpRouter.middleware()(
   Effect.gen(function* () {
-    const key = Redacted.value(yield* Key)
+    const key = Option.map(yield* Config.option(Key), Redacted.value)
 
     return Effect.fnUntraced(function* (httpEffect) {
       const request = yield* HttpServerRequest.HttpServerRequest
+      const sent = Option.fromNullishOr(request.headers[keyHeader])
 
-      return request.headers[keyHeader] === key ? yield* httpEffect : HttpServerResponse.empty({ status: 401 })
+      return Option.isSome(key) && Option.contains(sent, key.value)
+        ? yield* httpEffect
+        : HttpServerResponse.empty({ status: 401 })
     })
   })
 )

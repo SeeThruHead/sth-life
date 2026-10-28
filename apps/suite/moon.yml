@@ -17,6 +17,8 @@ fileGroups:
     - /packages/budget-contract/src/**/*
     - /packages/habits-contract/package.json
     - /packages/habits-contract/src/**/*
+    - /packages/wish-farm-contract/package.json
+    - /packages/wish-farm-contract/src/**/*
 tasks:
   typecheck:
     command: bun run typecheck

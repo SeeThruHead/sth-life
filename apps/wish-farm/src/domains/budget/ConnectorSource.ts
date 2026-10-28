@@ -16,6 +16,7 @@ import { monthsThrough } from "../../kernel/Calendar.ts"
 import { cents, signedCents } from "../../kernel/Money.ts"
 import type { Cents, SignedCents } from "../../kernel/Money.ts"
 import { BudgetSource, BudgetUnavailable } from "./Budget.ts"
+import type { Assigning } from "./Budget.ts"
 import type {
   BudgetCategory,
   BudgetLine,
@@ -257,7 +258,11 @@ export const sourceOver = (calls: BudgetCalls, commandIds: Effect.Effect<Command
     yield* write(calls, person, yield* commandIds, change)
   }, Effect.mapError(unavailable))
 
-  return BudgetSource.of({ kind: "ynab", connect, disconnect, snapshot, apply })
+  const assign = Effect.fn("ConnectorSource.assign")(function* (person: Person, assigning: Assigning) {
+    yield* calls.Assign({ person, ...assigning, commandId: CommandId.make(assigning.commandId) })
+  }, Effect.mapError(unavailable))
+
+  return BudgetSource.of({ kind: "ynab", connect, disconnect, snapshot, apply, assign })
 }
 
 const notInSuite = () => Effect.fail(new BudgetUnavailable({ reason: "YNAB isn't running in this suite" }))
@@ -267,7 +272,8 @@ export const unconnected = BudgetSource.of({
   connect: notInSuite,
   disconnect: notInSuite,
   snapshot: notInSuite,
-  apply: notInSuite
+  apply: notInSuite,
+  assign: notInSuite
 })
 
 export const ConnectorSource: Layer.Layer<BudgetSource, never, HttpClient.HttpClient | Crypto.Crypto> = Layer.effect(

@@ -10,7 +10,8 @@ import { ExpenseName } from "./Expense.ts"
 import type { Expense } from "./Expense.ts"
 import type { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { LedgerDay, forecast } from "./Timeline.ts"
-import { WishName, priceOf } from "./Wish.ts"
+import { WishName, kindOf, priceOf } from "./Wish.ts"
+import type { WishKind } from "./Wish.ts"
 import type { Wish } from "./Wish.ts"
 import { defaultAllocation } from "./Allocation.ts"
 import type { Allocation } from "./Allocation.ts"
@@ -118,3 +119,18 @@ export const fundingOf = (planned: Planned, today: Day): ReadonlyArray<Funding> 
     fundedOn: view.funded.find((funded) => funded.wishId === wish.id)?.day ?? null
   }))
 }
+
+const started = (wish: Wish, today: Day): boolean => wish.startsOn === undefined || wish.startsOn <= today
+
+const stillShort = (wish: Wish, expenses: ReadonlyArray<Expense>): boolean => {
+  const cost = costOf(wish, expenses)
+
+  return cost !== null && (wish.saved?.amount ?? 0) < cost
+}
+
+export const currentWish = (
+  planned: { readonly wishes: ReadonlyArray<Wish>; readonly expenses: ReadonlyArray<Expense> },
+  kind: WishKind,
+  today: Day
+): Wish | undefined =>
+  planned.wishes.find((wish) => kindOf(wish) === kind && started(wish, today) && stillShort(wish, planned.expenses))

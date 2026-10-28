@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { BunHttpPlatform, BunHttpServer, BunServices } from "@effect/platform-bun"
 import { ConfigProvider, Context, Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
 import { Toolkit } from "effect/ai"
-import { FetchHttpClient, HttpRouter, HttpServer } from "effect/http"
+import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { RpcClient, RpcGroup, RpcSerialization } from "effect/rpc"
 import type { Rpc } from "effect/rpc"
 import { State, makeSchema } from "@livestore/livestore"
@@ -231,5 +231,28 @@ describe("an app declared with Life", () => {
       assert.deepStrictEqual([definition.name, definition.version, definition.migrations], ["sample-app", "1.2.3", {}])
       assert.strictEqual(yield* Effect.promise(() => health.text()), "ok")
     }).pipe(Effect.scoped)
+  )
+
+  it.effect("serves the app's internal contract next to its own routes", () =>
+    Effect.gen(function* () {
+      const context = yield* Effect.context<Layer.Success<typeof Infrastructure>>()
+      const { handler, dispose } = HttpRouter.toWebHandler(
+        Life.routes(
+          { ...sample, internal: HttpRouter.add("GET", "/internal/ping", HttpServerResponse.text("pong")) },
+          offline,
+          Passwords.bun
+        ).pipe(
+          Layer.provide([BunServices.layer, BunHttpPlatform.layer, FetchHttpClient.layer]),
+          Layer.provide(Layer.succeedContext(context))
+        ),
+        { disableLogger: true }
+      )
+      yield* Effect.addFinalizer(() => Effect.promise(dispose))
+      const answer = yield* Effect.promise(() =>
+        handler(new Request("https://sample.test/internal/ping")).then((response) => response.text())
+      )
+
+      assert.strictEqual(answer, "pong")
+    }).pipe(Effect.scoped, Effect.provide(Storage))
   )
 })

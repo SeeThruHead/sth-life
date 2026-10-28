@@ -19,6 +19,8 @@ fileGroups:
     - /packages/ynab/src/**/*
     - /packages/budget-contract/package.json
     - /packages/budget-contract/src/**/*
+    - /packages/wish-farm-contract/package.json
+    - /packages/wish-farm-contract/src/**/*
   pure:
     - src/kernel/**/*
     - src/client/lib/**/*

@@ -27,6 +27,8 @@ COPY packages/budget-contract/package.json packages/budget-contract/
 COPY packages/budget-contract/src packages/budget-contract/src
 COPY packages/habits-contract/package.json packages/habits-contract/
 COPY packages/habits-contract/src packages/habits-contract/src
+COPY packages/wish-farm-contract/package.json packages/wish-farm-contract/
+COPY packages/wish-farm-contract/src packages/wish-farm-contract/src
 COPY apps/habits/package.json apps/habits/
 COPY apps/habits/src apps/habits/src
 COPY --from=build /repo/apps/habits/dist/client apps/habits/dist/client

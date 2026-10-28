@@ -234,7 +234,10 @@ const handlersOver = (ynab: YnabClient["Service"]) =>
       ynab.moveCategory("t", "p", categoryId, groupId).pipe(Effect.mapError(refusal)),
     Unschedule: ({ scheduledId }) => ynab.deleteScheduled("t", "p", scheduledId).pipe(Effect.mapError(refusal)),
     EnsureCategory: () => Effect.die("not used"),
-    Assign: () => Effect.die("not used")
+    Assign: ({ categoryId, month, change }) =>
+      ynab
+        .setAssigned("t", "p", month, categoryId, change)
+        .pipe(Effect.as({ assigned: change }), Effect.mapError(refusal))
   })
 
 const settings = (peers: string) =>
@@ -429,7 +432,8 @@ const writing = Effect.gen(function* () {
         transactions: () => Effect.succeed([]),
         createCategoryGroup: () => Effect.succeed("g"),
         createCategory: () => Effect.succeed("c"),
-        setAssigned: () => Effect.void,
+        setAssigned: (_token, _plan, month, categoryId, budgeted) =>
+          record(`assign ${month} ${categoryId} ${budgeted}`),
         scheduledTransaction: () => Effect.succeedNone,
         setTarget: (_token, _plan, categoryId, target) => record(`target ${categoryId} ${JSON.stringify(target)}`),
         moveCategory: (_token, _plan, categoryId, groupId) => record(`move ${categoryId} to ${groupId}`),
@@ -469,6 +473,12 @@ describe("writing the plan to YNAB", () => {
           })
           yield* source.apply(person, { _tag: "Unschedule", id: "s1", name: "Tablet" })
 
+          yield* source.assign(person, {
+            commandId: "c1",
+            categoryId: "c-reward",
+            month: "2026-11-01",
+            change: -250000
+          })
           assert.isNull((yield* source.snapshot(person, null)).completeGroupId)
 
           return yield* Effect.flip(source.apply(person, { _tag: "Unschedule", id: "refused", name: "Tablet" }))
@@ -479,7 +489,8 @@ describe("writing the plan to YNAB", () => {
           `target c-tablet {"amount":2203100,"date":"2026-10-30"}`,
           "target c-kayak null",
           "move c-landlord to g-done",
-          "delete s1"
+          "delete s1",
+          "assign 2026-11-01 c-reward -250000"
         ])
       })
   )

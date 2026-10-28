@@ -19,6 +19,7 @@ import { BudgetHandlers, BudgetToolHandlers } from "../features/budget/handlers.
 import { keepInStep } from "../features/budget/keepInStep.ts"
 import { scheduledRefresh } from "../features/budget/scheduled.ts"
 import { handOver, handingOver } from "../features/budget/handover.ts"
+import { internal } from "../features/budget/fund.ts"
 import { PlanTools } from "../features/plan/contract.ts"
 import { PlanHandlers, PlanToolHandlers } from "../features/plan/handlers.ts"
 import { Api } from "./Api.ts"
@@ -52,7 +53,8 @@ export const declarationWith = <E, R>(budgetSources: Layer.Layer<Layer.Success<t
   domains: domainsWith(budgetSources),
   deliverers: keepingInStep,
   jobs: Layer.mergeAll(scheduledRefresh, handingOver),
-  newUserPreferences: Life.standardPreferences
+  newUserPreferences: Life.standardPreferences,
+  internal
 })
 
 export const declaration = declarationWith(sources)

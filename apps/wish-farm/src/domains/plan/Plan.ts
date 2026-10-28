@@ -8,7 +8,7 @@ import type { UserId } from "../../kernel/Ids.ts"
 import { cents } from "../../kernel/Money.ts"
 import type { Cents, SignedCents } from "../../kernel/Money.ts"
 import type { Cash } from "./Events.ts"
-import { fundingOf } from "./Forecast.ts"
+import { currentWish, fundingOf } from "./Forecast.ts"
 import type { Funding } from "./Forecast.ts"
 import { ExpenseNotFound, assignedIn, isOver } from "./Expense.ts"
 import type { Assigned, Expense } from "./Expense.ts"
@@ -22,7 +22,7 @@ import type { MonthAssigned, PurchasePick, SpentLine } from "./Purchase.ts"
 import { Wish as WishSchema } from "./Wish.ts"
 import type { Saved } from "./PlanRepo.ts"
 import { PayoffTaken, Priority, WishNotFound, payoffTaken, sinceOf } from "./Wish.ts"
-import type { Wish } from "./Wish.ts"
+import type { Wish, WishKind } from "./Wish.ts"
 import type { Allocation } from "./Allocation.ts"
 
 export type NewExpense = Omit<Expense, "id">
@@ -87,6 +87,12 @@ export const endedSchedules = (expenses: ReadonlyArray<Expense>, today: Day): Re
 
 export const assignedCategories = (expenses: ReadonlyArray<Expense>): ReadonlySet<string> =>
   new Set(expenses.flatMap((expense) => (expense.categoryId === undefined ? [] : [expense.categoryId])))
+
+export const wishFundedNow = (
+  saved: { readonly wishes: ReadonlyArray<Wish>; readonly expenses: ReadonlyArray<Expense> },
+  kind: WishKind,
+  today: Day
+): Wish | undefined => currentWish(saved, kind, today)
 
 export const assignedThisMonth = (expenses: ReadonlyArray<Expense>, today: Day): ReadonlyArray<Assigned> =>
   assignedIn(expenses, monthStart(today))

@@ -11,6 +11,7 @@ export class ActorResolver extends Context.Service<
     readonly fromSession: (token: string) => Effect.Effect<Option.Option<UserId>>
     readonly fromApiToken: (token: string) => Effect.Effect<Option.Option<UserId>>
     readonly subjectOf: (userId: UserId) => Effect.Effect<Option.Option<string>>
+    readonly userOf: (subject: string) => Effect.Effect<Option.Option<UserId>>
   }
 >()("sth-life/framework/Authentication/ActorResolver") {}
 

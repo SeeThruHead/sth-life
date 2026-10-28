@@ -7,10 +7,10 @@ import { ActorResolver, AgentPrivacy } from "../Authentication.ts"
 import { ApiTokenId, SessionId, UserId } from "@sth-life/kernel/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { IdentityRepo } from "./IdentityRepo.ts"
-import { BadCredentials, UsernameTaken, passwordSubject } from "./Account.ts"
+import { BadCredentials, Subject, UsernameTaken, passwordSubject } from "./Account.ts"
 import { ApiTokenNotFound } from "./ApiToken.ts"
 import { NewUserPreferences, applyPatch } from "./Preferences.ts"
-import type { DisplayName, Password, Profile, Subject, Username } from "./Account.ts"
+import type { DisplayName, Password, Profile, Username } from "./Account.ts"
 import type { ApiTokenName, ApiTokenSummary, Secret } from "./ApiToken.ts"
 import type { Preferences, PreferencesPatch } from "./Preferences.ts"
 import { Passwords } from "./Passwords.ts"
@@ -254,7 +254,11 @@ export class Identity extends Context.Service<
         return Option.map(yield* repo.findUser(userId), (user): string => user.subject)
       }, Effect.orDie)
 
-      return ActorResolver.of({ fromApiToken, fromSession, subjectOf })
+      const userOf = Effect.fn("ActorResolver.userOf")(function* (subject: string) {
+        return Option.map(yield* repo.findUserBySubject(Subject.make(subject)), (user) => user.id)
+      }, Effect.orDie)
+
+      return ActorResolver.of({ fromApiToken, fromSession, subjectOf, userOf })
     })
   )
 

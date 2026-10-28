@@ -80,6 +80,7 @@ const FakeYnab = Layer.succeed(
     kind: "ynab",
     connect: () => Effect.succeed({ planName: "PAYEE" }),
     disconnect: () => Effect.void,
+    assign: () => Effect.void,
     snapshot: () =>
       Effect.flatMap(Ref.get(ynab), (state) =>
         state.down
