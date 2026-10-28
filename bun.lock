@@ -274,6 +274,25 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/budget-contract": {
+      "name": "@sth-life/budget-contract",
+      "dependencies": {
+        "@sth-life/framework": "workspace:*",
+        "@sth-life/ynab": "workspace:*",
+        "effect": "4.0.5",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.0.5",
+        "@sth-life/lint": "workspace:*",
+        "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.0.5",
+        "oxfmt": "0.73.0",
+        "oxlint": "1.88.0",
+        "oxlint-tsgolint": "7.0.2004",
+        "typescript": "7.0.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/framework": {
       "name": "@sth-life/framework",
       "dependencies": {
@@ -956,6 +975,8 @@
     "@sindresorhus/merge-streams": ["@sindresorhus/merge-streams@4.0.0", "", {}, "sha512-tlqY9xq5ukxTUZBmoOp+m61cqwQD5pHJtFY3Mn8CA8ps6yghLH/Hw8UPdqg4OLmFW3IFlcXnQNmo/dh8HzXYIQ=="],
 
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
+
+    "@sth-life/budget-contract": ["@sth-life/budget-contract@workspace:packages/budget-contract"],
 
     "@sth-life/framework": ["@sth-life/framework@workspace:packages/framework"],
 
