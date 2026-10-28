@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spec: connectors, flows, and habit rewards</title>
+<style>
+  :root { --ink: #1f2328; --soft: #57606a; --line: #d0d7de; --tint: #f6f8fa; }
+  body { margin: 0; color: var(--ink); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; line-height: 1.3; margin: 0 0 8px; }
+  h2 { font-size: 20px; margin: 36px 0 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+  h3 { font-size: 17px; margin: 22px 0 8px; }
+  p, li { max-width: 72ch; }
+  code { font: 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--tint); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--tint); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; border: 1px solid var(--line); padding: 8px 10px; }
+  th { background: var(--tint); }
+  .q { border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; background: #fff8e6; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Spec: connectors, flows, and habit rewards</h1>
+<p>Status: agreed with Shane on 2026-10-28; being built. Two pieces of platform work, each proved by a real feature: a <b>connector</b> (YNAB, with Wish Farm moved onto it) and a <b>flow</b> (habit rewards, the first feature that spans apps).</p>
+
+<h2>Three kinds of unit</h2>
+<p>The platform runs every unit the same way: its own folder, environment prefix and database, switchable on and off, with events in and out and calls out. What tells them apart is what they own and which way their knowledge points.</p>
+<table>
+  <tr><th></th><th>Domain app (Habits, Wish Farm)</th><th>Flow (habit rewards)</th><th>Connector (YNAB)</th></tr>
+  <tr><td>Owns</td><td>Facts with lasting identity: habits, wishes, plans</td><td>Its rule, its settings and the progress of its runs, and nothing else</td><td>Access to one outside system: credentials, safe-to-repeat writes</td></tr>
+  <tr><td>Knows about others</td><td>No. Publishes events and answers commands without knowing who asks</td><td>Yes. Built on apps' public contracts and on connectors</td><td>No</td></tr>
+  <tr><td>Others depend on it</td><td>Through its public contract</td><td>Nobody. Hosts only offer generic slots</td><td>Through the contract it implements</td></tr>
+  <tr><td>Main tool</td><td>Transactions</td><td>Durable workflows</td><td>Translation and a command journal</td></tr>
+  <tr><td>Front end</td><td>Its own subdomain</td><td>None of its own: it mounts into hosts' slots</td><td>None</td></tr>
+</table>
+<p>How they may talk: app to app through events, commands to the owner, or a flow; anything to a connector as a plain dependency through the connector's contract. Deleting a flow changes no line in the apps it uses.</p>
+
+<h2>Part 1: the YNAB connector</h2>
+<h3>What changes</h3>
+<p>Today Wish Farm holds your YNAB token and calls YNAB itself. After this, a backend-only unit <code>ynab</code> holds the token and is the only code that talks to YNAB. Wish Farm, and later the reward flow and the Budget app, use the <b>Budget contract</b> (<code>packages/budget-contract</code>), which <code>ynab</code> implements. Our own Budget app will implement the same contract later, and swapping is a per-person choice that no caller notices.</p>
+<p>The contract speaks YNAB's data model (milliunits, categories with goals, months, scheduled transactions), since our Budget app is a YNAB alternative. Everything is per person: calls carry the person, the connector picks that person's budget.</p>
+<h3>The Budget contract, version 1</h3>
+<table>
+  <tr><th>Call</th><th>Kind</th><th>Notes</th></tr>
+  <tr><td><code>Connect(person, token)</code></td><td>command</td><td>Checks the token, picks the most recently changed budget, keeps the token encrypted. Answers the budget's name.</td></tr>
+  <tr><td><code>Disconnect(person)</code></td><td>command</td><td>Forgets the token.</td></tr>
+  <tr><td><code>Connection(person)</code></td><td>query</td><td>Connected or not, and the budget's name.</td></tr>
+  <tr><td><code>Categories</code>, <code>Accounts</code>, <code>CurrentMonth</code>, <code>Month(month)</code>, <code>Scheduled</code>, <code>Transactions(since)</code></td><td>queries</td><td>The reads Wish Farm's refresh makes today.</td></tr>
+  <tr><td><code>SetTarget</code>, <code>MoveCategory</code>, <code>Unschedule</code></td><td>commands</td><td>The writes Wish Farm makes today when it keeps YNAB in step.</td></tr>
+  <tr><td><code>EnsureCategory(group, name)</code></td><td>command</td><td>Finds or creates a category in a group (creating the group if needed). For the reward flow's holding category.</td></tr>
+  <tr><td><code>Assign(category, month, change)</code></td><td>command</td><td>Changes what's assigned to a category for a month by an amount. For holding and paying out.</td></tr>
+</table>
+<p>Every command carries a <b>command id</b>. YNAB has no idempotency keys, so the connector keeps a journal: it records the command, and the exact assigned amount it will set, before it calls YNAB. A retry with the same id finds the entry and sets the same absolute amount again, so it can't hold $250 twice.</p>
+<h3>How apps call each other</h3>
+<ul>
+  <li>Units reach each other over Effect RPC on an internal path (<code>/internal/rpc</code>), never through a public subdomain. The runner gives every unit the other units' addresses and one shared internal key; a call without the key is refused, so a public app's internal path can't be called from the internet.</li>
+  <li>A person is named across units by their sign-in subject. For Pocket ID that's the issuer and subject, the same in every app. A password-only account has a subject local to one app, so the platform prefixes it with that app's name: such an account can use a connector through that app, but no flow can link it to another app.</li>
+</ul>
+<h3>Moving Wish Farm over without you reconnecting</h3>
+<ul>
+  <li>Wish Farm keeps its own settings (keep YNAB in step, the last sync), and its refresh and sync logic stay where they are. Only the calls that reached YNAB now go through the Budget contract.</li>
+  <li>On its first start after the change, Wish Farm hands each stored token to the connector (an outbox job per person: open the token with its key, call <code>Connect</code>), then stops storing it. Your connection carries over.</li>
+  <li>Connecting from Wish Farm's Settings works as before: Wish Farm's server passes the token straight to the connector.</li>
+  <li>The YNAB fixtures move to the connector: <code>YNAB_FIXTURES</code> makes it answer from the captured files, and Wish Farm's dev server and end-to-end stack run it alongside Wish Farm.</li>
+</ul>
+<p>Done means: Wish Farm behaves exactly as before against your real budget, every existing test still passes, and the connector has its own tests and fixtures.</p>
+
+<h2>Part 2: habit rewards, the first flow</h2>
+<h3>What you get</h3>
+<p>In a habit (in Habits) or next to a treat (in Wish Farm), a "Reward" button opens a small dialog: put $250 on being perfect at this habit for a week. Each week the $250 is set aside in YNAB. A perfect week sends it to the treat Wish Farm is funding now; any other week sends it to the saving Wish Farm is funding now. Either way the money is put to use.</p>
+<h3>Slots: one front end, several hosts</h3>
+<ul>
+  <li>A host declares named slots with a narrow contract: Habits has "habit actions" (given a habit's id and name), Wish Farm has "wish actions". The host renders whatever slices registered for that slot, and routes their messages back.</li>
+  <li>The reward slice provides a FoldKit component (model, messages, update, view): the button, the dialog, and the week's state. The host imports only the slice's slot entry, and lint enforces that.</li>
+  <li>The slice's own server calls are carried by the host: the host forwards <code>/slices/rewards/*</code> to the flow over the internal path, adding who you are. The flow never sees the host's session, and the host never sees the flow's data.</li>
+  <li>The slice decides whether to show at all: only when Habits, Wish Farm and a budget connector are on and connected for you.</li>
+</ul>
+<h3>The weekly run</h3>
+<pre>RewardWeek(reward, week)                     run id: reward + week
+  1. hold: Budget.EnsureCategory("Wish Farm", "Habit reward")
+           Budget.Assign("Habit reward", month, +$250)     refused: the week doesn't count
+  2. wait for Habits' v1.HabitWeekScored(habit, week)
+  3. score 1:    WishFarm.FundCurrentWish(treat, $250, from "Habit reward")
+     otherwise:  WishFarm.FundCurrentWish(saving, $250, from "Habit reward")
+  4. done; next Sunday's run starts</pre>
+<ul>
+  <li><b>Wish Farm adjusts by itself.</b> Assigning $250 lowers Ready to Assign, which Wish Farm reads as cash, so its next refresh replans around it.</li>
+  <li><b>Habits doesn't know about rewards.</b> It publishes a plain fact when a week closes: <code>v1.HabitWeekScored(habit, week, score)</code>, using the same day scores its Progress page draws as weekly dots. A full dot is a score of 1. "Perfect means 1" is the flow's rule.</li>
+  <li><b>Wish Farm decides which wish.</b> "The treat or saving being funded now" is Wish Farm's call, so the flow sends a command and Wish Farm moves the money through the Budget connector from "Habit reward" to that wish's category. The existing YNAB sync then counts it as saved on that wish.</li>
+  <li><b>Durable.</b> Each step's result is journaled before the next starts; a run resumes at its first unrecorded step after a crash. Commands carry ids made from the run and step, so a retry returns the first answer.</li>
+</ul>
+<h3>Judging a week</h3>
+<ul>
+  <li>Weeks run Sunday to Saturday on your own days (your time zone, the 2 a.m. cutoff). Habits publishes the score once the week is over and the window to log the previous day has closed: Monday 2 a.m.</li>
+  <li>A session put off and then done that week still counts. A day missed or only partly done, or a slip on a habit you avoid, keeps the week below 1.</li>
+</ul>
+<h3>The durable runner</h3>
+<p>The flow's runs are kept in its own SQLite, next to its outbox: a run table, a step journal, and waits keyed by the event they're waiting for. This follows the platform rule that each unit owns its storage. The Resonate Effect SDK (<code>@resonatehq/effect</code>, pinned to Effect 4.0.5 like us) stays a candidate to swap in if this outgrows it.</p>
+
+<h2>Order of work</h2>
+<table>
+  <tr><th>#</th><th>Piece</th></tr>
+  <tr><td>1</td><td>Internal calls between units: addresses and key from the runner, the internal RPC path, a person name across units</td></tr>
+  <tr><td>2</td><td>The Budget contract package</td></tr>
+  <tr><td>3</td><td>The <code>ynab</code> connector: token storage, the contract on YNAB, the command journal, fixtures</td></tr>
+  <tr><td>4</td><td>Wish Farm onto the contract, with the token handover; the suite, dev server and end-to-end stack run the connector</td></tr>
+  <tr><td>5</td><td>Habits publishes <code>v1.HabitWeekScored</code></td></tr>
+  <tr><td>6</td><td>Wish Farm's <code>FundCurrentWish</code> command</td></tr>
+  <tr><td>7</td><td>The durable runner in the framework</td></tr>
+  <tr><td>8</td><td>Slots in Habits and Wish Farm, and host-carried slice calls</td></tr>
+  <tr><td>9</td><td>The <code>rewards</code> flow: settings, the weekly run, the slice</td></tr>
+  <tr><td>10</td><td>A suite end-to-end scenario across all of it</td></tr>
+</table>
+
+<h2>Decided defaults (change any of them)</h2>
+<div class="q">
+<ul>
+  <li>The $250 comes from Ready to Assign. If there isn't $250 to assign that week, the week doesn't count either way.</li>
+  <li>The money goes to the treat or saving Wish Farm is funding at payout time; nothing asks you.</li>
+  <li>A reward is on one habit. Several habits can each have one.</li>
+  <li>Putting a habit off is fine as long as it's done that week.</li>
+  <li>The flow is called <code>rewards</code>; the connector is called <code>ynab</code>.</li>
+</ul>
+</div>
+
+</main>
+</body>
+</html>
