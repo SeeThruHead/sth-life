@@ -1,0 +1,77 @@
+import { assert, describe, it } from "@effect/vitest"
+import { ConfigProvider, Effect, Layer, Schema } from "effect"
+import { HttpClient, HttpClientResponse, HttpRouter } from "effect/http"
+import { Rpc, RpcGroup } from "effect/rpc"
+import * as Internal from "./Internal.ts"
+
+const Echo = Rpc.make("Echo", { payload: { text: Schema.String }, success: Schema.String })
+const Api = RpcGroup.make(Echo)
+
+const handlers = Api.toLayer({ Echo: ({ text }) => Effect.succeed(`heard ${text}`) })
+
+const environment = (entries: Record<string, string>) => ConfigProvider.layer(ConfigProvider.fromUnknown(entries))
+
+const served = Internal.serve(Api, handlers).pipe(Layer.provide(environment({ SUITE_INTERNAL_KEY: "s3cret" })))
+
+const throughHandler = (handler: (request: Request) => Promise<Response>) =>
+  Layer.succeed(HttpClient.HttpClient)(
+    HttpClient.make((request, url) =>
+      Effect.promise(async () => {
+        const body = request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : null
+        const answer = await handler(new Request(url, { method: request.method, headers: request.headers, body }))
+
+        return HttpClientResponse.fromWeb(request, answer)
+      })
+    )
+  )
+
+const call = (key: string, peers: string, text: string) =>
+  Effect.acquireUseRelease(
+    Effect.sync(() => HttpRouter.toWebHandler(served, { disableLogger: true })),
+    ({ handler }) =>
+      Effect.gen(function* () {
+        const client = yield* Internal.client("ynab", Api)
+
+        return yield* client.Echo({ text })
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(throughHandler(handler), environment({ SUITE_INTERNAL_KEY: key, SUITE_PEERS: peers }))
+        )
+      ),
+    ({ dispose }) => Effect.promise(dispose)
+  )
+
+describe("calls between units", () => {
+  it.effect("a unit with the suite's key reaches a peer's internal path; without it the call is refused", () =>
+    Effect.gen(function* () {
+      assert.strictEqual(yield* call("s3cret", "ynab=http://ynab.test, wish-farm=http://wf.test", "hi"), "heard hi")
+      assert.isTrue((yield* Effect.exit(call("guess", "ynab=http://ynab.test", "hi")))._tag === "Failure")
+    })
+  )
+
+  it.effect("a peer the runner didn't name can't be called", () =>
+    Effect.gen(function* () {
+      const missing = yield* Effect.flip(call("s3cret", "wish-farm=http://wf.test", "hi"))
+
+      assert.strictEqual(missing.message, "ynab isn't running in this suite")
+    })
+  )
+
+  it("reads the runner's list of peers", () => {
+    assert.deepStrictEqual(
+      [...Internal.peersOf(" ynab=http://127.0.0.1:3004 , wish-farm=http://127.0.0.1:3002,, bad, =http://x, habits= ")],
+      [
+        ["ynab", "http://127.0.0.1:3004"],
+        ["wish-farm", "http://127.0.0.1:3002"]
+      ]
+    )
+  })
+
+  it("a Pocket ID person has one name everywhere; a password account's name says which app it's from", () => {
+    assert.strictEqual(Internal.personOf("habits", "https://id.example/|abc"), "https://id.example/|abc")
+    assert.strictEqual(Internal.personOf("wish-farm", "password|shane"), "wish-farm/password|shane")
+    assert.isTrue(Internal.isShared(Internal.personOf("habits", "https://id.example/|abc")))
+    assert.isFalse(Internal.isShared(Internal.personOf("wish-farm", "password|shane")))
+  })
+})

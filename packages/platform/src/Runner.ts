@@ -1,4 +1,17 @@
-import { Cause, Config, ConfigProvider, Duration, Effect, FileSystem, Layer, Option, Schedule, Schema } from "effect"
+import {
+  Cause,
+  Config,
+  ConfigProvider,
+  Crypto,
+  Duration,
+  Effect,
+  FileSystem,
+  Layer,
+  Option,
+  Schedule,
+  Schema
+} from "effect"
+import { Base64Url } from "effect/encoding"
 import * as App from "./App.ts"
 import * as BusLog from "./BusLog.ts"
 import type { Bus } from "@sth-life/framework/Bus.ts"
@@ -43,7 +56,20 @@ export type Settings = {
   readonly restartAfter: Duration.Input
   readonly restartAtMost: Duration.Input
   readonly admins?: string
+  readonly internalKey: Option.Option<string>
 }
+
+type Suite = { readonly key: string; readonly peers: string }
+
+export const peersOf = (entries: ReadonlyArray<Entry>): string =>
+  entries.map((entry) => `${entry.name}=http://127.0.0.1:${entry.port}`).join(",")
+
+const freshKey = Effect.flatMap(Crypto.Crypto, (crypto) =>
+  Effect.map(crypto.randomBytes(32).pipe(Effect.orDie), Base64Url.encode)
+)
+
+const keyFor = (settings: Settings) =>
+  Option.match(settings.internalKey, { onNone: () => freshKey, onSome: Effect.succeed })
 
 export const prefixOf = (name: string) => name.toUpperCase().replaceAll("-", "_")
 
@@ -60,11 +86,15 @@ const backoff = (settings: Settings) =>
     )
   )
 
-const started = Effect.fnUntraced(function* (entry: Entry, settings: Settings) {
+const started = Effect.fnUntraced(function* (entry: Entry, settings: Settings, suite: Suite) {
   const fs = yield* FileSystem.FileSystem
   const folder = `${settings.root}/${entry.name}`
   yield* fs.makeDirectory(folder, { recursive: true })
-  const shared = settings.admins === undefined ? {} : { SUITE_ADMINS: settings.admins }
+  const shared = {
+    SUITE_INTERNAL_KEY: suite.key,
+    SUITE_PEERS: suite.peers,
+    ...(settings.admins === undefined ? {} : { SUITE_ADMINS: settings.admins })
+  }
   const config = yield* configOf(entry.name, { ...entry.defaults, ...shared })
 
   return yield* App.restarting(
@@ -73,8 +103,8 @@ const started = Effect.fnUntraced(function* (entry: Entry, settings: Settings) {
   )
 })
 
-const supervised = (entry: Entry, settings: Settings) =>
-  started(entry, settings).pipe(
+const supervised = (entry: Entry, settings: Settings, suite: Suite) =>
+  started(entry, settings, suite).pipe(
     Effect.sandbox,
     Effect.tapError((cause) => Effect.logError("app stopped; restarting", Cause.pretty(cause))),
     Effect.retry({ schedule: backoff(settings), while: (cause) => !Cause.hasInterruptsOnly(cause) }),
@@ -85,8 +115,9 @@ const supervised = (entry: Entry, settings: Settings) =>
 export const run = Effect.fnUntraced(function* (entries: ReadonlyArray<Entry>, settings: Settings) {
   const fs = yield* FileSystem.FileSystem
   yield* fs.makeDirectory(`${settings.root}/bus`, { recursive: true })
+  const suite = { key: yield* keyFor(settings), peers: peersOf(entries) }
 
-  return yield* Effect.forEach(entries, (entry) => supervised(entry, settings), {
+  return yield* Effect.forEach(entries, (entry) => supervised(entry, settings, suite), {
     concurrency: "unbounded",
     discard: true
   }).pipe(Effect.provide(BusLog.layer(`${settings.root}/bus/bus.db`)))
@@ -107,7 +138,8 @@ export const SettingsConfig = Config.all({
   ),
   root: Config.String("DATA_DIR").pipe(Config.withDefault("/data")),
   collector: Config.option(Config.URL("OTEL_EXPORTER_OTLP_ENDPOINT")),
-  admins: Config.String("ADMINS").pipe(Config.withDefault(""))
+  admins: Config.String("ADMINS").pipe(Config.withDefault("")),
+  internalKey: Config.option(Config.String("SUITE_INTERNAL_KEY"))
 })
 
 export const fromEnvironment = Effect.fnUntraced(function* (entries: ReadonlyArray<Entry>) {
@@ -117,6 +149,7 @@ export const fromEnvironment = Effect.fnUntraced(function* (entries: ReadonlyArr
     root: config.root,
     collector: config.collector,
     admins: config.admins,
+    internalKey: config.internalKey,
     restartAfter: "1 second",
     restartAtMost: "1 minute"
   })

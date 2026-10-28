@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { BunServices } from "@effect/platform-bun"
-import { Config, ConfigProvider, Effect, Exit, FileSystem, Layer, Option, Ref, Schedule, Scope } from "effect"
+import { Config, ConfigProvider, Crypto, Effect, Exit, FileSystem, Layer, Option, Ref, Schedule, Scope } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientResponse, HttpRouter, HttpServerResponse } from "effect/http"
 import * as App from "./App.ts"
 import { freePort } from "./App.testing.ts"
@@ -17,7 +17,9 @@ const greeter = <E = never>(name: string, before: Layer.Layer<never, E> = Layer.
     layer: HttpRouter.serve(
       Layer.mergeAll(
         HttpRouter.add("GET", "/greeting", setting("GREETING", "hello")),
-        HttpRouter.add("GET", "/admins", setting("SUITE_ADMINS", "none"))
+        HttpRouter.add("GET", "/admins", setting("SUITE_ADMINS", "none")),
+        HttpRouter.add("GET", "/peers", setting("SUITE_PEERS", "none")),
+        HttpRouter.add("GET", "/key", setting("SUITE_INTERNAL_KEY", "none"))
       ),
       { disableLogger: true }
     ).pipe(Layer.provide(before))
@@ -48,43 +50,52 @@ const strangerOn = (port: number) =>
     (server) => Effect.promise(() => server.stop(true))
   )
 
-const withServices = <A, E>(effect: Effect.Effect<A, E, FileSystem.FileSystem | HttpClient.HttpClient | Scope.Scope>) =>
-  effect.pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
+const withServices = <A, E>(
+  effect: Effect.Effect<A, E, FileSystem.FileSystem | HttpClient.HttpClient | Scope.Scope | Crypto.Crypto>
+) => effect.pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
 
 describe("the runner", () => {
-  it.live("runs every app on its own port, each reading only its own prefixed variables over its defaults", () =>
-    withServices(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem
-        const root = yield* fs.makeTempDirectoryScoped()
-        const english = yield* freePort
-        const french = yield* freePort
-        const welsh = yield* freePort
-        yield* Effect.forkScoped(
-          Runner.run(
-            [
-              Runner.app(greeter("english"), english),
-              Runner.app(greeter("french"), french, { GREETING: "hi" }),
-              Runner.app(greeter("welsh"), welsh, { GREETING: "shwmae" })
-            ],
-            { root, collector: Option.none(), ...quick }
-          ).pipe(
-            Effect.provide(
-              ConfigProvider.layer(
-                ConfigProvider.fromEnv({ env: { FRENCH_GREETING: "bonjour", GREETING: "not for any app" } })
+  it.live(
+    "runs every app on its own port, each reading only its own prefixed variables over its defaults, and gives them all one internal key and each other's addresses",
+    () =>
+      withServices(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem
+          const root = yield* fs.makeTempDirectoryScoped()
+          const english = yield* freePort
+          const french = yield* freePort
+          const welsh = yield* freePort
+          yield* Effect.forkScoped(
+            Runner.run(
+              [
+                Runner.app(greeter("english"), english),
+                Runner.app(greeter("french"), french, { GREETING: "hi" }),
+                Runner.app(greeter("welsh"), welsh, { GREETING: "shwmae" })
+              ],
+              { root, collector: Option.none(), internalKey: Option.none(), ...quick }
+            ).pipe(
+              Effect.provide(
+                ConfigProvider.layer(
+                  ConfigProvider.fromEnv({ env: { FRENCH_GREETING: "bonjour", GREETING: "not for any app" } })
+                )
               )
             )
           )
-        )
 
-        expect(yield* fetchWhenUp(english, "/greeting")).toBe("hello")
-        expect(yield* fetchWhenUp(french, "/greeting")).toBe("bonjour")
-        expect(yield* fetchWhenUp(welsh, "/greeting")).toBe("shwmae")
-        expect(yield* fetchWhenUp(english, "/admins")).toBe("none")
-        expect(yield* fs.exists(`${root}/english/english.db`)).toBe(true)
-        expect(yield* fs.exists(`${root}/french/french.db`)).toBe(true)
-      })
-    )
+          expect(yield* fetchWhenUp(english, "/greeting")).toBe("hello")
+          expect(yield* fetchWhenUp(french, "/greeting")).toBe("bonjour")
+          expect(yield* fetchWhenUp(welsh, "/greeting")).toBe("shwmae")
+          expect(yield* fetchWhenUp(english, "/admins")).toBe("none")
+          const key = yield* fetchWhenUp(english, "/key")
+          expect(key).toHaveLength(43)
+          expect(yield* fetchWhenUp(french, "/key")).toBe(key)
+          expect(yield* fetchWhenUp(welsh, "/peers")).toBe(
+            `english=http://127.0.0.1:${english},french=http://127.0.0.1:${french},welsh=http://127.0.0.1:${welsh}`
+          )
+          expect(yield* fs.exists(`${root}/english/english.db`)).toBe(true)
+          expect(yield* fs.exists(`${root}/french/french.db`)).toBe(true)
+        })
+      )
   )
 
   it.live("waits for its own app when another server held the port first and answered for it", () =>
@@ -97,7 +108,12 @@ describe("the runner", () => {
         yield* Effect.addFinalizer(() => Scope.close(stranger, Exit.void))
         yield* Scope.provide(strangerOn(port), stranger)
         yield* Effect.forkScoped(
-          Runner.run([Runner.app(greeter("english"), port)], { root, collector: Option.none(), ...quick })
+          Runner.run([Runner.app(greeter("english"), port)], {
+            root,
+            collector: Option.none(),
+            internalKey: Option.none(),
+            ...quick
+          })
         )
         yield* Effect.forkScoped(Effect.delay(Scope.close(stranger, Exit.void), "200 millis"))
 
@@ -118,6 +134,7 @@ describe("the runner", () => {
           Runner.run([Runner.app(greeter("steady"), steady), Runner.app(greeter("flaky", failsTwice(starts)), flaky)], {
             root,
             collector: Option.none(),
+            internalKey: Option.none(),
             ...quick
           })
         )
@@ -141,28 +158,37 @@ describe("the runner", () => {
     expect(Runner.enabled(entries, []).map((entry) => entry.name)).toEqual(["one", "two"])
   })
 
-  it.live("from the environment, reads which apps to run, the data folder, the collector and the suite's admins", () =>
-    withServices(
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem
-        const root = yield* fs.makeTempDirectoryScoped()
-        const one = yield* freePort
-        const two = yield* freePort
-        yield* Effect.forkScoped(
-          Runner.fromEnvironment([Runner.app(greeter("one"), one), Runner.app(greeter("two"), two)]).pipe(
-            Effect.provide(
-              ConfigProvider.layer(
-                ConfigProvider.fromUnknown({ APPS: " two ,", DATA_DIR: root, ADMINS: "pocket-id:f00d" })
+  it.live(
+    "from the environment, reads which apps to run, the data folder, the collector, the suite's admins and a fixed internal key",
+    () =>
+      withServices(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem
+          const root = yield* fs.makeTempDirectoryScoped()
+          const one = yield* freePort
+          const two = yield* freePort
+          yield* Effect.forkScoped(
+            Runner.fromEnvironment([Runner.app(greeter("one"), one), Runner.app(greeter("two"), two)]).pipe(
+              Effect.provide(
+                ConfigProvider.layer(
+                  ConfigProvider.fromUnknown({
+                    APPS: " two ,",
+                    DATA_DIR: root,
+                    ADMINS: "pocket-id:f00d",
+                    SUITE_INTERNAL_KEY: "kept-across-containers"
+                  })
+                )
               )
             )
           )
-        )
 
-        expect(yield* fetchWhenUp(two, "/greeting")).toBe("hello")
-        expect(yield* fetchWhenUp(two, "/admins")).toBe("pocket-id:f00d")
-        expect(yield* fs.exists(`${root}/two`)).toBe(true)
-        expect(yield* fs.exists(`${root}/one`)).toBe(false)
-      })
-    )
+          expect(yield* fetchWhenUp(two, "/greeting")).toBe("hello")
+          expect(yield* fetchWhenUp(two, "/admins")).toBe("pocket-id:f00d")
+          expect(yield* fetchWhenUp(two, "/key")).toBe("kept-across-containers")
+          expect(yield* fetchWhenUp(two, "/peers")).toBe(`two=http://127.0.0.1:${two}`)
+          expect(yield* fs.exists(`${root}/two`)).toBe(true)
+          expect(yield* fs.exists(`${root}/one`)).toBe(false)
+        })
+      )
   )
 })

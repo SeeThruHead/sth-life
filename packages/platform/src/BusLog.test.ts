@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { BunServices } from "@effect/platform-bun"
-import { Effect, Fiber, FileSystem, Layer, Option, Ref, Schedule, Schema, Scope, Stream } from "effect"
+import { Crypto, Effect, Fiber, FileSystem, Layer, Option, Ref, Schedule, Schema, Scope, Stream } from "effect"
 import { SqlClient } from "effect/sql"
 import { EventId } from "@sth-life/kernel/Ids.ts"
 import { Bus } from "@sth-life/framework/Bus.ts"
@@ -28,7 +28,9 @@ const eventually = <E, R>(check: Effect.Effect<boolean, E, R>) =>
     Effect.timeout("10 seconds")
   )
 
-const inTemp = <A, E>(body: (folder: string) => Effect.Effect<A, E, FileSystem.FileSystem | Scope.Scope>) =>
+const inTemp = <A, E>(
+  body: (folder: string) => Effect.Effect<A, E, FileSystem.FileSystem | Scope.Scope | Crypto.Crypto>
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const folder = yield* fs.makeTempDirectoryScoped()
@@ -104,6 +106,7 @@ describe("apps talking over the bus", () => {
         const settings: Runner.Settings = {
           root,
           collector: Option.none(),
+          internalKey: Option.none(),
           restartAfter: "10 millis",
           restartAtMost: "50 millis"
         }
