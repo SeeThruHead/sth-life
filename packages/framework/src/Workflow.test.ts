@@ -1,0 +1,195 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Context, Effect, Layer, Option, Ref, Schema } from "effect"
+import { TestClock } from "effect/testing"
+import { atNow } from "../test/support.ts"
+import * as Database from "./Database.ts"
+import * as Workflow from "./Workflow.ts"
+import { Workflows } from "./Workflow.ts"
+import { WorkflowRepo, setup } from "./WorkflowRepo.ts"
+
+class Boom extends Schema.TaggedError<Boom, { readonly brand: unique symbol }>()("Boom", { what: Schema.String }) {
+  override get message() {
+    return this.what
+  }
+}
+
+type World = {
+  readonly holds: number
+  readonly paid: ReadonlyArray<string>
+  readonly failPays: number
+  readonly dieOnPay: boolean
+}
+
+class Counters extends Context.Service<Counters, Ref.Ref<World>>()("framework/test/Counters") {}
+
+const counters = Effect.service(Counters)
+
+const reward = Workflow.make(
+  "reward-week",
+  Schema.Struct({ name: Schema.String }),
+  Effect.fnUntraced(function* (input: { readonly name: string }, steps: Workflow.Steps) {
+    const world = yield* counters
+    const held = yield* steps.step(
+      "hold",
+      Schema.Finite,
+      Ref.modify(world, (now) => [now.holds + 1, { ...now, holds: now.holds + 1 }])
+    )
+    const score = yield* steps.waitFor("score", `score:${input.name}`, Schema.Finite)
+    yield* steps.step(
+      "pay",
+      Schema.String,
+      Effect.gen(function* () {
+        const now = yield* Ref.get(world)
+        if (now.dieOnPay) return yield* Effect.die("the payer crashed")
+        if (now.failPays > 0) {
+          yield* Ref.update(world, (state) => ({ ...state, failPays: state.failPays - 1 }))
+          return yield* new Boom({ what: "YNAB is busy" })
+        }
+        const note = `${input.name} ${score === 1 ? "treat" : "saving"} after hold ${held}`
+        yield* Ref.update(world, (state) => ({ ...state, paid: [...state.paid, note] }))
+
+        return note
+      })
+    )
+  })
+)
+
+const fresh: World = { holds: 0, paid: [], failPays: 0, dieOnPay: false }
+
+const Running = Layer.unwrap(
+  Effect.map(Effect.context<Counters>(), (context) => Workflows.layer([Workflow.register(reward, context)]))
+).pipe(
+  Layer.provideMerge(WorkflowRepo.layer),
+  Layer.provideMerge(Layer.effect(Counters, Ref.make(fresh))),
+  Layer.provideMerge(Database.layer({ filename: ":memory:", migrations: { "1_workflows": setup } }))
+)
+
+const statusOf = (runId: string) =>
+  Effect.flatMap(Effect.service(Workflows), (workflows) =>
+    Effect.map(
+      workflows.run(runId),
+      Option.map((run) => [run.status, run.waiting_for, run.attempts, run.last_error])
+    )
+  )
+
+describe("durable workflows", () => {
+  it.effect("a run waits for its signal without redoing finished steps, then finishes once", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const workflows = yield* Workflows
+      const world = yield* counters
+      yield* workflows.start(reward, "run-1", { name: "gym" })
+      const waiting = yield* statusOf("run-1")
+      yield* workflows.start(reward, "run-1", { name: "gym" })
+      yield* workflows.signal("score:gym", Schema.Finite, 1)
+      yield* workflows.signal("score:gym", Schema.Finite, 0)
+      yield* workflows.resumeDue
+      yield* workflows.start(reward, "run-1", { name: "gym" })
+
+      assert.deepStrictEqual(waiting, Option.some(["waiting", "score:gym", 0, null]))
+      assert.deepStrictEqual(yield* statusOf("run-1"), Option.some(["done", null, 0, null]))
+      assert.deepStrictEqual(yield* Ref.get(world), { ...fresh, holds: 1, paid: ["gym treat after hold 1"] })
+      assert.isTrue(Option.isNone(yield* workflows.run("never-started")))
+    }).pipe(Effect.provide(Running))
+  )
+
+  it.effect("a signal that arrives before the run reaches its wait is kept for it", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const workflows = yield* Workflows
+      yield* workflows.signal("score:read", Schema.Finite, 0.5)
+      yield* workflows.start(reward, "run-2", { name: "read" })
+
+      assert.deepStrictEqual(yield* statusOf("run-2"), Option.some(["done", null, 0, null]))
+      assert.deepStrictEqual((yield* Ref.get(yield* counters)).paid, ["read saving after hold 1"])
+    }).pipe(Effect.provide(Running))
+  )
+
+  it.effect("a failed step is retried later with growing waits, and after too many tries the run gives up", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const workflows = yield* Workflows
+      const world = yield* counters
+      yield* Ref.update(world, (state) => ({ ...state, failPays: 1 }))
+      yield* workflows.signal("score:swim", Schema.Finite, 1)
+      yield* workflows.start(reward, "run-3", { name: "swim" })
+      const failedOnce = yield* statusOf("run-3")
+      const tooSoon = yield* workflows.resumeDue
+      yield* TestClock.adjust("31 seconds")
+      const resumed = yield* workflows.resumeDue
+
+      yield* Ref.update(world, (state) => ({ ...state, failPays: 99 }))
+      yield* workflows.signal("score:bike", Schema.Finite, 1)
+      yield* workflows.start(reward, "run-4", { name: "bike" })
+      yield* Effect.forEach(
+        Array.from({ length: 8 }, (_, attempt) => attempt),
+        (attempt) => Effect.andThen(TestClock.adjust(`${30 * 2 ** attempt + 1} seconds`), workflows.resumeDue)
+      )
+
+      assert.deepStrictEqual(
+        Option.map(failedOnce, ([status, , attempts]) => [status, attempts]),
+        Option.some(["retrying", 1])
+      )
+      assert.include(String(Option.getOrNull(failedOnce)?.[3]), "YNAB is busy")
+      assert.deepStrictEqual([tooSoon, resumed], [0, 1])
+      assert.deepStrictEqual(
+        Option.map(yield* statusOf("run-3"), ([status]) => status),
+        Option.some("done")
+      )
+      assert.deepStrictEqual(
+        Option.map(yield* statusOf("run-4"), ([status, , attempts]) => [status, attempts]),
+        Option.some(["failed", 8])
+      )
+      yield* workflows.start(reward, "run-4", { name: "bike" })
+      assert.deepStrictEqual(
+        Option.map(yield* statusOf("run-4"), ([status]) => status),
+        Option.some("failed")
+      )
+      assert.strictEqual((yield* Ref.get(world)).holds, 2)
+    }).pipe(Effect.provide(Running))
+  )
+
+  it.effect("a crash inside a step, or a run of a workflow nobody registered, is recorded instead of lost", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const workflows = yield* Workflows
+      const repo = yield* WorkflowRepo
+      yield* Ref.update(yield* counters, (state) => ({ ...state, dieOnPay: true }))
+      yield* workflows.signal("score:yoga", Schema.Finite, 1)
+      yield* workflows.start(reward, "run-5", { name: "yoga" })
+      yield* repo.insert({ id: "run-6", workflow: "gone", input: "{}", at: "2026-10-18T16:00:00.000Z" })
+      yield* workflows.resumeDue
+
+      assert.include(String(Option.getOrNull(yield* statusOf("run-5"))?.[3]), "the payer crashed")
+      assert.deepStrictEqual(yield* statusOf("run-6"), Option.some(["failed", null, 9, "no workflow called gone"]))
+      yield* workflows.resumeDue
+      assert.deepStrictEqual(
+        Option.map(yield* statusOf("run-6"), ([status]) => status),
+        Option.some("failed")
+      )
+    }).pipe(Effect.provide(Running))
+  )
+
+  it.effect("the worker picks up runs that are due", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const repo = yield* WorkflowRepo
+      yield* workflowsStartedByHand(repo)
+      yield* Layer.build(Workflows.worker)
+      yield* TestClock.adjust("1 second")
+
+      assert.deepStrictEqual(
+        Option.map(yield* statusOf("run-7"), ([status]) => status),
+        Option.some("waiting")
+      )
+    }).pipe(Effect.scoped, Effect.provide(Running))
+  )
+})
+
+const workflowsStartedByHand = (repo: WorkflowRepo["Service"]) =>
+  repo.insert({
+    id: "run-7",
+    workflow: "reward-week",
+    input: JSON.stringify({ name: "walk" }),
+    at: "2026-10-18T16:00:00.000Z"
+  })
