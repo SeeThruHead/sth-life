@@ -45,6 +45,8 @@ export class BudgetRepo extends Context.Service<
     recordSync(userId: UserId, outcome: string): Effect.Effect<void, BudgetRepoError>
     disconnect(userId: UserId): Effect.Effect<void, BudgetRepoError>
     readonly connectedUsers: Effect.Effect<ReadonlyArray<UserId>, BudgetRepoError>
+    readonly tokenHolders: Effect.Effect<ReadonlyArray<UserId>, BudgetRepoError>
+    clearToken(userId: UserId): Effect.Effect<void, BudgetRepoError>
   }
 >()("wish-farm/domains/budget/BudgetRepo") {
   static readonly layer: Layer.Layer<BudgetRepo, never, SqlClient.SqlClient> = Layer.effect(
@@ -116,7 +118,34 @@ export class BudgetRepo extends Context.Service<
         Effect.withSpan("BudgetRepo.connectedUsers")
       )
 
-      return BudgetRepo.of({ connection, connect, setSync, recordSync, disconnect, connectedUsers })
+      const holding = SqlSchema.findAll({
+        Request: Schema.Void,
+        Result: Schema.Struct({ user_id: UserId }),
+        execute: () => sql`SELECT user_id FROM budget_connections WHERE sealed_token <> '' ORDER BY connected_at`
+      })
+
+      const tokenHolders = holding(undefined).pipe(
+        Effect.map((rows) => rows.map((row) => row.user_id)),
+        repoError,
+        Effect.withSpan("BudgetRepo.tokenHolders")
+      )
+
+      const clearToken = Effect.fn("BudgetRepo.clearToken")(function* (userId: UserId) {
+        yield* sql`UPDATE budget_connections SET sealed_token = '', plan_id = '' WHERE user_id = ${userId}`.pipe(
+          repoError
+        )
+      })
+
+      return BudgetRepo.of({
+        connection,
+        connect,
+        setSync,
+        recordSync,
+        disconnect,
+        connectedUsers,
+        tokenHolders,
+        clearToken
+      })
     })
   )
 }

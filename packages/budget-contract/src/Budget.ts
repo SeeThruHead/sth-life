@@ -3,6 +3,7 @@ import { Rpc, RpcGroup } from "effect/rpc"
 import { Person } from "@sth-life/framework/Internal.ts"
 import {
   Account,
+  Category,
   CategoryGroup,
   Month,
   MonthDetail,
@@ -10,7 +11,7 @@ import {
   Transaction
 } from "@sth-life/ynab/YnabClient.ts"
 
-export { Account, CategoryGroup, Month, MonthDetail, ScheduledTransaction, Transaction }
+export { Account, Category, CategoryGroup, Month, MonthDetail, ScheduledTransaction, Transaction }
 
 export class BudgetRefused extends Schema.TaggedError<BudgetRefused, { readonly brand: unique symbol }>()(
   "BudgetRefused",

@@ -3,6 +3,7 @@ import { Config, Effect } from "effect"
 import * as Runner from "@sth-life/platform/Runner.ts"
 import { definition as habits } from "habits/app/Definition.ts"
 import { definition as wishFarm } from "wish-farm/app/Definition.ts"
+import { definition as ynab } from "ynab-connector/app/Definition.ts"
 
 const clients = Config.String("CLIENTS_DIR").pipe(Config.withDefault("/repo/apps"))
 
@@ -11,7 +12,8 @@ const suite = Effect.gen(function* () {
 
   return yield* Runner.fromEnvironment([
     Runner.app(habits, 3001, { CLIENT_DIR: `${root}/habits/dist/client` }),
-    Runner.app(wishFarm, 3002, { CLIENT_DIR: `${root}/wish-farm/dist/client` })
+    Runner.app(wishFarm, 3002, { CLIENT_DIR: `${root}/wish-farm/dist/client` }),
+    Runner.app(ynab, 3004)
   ])
 })
 

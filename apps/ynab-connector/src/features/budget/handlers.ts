@@ -1,4 +1,4 @@
-import { Effect } from "effect"
+import { Effect, Schedule } from "effect"
 import { BudgetApi, BudgetRefused } from "@sth-life/budget-contract/Budget.ts"
 import type { Person } from "@sth-life/framework/Internal.ts"
 import { YnabClient } from "@sth-life/ynab/YnabClient.ts"
@@ -7,6 +7,11 @@ import { Commands } from "../../domains/commands/Commands.ts"
 import { Connections } from "../../domains/connections/Connections.ts"
 
 const refused = (error: YnabError) => new BudgetRefused({ reason: error.message })
+
+const transient = (error: YnabError): boolean => error.status === 0 || error.status === 429 || error.status >= 500
+
+const patiently = <A>(effect: Effect.Effect<A, YnabError>): Effect.Effect<A, YnabError> =>
+  effect.pipe(Effect.retry({ schedule: Schedule.exponential("1 second"), times: 3, while: transient }))
 
 export const BudgetHandlers = BudgetApi.toLayer(
   Effect.gen(function* () {
@@ -34,12 +39,12 @@ export const BudgetHandlers = BudgetApi.toLayer(
       Scheduled: ({ person }) => reading(person, ynab.scheduledTransactions),
       Transactions: ({ person, since }) => reading(person, (token, planId) => ynab.transactions(token, planId, since)),
       SetTarget: ({ person, categoryId, target }) =>
-        reading(person, (token, planId) => ynab.setTarget(token, planId, categoryId, target)),
+        reading(person, (token, planId) => patiently(ynab.setTarget(token, planId, categoryId, target))),
       MoveCategory: ({ person, categoryId, groupId }) =>
-        reading(person, (token, planId) => ynab.moveCategory(token, planId, categoryId, groupId)),
+        reading(person, (token, planId) => patiently(ynab.moveCategory(token, planId, categoryId, groupId))),
       Unschedule: ({ person, scheduledId }) =>
         reading(person, (token, planId) =>
-          ynab.deleteScheduled(token, planId, scheduledId).pipe(
+          patiently(ynab.deleteScheduled(token, planId, scheduledId)).pipe(
             Effect.catchIf(
               (error) => error.status === 404,
               () => Effect.void

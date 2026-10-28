@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Ref } from "effect"
+import { Effect, Fiber, Ref } from "effect"
+import { TestClock } from "effect/testing"
 import { CommandId } from "@sth-life/budget-contract/Budget.ts"
 import { Person } from "@sth-life/framework/Internal.ts"
 import { connector } from "../../../test/support.ts"
@@ -137,5 +138,26 @@ describe("the YNAB connector", () => {
 
       assert.strictEqual((yield* Effect.exit(stranger.Connection({ person: shane })))._tag, "Failure")
     }).pipe(Effect.scoped)
+  )
+
+  it.effect(
+    "a busy YNAB is tried again a few times for writes that are safe to repeat, then the refusal comes back",
+    () =>
+      Effect.gen(function* () {
+        const { fake, budget } = yield* connector
+        yield* budget.Connect({ person: shane, token: "good" })
+        const target = (id: string) =>
+          budget.SetTarget({ person: shane, commandId: command(id), categoryId: "c-fun", target: null })
+        yield* Ref.update(fake, (state) => ({ ...state, busyTargets: 2 }))
+        const retried = yield* Effect.forkChild(target("b1"))
+        yield* TestClock.adjust("10 seconds")
+        yield* Fiber.join(retried)
+        yield* Ref.update(fake, (state) => ({ ...state, busyTargets: 9 }))
+        const givenUp = yield* Effect.forkChild(Effect.flip(target("b2")))
+        yield* TestClock.adjust("1 minute")
+
+        assert.strictEqual((yield* Fiber.join(givenUp)).message, "YNAB refused the request (503): busy")
+        assert.deepStrictEqual((yield* Ref.get(fake)).calls, ["target c-fun none"])
+      }).pipe(Effect.scoped)
   )
 })

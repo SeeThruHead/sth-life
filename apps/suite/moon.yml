@@ -11,6 +11,10 @@ fileGroups:
     - /apps/habits/src/**/*
     - /apps/wish-farm/package.json
     - /apps/wish-farm/src/**/*
+    - /apps/ynab-connector/package.json
+    - /apps/ynab-connector/src/**/*
+    - /packages/budget-contract/package.json
+    - /packages/budget-contract/src/**/*
 tasks:
   typecheck:
     command: bun run typecheck

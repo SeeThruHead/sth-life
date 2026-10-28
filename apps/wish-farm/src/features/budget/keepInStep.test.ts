@@ -78,7 +78,8 @@ const FakeYnab = Layer.succeed(
   BudgetSource,
   BudgetSource.of({
     kind: "ynab",
-    plans: () => Effect.succeed([{ id: "plan-1", name: "PAYEE", lastModified: "2026-10-24T04:04:11Z" }]),
+    connect: () => Effect.succeed({ planName: "PAYEE" }),
+    disconnect: () => Effect.void,
     snapshot: () =>
       Effect.flatMap(Ref.get(ynab), (state) =>
         state.down
@@ -100,7 +101,7 @@ const FakeYnab = Layer.succeed(
               ]
             })
       ),
-    apply: (_token, _plan, change) =>
+    apply: (_person, change) =>
       Effect.flatMap(Ref.get(ynab), (state) => {
         if (state.refuse) return Effect.fail(new BudgetUnavailable({ reason: "YNAB refused" }))
         const next = after(state, change)

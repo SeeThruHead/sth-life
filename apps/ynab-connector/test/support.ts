@@ -15,6 +15,7 @@ export type Fake = {
   readonly assigned: ReadonlyMap<string, number>
   readonly calls: ReadonlyArray<string>
   readonly failNextAssign: boolean
+  readonly busyTargets: number
 }
 
 export const category = (id: string, name: string, extra: Partial<Category> = {}): Category => ({
@@ -95,7 +96,16 @@ export const fakeYnab = (fake: Ref.Ref<Fake>) =>
       scheduledTransaction: () => Effect.die("not used"),
       transactions: (token, planId, since) => Effect.as(noted(fake, `transactions ${token} ${planId} ${since}`), []),
       setTarget: (_token, _planId, categoryId, target) =>
-        noted(fake, `target ${categoryId} ${target === null ? "none" : target.amount}`),
+        Effect.flatMap(
+          Ref.modify(fake, (state): readonly [boolean, Fake] => [
+            state.busyTargets > 0,
+            { ...state, busyTargets: Math.max(0, state.busyTargets - 1) }
+          ]),
+          (busy) =>
+            busy
+              ? Effect.fail(new YnabError({ status: 503, detail: "busy" }))
+              : noted(fake, `target ${categoryId} ${target === null ? "none" : target.amount}`)
+        ),
       moveCategory: (_token, _planId, categoryId, groupId) => noted(fake, `move ${categoryId} ${groupId}`),
       createScheduled: () => Effect.die("not used"),
       updateScheduled: () => Effect.die("not used"),
@@ -166,7 +176,8 @@ export const startingFake: Fake = {
   groups: startingGroups,
   assigned: new Map([["c-fun", 100000]]),
   calls: [],
-  failNextAssign: false
+  failNextAssign: false,
+  busyTargets: 0
 }
 
 export const connector = Effect.gen(function* () {

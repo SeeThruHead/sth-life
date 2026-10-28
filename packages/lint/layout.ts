@@ -1,6 +1,6 @@
 const domainFile = /^domains\/[^/]+\/[^/.]+\.ts$/
 
-const extraServices = new Set(["notifications/WebPush", "budget/YnabSource"])
+const extraServices = new Set(["notifications/WebPush", "budget/ConnectorSource"])
 
 type DomainFile = { readonly domain: string; readonly name: string }
 

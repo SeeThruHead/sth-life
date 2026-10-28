@@ -8,17 +8,17 @@ import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import * as Life from "@sth-life/framework/Life.ts"
 import { deliverer } from "@sth-life/framework/Outbox.ts"
 import * as App from "@sth-life/platform/App.ts"
-import * as YnabFixtures from "@sth-life/ynab/YnabFixtures.ts"
 import { Budget } from "../domains/budget/Budget.ts"
 import { BudgetRepo } from "../domains/budget/BudgetRepo.ts"
 import { Vault } from "@sth-life/framework/Vault.ts"
-import { YnabSource } from "../domains/budget/YnabSource.ts"
+import { ConnectorSource } from "../domains/budget/ConnectorSource.ts"
 import { Plan } from "../domains/plan/Plan.ts"
 import { PlanRepo } from "../domains/plan/PlanRepo.ts"
 import { BudgetTools } from "../features/budget/contract.ts"
 import { BudgetHandlers, BudgetToolHandlers } from "../features/budget/handlers.ts"
 import { keepInStep } from "../features/budget/keepInStep.ts"
 import { scheduledRefresh } from "../features/budget/scheduled.ts"
+import { handOver, handingOver } from "../features/budget/handover.ts"
 import { PlanTools } from "../features/plan/contract.ts"
 import { PlanHandlers, PlanToolHandlers } from "../features/plan/handlers.ts"
 import { Api } from "./Api.ts"
@@ -27,10 +27,7 @@ import { migrations } from "./migrations.ts"
 
 export const version = "0.1.0"
 
-const sources = Layer.mergeAll(
-  YnabSource.pipe(Layer.provide(YnabFixtures.clientFromConfig)),
-  Vault.fromConfig("BUDGET_TOKEN_KEY")
-)
+const sources = Layer.mergeAll(ConnectorSource, Vault.fromConfig("BUDGET_TOKEN_KEY"))
 
 export const domainsWith = <E, R>(budgetSources: Layer.Layer<Layer.Success<typeof sources>, E, R>) =>
   Layer.mergeAll(Plan.layerNoDeps, Budget.layerNoDeps).pipe(
@@ -39,7 +36,8 @@ export const domainsWith = <E, R>(budgetSources: Layer.Layer<Layer.Success<typeo
   )
 
 const keepingInStep = Effect.map(Effect.context<Budget | Plan | Identity>(), (context) => [
-  deliverer(Budget.keepInStep, (job) => keepInStep(job).pipe(Effect.provideContext(context)))
+  deliverer(Budget.keepInStep, (job) => keepInStep(job).pipe(Effect.provideContext(context))),
+  deliverer(Budget.handingOver, (job) => handOver(job).pipe(Effect.provideContext(context)))
 ])
 
 export const declarationWith = <E, R>(budgetSources: Layer.Layer<Layer.Success<typeof sources>, E, R>) => ({
@@ -53,7 +51,7 @@ export const declarationWith = <E, R>(budgetSources: Layer.Layer<Layer.Success<t
   toolHandlers: Layer.mergeAll(AccountToolHandlers, AdminToolHandlers, BudgetToolHandlers, PlanToolHandlers),
   domains: domainsWith(budgetSources),
   deliverers: keepingInStep,
-  jobs: scheduledRefresh,
+  jobs: Layer.mergeAll(scheduledRefresh, handingOver),
   newUserPreferences: Life.standardPreferences
 })
 

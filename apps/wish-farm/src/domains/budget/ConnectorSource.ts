@@ -1,14 +1,17 @@
-import { Effect, Layer, Schedule } from "effect"
-import { Day } from "@sth-life/kernel/Day.ts"
-import { YnabClient } from "@sth-life/ynab/YnabClient.ts"
+import { Crypto, Effect, Layer } from "effect"
+import type { HttpClient } from "effect/http"
+import type { RpcClient, RpcClientError } from "effect/rpc"
+import { BudgetApi, CommandId } from "@sth-life/budget-contract/Budget.ts"
 import type {
   Category,
   CategoryGroup,
   MonthDetail,
   ScheduledTransaction,
-  Transaction,
-  YnabError
-} from "@sth-life/ynab/YnabClient.ts"
+  Transaction
+} from "@sth-life/budget-contract/Budget.ts"
+import * as Internal from "@sth-life/framework/Internal.ts"
+import type { Person } from "@sth-life/framework/Internal.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { monthsThrough } from "../../kernel/Calendar.ts"
 import { cents, signedCents } from "../../kernel/Money.ts"
 import type { Cents, SignedCents } from "../../kernel/Money.ts"
@@ -183,87 +186,98 @@ const scheduleOf =
     payeeId: scheduled.payee_id ?? null
   })
 
-const unavailable = (error: YnabError) => new BudgetUnavailable({ reason: error.message })
+export type BudgetCalls = RpcClient.FromGroup<typeof BudgetApi, RpcClientError.RpcClientError>
 
-const transient = (error: YnabError): boolean => error.status === 0 || error.status === 429 || error.status >= 500
-
-const patiently = <A>(effect: Effect.Effect<A, YnabError>): Effect.Effect<A, YnabError> =>
-  effect.pipe(Effect.retry({ schedule: Schedule.exponential("1 second"), times: 3, while: transient }))
+const unavailable = (error: { readonly message: string }) => new BudgetUnavailable({ reason: error.message })
 
 const milliunits = (amount: number): number => amount * 10
 
-export const YnabSource: Layer.Layer<BudgetSource, never, YnabClient> = Layer.effect(
-  BudgetSource,
-  Effect.gen(function* () {
-    const ynab = yield* YnabClient
-
-    const plans = Effect.fn("YnabSource.plans")(function* (token: string) {
-      const found = yield* ynab.plans(token).pipe(Effect.mapError(unavailable))
-
-      return found.map((plan) => ({ id: plan.id, name: plan.name, lastModified: plan.last_modified_on }))
+const write = (calls: BudgetCalls, person: Person, commandId: CommandId, change: Change) => {
+  if (change._tag === "MoveCategory")
+    return calls.MoveCategory({ person, commandId, categoryId: change.categoryId, groupId: change.groupId })
+  if (change._tag === "SetTarget")
+    return calls.SetTarget({
+      person,
+      commandId,
+      categoryId: change.categoryId,
+      target: change.target === null ? null : { amount: milliunits(change.target.amount), date: change.target.by }
     })
 
-    const snapshot = Effect.fn("YnabSource.snapshot")(function* (token: string, planId: string, since: Day | null) {
-      const { groups, month, scheduled, accounts } = yield* Effect.all(
-        {
-          groups: ynab.categories(token, planId),
-          accounts: ynab.accounts(token, planId),
-          month: ynab.currentMonth(token, planId),
-          scheduled: ynab.scheduledTransactions(token, planId)
-        },
-        { concurrency: 4 }
-      )
-      const counted = since === null ? [] : monthsThrough(since, Day.make(month.month))
-      const months = yield* Effect.forEach(counted, (first) => ynab.month(token, planId, first), { concurrency: 4 })
-      const spending = yield* ynab.transactions(token, planId, since ?? month.month)
-      const wishCategories = new Set(
-        groups.filter(isWishGroup).flatMap((group) => group.categories.map((category) => category.id))
-      )
+  return calls.Unschedule({ person, commandId, scheduledId: change.id })
+}
 
-      return {
-        cash: signedCents((month.to_be_budgeted - overspentIn(groups)) / 10),
-        completeGroupId: groups.find((group) => live(group) && wishGroups.get(group.name) === "complete")?.id ?? null,
-        accounts: accounts
-          .filter((account) => !account.deleted && !account.closed)
-          .map((account) => ({
-            id: account.id,
-            name: account.name,
-            transferPayeeId: account.transfer_payee_id ?? null
-          })),
-        schedules: scheduled.filter((each) => !each.deleted).map(scheduleOf(wishCategories)),
-        targets: targetsOf(groups),
-        wishCategories: wishCategoriesOf(groups, historyOf(months)),
-        categories: categoriesOf(groups, historyOf(months)),
-        lines: linesOf(spending)
-      }
-    }, Effect.mapError(unavailable))
+export const sourceOver = (calls: BudgetCalls, commandIds: Effect.Effect<CommandId>) => {
+  const connect = Effect.fn("ConnectorSource.connect")(function* (person: Person, token: string) {
+    return yield* calls.Connect({ person, token })
+  }, Effect.mapError(unavailable))
 
-    const write = (token: string, planId: string, change: Change): Effect.Effect<unknown, YnabError> => {
-      if (change._tag === "MoveCategory")
-        return patiently(ynab.moveCategory(token, planId, change.categoryId, change.groupId))
-      if (change._tag === "SetTarget")
-        return patiently(
-          ynab.setTarget(
-            token,
-            planId,
-            change.categoryId,
-            change.target === null ? null : { amount: milliunits(change.target.amount), date: change.target.by }
-          )
-        )
+  const disconnect = Effect.fn("ConnectorSource.disconnect")(function* (person: Person) {
+    yield* calls.Disconnect({ person })
+  }, Effect.mapError(unavailable))
 
-      return patiently(ynab.deleteScheduled(token, planId, change.id)).pipe(
-        Effect.catchIf(
-          (error) => error.status === 404,
-          () => Effect.void
-        )
-      )
+  const snapshot = Effect.fn("ConnectorSource.snapshot")(function* (person: Person, since: Day | null) {
+    const { groups, month, scheduled, accounts } = yield* Effect.all(
+      {
+        groups: calls.Categories({ person }),
+        accounts: calls.Accounts({ person }),
+        month: calls.CurrentMonth({ person }),
+        scheduled: calls.Scheduled({ person })
+      },
+      { concurrency: 4 }
+    )
+    const counted = since === null ? [] : monthsThrough(since, Day.make(month.month))
+    const months = yield* Effect.forEach(counted, (first) => calls.MonthOf({ person, month: first }), {
+      concurrency: 4
+    })
+    const spending = yield* calls.Transactions({ person, since: since ?? month.month })
+    const wishCategories = new Set(
+      groups.filter(isWishGroup).flatMap((group) => group.categories.map((category) => category.id))
+    )
+
+    return {
+      cash: signedCents((month.to_be_budgeted - overspentIn(groups)) / 10),
+      completeGroupId: groups.find((group) => live(group) && wishGroups.get(group.name) === "complete")?.id ?? null,
+      accounts: accounts
+        .filter((account) => !account.deleted && !account.closed)
+        .map((account) => ({
+          id: account.id,
+          name: account.name,
+          transferPayeeId: account.transfer_payee_id ?? null
+        })),
+      schedules: scheduled.filter((each) => !each.deleted).map(scheduleOf(wishCategories)),
+      targets: targetsOf(groups),
+      wishCategories: wishCategoriesOf(groups, historyOf(months)),
+      categories: categoriesOf(groups, historyOf(months)),
+      lines: linesOf(spending)
     }
+  }, Effect.mapError(unavailable))
 
-    const apply = Effect.fn("YnabSource.apply")(function* (token: string, planId: string, change: Change) {
-      yield* Effect.annotateCurrentSpan({ "ynab.change": change._tag })
-      yield* write(token, planId, change)
-    }, Effect.mapError(unavailable))
+  const apply = Effect.fn("ConnectorSource.apply")(function* (person: Person, change: Change) {
+    yield* Effect.annotateCurrentSpan({ "budget.change": change._tag })
+    yield* write(calls, person, yield* commandIds, change)
+  }, Effect.mapError(unavailable))
 
-    return BudgetSource.of({ kind: "ynab", plans, snapshot, apply })
+  return BudgetSource.of({ kind: "ynab", connect, disconnect, snapshot, apply })
+}
+
+const notInSuite = () => Effect.fail(new BudgetUnavailable({ reason: "YNAB isn't running in this suite" }))
+
+export const unconnected = BudgetSource.of({
+  kind: "ynab",
+  connect: notInSuite,
+  disconnect: notInSuite,
+  snapshot: notInSuite,
+  apply: notInSuite
+})
+
+export const ConnectorSource: Layer.Layer<BudgetSource, never, HttpClient.HttpClient | Crypto.Crypto> = Layer.effect(
+  BudgetSource,
+  Effect.gen(function* () {
+    const crypto = yield* Crypto.Crypto
+    const commandIds = crypto.randomUUIDv7().pipe(Effect.orDie, Effect.map(CommandId.make))
+
+    return yield* Internal.client("ynab", BudgetApi).pipe(
+      Effect.match({ onFailure: () => unconnected, onSuccess: (calls) => sourceOver(calls, commandIds) })
+    )
   })
 )

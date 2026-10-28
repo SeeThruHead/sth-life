@@ -1,7 +1,7 @@
 FROM oven/bun:1.4.2 AS build
 WORKDIR /repo
 COPY . .
-RUN bun install --frozen-lockfile --ignore-scripts --filter habits --filter wish-farm --filter suite
+RUN bun install --frozen-lockfile --ignore-scripts --filter habits --filter wish-farm --filter ynab-connector --filter suite
 ARG VITE_POCKET_ID=true
 ENV VITE_POCKET_ID=$VITE_POCKET_ID
 RUN cd apps/habits && bun run build:client
@@ -23,12 +23,16 @@ COPY packages/platform/package.json packages/platform/
 COPY packages/platform/src packages/platform/src
 COPY packages/ynab/package.json packages/ynab/
 COPY packages/ynab/src packages/ynab/src
+COPY packages/budget-contract/package.json packages/budget-contract/
+COPY packages/budget-contract/src packages/budget-contract/src
 COPY apps/habits/package.json apps/habits/
 COPY apps/habits/src apps/habits/src
 COPY --from=build /repo/apps/habits/dist/client apps/habits/dist/client
 COPY apps/wish-farm/package.json apps/wish-farm/
 COPY apps/wish-farm/src apps/wish-farm/src
 COPY --from=build /repo/apps/wish-farm/dist/client apps/wish-farm/dist/client
+COPY apps/ynab-connector/package.json apps/ynab-connector/
+COPY apps/ynab-connector/src apps/ynab-connector/src
 COPY apps/suite/package.json apps/suite/
 COPY apps/suite/src apps/suite/src
 RUN mkdir /data && chown bun:bun /data
@@ -36,5 +40,5 @@ USER bun
 WORKDIR /repo/apps/suite
 ENV NODE_ENV=production DATA_DIR=/data CLIENTS_DIR=/repo/apps
 EXPOSE 3001 3002
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD bun -e 'const ok = await Promise.all([3001, 3002].map((port) => fetch(`http://127.0.0.1:${port}/healthz`).then((r) => r.ok, () => false))); process.exit(ok.every(Boolean) ? 0 : 1)'
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD bun -e 'const ok = await Promise.all([3001, 3002, 3004].map((port) => fetch(`http://127.0.0.1:${port}/healthz`).then((r) => r.ok, () => false))); process.exit(ok.every(Boolean) ? 0 : 1)'
 CMD ["bun", "src/app/server.ts"]

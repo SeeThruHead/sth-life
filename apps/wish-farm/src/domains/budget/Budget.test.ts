@@ -1,17 +1,17 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Layer, Option, Redacted } from "effect"
+import { Context, Effect, Layer, Option, Redacted, Ref } from "effect"
 import { SqlClient } from "effect/sql"
 import { Base64Url } from "effect/encoding"
-import { Day } from "@sth-life/kernel/Day.ts"
+import { ActorResolver } from "@sth-life/framework/Authentication.ts"
+import { Vault } from "@sth-life/framework/Vault.ts"
 import { atNow, breakTable, Infrastructure } from "../../../test/support.ts"
 import { UserId } from "../../kernel/Ids.ts"
 import { signedDollars } from "../../kernel/Money.ts"
 import { Budget, BudgetSource, BudgetUnavailable } from "./Budget.ts"
-import type { BudgetPlan } from "./Budget.ts"
 import { BudgetRepo } from "./BudgetRepo.ts"
-import { Vault } from "@sth-life/framework/Vault.ts"
 
 const userId = UserId.make("01900000-0000-7000-8000-000000000001")
+const stranger = UserId.make("01900000-0000-7000-8000-000000000002")
 
 const snapshot = {
   cash: signedDollars(5.26),
@@ -24,129 +24,181 @@ const snapshot = {
   lines: []
 }
 
-const source = (plans: ReadonlyArray<BudgetPlan>) =>
-  Layer.succeed(
+const refused = new BudgetUnavailable({ reason: "YNAB refused the token" })
+
+class Calls extends Context.Service<Calls, Ref.Ref<ReadonlyArray<string>>>()("wish-farm/test/Calls") {}
+
+const record = (call: string) =>
+  Effect.flatMap(Effect.service(Calls), (calls) => Ref.update(calls, (all) => [...all, call]))
+
+const sourceRecording = (down: boolean) =>
+  Layer.effect(
     BudgetSource,
-    BudgetSource.of({
-      kind: "ynab",
-      apply: () => Effect.void,
-      plans: (token) =>
-        token === "good"
-          ? Effect.succeed(plans)
-          : Effect.fail(new BudgetUnavailable({ reason: "YNAB refused the token" })),
-      snapshot: (token, planId) =>
-        token === "good" && planId === "p-latest"
-          ? Effect.succeed(snapshot)
-          : Effect.fail(new BudgetUnavailable({ reason: "wrong token or plan" }))
-    })
+    Effect.map(Effect.context<Calls>(), (context) =>
+      BudgetSource.of({
+        kind: "ynab",
+        connect: (person, token) =>
+          token === "bad"
+            ? Effect.fail(refused)
+            : Effect.as(record(`connect ${person} ${token}`), { planName: "PAYEE" }).pipe(
+                Effect.provideContext(context)
+              ),
+        disconnect: (person) =>
+          down
+            ? Effect.fail(new BudgetUnavailable({ reason: "down" }))
+            : record(`disconnect ${person}`).pipe(Effect.provideContext(context)),
+        snapshot: (person) => Effect.as(record(`snapshot ${person}`), snapshot).pipe(Effect.provideContext(context)),
+        apply: (person, change) => record(`apply ${person} ${change._tag}`).pipe(Effect.provideContext(context))
+      })
+    )
   )
 
-const plans: ReadonlyArray<BudgetPlan> = [
-  { id: "p-old", name: "July 2018 - Oct 2024", lastModified: "2025-09-02T13:54:50Z" },
-  { id: "p-latest", name: "PAYEE", lastModified: "2026-10-24T04:04:11Z" },
-  { id: "p-none", name: "No date", lastModified: null }
-]
+const people = Layer.succeed(
+  ActorResolver,
+  ActorResolver.of({
+    fromApiToken: () => Effect.succeedNone,
+    fromSession: () => Effect.succeedNone,
+    subjectOf: (id) => Effect.succeed(id === userId ? Option.some("https://id.example/|shane") : Option.none())
+  })
+)
 
 const key = Redacted.make(Base64Url.encode(Uint8Array.from({ length: 32 }, () => 7)))
 
-const layer = (found: ReadonlyArray<BudgetPlan>) =>
+const layer = (down = false) =>
   Budget.layerNoDeps.pipe(
-    Layer.provide([BudgetRepo.layer, source(found), Vault.layer(key)]),
+    Layer.provide([BudgetRepo.layer, sourceRecording(down), Vault.layer(key), people]),
+    Layer.provideMerge(Vault.layer(key)),
+    Layer.provideMerge(Layer.effect(Calls, Ref.make<ReadonlyArray<string>>([]))),
     Layer.provideMerge(Infrastructure)
   )
 
+const calls = Effect.flatMap(Effect.service(Calls), Ref.get)
+
+const withBudget = <A, E, R>(body: Effect.Effect<A, E, R>, down = false) => body.pipe(Effect.provide(layer(down)))
+
+const shane = "https://id.example/|shane"
+
 describe("the budget connection", () => {
-  it.effect("connecting picks the most recently changed budget and keeps the token only sealed", () =>
-    Effect.gen(function* () {
-      yield* atNow
-      const budget = yield* Budget
-      const connected = yield* budget.remember(userId, yield* budget.verify("good"))
-      const sql = yield* SqlClient.SqlClient
-      const stored = yield* sql<{ readonly sealed_token: string }>`SELECT sealed_token FROM budget_connections`
-
-      assert.deepStrictEqual(connected, {
-        source: "ynab",
-        planName: "PAYEE",
-        connectedAt: "2026-10-24T16:00:00.000Z",
-        keepInStep: false,
-        lastSync: null
-      })
-      assert.deepStrictEqual(yield* budget.connection(userId), Option.some(connected))
-      assert.notInclude(stored[0]?.sealed_token ?? "good", "good")
-      assert.deepStrictEqual(yield* budget.snapshot(userId, null), Option.some(snapshot))
-
-      yield* budget.disconnect(userId)
-      assert.isTrue(Option.isNone(yield* budget.connection(userId)))
-      assert.isTrue(Option.isNone(yield* budget.snapshot(userId, null)))
-      assert.strictEqual(
-        (yield* Effect.flip(budget.apply(userId, { _tag: "Unschedule", id: "s1", name: "Tablet" }))).reason,
-        "no budget is connected"
-      )
-    }).pipe(Effect.provide(layer(plans)))
-  )
-
-  it.effect(
-    "a refused token, an account with no budgets and an unreadable stored token are each BudgetUnavailable",
-    () =>
+  it.effect("connecting goes through the budget connector for this person, and Wish Farm keeps no token", () =>
+    withBudget(
       Effect.gen(function* () {
         yield* atNow
         const budget = yield* Budget
-        const refused = yield* Effect.flip(budget.verify("bad"))
+        const connected = yield* budget.remember(userId, yield* budget.verify(userId, "good"))
         const sql = yield* SqlClient.SqlClient
-        yield* sql`INSERT INTO budget_connections (user_id, source, plan_id, plan_name, sealed_token, connected_at) VALUES (${userId}, 'ynab', 'p-latest', 'PAYEE', 'garbage', '2026-10-24')`
-        const unreadable = yield* Effect.flip(budget.snapshot(userId, null))
+        const stored = yield* sql<{ readonly sealed_token: string }>`SELECT sealed_token FROM budget_connections`
+        const read = yield* budget.snapshot(userId, null)
+        yield* budget.apply(userId, { _tag: "Unschedule", id: "s1", name: "Tablet" })
+        yield* budget.disconnect(userId)
 
-        assert.deepStrictEqual(
-          [refused.message, unreadable.message],
-          [
-            "The budget can't be reached: YNAB refused the token",
-            "The budget can't be reached: The stored token can't be read: it isn't base64url"
-          ]
+        assert.deepStrictEqual(connected, {
+          source: "ynab",
+          planName: "PAYEE",
+          connectedAt: "2026-10-24T16:00:00.000Z",
+          keepInStep: false,
+          lastSync: null
+        })
+        assert.strictEqual(stored[0]?.sealed_token, "")
+        assert.deepStrictEqual(read, Option.some(snapshot))
+        assert.deepStrictEqual(yield* calls, [
+          `connect ${shane} good`,
+          `snapshot ${shane}`,
+          `apply ${shane} Unschedule`,
+          `disconnect ${shane}`
+        ])
+        assert.isTrue(Option.isNone(yield* budget.connection(userId)))
+        assert.isTrue(Option.isNone(yield* budget.snapshot(userId, null)))
+        assert.strictEqual(
+          (yield* Effect.flip(budget.apply(userId, { _tag: "Unschedule", id: "s1", name: "Tablet" }))).reason,
+          "no budget is connected"
         )
-      }).pipe(Effect.provide(layer(plans)))
+      })
+    )
   )
 
-  it.effect("an account with no budgets can't be connected", () =>
-    Effect.gen(function* () {
-      const budget = yield* Budget
+  it.effect("a refused token, or a person this app can't name, isn't connected", () =>
+    withBudget(
+      Effect.gen(function* () {
+        const budget = yield* Budget
+        const bad = yield* Effect.flip(budget.verify(userId, "bad"))
+        const unknown = yield* Effect.flip(budget.verify(stranger, "good"))
 
-      assert.strictEqual(
-        (yield* Effect.flip(budget.verify("good"))).message,
-        "The budget can't be reached: that account has no budgets"
-      )
-    }).pipe(Effect.provide(layer([])))
+        assert.deepStrictEqual(
+          [bad.message, unknown.message],
+          [
+            "The budget can't be reached: YNAB refused the token",
+            "The budget can't be reached: that person isn't known here"
+          ]
+        )
+      })
+    )
+  )
+
+  it.effect("a token Wish Farm stored before the connector is handed to it once, then forgotten", () =>
+    withBudget(
+      Effect.gen(function* () {
+        const budget = yield* Budget
+        const vault = yield* Vault
+        const sql = yield* SqlClient.SqlClient
+        const sealed = yield* vault.seal("ynab-token-123")
+        yield* sql`INSERT INTO budget_connections (user_id, source, plan_id, plan_name, sealed_token, connected_at) VALUES (${userId}, 'ynab', 'p-latest', 'PAYEE', ${sealed}, '2026-10-24')`
+        const before = yield* budget.tokenHolders
+        yield* budget.handOver(userId)
+        yield* budget.handOver(userId)
+        yield* budget.handOver(stranger)
+
+        assert.deepStrictEqual(before, [userId])
+        assert.deepStrictEqual(yield* budget.tokenHolders, [])
+        assert.deepStrictEqual(yield* calls, [`connect ${shane} ynab-token-123`])
+        assert.isTrue(Option.isSome(yield* budget.connection(userId)))
+      })
+    )
+  )
+
+  it.effect("a stored token that can't be opened stays, and the hand-over says why", () =>
+    withBudget(
+      Effect.gen(function* () {
+        const budget = yield* Budget
+        const sql = yield* SqlClient.SqlClient
+        yield* sql`INSERT INTO budget_connections (user_id, source, plan_id, plan_name, sealed_token, connected_at) VALUES (${userId}, 'ynab', 'p-latest', 'PAYEE', 'garbage', '2026-10-24')`
+
+        assert.strictEqual(
+          (yield* Effect.flip(budget.handOver(userId))).message,
+          "The budget can't be reached: The stored token can't be read: it isn't base64url"
+        )
+        assert.deepStrictEqual(yield* budget.tokenHolders, [userId])
+      })
+    )
+  )
+
+  it.effect("disconnecting forgets the budget here even when the connector can't be reached", () =>
+    withBudget(
+      Effect.gen(function* () {
+        const budget = yield* Budget
+        yield* budget.remember(userId, { planName: "PAYEE" })
+        yield* budget.disconnect(userId)
+
+        assert.isTrue(Option.isNone(yield* budget.connection(userId)))
+      }),
+      true
+    )
   )
 
   it.effect("a broken store is a defect, not a budget problem", () =>
-    Effect.gen(function* () {
-      const budget = yield* Budget
-      yield* breakTable("budget_connections")
-      const exits = yield* Effect.all([
-        Effect.exit(budget.connection(userId)),
-        Effect.exit(budget.disconnect(userId)),
-        Effect.exit(budget.snapshot(userId, null))
-      ])
+    withBudget(
+      Effect.gen(function* () {
+        const budget = yield* Budget
+        yield* breakTable("budget_connections")
+        const exits = yield* Effect.all([
+          Effect.exit(budget.connection(userId)),
+          Effect.exit(budget.disconnect(userId)),
+          Effect.exit(budget.snapshot(userId, null)),
+          Effect.exit(budget.tokenHolders),
+          Effect.exit(budget.handOver(userId))
+        ])
 
-      assert.isTrue(exits.every((exit) => exit._tag === "Failure"))
-      assert.strictEqual(Day.make("2026-10-24"), "2026-10-24")
-    }).pipe(Effect.provide(layer(plans)))
-  )
-
-  it.effect("a server with no budget key can't connect a budget", () =>
-    Effect.gen(function* () {
-      const budget = yield* Budget
-
-      assert.strictEqual(
-        (yield* Effect.flip(budget.verify("good"))).message,
-        "The budget can't be reached: The stored token can't be read: secrets aren't set up on this server"
-      )
-    }).pipe(
-      Effect.provide(
-        Budget.layerNoDeps.pipe(
-          Layer.provide([BudgetRepo.layer, source(plans), Vault.unset]),
-          Layer.provideMerge(Infrastructure)
-        )
-      )
+        assert.isTrue(exits.every((exit) => exit._tag === "Failure"))
+      })
     )
   )
 })

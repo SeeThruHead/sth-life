@@ -1,12 +1,16 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Fiber, Layer, Ref } from "effect"
-import { TestClock } from "effect/testing"
+import { ConfigProvider, Effect, Layer, Ref } from "effect"
 import { YnabClient, YnabError } from "@sth-life/ynab/YnabClient.ts"
 import type { Category, CategoryGroup, ScheduledTransaction, Transaction } from "@sth-life/ynab/YnabClient.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { dollars, signedDollars } from "../../kernel/Money.ts"
 import { BudgetSource } from "./Budget.ts"
-import { YnabSource } from "./YnabSource.ts"
+import { ConnectorSource } from "./ConnectorSource.ts"
+import { BudgetApi, BudgetRefused } from "@sth-life/budget-contract/Budget.ts"
+import * as Internal from "@sth-life/framework/Internal.ts"
+import { BunCrypto } from "@effect/platform-bun"
+import { HttpClient, HttpClientResponse, HttpRouter } from "effect/http"
+import { Person } from "@sth-life/framework/Internal.ts"
 
 const category = (id: string, name: string, goal: Partial<Category> = {}): Category => ({
   id,
@@ -208,20 +212,77 @@ const client = (failing: boolean) =>
     })
   )
 
-const sourceWith = (failing: boolean) => YnabSource.pipe(Layer.provide(client(failing)))
+const refusal = (error: YnabError) => new BudgetRefused({ reason: error.message })
 
-describe("YNAB as a budget source", () => {
+const handlersOver = (ynab: YnabClient["Service"]) =>
+  BudgetApi.of({
+    Connect: () =>
+      ynab.plans("t").pipe(
+        Effect.map((plans) => ({ planName: plans.map((plan) => plan.name).join(", ") })),
+        Effect.mapError(refusal)
+      ),
+    Disconnect: () => Effect.void,
+    Connection: () => Effect.succeed(null),
+    Categories: () => ynab.categories("t", "p").pipe(Effect.mapError(refusal)),
+    Accounts: () => ynab.accounts("t", "p").pipe(Effect.mapError(refusal)),
+    CurrentMonth: () => ynab.currentMonth("t", "p").pipe(Effect.mapError(refusal)),
+    MonthOf: ({ month }) => ynab.month("t", "p", month).pipe(Effect.mapError(refusal)),
+    Scheduled: () => ynab.scheduledTransactions("t", "p").pipe(Effect.mapError(refusal)),
+    Transactions: ({ since }) => ynab.transactions("t", "p", since).pipe(Effect.mapError(refusal)),
+    SetTarget: ({ categoryId, target }) => ynab.setTarget("t", "p", categoryId, target).pipe(Effect.mapError(refusal)),
+    MoveCategory: ({ categoryId, groupId }) =>
+      ynab.moveCategory("t", "p", categoryId, groupId).pipe(Effect.mapError(refusal)),
+    Unschedule: ({ scheduledId }) => ynab.deleteScheduled("t", "p", scheduledId).pipe(Effect.mapError(refusal)),
+    EnsureCategory: () => Effect.die("not used"),
+    Assign: () => Effect.die("not used")
+  })
+
+const settings = (peers: string) =>
+  ConfigProvider.layer(ConfigProvider.fromUnknown({ SUITE_INTERNAL_KEY: "k", SUITE_PEERS: peers }))
+
+const throughHandler = (handler: (request: Request) => Promise<Response>) =>
+  Layer.succeed(HttpClient.HttpClient)(
+    HttpClient.make((request, url) =>
+      Effect.promise(async () => {
+        const body = request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : null
+        const answer = await handler(new Request(url, { method: request.method, headers: request.headers, body }))
+
+        return HttpClientResponse.fromWeb(request, answer)
+      })
+    )
+  )
+
+const person = Person.make("https://id.example/|shane")
+
+const overClient = <E>(ynab: Layer.Layer<YnabClient, E>) =>
+  Layer.unwrap(
+    Effect.gen(function* () {
+      const found = yield* YnabClient
+      const connector = Internal.serve(BudgetApi, BudgetApi.toLayer(handlersOver(found))).pipe(
+        Layer.provide(settings("ynab=http://ynab.test"))
+      )
+      const { handler, dispose } = HttpRouter.toWebHandler(connector, { disableLogger: true })
+      yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
+      return ConnectorSource.pipe(
+        Layer.provide([throughHandler(handler), settings("ynab=http://ynab.test"), BunCrypto.layer])
+      )
+    }).pipe(Effect.provide(ynab))
+  )
+
+const sourceWith = (failing: boolean) => overClient(client(failing))
+
+describe("the budget connector as a budget source", () => {
   it.effect(
     "lists plans and turns categories, schedules and Ready to Assign, less any overspending not yet covered, into a snapshot",
     () =>
       Effect.gen(function* () {
         const source = yield* BudgetSource
-        const snapshot = yield* source.snapshot("token", "p1", Day.make("2026-09-15"))
-        const today = yield* source.snapshot("token", "p1", null)
+        const snapshot = yield* source.snapshot(person, Day.make("2026-09-15"))
+        const today = yield* source.snapshot(person, null)
 
-        assert.deepStrictEqual(yield* source.plans("token"), [
-          { id: "p1", name: "PAYEE", lastModified: "2026-10-24T04:04:11Z" }
-        ])
+        assert.deepStrictEqual(yield* source.connect(person, "token"), { planName: "PAYEE" })
+        yield* source.disconnect(person)
         assert.strictEqual(snapshot.cash, signedDollars(5.26 - 50))
         assert.deepStrictEqual(
           snapshot.targets.map((target) => [target.name, target.monthly, target.once, target.wish]),
@@ -331,7 +392,7 @@ describe("YNAB as a budget source", () => {
       const source = yield* BudgetSource
 
       assert.strictEqual(
-        (yield* Effect.flip(source.snapshot("token", "p1", null))).message,
+        (yield* Effect.flip(source.snapshot(person, null))).message,
         "The budget can't be reached: YNAB refused the request (401): Unauthorized"
       )
     }).pipe(Effect.provide(sourceWith(true)))
@@ -354,45 +415,31 @@ const written = (memo: string): ScheduledTransaction => ({
 
 const writing = Effect.gen(function* () {
   const calls = yield* Ref.make<ReadonlyArray<string>>([])
-  const flaky = yield* Ref.make(1)
   const record = (call: string) => Ref.update(calls, (all) => [...all, call])
-  const once = (error: YnabError) =>
-    Ref.modify(flaky, (left): readonly [boolean, number] => [left > 0, left - 1]).pipe(
-      Effect.flatMap((fail) => (fail ? Effect.fail(error) : Effect.void))
-    )
-  const layer = YnabSource.pipe(
-    Layer.provide(
-      Layer.succeed(
-        YnabClient,
-        YnabClient.of({
-          plans: () => Effect.succeed([]),
-          categories: () => Effect.succeed([]),
-          accounts: () => Effect.succeed([]),
-          currentMonth: () => Effect.succeed({ month: "2026-10-01", to_be_budgeted: 0 }),
-          month: () => Effect.die("not used"),
-          scheduledTransactions: () => Effect.succeed([]),
-          transactions: () => Effect.succeed([]),
-          createCategoryGroup: () => Effect.succeed("g"),
-          createCategory: () => Effect.succeed("c"),
-          setAssigned: () => Effect.void,
-          scheduledTransaction: () => Effect.succeedNone,
-          setTarget: (_token, _plan, categoryId, target) =>
-            once(new YnabError({ status: 503, detail: "busy" })).pipe(
-              Effect.andThen(record(`target ${categoryId} ${JSON.stringify(target)}`))
-            ),
-          moveCategory: (_token, _plan, categoryId, groupId) => record(`move ${categoryId} to ${groupId}`),
-          createScheduled: (_token, _plan, created) =>
-            record(`create ${JSON.stringify(created)}`).pipe(Effect.as(written(created.memo))),
-          updateScheduled: (_token, _plan, id, moved) =>
-            record(`move ${id} ${moved.date}`).pipe(Effect.as(written(moved.memo))),
-          deleteScheduled: (_token, _plan, id) =>
-            id === "gone"
-              ? Effect.fail(new YnabError({ status: 404, detail: "Not found" }))
-              : id === "refused"
-                ? Effect.fail(new YnabError({ status: 400, detail: "Bad request" }))
-                : record(`delete ${id}`)
-        })
-      )
+  const layer = overClient(
+    Layer.succeed(
+      YnabClient,
+      YnabClient.of({
+        plans: () => Effect.succeed([]),
+        categories: () => Effect.succeed([]),
+        accounts: () => Effect.succeed([]),
+        currentMonth: () => Effect.succeed({ month: "2026-10-01", to_be_budgeted: 0 }),
+        month: () => Effect.die("not used"),
+        scheduledTransactions: () => Effect.succeed([]),
+        transactions: () => Effect.succeed([]),
+        createCategoryGroup: () => Effect.succeed("g"),
+        createCategory: () => Effect.succeed("c"),
+        setAssigned: () => Effect.void,
+        scheduledTransaction: () => Effect.succeedNone,
+        setTarget: (_token, _plan, categoryId, target) => record(`target ${categoryId} ${JSON.stringify(target)}`),
+        moveCategory: (_token, _plan, categoryId, groupId) => record(`move ${categoryId} to ${groupId}`),
+        createScheduled: (_token, _plan, created) =>
+          record(`create ${JSON.stringify(created)}`).pipe(Effect.as(written(created.memo))),
+        updateScheduled: (_token, _plan, id, moved) =>
+          record(`move ${id} ${moved.date}`).pipe(Effect.as(written(moved.memo))),
+        deleteScheduled: (_token, _plan, id) =>
+          id === "refused" ? Effect.fail(new YnabError({ status: 400, detail: "Bad request" })) : record(`delete ${id}`)
+      })
     )
   )
 
@@ -401,35 +448,30 @@ const writing = Effect.gen(function* () {
 
 describe("writing the plan to YNAB", () => {
   it.effect(
-    "sends each change, retries a busy YNAB for changes safe to repeat, and treats a deleted schedule as done",
+    "sends each change through the connector, in milliunits, with a command id, and a refusal is the budget being unavailable",
     () =>
       Effect.gen(function* () {
         const { calls, layer } = yield* writing
         const result = yield* Effect.gen(function* () {
           const source = yield* BudgetSource
-          const target = yield* Effect.forkChild(
-            source.apply("t", "p", {
-              _tag: "SetTarget",
-              categoryId: "c-tablet",
-              name: "Tablet",
-              target: { amount: dollars(2203.1), by: Day.make("2026-10-30") }
-            })
-          )
-          yield* TestClock.adjust("2 seconds")
-          yield* Fiber.join(target)
-          yield* source.apply("t", "p", { _tag: "SetTarget", categoryId: "c-kayak", name: "Kayak", target: null })
-          yield* source.apply("t", "p", {
+          yield* source.apply(person, {
+            _tag: "SetTarget",
+            categoryId: "c-tablet",
+            name: "Tablet",
+            target: { amount: dollars(2203.1), by: Day.make("2026-10-30") }
+          })
+          yield* source.apply(person, { _tag: "SetTarget", categoryId: "c-kayak", name: "Kayak", target: null })
+          yield* source.apply(person, {
             _tag: "MoveCategory",
             categoryId: "c-landlord",
             groupId: "g-done",
             name: "Landlord"
           })
-          yield* source.apply("t", "p", { _tag: "Unschedule", id: "s1", name: "Tablet" })
-          yield* source.apply("t", "p", { _tag: "Unschedule", id: "gone", name: "Tablet" })
+          yield* source.apply(person, { _tag: "Unschedule", id: "s1", name: "Tablet" })
 
-          assert.isNull((yield* source.snapshot("t", "p", null)).completeGroupId)
+          assert.isNull((yield* source.snapshot(person, null)).completeGroupId)
 
-          return yield* Effect.flip(source.apply("t", "p", { _tag: "Unschedule", id: "refused", name: "Tablet" }))
+          return yield* Effect.flip(source.apply(person, { _tag: "Unschedule", id: "refused", name: "Tablet" }))
         }).pipe(Effect.provide(layer))
 
         assert.strictEqual(result.message, "The budget can't be reached: YNAB refused the request (400): Bad request")
@@ -440,5 +482,34 @@ describe("writing the plan to YNAB", () => {
           "delete s1"
         ])
       })
+  )
+})
+
+describe("without the connector", () => {
+  it.effect("a suite that doesn't run YNAB has no budget to reach", () =>
+    Effect.gen(function* () {
+      const source = yield* BudgetSource
+      const failures = yield* Effect.all([
+        Effect.flip(source.connect(person, "t")),
+        Effect.flip(source.disconnect(person)),
+        Effect.flip(source.snapshot(person, null)),
+        Effect.flip(source.apply(person, { _tag: "Unschedule", id: "s1", name: "Tablet" }))
+      ])
+
+      assert.deepStrictEqual(
+        failures.map((error) => error.reason),
+        Array.from({ length: 4 }, () => "YNAB isn't running in this suite")
+      )
+    }).pipe(
+      Effect.provide(
+        ConnectorSource.pipe(
+          Layer.provide([
+            throughHandler(() => Promise.reject(new Error("no"))),
+            settings("habits=http://h.test"),
+            BunCrypto.layer
+          ])
+        )
+      )
+    )
   )
 })

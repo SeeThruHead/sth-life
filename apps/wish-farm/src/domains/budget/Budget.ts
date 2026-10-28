@@ -1,4 +1,7 @@
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
+import { ActorResolver } from "@sth-life/framework/Authentication.ts"
+import { personOf } from "@sth-life/framework/Internal.ts"
+import type { Person } from "@sth-life/framework/Internal.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { UserId } from "../../kernel/Ids.ts"
 import { defineTopic } from "@sth-life/framework/Outbox.ts"
@@ -8,8 +11,6 @@ import type { Connection } from "./Connection.ts"
 import type { BudgetSnapshot } from "./Snapshot.ts"
 import type { Change } from "./Sync.ts"
 import { Vault } from "@sth-life/framework/Vault.ts"
-
-export type BudgetPlan = { readonly id: string; readonly name: string; readonly lastModified: string | null }
 
 export class BudgetUnavailable extends Schema.TaggedError<BudgetUnavailable, { readonly brand: unique symbol }>()(
   "BudgetUnavailable",
@@ -24,9 +25,10 @@ export class BudgetSource extends Context.Service<
   BudgetSource,
   {
     readonly kind: "ynab"
-    plans(token: string): Effect.Effect<ReadonlyArray<BudgetPlan>, BudgetUnavailable>
-    snapshot(token: string, planId: string, since: Day | null): Effect.Effect<BudgetSnapshot, BudgetUnavailable>
-    apply(token: string, planId: string, change: Change): Effect.Effect<void, BudgetUnavailable>
+    connect(person: Person, token: string): Effect.Effect<{ readonly planName: string }, BudgetUnavailable>
+    disconnect(person: Person): Effect.Effect<void, BudgetUnavailable>
+    snapshot(person: Person, since: Day | null): Effect.Effect<BudgetSnapshot, BudgetUnavailable>
+    apply(person: Person, change: Change): Effect.Effect<void, BudgetUnavailable>
   }
 >()("wish-farm/domains/budget/BudgetSource") {}
 
@@ -38,31 +40,19 @@ const viewOf = (stored: StoredConnection): Connection => ({
   lastSync: stored.lastSync
 })
 
-const stamp = (plan: BudgetPlan): string => plan.lastModified ?? ""
-
-const latest = (plans: ReadonlyArray<BudgetPlan>): Option.Option<BudgetPlan> =>
-  Option.fromNullishOr(
-    plans
-      .map((plan) => ({ plan, at: stamp(plan) }))
-      .toSorted((a, b) => b.at.localeCompare(a.at))
-      .map((each) => each.plan)[0]
-  )
-
-export type Verified = {
-  readonly planId: string
-  readonly planName: string
-  readonly sealedToken: string
-}
+export type Verified = { readonly planName: string }
 
 export class Budget extends Context.Service<
   Budget,
   {
-    verify(token: string): Effect.Effect<Verified, BudgetUnavailable>
+    verify(userId: UserId, token: string): Effect.Effect<Verified, BudgetUnavailable>
     remember(userId: UserId, verified: Verified): Effect.Effect<Connection>
     disconnect(userId: UserId): Effect.Effect<void>
     connection(userId: UserId): Effect.Effect<Option.Option<Connection>>
     snapshot(userId: UserId, since: Day | null): Effect.Effect<Option.Option<BudgetSnapshot>, BudgetUnavailable>
     readonly connectedUsers: Effect.Effect<ReadonlyArray<UserId>>
+    readonly tokenHolders: Effect.Effect<ReadonlyArray<UserId>>
+    handOver(userId: UserId): Effect.Effect<void, BudgetUnavailable>
     setSync(userId: UserId, settings: SyncSettings): Effect.Effect<void>
     recordSync(userId: UserId, outcome: string): Effect.Effect<void>
     apply(userId: UserId, change: Change): Effect.Effect<void, BudgetUnavailable>
@@ -73,86 +63,107 @@ export class Budget extends Context.Service<
     Schema.Struct({ userId: UserId, force: Schema.Boolean })
   )
 
-  static readonly layerNoDeps: Layer.Layer<Budget, never, BudgetRepo | BudgetSource | Vault> = Layer.effect(
-    Budget,
-    Effect.gen(function* () {
-      const repo = yield* BudgetRepo
-      const source = yield* BudgetSource
-      const vault = yield* Vault
+  static readonly handingOver = defineTopic("budget.hand-over", Schema.Struct({ userId: UserId }))
 
-      const verify = Effect.fn("Budget.verify")(function* (token: string) {
-        const plan = yield* Effect.fromOption(latest(yield* source.plans(token))).pipe(
-          Effect.mapError(() => new BudgetUnavailable({ reason: "that account has no budgets" }))
-        )
-        const sealedToken = yield* vault
-          .seal(token)
-          .pipe(Effect.mapError((error) => new BudgetUnavailable({ reason: error.message })))
+  static readonly layerNoDeps: Layer.Layer<Budget, never, BudgetRepo | BudgetSource | Vault | ActorResolver> =
+    Layer.effect(
+      Budget,
+      Effect.gen(function* () {
+        const repo = yield* BudgetRepo
+        const source = yield* BudgetSource
+        const vault = yield* Vault
+        const resolver = yield* ActorResolver
 
-        return { planId: plan.id, planName: plan.name, sealedToken }
+        const personFor = Effect.fnUntraced(function* (userId: UserId) {
+          const subject = yield* Effect.fromOption(yield* resolver.subjectOf(userId)).pipe(
+            Effect.mapError(() => new BudgetUnavailable({ reason: "that person isn't known here" }))
+          )
+
+          return personOf("wish-farm", subject)
+        })
+
+        const verify = Effect.fn("Budget.verify")(function* (userId: UserId, token: string) {
+          const connected = yield* source.connect(yield* personFor(userId), token)
+
+          return { planName: connected.planName }
+        })
+
+        const remember = Effect.fn("Budget.remember")(function* (userId: UserId, verified: Verified) {
+          const connectedAt = DateTime.formatIso(yield* DateTime.now)
+          yield* repo.connect(userId, {
+            source: source.kind,
+            planId: "",
+            planName: verified.planName,
+            sealedToken: "",
+            connectedAt
+          })
+
+          return viewOf(yield* Effect.orDie(Effect.fromOption(yield* repo.connection(userId))))
+        }, Effect.orDie)
+
+        const disconnect = Effect.fn("Budget.disconnect")(function* (userId: UserId) {
+          yield* repo.disconnect(userId).pipe(Effect.orDie)
+          yield* personFor(userId).pipe(Effect.flatMap(source.disconnect), Effect.ignore)
+        })
+
+        const connection = Effect.fn("Budget.connection")(function* (userId: UserId) {
+          const stored = yield* repo.connection(userId)
+
+          return Option.map(stored, viewOf)
+        }, Effect.orDie)
+
+        const connected = Effect.fnUntraced(function* (userId: UserId) {
+          return Option.isSome(yield* repo.connection(userId).pipe(Effect.orDie))
+        })
+
+        const snapshot = Effect.fn("Budget.snapshot")(function* (userId: UserId, since: Day | null) {
+          if (!(yield* connected(userId))) return Option.none()
+
+          return Option.some(yield* source.snapshot(yield* personFor(userId), since))
+        })
+
+        const apply = Effect.fn("Budget.apply")(function* (userId: UserId, change: Change) {
+          if (!(yield* connected(userId))) return yield* new BudgetUnavailable({ reason: "no budget is connected" })
+
+          yield* source.apply(yield* personFor(userId), change)
+        })
+
+        const handOver = Effect.fn("Budget.handOver")(function* (userId: UserId) {
+          const stored = yield* repo.connection(userId).pipe(Effect.orDie)
+          if (Option.isNone(stored)) return
+          if (stored.value.sealedToken === "") return
+          const token = yield* vault
+            .open(stored.value.sealedToken)
+            .pipe(Effect.mapError((error) => new BudgetUnavailable({ reason: error.message })))
+          yield* source.connect(yield* personFor(userId), token)
+          yield* repo.clearToken(userId).pipe(Effect.orDie)
+        })
+
+        const setSync = Effect.fn("Budget.setSync")(function* (userId: UserId, settings: SyncSettings) {
+          yield* repo.setSync(userId, settings)
+        }, Effect.orDie)
+
+        const recordSync = Effect.fn("Budget.recordSync")(function* (userId: UserId, outcome: string) {
+          yield* repo.recordSync(userId, outcome)
+        }, Effect.orDie)
+
+        const connectedUsers = repo.connectedUsers.pipe(Effect.orDie, Effect.withSpan("Budget.connectedUsers"))
+
+        const tokenHolders = repo.tokenHolders.pipe(Effect.orDie, Effect.withSpan("Budget.tokenHolders"))
+
+        return Budget.of({
+          verify,
+          remember,
+          disconnect,
+          connection,
+          snapshot,
+          connectedUsers,
+          tokenHolders,
+          handOver,
+          setSync,
+          recordSync,
+          apply
+        })
       })
-
-      const remember = Effect.fn("Budget.remember")(function* (userId: UserId, verified: Verified) {
-        const connectedAt = DateTime.formatIso(yield* DateTime.now)
-        yield* repo.connect(userId, { source: source.kind, ...verified, connectedAt })
-
-        return viewOf(yield* Effect.orDie(Effect.fromOption(yield* repo.connection(userId))))
-      }, Effect.orDie)
-
-      const disconnect = Effect.fn("Budget.disconnect")(function* (userId: UserId) {
-        yield* repo.disconnect(userId)
-      }, Effect.orDie)
-
-      const connection = Effect.fn("Budget.connection")(function* (userId: UserId) {
-        const stored = yield* repo.connection(userId)
-
-        return Option.map(stored, viewOf)
-      }, Effect.orDie)
-
-      const opened = Effect.fnUntraced(function* (userId: UserId) {
-        const stored = yield* repo.connection(userId).pipe(Effect.orDie)
-        if (Option.isNone(stored)) return Option.none()
-        const token = yield* vault
-          .open(stored.value.sealedToken)
-          .pipe(Effect.mapError((error) => new BudgetUnavailable({ reason: error.message })))
-
-        return Option.some({ token, planId: stored.value.planId })
-      })
-
-      const snapshot = Effect.fn("Budget.snapshot")(function* (userId: UserId, since: Day | null) {
-        const open = yield* opened(userId)
-        if (Option.isNone(open)) return Option.none()
-
-        return Option.some(yield* source.snapshot(open.value.token, open.value.planId, since))
-      })
-
-      const apply = Effect.fn("Budget.apply")(function* (userId: UserId, change: Change) {
-        const open = yield* opened(userId)
-        if (Option.isNone(open)) return yield* new BudgetUnavailable({ reason: "no budget is connected" })
-
-        yield* source.apply(open.value.token, open.value.planId, change)
-      })
-
-      const setSync = Effect.fn("Budget.setSync")(function* (userId: UserId, settings: SyncSettings) {
-        yield* repo.setSync(userId, settings)
-      }, Effect.orDie)
-
-      const recordSync = Effect.fn("Budget.recordSync")(function* (userId: UserId, outcome: string) {
-        yield* repo.recordSync(userId, outcome)
-      }, Effect.orDie)
-
-      const connectedUsers = repo.connectedUsers.pipe(Effect.orDie, Effect.withSpan("Budget.connectedUsers"))
-
-      return Budget.of({
-        verify,
-        remember,
-        disconnect,
-        connection,
-        snapshot,
-        connectedUsers,
-        setSync,
-        recordSync,
-        apply
-      })
-    })
-  )
+    )
 }

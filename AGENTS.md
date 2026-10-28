@@ -38,12 +38,12 @@ Build and check against realistic data locally; never push to find out whether s
 
 | System | Fixtures | Used by | Refresh |
 | --- | --- | --- | --- |
-| YNAB API | `packages/ynab/fixtures/*.json` (plans, categories, accounts, current month, scheduled transactions) | `YnabFixtures.test.ts` (every read decodes through `YnabClient`'s schemas); Wish Farm's `bun run dev:fixtures` | `packages/ynab/tools/capture-fixtures` (GETs only into the raw folder, then `tools/anonymize.ts` writes the fixtures; reads the token from `~/.local/share/ynab/token` into a mode-600 header file, never onto a command line) |
+| YNAB API | `packages/ynab/fixtures/*.json` (plans, categories, accounts, current month, scheduled transactions, transactions) | `YnabFixtures.test.ts` (every read decodes through `YnabClient`'s schemas); the connector's `Definition.test.ts`; Wish Farm's `bun run dev:fixtures` | `packages/ynab/tools/capture-fixtures` (GETs only into the raw folder, then `tools/anonymize.ts` writes the fixtures; reads the token from `~/.local/share/ynab/token` into a mode-600 header file, never onto a command line) |
 | Wealthsimple statements (Bank Feed) | `apps/bank-feed/fixtures/ws-cash-2026-09.csv` | `Statement.test.ts` (every row reads, balances chain) | `bun apps/bank-feed/tools/anonymize-statement.ts <statement.csv> <fixture.csv>` on a downloaded statement |
 | Pocket ID (OIDC) | none yet | the dev servers sign in with a password (no OIDC env); OIDC tests use a stub issuer | capture the public discovery document and JWKS when OIDC changes |
 | Web Push services | none | push tests stub the delivery | not capturable meaningfully; the browser and Apple/Google endpoints are exercised only on a device |
 
-`YNAB_FIXTURES=<folder>` makes Wish Farm's YNAB client answer from the fixture files in that folder, read at start-up: reads return the captured responses, and writes are acknowledged without changing anything. `bun run dev:fixtures` in `apps/wish-farm` starts the server that way with a throwaway data folder and a dev-only vault key. Sign up, connect YNAB with any token, and Refresh brings in the captured plan. Add a fixture when code starts reading a new endpoint or file, in the same commit.
+`YNAB_FIXTURES=<folder>` makes the YNAB connector (`apps/ynab-connector`, the only code that talks to YNAB) answer from the fixture files in that folder, read at start-up: reads return the captured responses, and writes are acknowledged without changing anything. `bun run dev:fixtures` in `apps/wish-farm` runs Wish Farm and the connector together through the suite (Wish Farm on port 3002) with a throwaway data folder and dev-only vault keys. Sign up, connect YNAB with any token, and Refresh brings in the captured plan. Add a fixture when code starts reading a new endpoint or file, in the same commit.
 
 ## Shared rules
 

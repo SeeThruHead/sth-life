@@ -15,7 +15,8 @@
     "@sth-life/platform": "workspace:*",
     "effect": "4.0.5",
     "habits": "workspace:*",
-    "wish-farm": "workspace:*"
+    "wish-farm": "workspace:*",
+    "ynab-connector": "workspace:*"
   },
   "devDependencies": {
     "@sth-life/lint": "workspace:*",

@@ -128,11 +128,15 @@ export const FakeBudget = Layer.succeed(
   BudgetSource.of({
     kind: "ynab",
     apply: () => Effect.void,
-    plans: (token) =>
+    connect: (_person, token) =>
       token === goodBudgetToken
-        ? Effect.succeed([{ id: "plan-1", name: "PAYEE", lastModified: "2026-10-24T04:04:11Z" }])
+        ? Effect.succeed({ planName: "PAYEE" })
         : Effect.fail(new BudgetUnavailable({ reason: "YNAB refused the token" })),
-    snapshot: () => Effect.succeed(budgetSnapshot)
+    disconnect: () => Effect.void,
+    snapshot: (person) =>
+      person.endsWith("|someone")
+        ? Effect.fail(new BudgetUnavailable({ reason: "YNAB refused the token" }))
+        : Effect.succeed(budgetSnapshot)
   })
 )
 

@@ -367,7 +367,9 @@ describe("traces", () => {
           "Budget.snapshot",
           "Budget.snapshot > BudgetRepo.connection",
           "Budget.snapshot > BudgetRepo.connection > sqlite",
-          "Budget.snapshot > Vault.open",
+          "Budget.snapshot > ActorResolver.subjectOf",
+          "Budget.snapshot > ActorResolver.subjectOf > IdentityRepo.findUser",
+          "Budget.snapshot > ActorResolver.subjectOf > IdentityRepo.findUser > sqlite",
           ...inTransaction([])
         ])
       )
@@ -428,7 +430,9 @@ function refreshing(): ReadonlyArray<string> {
     "Budget.snapshot",
     "Budget.snapshot > BudgetRepo.connection",
     "Budget.snapshot > BudgetRepo.connection > sqlite",
-    "Budget.snapshot > Vault.open",
+    "Budget.snapshot > ActorResolver.subjectOf",
+    "Budget.snapshot > ActorResolver.subjectOf > IdentityRepo.findUser",
+    "Budget.snapshot > ActorResolver.subjectOf > IdentityRepo.findUser > sqlite",
     ...inTransaction([
       ...findingToday,
       "Plan.syncFromBudget",

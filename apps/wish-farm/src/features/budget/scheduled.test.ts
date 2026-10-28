@@ -23,7 +23,7 @@ const brokenConnection = Effect.gen(function* () {
     subject: Subject.make("pocket-id|someone"),
     displayName: DisplayName.make("Someone")
   })
-  yield* budget.remember(userId, { planId: "plan-1", planName: "Old", sealedToken: "not a sealed token" })
+  yield* budget.remember(userId, { planName: "Old" })
 
   return Actor.of({ userId })
 })

@@ -32,9 +32,9 @@ const linked = <A>(decode: (planned: Planned) => Option.Option<A>, entries: Read
 })
 
 export const verifyBudget = Effect.fnUntraced(function* (input: Action.Input<typeof ConnectBudget>) {
-  const budget = yield* Budget
+  const { userId, budget } = yield* caller
 
-  return yield* budget.verify(input.token)
+  return yield* budget.verify(userId, input.token)
 })
 
 export const rememberBudget = Effect.fnUntraced(function* (
