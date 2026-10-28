@@ -47,12 +47,12 @@ describe("the token vault", () => {
       assert.deepStrictEqual(
         failures.map((failure) => failure.message),
         [
-          "The stored budget token can't be read: it was sealed with another key, or changed",
-          "The stored budget token can't be read: it was sealed with another key, or changed",
-          "The stored budget token can't be read: it isn't base64url",
-          "The stored budget token can't be read: it isn't base64url",
-          "The stored budget token can't be read: the key must be 32 bytes, base64url",
-          "The stored budget token can't be read: it isn't base64url"
+          "The stored token can't be read: it was sealed with another key, or changed",
+          "The stored token can't be read: it was sealed with another key, or changed",
+          "The stored token can't be read: it isn't base64url",
+          "The stored token can't be read: it isn't base64url",
+          "The stored token can't be read: the key must be 32 bytes, base64url",
+          "The stored token can't be read: it isn't base64url"
         ]
       )
     })
@@ -63,13 +63,13 @@ describe("the token vault", () => {
       const failures = yield* Effect.all([
         Effect.flip(Effect.flatMap(vault, (each) => each.seal("token"))),
         Effect.flip(Effect.flatMap(vault, (each) => each.open("a.b")))
-      ]).pipe(Effect.provide(Vault.fromConfig.pipe(Layer.provide(BunCrypto.layer))))
+      ]).pipe(Effect.provide(Vault.fromConfig("BUDGET_TOKEN_KEY").pipe(Layer.provide(BunCrypto.layer))))
 
       assert.deepStrictEqual(
         failures.map((failure) => failure.message),
         [
-          "The stored budget token can't be read: budget connections aren't set up on this server",
-          "The stored budget token can't be read: budget connections aren't set up on this server"
+          "The stored token can't be read: secrets aren't set up on this server",
+          "The stored token can't be read: secrets aren't set up on this server"
         ]
       )
     })

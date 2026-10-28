@@ -139,6 +139,8 @@ const MonthBody = data(Schema.Struct({ month: Month }))
 const MonthDetailBody = data(Schema.Struct({ month: MonthDetail }))
 const ScheduledBody = data(Schema.Struct({ scheduled_transactions: Schema.Array(ScheduledTransaction) }))
 const TransactionsBody = data(Schema.Struct({ transactions: Schema.Array(Transaction) }))
+const CreatedGroupBody = data(Schema.Struct({ category_group: Schema.Struct({ id: Schema.String }) }))
+const CreatedCategoryBody = data(Schema.Struct({ category: Schema.Struct({ id: Schema.String }) }))
 const OneScheduledBody = data(Schema.Struct({ scheduled_transaction: ScheduledTransaction }))
 
 const unreadable = (error: Schema.SchemaError) => new YnabError({ status: 200, detail: error.message })
@@ -190,6 +192,15 @@ export class YnabClient extends Context.Service<
       scheduled: NewScheduled
     ): Effect.Effect<ScheduledTransaction, YnabError>
     deleteScheduled(token: string, planId: string, id: string): Effect.Effect<void, YnabError>
+    createCategoryGroup(token: string, planId: string, name: string): Effect.Effect<string, YnabError>
+    createCategory(token: string, planId: string, groupId: string, name: string): Effect.Effect<string, YnabError>
+    setAssigned(
+      token: string,
+      planId: string,
+      month: string,
+      categoryId: string,
+      budgeted: number
+    ): Effect.Effect<void, YnabError>
   }
 >()("@sth-life/ynab/YnabClient") {
   static readonly layer: Layer.Layer<YnabClient, never, HttpClient.HttpClient> = Layer.effect(
@@ -319,6 +330,40 @@ export class YnabClient extends Context.Service<
         }),
         deleteScheduled: Effect.fn("YnabClient.deleteScheduled")(function* (token: string, planId: string, id: string) {
           yield* send("DELETE", token, `/plans/${planId}/scheduled_transactions/${id}`)
+        }),
+        createCategoryGroup: Effect.fn("YnabClient.createCategoryGroup")(function* (
+          token: string,
+          planId: string,
+          name: string
+        ) {
+          const body = yield* send("POST", token, `/plans/${planId}/category_groups`, { category_group: { name } })
+
+          return (yield* Schema.decodeUnknownEffect(CreatedGroupBody)(body).pipe(Effect.mapError(unreadable))).data
+            .category_group.id
+        }),
+        createCategory: Effect.fn("YnabClient.createCategory")(function* (
+          token: string,
+          planId: string,
+          groupId: string,
+          name: string
+        ) {
+          const body = yield* send("POST", token, `/plans/${planId}/categories`, {
+            category: { name, category_group_id: groupId }
+          })
+
+          return (yield* Schema.decodeUnknownEffect(CreatedCategoryBody)(body).pipe(Effect.mapError(unreadable))).data
+            .category.id
+        }),
+        setAssigned: Effect.fn("YnabClient.setAssigned")(function* (
+          token: string,
+          planId: string,
+          month: string,
+          categoryId: string,
+          budgeted: number
+        ) {
+          yield* send("PATCH", token, `/plans/${planId}/months/${month}/categories/${categoryId}`, {
+            category: { budgeted }
+          })
         })
       })
     })

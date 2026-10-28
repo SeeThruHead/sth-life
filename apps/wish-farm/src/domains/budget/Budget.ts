@@ -7,7 +7,7 @@ import type { StoredConnection, SyncSettings } from "./BudgetRepo.ts"
 import type { Connection } from "./Connection.ts"
 import type { BudgetSnapshot } from "./Snapshot.ts"
 import type { Change } from "./Sync.ts"
-import { Vault } from "./Vault.ts"
+import { Vault } from "@sth-life/framework/Vault.ts"
 
 export type BudgetPlan = { readonly id: string; readonly name: string; readonly lastModified: string | null }
 

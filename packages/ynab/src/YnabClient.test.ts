@@ -271,7 +271,7 @@ const writer = Effect.gen(function* () {
     const status = request.method === "POST" ? 201 : gone ? 404 : 200
     const payload = gone
       ? { error: { id: "404", name: "not_found", detail: "Not found" } }
-      : { data: { scheduled_transaction: scheduledOne, category: {} } }
+      : { data: { scheduled_transaction: scheduledOne, category: { id: "c-new" }, category_group: { id: "g-new" } } }
 
     return HttpClientResponse.fromWeb(request, new Response(JSON.stringify(payload), { status }))
   })
@@ -322,6 +322,27 @@ describe("writing to YNAB", () => {
         `GET /v1/plans/${plan}/scheduled_transactions/s9 `,
         `GET /v1/plans/${plan}/scheduled_transactions/gone `,
         `DELETE /v1/plans/${plan}/scheduled_transactions/s9 `
+      ])
+    })
+  )
+
+  it.effect("creates a category group and a category, and sets what a category has assigned for a month", () =>
+    Effect.gen(function* () {
+      const { seen, layer } = yield* writer
+      const made = yield* Effect.gen(function* () {
+        const ynab = yield* YnabClient
+        const group = yield* ynab.createCategoryGroup("secret", plan, "Wish Farm")
+        const category = yield* ynab.createCategory("secret", plan, group, "Habit reward")
+        yield* ynab.setAssigned("secret", plan, "2026-11-01", category, 250000)
+
+        return [group, category]
+      }).pipe(Effect.provide(layer))
+
+      assert.deepStrictEqual(made, ["g-new", "c-new"])
+      assert.deepStrictEqual(yield* Ref.get(seen), [
+        `POST /v1/plans/${plan}/category_groups {"category_group":{"name":"Wish Farm"}}`,
+        `POST /v1/plans/${plan}/categories {"category":{"name":"Habit reward","category_group_id":"g-new"}}`,
+        `PATCH /v1/plans/${plan}/months/2026-11-01/categories/c-new {"category":{"budgeted":250000}}`
       ])
     })
   )

@@ -31,11 +31,17 @@ const asked = { person: Person }
 
 const commanded = { person: Person, commandId: CommandId }
 
-const query = <P extends Schema.Struct.Fields, S extends Schema.Top>(tag: string, payload: P, success: S) =>
-  Rpc.make(tag, { payload: { ...asked, ...payload }, success, error: BudgetRefused })
+const query = <const Tag extends string, P extends Schema.Struct.Fields, S extends Schema.Top>(
+  tag: Tag,
+  payload: P,
+  success: S
+) => Rpc.make(tag, { payload: { ...asked, ...payload }, success, error: BudgetRefused })
 
-const command = <P extends Schema.Struct.Fields, S extends Schema.Top>(tag: string, payload: P, success: S) =>
-  Rpc.make(tag, { payload: { ...commanded, ...payload }, success, error: BudgetRefused })
+const command = <const Tag extends string, P extends Schema.Struct.Fields, S extends Schema.Top>(
+  tag: Tag,
+  payload: P,
+  success: S
+) => Rpc.make(tag, { payload: { ...commanded, ...payload }, success, error: BudgetRefused })
 
 export const Connected = Schema.Struct({ planName: Schema.String })
 export type Connected = typeof Connected.Type

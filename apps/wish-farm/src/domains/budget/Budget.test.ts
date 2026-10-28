@@ -9,7 +9,7 @@ import { signedDollars } from "../../kernel/Money.ts"
 import { Budget, BudgetSource, BudgetUnavailable } from "./Budget.ts"
 import type { BudgetPlan } from "./Budget.ts"
 import { BudgetRepo } from "./BudgetRepo.ts"
-import { Vault } from "./Vault.ts"
+import { Vault } from "@sth-life/framework/Vault.ts"
 
 const userId = UserId.make("01900000-0000-7000-8000-000000000001")
 
@@ -100,7 +100,7 @@ describe("the budget connection", () => {
           [refused.message, unreadable.message],
           [
             "The budget can't be reached: YNAB refused the token",
-            "The budget can't be reached: The stored budget token can't be read: it isn't base64url"
+            "The budget can't be reached: The stored token can't be read: it isn't base64url"
           ]
         )
       }).pipe(Effect.provide(layer(plans)))
@@ -138,7 +138,7 @@ describe("the budget connection", () => {
 
       assert.strictEqual(
         (yield* Effect.flip(budget.verify("good"))).message,
-        "The budget can't be reached: The stored budget token can't be read: budget connections aren't set up on this server"
+        "The budget can't be reached: The stored token can't be read: secrets aren't set up on this server"
       )
     }).pipe(
       Effect.provide(

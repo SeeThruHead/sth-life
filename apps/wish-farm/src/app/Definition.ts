@@ -11,7 +11,7 @@ import * as App from "@sth-life/platform/App.ts"
 import * as YnabFixtures from "@sth-life/ynab/YnabFixtures.ts"
 import { Budget } from "../domains/budget/Budget.ts"
 import { BudgetRepo } from "../domains/budget/BudgetRepo.ts"
-import { Vault } from "../domains/budget/Vault.ts"
+import { Vault } from "@sth-life/framework/Vault.ts"
 import { YnabSource } from "../domains/budget/YnabSource.ts"
 import { Plan } from "../domains/plan/Plan.ts"
 import { PlanRepo } from "../domains/plan/PlanRepo.ts"
@@ -27,7 +27,10 @@ import { migrations } from "./migrations.ts"
 
 export const version = "0.1.0"
 
-const sources = Layer.mergeAll(YnabSource.pipe(Layer.provide(YnabFixtures.clientFromConfig)), Vault.fromConfig)
+const sources = Layer.mergeAll(
+  YnabSource.pipe(Layer.provide(YnabFixtures.clientFromConfig)),
+  Vault.fromConfig("BUDGET_TOKEN_KEY")
+)
 
 export const domainsWith = <E, R>(budgetSources: Layer.Layer<Layer.Success<typeof sources>, E, R>) =>
   Layer.mergeAll(Plan.layerNoDeps, Budget.layerNoDeps).pipe(

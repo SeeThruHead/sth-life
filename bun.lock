@@ -274,6 +274,31 @@
         "vitest": "5.0.5",
       },
     },
+    "apps/ynab-connector": {
+      "name": "ynab-connector",
+      "dependencies": {
+        "@effect/platform-bun": "4.0.5",
+        "@effect/sql-sqlite-bun": "4.0.5",
+        "@sth-life/budget-contract": "workspace:*",
+        "@sth-life/framework": "workspace:*",
+        "@sth-life/kernel": "workspace:*",
+        "@sth-life/platform": "workspace:*",
+        "@sth-life/ynab": "workspace:*",
+        "effect": "4.0.5",
+      },
+      "devDependencies": {
+        "@effect/tsgo": "0.53.4",
+        "@effect/vitest": "4.0.5",
+        "@sth-life/lint": "workspace:*",
+        "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.0.5",
+        "oxfmt": "0.73.0",
+        "oxlint": "1.88.0",
+        "oxlint-tsgolint": "7.0.2004",
+        "typescript": "7.0.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/budget-contract": {
       "name": "@sth-life/budget-contract",
       "dependencies": {
@@ -1791,6 +1816,8 @@
     "xmlchars": ["xmlchars@2.2.0", "", {}, "sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw=="],
 
     "yallist": ["yallist@3.1.1", "", {}, "sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g=="],
+
+    "ynab-connector": ["ynab-connector@workspace:apps/ynab-connector"],
 
     "yoctocolors": ["yoctocolors@2.2.0", "", {}, "sha512-xYqdZFUK/VYazNl/oCDYN+3WloWQwMfZxBoiNt6qNyk+xfOdi598muWE42rNZFp1kNOiqW936q5RhUdnpqElSg=="],
 

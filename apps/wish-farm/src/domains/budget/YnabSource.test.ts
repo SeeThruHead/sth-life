@@ -194,6 +194,9 @@ const client = (failing: boolean) =>
       updateScheduled: () => Effect.die("not used"),
       deleteScheduled: () => Effect.void,
       transactions: () => Effect.succeed(spending),
+      createCategoryGroup: () => Effect.succeed("g"),
+      createCategory: () => Effect.succeed("c"),
+      setAssigned: () => Effect.void,
       scheduledTransactions: () =>
         Effect.succeed([
           scheduled("s-pay", 7312730, { payee_name: "Income Employer", frequency: "twiceAMonth" }),
@@ -369,6 +372,9 @@ const writing = Effect.gen(function* () {
           month: () => Effect.die("not used"),
           scheduledTransactions: () => Effect.succeed([]),
           transactions: () => Effect.succeed([]),
+          createCategoryGroup: () => Effect.succeed("g"),
+          createCategory: () => Effect.succeed("c"),
+          setAssigned: () => Effect.void,
           scheduledTransaction: () => Effect.succeedNone,
           setTarget: (_token, _plan, categoryId, target) =>
             once(new YnabError({ status: 503, detail: "busy" })).pipe(

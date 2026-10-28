@@ -5,7 +5,7 @@ export class VaultError extends Schema.TaggedError<VaultError, { readonly brand:
   reason: Schema.String
 }) {
   override get message() {
-    return `The stored budget token can't be read: ${this.reason}`
+    return `The stored token can't be read: ${this.reason}`
   }
 }
 
@@ -24,7 +24,7 @@ export class Vault extends Context.Service<
     seal(plain: string): Effect.Effect<string, VaultError>
     open(sealed: string): Effect.Effect<string, VaultError>
   }
->()("wish-farm/domains/budget/Vault") {
+>()("@sth-life/framework/Vault") {
   static readonly layer = (key: Redacted.Redacted): Layer.Layer<Vault, VaultError, Crypto.Crypto> =>
     Layer.effect(
       Vault,
@@ -67,14 +67,15 @@ export class Vault extends Context.Service<
   static readonly unset: Layer.Layer<Vault> = Layer.succeed(
     Vault,
     Vault.of({
-      seal: () => Effect.fail(new VaultError({ reason: "budget connections aren't set up on this server" })),
-      open: () => Effect.fail(new VaultError({ reason: "budget connections aren't set up on this server" }))
+      seal: () => Effect.fail(new VaultError({ reason: "secrets aren't set up on this server" })),
+      open: () => Effect.fail(new VaultError({ reason: "secrets aren't set up on this server" }))
     })
   )
 
-  static readonly fromConfig: Layer.Layer<Vault, VaultError | Config.ConfigError, Crypto.Crypto> = Layer.unwrap(
-    Effect.map(Config.option(Config.Redacted("BUDGET_TOKEN_KEY")), (key) =>
-      Option.match(key, { onNone: () => Vault.unset, onSome: Vault.layer })
+  static readonly fromConfig = (name: string): Layer.Layer<Vault, VaultError | Config.ConfigError, Crypto.Crypto> =>
+    Layer.unwrap(
+      Effect.map(Config.option(Config.Redacted(name)), (key) =>
+        Option.match(key, { onNone: () => Vault.unset, onSome: Vault.layer })
+      )
     )
-  )
 }

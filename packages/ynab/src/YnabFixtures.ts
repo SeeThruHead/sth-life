@@ -49,7 +49,10 @@ const writes = (files: Files): ReadonlyArray<Route> => [
     pattern: /^\/plans\/[^/]+\/scheduled_transactions\/([^/]+)$/,
     body: (match, sent) => echoed(files, sent, String(match[1]))
   },
-  { pattern: /^\/plans\/[^/]+\/categories\/[^/]+$/, body: () => ({ data: {} }) }
+  { pattern: /^\/plans\/[^/]+\/categories\/[^/]+$/, body: () => ({ data: {} }) },
+  { pattern: /^\/plans\/[^/]+\/category_groups$/, body: () => ({ data: { category_group: { id: "fixture-group" } } }) },
+  { pattern: /^\/plans\/[^/]+\/categories$/, body: () => ({ data: { category: { id: "fixture-category" } } }) },
+  { pattern: /^\/plans\/[^/]+\/months\/[^/]+\/categories\/[^/]+$/, body: () => ({ data: {} }) }
 ]
 
 const answer = (routes: ReadonlyArray<Route>, path: string, sent: unknown): Option.Option<unknown> =>
