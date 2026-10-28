@@ -2,8 +2,15 @@ import { assert, describe, it } from "@effect/vitest"
 import { BunHttpPlatform, BunHttpServer, BunServices } from "@effect/platform-bun"
 import { ConfigProvider, Context, Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
 import { Toolkit } from "effect/ai"
-import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
-import { RpcClient, RpcGroup, RpcSerialization } from "effect/rpc"
+import {
+  FetchHttpClient,
+  HttpClient,
+  HttpClientResponse,
+  HttpRouter,
+  HttpServer,
+  HttpServerResponse
+} from "effect/http"
+import { Rpc as RpcMake, RpcClient, RpcGroup, RpcSerialization } from "effect/rpc"
 import type { Rpc } from "effect/rpc"
 import { State, makeSchema } from "@livestore/livestore"
 import type { UserId } from "@sth-life/kernel/Ids.ts"
@@ -13,6 +20,7 @@ import * as Action from "./Action.ts"
 import * as Handler from "./Handler.ts"
 import { Passwords } from "./identity/Passwords.ts"
 import * as Life from "./Life.ts"
+import * as Slice from "./Slice.ts"
 import * as Snapshot from "./Snapshot.ts"
 import * as Transport from "./Transport.ts"
 
@@ -88,12 +96,15 @@ const post = (fetch: Fetch, path: string, body: unknown, cookie = "") =>
     })
   )
 
-const rpcAs = <R extends Rpc.Any>(group: RpcGroup.RpcGroup<R>, fetch: Fetch, cookie: string) =>
+const rpcAs = <R extends Rpc.Any>(
+  group: RpcGroup.RpcGroup<R>,
+  fetch: Fetch,
+  cookie: string,
+  url = "https://sample.test/rpc"
+) =>
   RpcClient.make(group).pipe(
     Effect.provide(
-      RpcClient.layerProtocolHttp({ url: "https://sample.test/rpc" }).pipe(
-        Layer.provide([FetchHttpClient.layer, RpcSerialization.layerNdjson])
-      )
+      RpcClient.layerProtocolHttp({ url }).pipe(Layer.provide([FetchHttpClient.layer, RpcSerialization.layerNdjson]))
     ),
     Effect.provideService(
       FetchHttpClient.Fetch,
@@ -255,4 +266,72 @@ describe("an app declared with Life", () => {
       assert.strictEqual(answer, "pong")
     }).pipe(Effect.scoped, Effect.provide(Storage))
   )
+
+  it.effect("carries a signed-in person's calls to a slice the app hosts, naming them, and refuses anyone else", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const context = yield* Effect.context<Layer.Success<typeof Infrastructure>>()
+      const sliceServer = HttpRouter.toWebHandler(
+        Slice.serve(
+          Whoami,
+          Whoami.toLayer({ Who: () => Effect.map(Effect.service(Slice.Caller), (caller) => caller.person) })
+        ).pipe(Layer.provide(settings(""))),
+        { disableLogger: true }
+      )
+      yield* Effect.addFinalizer(() => Effect.promise(sliceServer.dispose))
+      const toSlice = Layer.succeed(HttpClient.HttpClient)(
+        HttpClient.make((request, url) =>
+          Effect.promise(async () => {
+            const body = request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : null
+            const answer = await sliceServer.handler(
+              new Request(url, { method: request.method, headers: request.headers, body })
+            )
+
+            return HttpClientResponse.fromWeb(request, answer)
+          })
+        )
+      )
+      const hostWith = (peers: string) => {
+        const host = HttpRouter.toWebHandler(
+          Life.routes({ ...sample, slices: ["rewards"] }, offline, Passwords.bun).pipe(
+            Layer.provide([BunServices.layer, BunHttpPlatform.layer, toSlice, settings(peers)]),
+            Layer.provide(Layer.succeedContext(context))
+          ),
+          { disableLogger: true }
+        )
+
+        return Effect.as(
+          Effect.addFinalizer(() => Effect.promise(host.dispose)),
+          (input: string, init?: RequestInit) => host.handler(new Request(new URL(input, "https://sample.test"), init))
+        )
+      }
+      const fetch = yield* hostWith("rewards=http://rewards.test")
+      const signedUp = yield* post(fetch, "/auth/signup", credentials)
+      const cookie = (signedUp.headers.get("set-cookie") ?? "").split(";")[0] ?? ""
+      const slice = yield* rpcAs(Whoami, fetch, cookie, "https://sample.test/slices/rewards/rpc")
+      const stranger = yield* post(fetch, "/slices/rewards/rpc", {})
+      const noFlow = yield* post(yield* hostWith(""), "/slices/rewards/rpc", {}, cookie)
+      const direct = yield* Effect.promise(() =>
+        sliceServer
+          .handler(
+            new Request("http://rewards.test/internal/slice", {
+              method: "POST",
+              headers: { "x-suite-key": "k", "content-type": "application/ndjson" },
+              body: `${JSON.stringify({ _tag: "Request", id: "1", tag: "Who", payload: null, headers: [] })}\n`
+            })
+          )
+          .then((response) => response.text())
+      )
+
+      assert.strictEqual(yield* slice.Who(), "sample-app/password|shane")
+      assert.strictEqual(stranger.status, 401)
+      assert.strictEqual(noFlow.status, 503)
+      assert.include(direct, "Unauthenticated")
+    }).pipe(Effect.scoped, Effect.provide(Storage))
+  )
 })
+
+const settings = (peers: string) =>
+  ConfigProvider.layer(ConfigProvider.fromUnknown({ SUITE_INTERNAL_KEY: "k", SUITE_PEERS: peers }))
+
+const Whoami = RpcGroup.make(RpcMake.make("Who", { success: Schema.String })).middleware(Slice.SliceCaller)
