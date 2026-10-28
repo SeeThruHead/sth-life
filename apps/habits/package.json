@@ -40,6 +40,7 @@
     "@livestore/livestore": "0.5.0",
     "@livestore/wa-sqlite": "0.5.0",
     "@sth-life/framework": "workspace:*",
+    "@sth-life/habits-contract": "workspace:*",
     "@sth-life/kernel": "workspace:*",
     "@sth-life/platform": "workspace:*",
     "@stylexjs/stylex": "0.19.1",

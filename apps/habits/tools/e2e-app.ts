@@ -6,6 +6,8 @@ import { withPlatform } from "@sth-life/platform/Migrations.ts"
 import { declaration, version } from "../src/app/Definition.ts"
 import * as Life from "@sth-life/framework/Life.ts"
 import * as Database from "@sth-life/framework/Database.ts"
+import { BusRepo } from "@sth-life/framework/BusRepo.ts"
+import { Publisher } from "@sth-life/framework/Publisher.ts"
 import * as Snapshot from "@sth-life/framework/Snapshot.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
 
@@ -32,7 +34,7 @@ const App = Effect.gen(function* () {
         BunHttpServer.layer({ port, hostname: "127.0.0.1", gracefulShutdownTimeout: Duration.seconds(1) })
       ),
       Layer.provide(
-        Snapshot.layer("habits", Effect.void).pipe(
+        Layer.mergeAll(Snapshot.layer("habits", Effect.void), Publisher.layer.pipe(Layer.provide(BusRepo.layer))).pipe(
           Layer.provideMerge(Database.layer({ filename: `${dataDir}/habits.db`, migrations }))
         )
       ),

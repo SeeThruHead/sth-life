@@ -12,6 +12,8 @@ const migrations = withPlatform(own)
 import { declaration, version } from "../src/app/Definition.ts"
 import * as Life from "@sth-life/framework/Life.ts"
 import * as Database from "@sth-life/framework/Database.ts"
+import { BusRepo } from "@sth-life/framework/BusRepo.ts"
+import { Publisher } from "@sth-life/framework/Publisher.ts"
 import * as Snapshot from "@sth-life/framework/Snapshot.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
 import { browserAt } from "./support.ts"
@@ -44,7 +46,7 @@ const boot = (endpoint: Option.Option<URL>) =>
   }).pipe(
     Layer.provideMerge(BunHttpServer.layer({ port: 0 })),
     Layer.provideMerge(
-      Snapshot.layer("habits", Effect.void).pipe(
+      Layer.mergeAll(Snapshot.layer("habits", Effect.void), Publisher.layer.pipe(Layer.provide(BusRepo.layer))).pipe(
         Layer.provideMerge(Database.layer({ filename: ":memory:", migrations }))
       )
     ),

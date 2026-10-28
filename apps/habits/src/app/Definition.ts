@@ -9,6 +9,8 @@ import * as App from "@sth-life/platform/App.ts"
 import { Catalogue } from "../domains/catalogue/Catalogue.ts"
 import { Dashboards } from "../domains/dashboards/Dashboards.ts"
 import { Notifications } from "../domains/notifications/Notifications.ts"
+import { Progress } from "../domains/progress/Progress.ts"
+import { ProgressRepo } from "../domains/progress/ProgressRepo.ts"
 import { Settings } from "../domains/settings/Settings.ts"
 import { Tracking } from "../domains/tracking/Tracking.ts"
 import { ProfileTools } from "../features/account/contract.ts"
@@ -25,6 +27,7 @@ import { NotificationsTools } from "../features/notifications/contract.ts"
 import { NotificationsHandlers, NotificationsToolHandlers } from "../features/notifications/handlers.ts"
 import { ProgressTools } from "../features/progress/contract.ts"
 import { ProgressHandlers, ProgressToolHandlers } from "../features/progress/handlers.ts"
+import { scheduledWeekScores } from "../features/progress/weekScores.ts"
 import { Api } from "./Api.ts"
 import { schema } from "./LiveSchema.ts"
 import { migrations } from "./migrations.ts"
@@ -43,6 +46,7 @@ const domains = Layer.mergeAll(
   Tracking.layer,
   Notifications.layer,
   Settings.layer,
+  Progress.layer.pipe(Layer.provide(ProgressRepo.layer)),
   seedingDashboards
 )
 
@@ -95,7 +99,7 @@ export const declaration = {
   ),
   domains,
   deliverers: delivering,
-  jobs: Reminders.worker,
+  jobs: Layer.mergeAll(Reminders.worker, scheduledWeekScores),
   newUserPreferences: Settings.newUserPreferences
 }
 

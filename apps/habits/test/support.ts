@@ -22,6 +22,8 @@ import type { Hue } from "../src/domains/catalogue/Hue.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import { DisplayName, Password, Subject, Username } from "@sth-life/framework/identity/Account.ts"
 import * as Database from "@sth-life/framework/Database.ts"
+import { BusRepo } from "@sth-life/framework/BusRepo.ts"
+import { Publisher } from "@sth-life/framework/Publisher.ts"
 import * as Snapshot from "@sth-life/framework/Snapshot.ts"
 import { Stores } from "@sth-life/framework/Stores.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
@@ -81,9 +83,11 @@ export class PushService extends Context.Service<
   )
 }
 
-const Storage = Layer.mergeAll(Life.live(schema), Snapshot.layer("habits", Effect.void)).pipe(
-  Layer.provideMerge(Database.layer({ filename: ":memory:", migrations }))
-)
+const Storage = Layer.mergeAll(
+  Life.live(schema),
+  Snapshot.layer("habits", Effect.void),
+  Publisher.layer.pipe(Layer.provide([BusRepo.layer, Crypto]))
+).pipe(Layer.provideMerge(Database.layer({ filename: ":memory:", migrations })))
 
 export const Infrastructure = Layer.mergeAll(
   Storage,

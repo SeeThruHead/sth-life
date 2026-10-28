@@ -16,6 +16,8 @@ fileGroups:
     - /packages/framework/src/**/*
     - /packages/platform/package.json
     - /packages/platform/src/**/*
+    - /packages/habits-contract/package.json
+    - /packages/habits-contract/src/**/*
   pure:
     - src/kernel/**/*
     - src/client/lib/**/*
@@ -29,6 +31,7 @@ fileGroups:
     - "!src/domains/dashboards/Dashboards*.ts"
     - "!src/domains/notifications/Notifications*.ts"
     - "!src/domains/notifications/WebPush*.ts"
+    - "!src/domains/progress/Progress.ts"
 tasks:
   check:
     command: bun run check
