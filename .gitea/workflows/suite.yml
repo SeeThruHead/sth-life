@@ -5,6 +5,7 @@ on:
     paths:
       - "apps/habits/**"
       - "apps/wish-farm/**"
+      - "apps/ynab-connector/**"
       - "apps/suite/**"
       - "packages/**"
       - "package.json"
@@ -20,6 +21,7 @@ on:
     paths:
       - "apps/habits/**"
       - "apps/wish-farm/**"
+      - "apps/ynab-connector/**"
       - "apps/suite/**"
       - "packages/**"
       - "package.json"
@@ -75,7 +77,7 @@ jobs:
           GITEA_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
           REVISION: ${{ github.sha }}
           STACK: life
-          BUILT_FROM: apps/suite apps/habits apps/wish-farm
+          BUILT_FROM: apps/suite apps/habits apps/wish-farm apps/ynab-connector
         run: ./scripts/ci/reconcile
       - name: End to end, after the deploy
         env:
