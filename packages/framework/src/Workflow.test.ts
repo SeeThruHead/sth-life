@@ -170,12 +170,33 @@ describe("durable workflows", () => {
     }).pipe(Effect.provide(Running))
   )
 
+  it.effect("inside a transaction a run is only begun and a signal only delivered; the worker drives them later", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const workflows = yield* Workflows
+      yield* workflows.begin(reward, "run-8", { name: "nap" })
+      const begun = yield* statusOf("run-8")
+      yield* workflows.resumeDue
+      yield* workflows.deliver("score:nap", Schema.Finite, 1)
+      const woken = yield* statusOf("run-8")
+      yield* workflows.deliver("score:nobody", Schema.Finite, 1)
+      yield* workflows.resumeDue
+
+      assert.deepStrictEqual(begun, Option.some(["running", null, 0, null]))
+      assert.deepStrictEqual(woken, Option.some(["running", null, 0, null]))
+      assert.deepStrictEqual(
+        Option.map(yield* statusOf("run-8"), ([status]) => status),
+        Option.some("done")
+      )
+    }).pipe(Effect.provide(Running))
+  )
+
   it.effect("the worker picks up runs that are due", () =>
     Effect.gen(function* () {
       yield* atNow
       const repo = yield* WorkflowRepo
       yield* workflowsStartedByHand(repo)
-      yield* Layer.build(Workflows.worker)
+      yield* Layer.build(Workflows.worker())
       yield* TestClock.adjust("1 second")
 
       assert.deepStrictEqual(

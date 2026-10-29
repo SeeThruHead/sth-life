@@ -62,6 +62,8 @@ export class Workflows extends Context.Service<
   {
     start<I, IE, E, R>(workflow: Workflow<I, IE, E, R>, runId: string, input: I): Effect.Effect<void>
     signal<A, I>(key: string, schema: Schema.Codec<A, I>, payload: A): Effect.Effect<void>
+    begin<I, IE, E, R>(workflow: Workflow<I, IE, E, R>, runId: string, input: I): Effect.Effect<void>
+    deliver<A, I>(key: string, schema: Schema.Codec<A, I>, payload: A): Effect.Effect<void>
     readonly resumeDue: Effect.Effect<number>
     run(runId: string): Effect.Effect<Option.Option<Run>>
   }
@@ -142,14 +144,24 @@ export class Workflows extends Context.Service<
           yield* settleFailed(run, error.value.reason)
         })
 
-        const start = Effect.fn("Workflows.start")(function* <I, IE, E, R>(
+        const begin = Effect.fn("Workflows.begin")(function* <I, IE, E, R>(
           workflow: Workflow<I, IE, E, R>,
           runId: string,
           input: I
         ) {
           const json = yield* Schema.encodeEffect(Schema.fromJsonString(workflow.input))(input).pipe(Effect.orDie)
           yield* repo.insert({ id: runId, workflow: workflow.name, input: json, at: yield* now })
-          yield* drive(runId)
+        })
+
+        const deliver = Effect.fn("Workflows.deliver")(function* <A, I>(
+          key: string,
+          schema: Schema.Codec<A, I>,
+          payload: A
+        ) {
+          const json = yield* Schema.encodeEffect(Schema.fromJsonString(schema))(payload).pipe(Effect.orDie)
+          const at = yield* now
+          yield* repo.recordSignal(key, json, at)
+          yield* repo.wake(key, at)
         })
 
         const signal = Effect.fn("Workflows.signal")(function* <A, I>(
@@ -173,15 +185,25 @@ export class Workflows extends Context.Service<
           return yield* repo.run(runId)
         })
 
-        return Workflows.of({ start, signal, resumeDue, run })
+        const start = Effect.fn("Workflows.start")(function* <I, IE, E, R>(
+          workflow: Workflow<I, IE, E, R>,
+          runId: string,
+          input: I
+        ) {
+          yield* begin(workflow, runId, input)
+          yield* drive(runId)
+        })
+
+        return Workflows.of({ start, signal, begin, deliver, resumeDue, run })
       })
     )
 
-  static readonly worker = Layer.effectDiscard(
-    Effect.gen(function* () {
-      const workflows = yield* Workflows
+  static readonly worker = (every: Duration.Input = "30 seconds") =>
+    Layer.effectDiscard(
+      Effect.gen(function* () {
+        const workflows = yield* Workflows
 
-      yield* workflows.resumeDue.pipe(Effect.repeat(Schedule.spaced("30 seconds")), Effect.forkScoped)
-    })
-  )
+        yield* workflows.resumeDue.pipe(Effect.repeat(Schedule.spaced(every)), Effect.forkScoped)
+      })
+    )
 }

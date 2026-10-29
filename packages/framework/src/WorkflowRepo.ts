@@ -66,6 +66,7 @@ export class WorkflowRepo extends Context.Service<
     signal(key: string): Effect.Effect<Option.Option<string>>
     recordSignal(key: string, payload: string, at: string): Effect.Effect<void>
     waitingOn(key: string): Effect.Effect<ReadonlyArray<string>>
+    wake(key: string, at: string): Effect.Effect<void>
     due(now: string): Effect.Effect<ReadonlyArray<string>>
     settle(
       id: string,
@@ -161,6 +162,13 @@ export class WorkflowRepo extends Context.Service<
         return (yield* waiting(key)).map((row) => row.id)
       }, Effect.orDie)
 
+      const wake = Effect.fn("WorkflowRepo.wake")(function* (key: string, at: string) {
+        yield* sql`
+          UPDATE framework_workflow_runs SET status = 'running', waiting_for = NULL, next_at = ${at}
+          WHERE status = 'waiting' AND waiting_for = ${key}
+        `
+      }, Effect.orDie)
+
       const due = Effect.fn("WorkflowRepo.due")(function* (now: string) {
         return (yield* dueRuns(now)).map((row) => row.id)
       }, Effect.orDie)
@@ -183,7 +191,7 @@ export class WorkflowRepo extends Context.Service<
         `
       }, Effect.orDie)
 
-      return WorkflowRepo.of({ run, insert, step, recordStep, signal, recordSignal, waitingOn, due, settle })
+      return WorkflowRepo.of({ run, insert, step, recordStep, signal, recordSignal, waitingOn, wake, due, settle })
     })
   )
 }
