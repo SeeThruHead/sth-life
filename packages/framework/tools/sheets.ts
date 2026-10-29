@@ -26,7 +26,11 @@ const stories = Object.values(index.entries)
   .sort((a, b) => a.id.localeCompare(b.id))
 
 if (stories.length === 0) {
-  console.error(only === undefined ? `no States stories found at ${base}; pass --only <words>` : `no story matches "${only}" at ${base}`)
+  console.error(
+    only === undefined
+      ? `no States stories found at ${base}; pass --only <words>`
+      : `no story matches "${only}" at ${base}`
+  )
   process.exit(1)
 }
 
@@ -85,7 +89,8 @@ const shoot = async (browser: Browser, story: Entry, view: (typeof views)[number
         })
   const steps = await page.evaluate(() => {
     const scrolls = (element: HTMLElement) =>
-      element.scrollHeight > element.clientHeight + 1 && ["auto", "scroll"].includes(getComputedStyle(element).overflowY)
+      element.scrollHeight > element.clientHeight + 1 &&
+      ["auto", "scroll"].includes(getComputedStyle(element).overflowY)
     const onTop = (element: HTMLElement) => {
       const rect = element.getBoundingClientRect()
       const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + Math.min(rect.height, 200) / 2)

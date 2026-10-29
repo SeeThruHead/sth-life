@@ -17,8 +17,6 @@ fileGroups:
     - /apps/rewards/src/**/*
     - /packages/rewards-contract/package.json
     - /packages/rewards-contract/src/**/*
-    - /packages/rewards-slice/package.json
-    - /packages/rewards-slice/src/**/*
     - /packages/budget-contract/package.json
     - /packages/budget-contract/src/**/*
     - /packages/habits-contract/package.json

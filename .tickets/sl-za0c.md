@@ -1,6 +1,6 @@
 ---
 id: sl-za0c
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-29T01:01:23Z

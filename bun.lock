@@ -482,27 +482,6 @@
         "vitest": "5.0.5",
       },
     },
-    "packages/rewards-slice": {
-      "name": "@sth-life/rewards-slice",
-      "dependencies": {
-        "@sth-life/framework": "workspace:*",
-        "@sth-life/kernel": "workspace:*",
-        "@stylexjs/stylex": "0.19.1",
-        "effect": "4.0.5",
-        "foldkit": "0.168.0",
-      },
-      "devDependencies": {
-        "@effect/vitest": "4.0.5",
-        "@sth-life/lint": "workspace:*",
-        "@types/bun": "1.4.3",
-        "@vitest/coverage-istanbul": "5.0.5",
-        "oxfmt": "0.73.0",
-        "oxlint": "1.88.0",
-        "oxlint-tsgolint": "7.0.2004",
-        "typescript": "7.0.2",
-        "vitest": "5.0.5",
-      },
-    },
     "packages/wish-farm-contract": {
       "name": "@sth-life/wish-farm-contract",
       "dependencies": {
@@ -1129,8 +1108,6 @@
     "@sth-life/platform": ["@sth-life/platform@workspace:packages/platform"],
 
     "@sth-life/rewards-contract": ["@sth-life/rewards-contract@workspace:packages/rewards-contract"],
-
-    "@sth-life/rewards-slice": ["@sth-life/rewards-slice@workspace:packages/rewards-slice"],
 
     "@sth-life/wish-farm-contract": ["@sth-life/wish-farm-contract@workspace:packages/wish-farm-contract"],
 

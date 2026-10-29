@@ -31,7 +31,7 @@ const Key = Config.Redacted("SUITE_INTERNAL_KEY")
 
 const Peers = Config.String("SUITE_PEERS").pipe(Config.withDefault(""), Config.map(peersOf))
 
-export const guard = HttpRouter.middleware()(
+const guard = HttpRouter.middleware()(
   Effect.gen(function* () {
     const key = Option.map(yield* Config.option(Key), Redacted.value)
 
@@ -55,17 +55,7 @@ export const serve = <R extends Rpc.Any, E, RH>(
     Layer.provide(guard.layer)
   )
 
-export const urlOf = Effect.fnUntraced(function* (peer: string) {
-  return yield* Effect.fromOption(Option.fromNullishOr((yield* Peers).get(peer))).pipe(
-    Effect.mapError(() => new PeerMissing({ peer }))
-  )
-})
-
 export const running = Effect.map(Peers, (peers) => new Set(peers.keys()))
-
-export const keyHeaderName = keyHeader
-
-export const suiteKey = Effect.map(Key, Redacted.value)
 
 export const client = Effect.fnUntraced(function* <R extends Rpc.Any>(peer: string, group: RpcGroup.RpcGroup<R>) {
   const key = Redacted.value(yield* Key)
