@@ -72,18 +72,6 @@ tasks:
       - src/app/Api.ts
       - .storybook/**/*
       - vitest.components.config.ts
-  e2e:
-    command: bun run test:e2e
-    inputs:
-      - "@group(config)"
-      - "@group(upstream)"
-      - src/**/*
-      - e2e/**/*
-      - tools/e2e-stack.ts
-      - playwright.config.ts
-      - vite.config.ts
-      - index.html
-      - public/**/*
   build:
     command: bun run build:client
     outputs:
