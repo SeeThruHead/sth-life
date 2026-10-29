@@ -27,15 +27,14 @@ import type { Draft } from "./editor/draft.ts"
 import { counted, slotLabels } from "../../lib/wording.ts"
 import { groupHabits, groupNote, groupOf, groupSlot, restBetween, summary } from "./habit.ts"
 import { Message } from "./update.ts"
-import * as RewardSlot from "@sth-life/rewards-slice/client/components/RewardSlot.ts"
-import type * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
-import type { Day } from "@sth-life/kernel/Day.ts"
+import type { Overview } from "@sth-life/rewards-contract/Rewards.ts"
+import { RewardField } from "../../components/habits/RewardField.ts"
+import { draftFor, rewardState } from "./reward.ts"
 import type { Model } from "./update.ts"
 
 export type Props = {
   readonly ui: Model
-  readonly rewards: Rewards.Model
-  readonly today: Day
+  readonly rewards: Overview | null
   readonly look: Look
   readonly categories: ReadonlyArray<Category>
   readonly habits: ReadonlyArray<Habit>
@@ -50,6 +49,7 @@ const editor = (h: HtmlBuilder<Message>, props: Props, draft: Draft): Html =>
     categories: props.categories,
     group: groupSlot(draft, props, props.ui.choosingGroup),
     toMessage: (message) => Message.GotEditor({ message }),
+    more: rewardFields(h, props, draft),
     onSave: Message.Saved(),
     onCancel: Message.Cancelled(),
     onArchive: Message.Archived(),
@@ -64,21 +64,23 @@ const editor = (h: HtmlBuilder<Message>, props: Props, draft: Draft): Html =>
     }
   })
 
-const rewardView = defineView<
-  { readonly rewards: Rewards.Model; readonly habit: RewardSlot.Habit; readonly today: Day },
-  Rewards.Message
->((model, h) => RewardSlot.habitActions(model.rewards, model.habit, model.today, h))
-
-const rewardSlot = (h: HtmlBuilder<Message>, props: Props, draft: Draft): ReadonlyArray<Html> => {
-  const habit = props.habits.find((each) => each.id === draft.habitId)
-  if (habit === undefined) return []
+const rewardFields = (h: HtmlBuilder<Message>, props: Props, draft: Draft): ReadonlyArray<Html> => {
+  const habitId = draft.habitId
+  if (habitId === null) return []
+  const state = rewardState(props.rewards, habitId, props.ui.reward)
+  if (state === null) return []
 
   return [
-    h.submodel({
-      slotId: "rewards",
-      view: rewardView,
-      model: { rewards: props.rewards, habit: { id: habit.id, name: habit.name }, today: props.today },
-      toParentMessage: (message) => Message.GotRewards({ message })
+    RewardField(h, {
+      state,
+      onSetUp: Message.SettingUpReward(),
+      onEdit:
+        state._tag === "On" ? Message.EditingReward({ draft: draftFor(state.reward) }) : Message.SettingUpReward(),
+      onChange: (value) => Message.ChangedRewardAmount({ value }),
+      onLeave: Message.LeftRewardAmount(),
+      onSave: Message.SavedReward({ habitId }),
+      onCancel: Message.CancelledReward(),
+      onStop: state._tag === "On" ? Message.StoppedReward({ rewardId: state.reward.id }) : Message.CancelledReward()
     })
   ]
 }
@@ -89,9 +91,7 @@ const sheets = (h: HtmlBuilder<Message>, props: Props, placement: "cover" | "sid
 const stacked = (h: HtmlBuilder<Message>, props: Props, placement: "cover" | "side"): ReadonlyArray<Html> => [
   ...Option.match(props.ui.draft, {
     onNone: () => [],
-    onSome: (draft) => [
-      Sheet(h, { label: "Habit", placement, children: [editor(h, props, draft), ...rewardSlot(h, props, draft)] })
-    ]
+    onSome: (draft) => [Sheet(h, { label: "Habit", placement, children: [editor(h, props, draft)] })]
   }),
   ...Option.match(props.ui.category, {
     onNone: () => [],

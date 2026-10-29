@@ -3,7 +3,8 @@ import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
 import { CategoryFields, CategoryNameInput } from "../../../domains/catalogue/Category.ts"
 import * as Form from "@sth-life/framework/Form.ts"
-import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
+import { Cents, RewardId } from "@sth-life/rewards-contract/Rewards.ts"
+import { RewardDraft, newDraft, rewardForm } from "./reward.ts"
 import { HabitConfig, HabitPatch, changes, isEmptyPatch } from "../../../domains/catalogue/Habit.ts"
 import { Hue } from "../../../domains/catalogue/Hue.ts"
 import type { Category } from "../../../domains/catalogue/Category.ts"
@@ -24,7 +25,8 @@ export const Model = Schema.Struct({
   draft: Schema.Option(Editor.Draft),
   category: Schema.Option(CategoryDraft),
   group: Schema.Option(GroupEditor.GroupDraft),
-  choosingGroup: Schema.Boolean
+  choosingGroup: Schema.Boolean,
+  reward: Schema.Option(RewardDraft)
 })
 export type Model = typeof Model.Type
 
@@ -32,7 +34,8 @@ export const initial: Model = {
   draft: Option.none(),
   category: Option.none(),
   group: Option.none(),
-  choosingGroup: false
+  choosingGroup: false,
+  reward: Option.none()
 }
 
 export const Message = defineMessageUnion({
@@ -59,7 +62,13 @@ export const Message = defineMessageUnion({
   ChoosingGroup: { open: Schema.Boolean },
   JoinedGroup: { id: GroupId },
   LeftGroup: {},
-  GotRewards: { message: Rewards.Message }
+  SettingUpReward: {},
+  EditingReward: { draft: RewardDraft },
+  ChangedRewardAmount: { value: Schema.String },
+  LeftRewardAmount: {},
+  SavedReward: { habitId: HabitId },
+  CancelledReward: {},
+  StoppedReward: { rewardId: RewardId }
 })
 export type Message = typeof Message.Type
 
@@ -71,7 +80,9 @@ export const OutMessage = defineMessageUnion({
   CreateCategory: { fields: CategoryFields },
   SaveGroup: { groupId: Schema.NullOr(GroupId), fields: GroupFields },
   RemoveGroup: { groupId: GroupId },
-  Rewards: { message: Rewards.Message }
+  StartReward: { habitId: HabitId, amount: Cents },
+  ChangeReward: { rewardId: RewardId, amount: Cents },
+  StopReward: { rewardId: RewardId }
 })
 export type OutMessage = typeof OutMessage.Type
 
@@ -236,14 +247,46 @@ const openedGroup = (model: Model, context: Context, id: GroupId): Model => ({
   )
 })
 
+const savedReward = (model: Model, habitId: HabitId): Return =>
+  Option.match(model.reward, {
+    onNone: () => ({ model }),
+    onSome: (draft) => {
+      const checked = rewardForm.submit(draft)
+
+      return Option.match(checked.values, {
+        onNone: () => ({ model: { ...model, reward: Option.some(checked.draft) } }),
+        onSome: ({ amount }) => ({
+          model: { ...model, reward: Option.none() },
+          outMessage:
+            draft.rewardId === null
+              ? OutMessage.StartReward({ habitId, amount })
+              : OutMessage.ChangeReward({ rewardId: draft.rewardId, amount })
+        })
+      })
+    }
+  })
+
 export const update = (model: Model, message: Message, context: Context): Return =>
   Message.match<Return>(message, {
-    GotRewards: ({ message: child }) => ({ model, outMessage: OutMessage.Rewards({ message: child }) }),
-    OpenedHabit: ({ id }) => ({ model: opened(model, context, id) }),
+    SettingUpReward: () => ({ model: { ...model, reward: Option.some(newDraft) } }),
+    EditingReward: ({ draft }) => ({ model: { ...model, reward: Option.some(draft) } }),
+    ChangedRewardAmount: ({ value }) => ({
+      model: { ...model, reward: Option.map(model.reward, (draft) => rewardForm.edit(draft, "amount", value)) }
+    }),
+    LeftRewardAmount: () => ({
+      model: { ...model, reward: Option.map(model.reward, (draft) => rewardForm.leave(draft, "amount")) }
+    }),
+    SavedReward: ({ habitId }) => savedReward(model, habitId),
+    CancelledReward: () => ({ model: { ...model, reward: Option.none() } }),
+    StoppedReward: ({ rewardId }) => ({
+      model: { ...model, reward: Option.none() },
+      outMessage: OutMessage.StopReward({ rewardId })
+    }),
+    OpenedHabit: ({ id }) => ({ model: { ...opened(model, context, id), reward: Option.none() } }),
     StartedNew: () => ({
       model: { ...model, choosingGroup: false, draft: Option.some(Editor.blank(context.categories, context.today)) }
     }),
-    Cancelled: () => ({ model: { ...model, draft: Option.none(), choosingGroup: false } }),
+    Cancelled: () => ({ model: { ...model, draft: Option.none(), choosingGroup: false, reward: Option.none() } }),
     Saved: () => saved(model),
     Archived: () => archived(model),
     LoggedToday: () => loggedToday(model),

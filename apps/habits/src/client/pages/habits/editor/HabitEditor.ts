@@ -36,6 +36,7 @@ export type HabitEditorProps<M> = {
   readonly onLog: M
   readonly onNewCategory: M
   readonly groupActions: GroupActions<M>
+  readonly more?: ReadonlyArray<Html>
 }
 
 export type GroupActions<M> = {
@@ -329,6 +330,7 @@ export const HabitEditor = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): H
           })
         ]
       }),
+      ...(props.more ?? []),
       Stack(h, {
         direction: "row",
         spread: true,

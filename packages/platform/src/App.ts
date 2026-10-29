@@ -3,6 +3,7 @@ import { Config, Deferred, Duration, Effect, FileSystem, Layer, Option } from "e
 import { FetchHttpClient } from "effect/http"
 import type { Bus } from "@sth-life/framework/Bus.ts"
 import { BusRepo } from "@sth-life/framework/BusRepo.ts"
+import * as Internal from "@sth-life/framework/Internal.ts"
 import * as Database from "@sth-life/framework/Database.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
 import { Publisher } from "@sth-life/framework/Publisher.ts"
@@ -64,6 +65,19 @@ export type Definition<E> = {
 }
 
 export const make = <E>(definition: Definition<E>): Definition<E> => definition
+
+export const optional = <E, S, E2>(
+  definition: Definition<E>,
+  unit: string,
+  layer: Layer.Layer<S, E2, Provided>
+): Definition<E | E2 | Config.ConfigError> => ({
+  ...definition,
+  layer: Layer.unwrap(
+    Effect.map(Internal.running, (running) =>
+      running.has(unit) ? definition.layer.pipe(Layer.provide(layer)) : definition.layer
+    )
+  )
+})
 
 const relaying = (name: string) => Layer.effectDiscard(Effect.forkScoped(relay(name, "200 millis")))
 

@@ -9,13 +9,14 @@ import * as Habits from "../features/habits/contract.ts"
 import * as Log from "../features/log/contract.ts"
 import * as Notifications from "../features/notifications/contract.ts"
 import * as Progress from "../features/progress/contract.ts"
+import * as RewardActions from "../features/rewards/contract.ts"
 import { Api } from "./Api.ts"
 import { declaration } from "./Definition.ts"
 
 const isAction = (value: unknown): value is { readonly name: string } =>
   Predicate.hasProperty(value, "rpc") && Predicate.hasProperty(value, "tool") && Predicate.hasProperty(value, "name")
 
-const actions = [AdminBackup, Account, Backup, Dashboards, Habits, Log, Notifications, Progress]
+const actions = [AdminBackup, Account, Backup, Dashboards, Habits, Log, Notifications, Progress, RewardActions]
   .flatMap((contract) => Object.values(contract).filter(isAction))
   .map((action) => action.name)
   .concat([...TokenApi.requests.keys()])

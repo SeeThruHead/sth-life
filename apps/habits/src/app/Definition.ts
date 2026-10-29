@@ -26,6 +26,8 @@ import { LogHandlers, LogToolHandlers } from "../features/log/handlers.ts"
 import { NotificationsTools } from "../features/notifications/contract.ts"
 import { NotificationsHandlers, NotificationsToolHandlers } from "../features/notifications/handlers.ts"
 import { ProgressTools } from "../features/progress/contract.ts"
+import { RewardsTools } from "../features/rewards/contract.ts"
+import { RewardsHandlers, RewardsToolHandlers } from "../features/rewards/handlers.ts"
 import { ProgressHandlers, ProgressToolHandlers } from "../features/progress/handlers.ts"
 import { scheduledWeekScores } from "../features/progress/weekScores.ts"
 import { Api } from "./Api.ts"
@@ -63,7 +65,6 @@ const delivering = Effect.gen(function* () {
 export const declaration = {
   name: "habits",
   version,
-  slices: ["rewards"],
   migrations,
   live: schema,
   api: Api,
@@ -76,7 +77,8 @@ export const declaration = {
     HabitsHandlers,
     LogHandlers,
     NotificationsHandlers,
-    ProgressHandlers
+    ProgressHandlers,
+    RewardsHandlers
   ),
   tools: Toolkit.merge(
     ProfileTools,
@@ -86,7 +88,8 @@ export const declaration = {
     HabitsTools,
     LogTools,
     NotificationsTools,
-    ProgressTools
+    ProgressTools,
+    RewardsTools
   ),
   toolHandlers: Layer.mergeAll(
     ProfileToolHandlers,
@@ -96,7 +99,8 @@ export const declaration = {
     HabitsToolHandlers,
     LogToolHandlers,
     NotificationsToolHandlers,
-    ProgressToolHandlers
+    ProgressToolHandlers,
+    RewardsToolHandlers
   ),
   domains,
   deliverers: delivering,

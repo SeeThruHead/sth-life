@@ -2,9 +2,8 @@ import type { Meta, StoryObj } from "@storybook/html-vite"
 import { Option } from "effect"
 import { expect, userEvent, waitFor, within } from "storybook/test"
 import * as Habits from "./habits/update.ts"
-import { Cents, RewardId } from "@sth-life/rewards-slice/Api.ts"
-import type { RewardView } from "@sth-life/rewards-slice/Api.ts"
-import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
+import { Cents, RewardId } from "@sth-life/rewards-contract/Rewards.ts"
+import type { RewardView } from "@sth-life/rewards-contract/Rewards.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import * as Sample from "../sample/sample.ts"
 import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
@@ -75,49 +74,64 @@ export const HabitEditor: StoryObj = {
 
 const gym = Sample.habits.find((habit) => habit.name === "Gym")
 
-const rewardOpen = (rewards: ReadonlyArray<RewardView>): Rewards.Model => ({
-  ...Rewards.initial,
-  open: { habitId: gym?.id ?? "", habitName: "Gym" },
-  overview: { unavailable: null, rewards }
-})
-
 const gymReward: RewardView = {
   id: RewardId.make("01900000-0000-7000-8000-000000000001"),
   habitId: gym?.id ?? "",
   habitName: "Gym",
-  amount: Cents.make(25000),
+  amount: Cents.make(10000),
   weeks: [
-    { week: Day.make("2026-11-01"), state: "waiting", wishName: null, note: null },
-    { week: Day.make("2026-10-25"), state: "treat", wishName: "Tablet", note: null }
+    { week: Day.make("2026-11-01"), state: "waiting", amount: 10000, wishName: "Tablet", note: null },
+    { week: Day.make("2026-10-25"), state: "treat", amount: 10000, wishName: "Tablet", note: null }
   ]
 }
 
 export const HabitReward: StoryObj = {
   name: "Habit editor, reward running",
   render: (_args, { globals }: Context) =>
-    Programs.habits(
-      appearanceOf(globals),
-      "phone",
-      editingGym(),
-      Sample.data(appearanceOf(globals)),
-      rewardOpen([gymReward])
-    ),
+    Programs.habits(appearanceOf(globals), "phone", editingGym(), Sample.data(appearanceOf(globals)), {
+      unavailable: null,
+      rewards: [gymReward]
+    }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const dialog = await canvas.findByRole("dialog", { name: "Reward for Gym" })
-    await expect(within(dialog).getByText("Week of Oct 25: Perfect week: $250 went to Tablet")).toBeTruthy()
-    await expect(within(dialog).getByRole("button", { name: "Stop the reward on Gym" })).toBeTruthy()
+    await expect(await canvas.findByText("$100 held back each week")).toBeTruthy()
+    await expect(canvas.getByText("Perfect week: $100 went back to Tablet")).toBeTruthy()
+    await userEvent.click(canvas.getByRole("button", { name: "Change" }))
+    const amount = await canvas.findByRole("textbox", { name: "Amount held back each week, in dollars" })
+    await expect(amount).toHaveValue("100")
+    await userEvent.clear(amount)
+    await userEvent.type(amount, "lots")
+    await userEvent.click(canvas.getByRole("button", { name: "Save amount" }))
+    await expect(await canvas.findByText("Write an amount in dollars, like 100 or 25.50")).toBeTruthy()
   }
 }
 
 export const HabitRewardOffer: StoryObj = {
   name: "Habit editor, reward offered",
   render: (_args, { globals }: Context) =>
-    Programs.habits(appearanceOf(globals), "phone", editingGym(), Sample.data(appearanceOf(globals)), rewardOpen([])),
+    Programs.habits(appearanceOf(globals), "phone", editingGym(), Sample.data(appearanceOf(globals)), {
+      unavailable: null,
+      rewards: []
+    }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const dialog = await canvas.findByRole("dialog", { name: "Reward for Gym" })
-    await expect(within(dialog).getByRole("button", { name: "Start the reward" })).toBeTruthy()
+    await userEvent.click(await canvas.findByRole("button", { name: "Set up a reward" }))
+    await expect(await canvas.findByRole("textbox", { name: "Amount held back each week, in dollars" })).toHaveValue(
+      "100"
+    )
+    await userEvent.click(canvas.getAllByRole("button", { name: "Cancel" }).at(-1) ?? canvasElement)
+  }
+}
+
+export const HabitRewardUnavailable: StoryObj = {
+  name: "Habit editor, rewards unavailable",
+  render: (_args, { globals }: Context) =>
+    Programs.habits(appearanceOf(globals), "phone", editingGym(), Sample.data(appearanceOf(globals)), {
+      unavailable: "Rewards need you signed in with Pocket ID in Habits and Wish Farm, so both know it's you.",
+      rewards: []
+    }),
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByText(/Rewards need you signed in with Pocket ID/)).toBeTruthy()
   }
 }
 

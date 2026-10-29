@@ -1,5 +1,3 @@
-import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
-import type { RewardsClient } from "@sth-life/rewards-slice/client/RewardsClient.ts"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { Option } from "effect"
 import type { Update } from "foldkit"
@@ -39,7 +37,6 @@ import type { Data, Model, Ready } from "./model.ts"
 
 export type Phone =
   | ApiClient
-  | RewardsClient
   | AuthClient
   | AppVersion
   | BrowserPush
@@ -148,7 +145,10 @@ const loaded = (model: Model, data: Data): Return => ({
     offline: false,
     session: model.session._tag === "Ready" ? { ...model.session, data } : ready(data, isWide(model))
   },
-  commands: model.session._tag === "Ready" ? [] : [Commands.CheckPush(), Commands.CheckAdmin()]
+  commands: [
+    Commands.LoadRewards(),
+    ...(model.session._tag === "Ready" ? [] : [Commands.CheckPush(), Commands.CheckAdmin()])
+  ]
 })
 
 const auth = (model: Model, message: Auth.Message): Return => {
@@ -250,17 +250,13 @@ const habits = (session: Ready, message: Habits.Message): Step => {
       })),
       commands: [Commands.RemoveGroup({ groupId })]
     }),
-    Rewards: ({ message: child }) => rewards(base, child)
+    StartReward: ({ habitId, amount }) => ({ session: base, commands: [Commands.StartReward({ habitId, amount })] }),
+    ChangeReward: ({ rewardId, amount }) => ({
+      session: base,
+      commands: [Commands.ChangeReward({ rewardId, amount })]
+    }),
+    StopReward: ({ rewardId }) => ({ session: base, commands: [Commands.StopReward({ rewardId })] })
   })
-}
-
-const rewards = (session: Ready, message: Rewards.Message): Step => {
-  const next = Rewards.update(session.ui.rewards, message)
-
-  return {
-    session: { ...session, ui: { ...session.ui, rewards: next.model } },
-    commands: Command.mapMessages(next.commands, (child) => Message.GotRewards({ message: child }))
-  }
 }
 
 const withPreferences = (data: Data, patch: PreferencesPatch): Data => ({
@@ -377,7 +373,9 @@ export const update = (model: Model, message: Message): Return =>
       onReady(model, (session) =>
         child._tag === "Restored" ? thenReload(settings(session, child)) : settings(session, child)
       ),
-    GotRewards: ({ message: child }) => onReady(model, (session) => rewards(session, child)),
+    RewardsLoaded: ({ overview }) =>
+      onReady(model, (session) => ({ session: { ...session, ui: { ...session.ui, rewards: overview } } })),
+    RewardsChanged: () => ({ model, commands: [Commands.LoadRewards()] }),
     GotDashboard: ({ message: child }) => onReady(model, (session) => dashboard(session, child)),
     StoreChanged: ({ catalogue, counts, boards }) => stored(model, { catalogue, counts, boards }),
     ConnectionChanged: ({ online }) => ({ model: { ...model, offline: !online } }),

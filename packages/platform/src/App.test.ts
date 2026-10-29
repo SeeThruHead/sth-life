@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { BunServices } from "@effect/platform-bun"
-import { ConfigProvider, Deferred, Effect, Exit, FileSystem, Layer, Option, Ref } from "effect"
+import { ConfigProvider, Context, Deferred, Effect, Exit, FileSystem, Layer, Option, Ref } from "effect"
 import { FetchHttpClient, HttpClient, HttpRouter, HttpServerResponse } from "effect/http"
 import { SqlClient } from "effect/sql"
 import * as App from "./App.ts"
@@ -31,6 +31,60 @@ const notes = (address: Deferred.Deferred<string>) =>
       reportAddress(address)
     )
   })
+
+class Marker extends Context.Service<Marker, string>()("platform/test/Marker") {}
+
+const asking = (address: Deferred.Deferred<string>) =>
+  App.optional(
+    App.make({
+      name: "asking",
+      version: "1.0.0",
+      migrations: {},
+      layer: Layer.mergeAll(
+        HttpRouter.serve(
+          HttpRouter.add(
+            "GET",
+            "/marker",
+            Effect.map(Effect.serviceOption(Marker), (found) =>
+              HttpServerResponse.text(Option.getOrElse(found, () => "none"))
+            )
+          ),
+          { disableLogger: true }
+        ),
+        reportAddress(address)
+      )
+    }),
+    "rewards",
+    Layer.succeed(Marker, "provided")
+  )
+
+const markerWith = (peers: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const folder = yield* fs.makeTempDirectoryScoped()
+
+    return yield* fetchWhileRunning(
+      (address) =>
+        App.layer(asking(address), { port: 0, folder, collector: Option.none(), restart: Effect.void }).pipe(
+          Layer.provide([
+            BusLog.layer(`${folder}/bus.db`),
+            ConfigProvider.layer(ConfigProvider.fromUnknown({ SUITE_PEERS: peers }))
+          ])
+        ),
+      "/marker"
+    )
+  }).pipe(Effect.scoped)
+
+describe("an optional dependency", () => {
+  it.live("is in an app's layer graph only when the unit that provides it runs in the suite", () =>
+    Effect.gen(function* () {
+      expect([
+        yield* markerWith("rewards=http://127.0.0.1:3005"),
+        yield* markerWith("ynab=http://127.0.0.1:3004")
+      ]).toEqual(["provided", "none"])
+    }).pipe(Effect.provide([BunServices.layer, FetchHttpClient.layer]))
+  )
+})
 
 describe("an app under the platform", () => {
   it.live("gets its own database in its folder, migrated, and serves on the port it was given", () =>

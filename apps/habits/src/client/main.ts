@@ -4,7 +4,6 @@ import "@fontsource-variable/fraunces"
 import "./base.css"
 import { Effect, Layer, Schema, Stream } from "effect"
 import { Runtime } from "foldkit"
-import { RewardsClient } from "@sth-life/rewards-slice/client/RewardsClient.ts"
 import * as Subscription from "foldkit/subscription"
 import { ApiClient } from "./api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
@@ -132,7 +131,6 @@ Runtime.run(
     resources: Layer.mergeAll(
       ApiClient.layer(origin),
       AuthClient.layer(origin),
-      RewardsClient.layer(origin),
       AppVersion.layer(origin),
       BrowserPush.layer,
       Phone,

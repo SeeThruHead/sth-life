@@ -1,4 +1,4 @@
-import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
+import type { Overview } from "@sth-life/rewards-contract/Rewards.ts"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
@@ -67,7 +67,7 @@ export const habits = (
   frame: "phone" | "wide",
   ui: HabitsUpdate.Model,
   data = Sample.data(appearance),
-  rewards: Rewards.Model = Rewards.initial
+  rewards: Overview | null = null
 ) =>
   mount<HabitsUpdate.Model, HabitsUpdate.Message>(
     {

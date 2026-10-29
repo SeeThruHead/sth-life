@@ -1,3 +1,4 @@
+import { Cents, RewardId } from "@sth-life/rewards-contract/Rewards.ts"
 import { DateTime, Duration, Effect, Option, Schema } from "effect"
 import { OtlpExporter } from "effect/observability"
 import * as Command from "foldkit/command"
@@ -221,6 +222,44 @@ export const CreateToken = Command.define("CreateToken", {
   execute: ({ name }) =>
     Effect.flatMap(ApiClient, (api) => api.CreateApiToken({ name })).pipe(
       Effect.map((created) => Message.TokenCreated(created)),
+      Effect.catch(failed)
+    )
+})
+
+export const LoadRewards = Command.define("LoadRewards", {
+  messages: [Message.RewardsLoaded],
+  execute: Effect.flatMap(ApiClient, (api) => api.GetRewards({})).pipe(
+    Effect.map((overview) => Message.RewardsLoaded({ overview })),
+    Effect.orElseSucceed(() => Message.RewardsLoaded({ overview: null }))
+  )
+})
+
+export const StartReward = Command.define("StartReward", {
+  args: { habitId: HabitId, amount: Cents },
+  messages: [Message.RewardsChanged, Message.Failed],
+  execute: (input) =>
+    Effect.flatMap(ApiClient, (api) => api.StartReward(input)).pipe(
+      Effect.as(Message.RewardsChanged()),
+      Effect.catch(failed)
+    )
+})
+
+export const ChangeReward = Command.define("ChangeReward", {
+  args: { rewardId: RewardId, amount: Cents },
+  messages: [Message.RewardsChanged, Message.Failed],
+  execute: (input) =>
+    Effect.flatMap(ApiClient, (api) => api.ChangeReward(input)).pipe(
+      Effect.as(Message.RewardsChanged()),
+      Effect.catch(failed)
+    )
+})
+
+export const StopReward = Command.define("StopReward", {
+  args: { rewardId: RewardId },
+  messages: [Message.RewardsChanged, Message.Failed],
+  execute: (input) =>
+    Effect.flatMap(ApiClient, (api) => api.StopReward(input)).pipe(
+      Effect.as(Message.RewardsChanged()),
       Effect.catch(failed)
     )
 })

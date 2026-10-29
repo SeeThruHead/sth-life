@@ -17,7 +17,7 @@ export class RewardsRefused extends Schema.TaggedError<RewardsRefused, { readonl
 export const RewardId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("RewardId"))
 export type RewardId = typeof RewardId.Type
 
-export const Cents = Schema.Int.check(Schema.isGreaterThan(0, { message: "Put at least one cent on it" })).pipe(
+export const Cents = Schema.Int.check(Schema.isGreaterThan(0, { message: "Put more than $0 on it" })).pipe(
   Schema.brand("RewardCents")
 )
 export type Cents = typeof Cents.Type

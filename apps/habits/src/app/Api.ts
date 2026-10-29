@@ -7,6 +7,7 @@ import { HabitsApi } from "../features/habits/contract.ts"
 import { LogApi } from "../features/log/contract.ts"
 import { NotificationsApi } from "../features/notifications/contract.ts"
 import { ProgressApi } from "../features/progress/contract.ts"
+import { RewardsApi } from "../features/rewards/contract.ts"
 
 export const Api = ProfileApi.merge(
   TokenApi,
@@ -16,5 +17,6 @@ export const Api = ProfileApi.merge(
   HabitsApi,
   LogApi,
   NotificationsApi,
-  ProgressApi
+  ProgressApi,
+  RewardsApi
 )

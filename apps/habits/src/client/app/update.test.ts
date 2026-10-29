@@ -1,5 +1,5 @@
-import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
-import { RewardsClient } from "@sth-life/rewards-slice/client/RewardsClient.ts"
+import * as Form from "@sth-life/framework/Form.ts"
+import { RewardId } from "@sth-life/rewards-contract/Rewards.ts"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Fiber, Layer, Option } from "effect"
@@ -42,7 +42,6 @@ const required = <A>(value: A | undefined): A => {
 const clients = Layer.mergeAll(
   ApiClient.layer("https://habits.test"),
   AuthClient.layer("https://habits.test"),
-  RewardsClient.layer("https://habits.test"),
   AppVersion.layer("https://habits.test"),
   BrowserPush.layer,
   Phone,
@@ -499,8 +498,8 @@ describe("settings", () => {
     ).model
     const settings = (message: Settings.Message) => update(checked, Message.GotSettings({ message }))
 
-    assert.deepStrictEqual(names(first), ["CheckPush", "CheckAdmin"])
-    assert.deepStrictEqual(names(again), [])
+    assert.deepStrictEqual(names(first), ["LoadRewards", "CheckPush", "CheckAdmin"])
+    assert.deepStrictEqual(names(again), ["LoadRewards"])
     assert.deepStrictEqual(names(settings(Settings.Message.PressedEnablePush())), ["EnablePush"])
     assert.deepStrictEqual(names(settings(Settings.Message.PressedDisablePush())), ["DisablePush"])
     assert.deepStrictEqual(names(settings(Settings.Message.PressedTestPush())), ["SendTestPush"])
@@ -653,44 +652,40 @@ describe("layout", () => {
     assert.strictEqual(update(phone, Message.GotToday({ message: Today.Message.PressedAddHabit() })).model, phone)
   })
 
-  it.effect("the reward slot's messages reach it from the habit sheet and from its own commands", () =>
+  it.effect("rewards load with everything else, and a reward set up in the habit sheet is started, then reloaded", () =>
     Effect.gen(function* () {
-      const opening = { habitId: meditate.id, habitName: "Meditate" }
-      const opened = run(loadedOn(phone), [
-        Message.GotHabits({ message: Habits.Message.GotRewards({ message: Rewards.Message.Opened({ opening }) }) })
+      const overview = { unavailable: null, rewards: [] }
+      const ready = loadedOn(phone)
+      const withRewards = update(ready, Message.RewardsLoaded({ overview })).model
+      const saved = run(withRewards, [
+        Message.GotHabits({ message: Habits.Message.OpenedHabit({ id: meditate.id }) }),
+        Message.GotHabits({ message: Habits.Message.SettingUpReward() }),
+        Message.GotHabits({ message: Habits.Message.SavedReward({ habitId: meditate.id }) })
       ])
-      const loaded = update(
-        opened.model,
-        Message.GotRewards({
-          message: Rewards.Message.Loaded({ overview: { unavailable: "Connect YNAB", rewards: [] } })
-        })
-      )
+      const changed = update(withRewards, Message.RewardsChanged())
+      const offline = yield* (changed.commands?.[0]?.effect ?? Effect.die("no command")).pipe(Effect.provide(clients))
 
-      const answered = yield* (opened.commands?.[0]?.effect ?? Effect.die("no command")).pipe(
-        Effect.provide(
-          Layer.merge(
-            clients,
-            Layer.succeed(
-              RewardsClient,
-              RewardsClient.of({
-                overview: Effect.succeed({ unavailable: "Connect YNAB", rewards: [] }),
-                start: () => Effect.die("not used"),
-                stop: () => Effect.die("not used")
-              })
-            )
-          )
-        )
-      )
-
-      assert.deepStrictEqual(names(opened), ["Rewards.Load"])
-      assert.deepStrictEqual(sessionOf(opened.model).ui.rewards.open, opening)
-      assert.strictEqual(sessionOf(loaded.model).ui.rewards.overview?.unavailable, "Connect YNAB")
+      assert.include(names(update(phone, Message.Loaded({ data }))), "LoadRewards")
+      assert.deepStrictEqual(sessionOf(withRewards).ui.rewards, overview)
+      assert.deepStrictEqual(names(saved), ["StartReward"])
+      const rewardId = RewardId.make("01900000-0000-7000-8000-000000000001")
+      const sheet = run(withRewards, [
+        Message.GotHabits({ message: Habits.Message.OpenedHabit({ id: meditate.id }) })
+      ]).model
       assert.deepStrictEqual(
-        answered,
-        Message.GotRewards({
-          message: Rewards.Message.Loaded({ overview: { unavailable: "Connect YNAB", rewards: [] } })
-        })
+        names(
+          run(sheet, [
+            Message.GotHabits({
+              message: Habits.Message.EditingReward({ draft: { amount: Form.filled("50"), rewardId } })
+            }),
+            Message.GotHabits({ message: Habits.Message.SavedReward({ habitId: meditate.id }) }),
+            Message.GotHabits({ message: Habits.Message.StoppedReward({ rewardId }) })
+          ])
+        ),
+        ["ChangeReward", "StopReward"]
       )
+      assert.deepStrictEqual(names(changed), ["LoadRewards"])
+      assert.deepStrictEqual(offline, Message.RewardsLoaded({ overview: null }))
     })
   )
 })

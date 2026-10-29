@@ -1,3 +1,4 @@
+import { Cents, RewardId } from "@sth-life/rewards-contract/Rewards.ts"
 import { HabitName } from "../../domains/catalogue/Habit.ts"
 import { describe, expect, it } from "vitest"
 import { Option } from "effect"
@@ -485,5 +486,40 @@ describe("today gestures", () => {
   it.each(["Enter", " ", "Backspace", "Delete", "Escape"])("supports keyboard %s", (key) => {
     const result = todayStep(Today.initial, Today.Message.KeyedRow({ id, key, avoid: false }))
     expect(result.outMessage).toEqual(keyOutcomes[key])
+  })
+})
+
+describe("a reward in the habit sheet", () => {
+  it("is set up with a suggested amount, checked when saved, and started, changed or stopped", () => {
+    const opened = Habits.update(Habits.initial, Habits.Message.OpenedHabit({ id: habit.id }), context).model
+    const settingUp = Habits.update(opened, Habits.Message.SettingUpReward(), context).model
+    const typed = Habits.update(settingUp, Habits.Message.ChangedRewardAmount({ value: "lots" }), context).model
+    const left = Habits.update(typed, Habits.Message.LeftRewardAmount(), context).model
+    const refused = Habits.update(left, Habits.Message.SavedReward({ habitId: habit.id }), context)
+    const fixed = Habits.update(refused.model, Habits.Message.ChangedRewardAmount({ value: "$25.50" }), context).model
+    const started = Habits.update(fixed, Habits.Message.SavedReward({ habitId: habit.id }), context)
+    const rewardId = RewardId.make("01900000-0000-7000-8000-000000000001")
+    const editing = Habits.update(
+      opened,
+      Habits.Message.EditingReward({ draft: { amount: Form.filled("100"), rewardId } }),
+      context
+    ).model
+    const changed = Habits.update(editing, Habits.Message.SavedReward({ habitId: habit.id }), context)
+    const stopped = Habits.update(editing, Habits.Message.StoppedReward({ rewardId }), context)
+    const cancelled = Habits.update(editing, Habits.Message.CancelledReward(), context).model
+    const nothingOpen = Habits.update(opened, Habits.Message.SavedReward({ habitId: habit.id }), context)
+
+    expect(Option.map(settingUp.reward, (draft) => draft.amount.value)).toEqual(Option.some("100"))
+    expect(Option.map(left.reward, (draft) => Form.errors(draft.amount))).toEqual(
+      Option.some(["Write an amount in dollars, like 100 or 25.50"])
+    )
+    expect(refused.outMessage).toBeUndefined()
+    expect(started.outMessage).toEqual(Habits.OutMessage.StartReward({ habitId: habit.id, amount: Cents.make(2550) }))
+    expect(Option.isNone(started.model.reward)).toBe(true)
+    expect(changed.outMessage).toEqual(Habits.OutMessage.ChangeReward({ rewardId, amount: Cents.make(10000) }))
+    expect(stopped.outMessage).toEqual(Habits.OutMessage.StopReward({ rewardId }))
+    expect(Option.isNone(cancelled.reward)).toBe(true)
+    expect(nothingOpen.outMessage).toBeUndefined()
+    expect(Option.isNone(Habits.update(editing, Habits.Message.Cancelled(), context).model.reward)).toBe(true)
   })
 })

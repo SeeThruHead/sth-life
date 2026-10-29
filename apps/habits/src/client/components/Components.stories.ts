@@ -22,6 +22,12 @@ import { Dot, Item, Label, List, Value } from "./data/Item.ts"
 import { Meter, Pips } from "./data/Meter.ts"
 import { ProgressRing } from "./data/ProgressRing.ts"
 import { CheckMark, ProgressMark, SlipMark } from "./habits/Marks.ts"
+import { RewardField } from "./habits/RewardField.ts"
+import * as Form from "@sth-life/framework/Form.ts"
+import { Cents, RewardId } from "@sth-life/rewards-contract/Rewards.ts"
+import type { RewardState } from "../pages/habits/reward.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { weekLine } from "../pages/habits/reward.ts"
 import { RowName, RowNote, RowText, RowValue, TapList, TapRow } from "./habits/TapRow.ts"
 import { Card } from "@sth-life/framework/client/components/layout/Card.ts"
 import { Columns } from "@sth-life/framework/client/components/layout/Columns.ts"
@@ -256,4 +262,97 @@ export const DataDisplay: StoryObj = {
       })
     )
   }
+}
+
+const rewardStates: ReadonlyArray<readonly [string, RewardState]> = [
+  ["Off", { _tag: "Off" }],
+  ["Setting up", { _tag: "Editing", draft: { amount: Form.filled("100"), rewardId: null } }],
+  [
+    "Changing, invalid",
+    {
+      _tag: "Editing",
+      draft: {
+        amount: { _tag: "Invalid", value: "lots", errors: ["Write an amount in dollars, like 100 or 25.50"] },
+        rewardId: RewardId.make("01900000-0000-7000-8000-000000000001")
+      }
+    }
+  ],
+  [
+    "Running",
+    {
+      _tag: "On",
+      reward: {
+        id: RewardId.make("01900000-0000-7000-8000-000000000001"),
+        habitId: "h-gym",
+        habitName: "Gym",
+        amount: Cents.make(10000),
+        weeks: []
+      },
+      amount: "$100",
+      weeks: [
+        weekLine({ week: Day.make("2026-11-08"), state: "holding", amount: 0, wishName: null, note: null }),
+        weekLine({ week: Day.make("2026-11-01"), state: "waiting", amount: 10000, wishName: "Tablet", note: null }),
+        weekLine({ week: Day.make("2026-10-25"), state: "treat", amount: 10000, wishName: "Tablet", note: null }),
+        weekLine({ week: Day.make("2026-10-18"), state: "saving", amount: 10000, wishName: "FHSA 2026", note: null }),
+        weekLine({
+          week: Day.make("2026-10-11"),
+          state: "nothing",
+          amount: 0,
+          wishName: null,
+          note: "Tablet had nothing to hold"
+        }),
+        weekLine({
+          week: Day.make("2026-10-04"),
+          state: "stuck",
+          amount: 10000,
+          wishName: null,
+          note: "Wish Farm can't be reached right now"
+        })
+      ]
+    }
+  ],
+  [
+    "Running, first week",
+    {
+      _tag: "On",
+      reward: {
+        id: RewardId.make("01900000-0000-7000-8000-000000000002"),
+        habitId: "h-read",
+        habitName: "Read",
+        amount: Cents.make(5000),
+        weeks: []
+      },
+      amount: "$50",
+      weeks: []
+    }
+  ],
+  ["Unavailable", { _tag: "Unavailable", reason: "Rewards need Wish Farm running alongside them." }]
+]
+
+export const RewardStates: StoryObj = {
+  name: "Reward field states",
+  render: (_args, { globals }: Context) =>
+    gallery(appearanceOf(globals), "reward-states", (h: HtmlBuilder<GalleryMessage>) =>
+      Stack(h, {
+        gap: 28,
+        children: rewardStates.map(([label, state]) =>
+          Section(h, {
+            look: appearanceOf(globals).look,
+            title: label,
+            children: [
+              RewardField(h, {
+                state,
+                onSetUp: press("set up"),
+                onEdit: press("edit"),
+                onChange: () => press("change"),
+                onLeave: press("leave"),
+                onSave: press("save"),
+                onCancel: press("cancel"),
+                onStop: press("stop")
+              })
+            ]
+          })
+        )
+      })
+    )
 }

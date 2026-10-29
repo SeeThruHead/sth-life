@@ -13,6 +13,7 @@
   "dependencies": {
     "@effect/platform-bun": "4.0.5",
     "@sth-life/platform": "workspace:*",
+    "@sth-life/rewards-contract": "workspace:*",
     "effect": "4.0.5",
     "habits": "workspace:*",
     "rewards": "workspace:*",
