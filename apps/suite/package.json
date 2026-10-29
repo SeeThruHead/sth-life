@@ -15,6 +15,7 @@
     "@sth-life/platform": "workspace:*",
     "effect": "4.0.5",
     "habits": "workspace:*",
+    "rewards": "workspace:*",
     "wish-farm": "workspace:*",
     "ynab-connector": "workspace:*"
   },

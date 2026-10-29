@@ -76,6 +76,8 @@ export const urlOf = Effect.fnUntraced(function* (peer: string) {
   )
 })
 
+export const running = Effect.map(Peers, (peers) => new Set(peers.keys()))
+
 export const keyHeaderName = keyHeader
 
 export const suiteKey = Effect.map(Key, Redacted.value)

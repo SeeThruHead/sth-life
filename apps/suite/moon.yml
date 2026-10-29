@@ -13,6 +13,10 @@ fileGroups:
     - /apps/wish-farm/src/**/*
     - /apps/ynab-connector/package.json
     - /apps/ynab-connector/src/**/*
+    - /apps/rewards/package.json
+    - /apps/rewards/src/**/*
+    - /packages/rewards-slice/package.json
+    - /packages/rewards-slice/src/**/*
     - /packages/budget-contract/package.json
     - /packages/budget-contract/src/**/*
     - /packages/habits-contract/package.json

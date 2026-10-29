@@ -14,12 +14,16 @@ for how the apps run together and talk to each other.
 | `apps/meals` | MealOps, to be ported onto this stack (design only for now) |
 | `apps/projects` | Linear-light to-do app (not started) |
 | `apps/bank-feed` | bank transactions from pluggable sources, reconciled daily against the hand-entered ledger; pure core only so far |
+| `apps/ynab-connector` | the `ynab` connector: holds each person's YNAB token and is the only code that calls YNAB; implements the Budget contract over the internal path, with a command journal so retried writes land once |
+| `apps/rewards` | the `rewards` flow: $250 a week on a perfect week of a habit, held in YNAB through the connector and paid to Wish Farm's current treat or saving; durable weekly runs in its own database, no front end of its own |
 | `apps/suite` | runs the enabled apps together in one process, each on its own port (`Runner.fromEnvironment`) |
 | `packages/kernel` | ids every app needs, `Actor`, `newId`, days, `Today` |
 | `packages/framework` | actions, handlers, auth, database, outbox, observability, LiveStore sync and server stores, forms, the app side of the event bus (publisher, subscriptions, relay) |
 | `packages/platform` | the app runner: an app definition (`App.make`), the runner, the services the platform gives each app, and the bus log (`docs/architecture.md`) |
 | `packages/lint` | the house lint rules (oxlint plugin), their fixtures, the base oxlint config |
 | `packages/ynab` | YNAB API client (Effect HttpClient, schemas for the endpoints in use) |
+| `packages/budget-contract`, `habits-contract`, `wish-farm-contract` | public contracts: the Budget RPC a connector implements, Habits' published events, Wish Farm's public commands |
+| `packages/rewards-slice` | the rewards flow's slice: its RPC contract and the FoldKit component hosts mount in their slots (`client/Slot.ts`, `client/components/RewardSlot.ts`) |
 
 ## Tooling
 

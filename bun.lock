@@ -166,6 +166,7 @@
         "@sth-life/habits-contract": "workspace:*",
         "@sth-life/kernel": "workspace:*",
         "@sth-life/platform": "workspace:*",
+        "@sth-life/rewards-slice": "workspace:*",
         "@stylexjs/stylex": "0.19.1",
         "effect": "4.0.5",
         "foldkit": "0.168.0",
@@ -203,6 +204,33 @@
     "apps/projects": {
       "name": "projects",
     },
+    "apps/rewards": {
+      "name": "rewards",
+      "dependencies": {
+        "@effect/platform-bun": "4.0.5",
+        "@effect/sql-sqlite-bun": "4.0.5",
+        "@sth-life/budget-contract": "workspace:*",
+        "@sth-life/framework": "workspace:*",
+        "@sth-life/habits-contract": "workspace:*",
+        "@sth-life/kernel": "workspace:*",
+        "@sth-life/platform": "workspace:*",
+        "@sth-life/rewards-slice": "workspace:*",
+        "@sth-life/wish-farm-contract": "workspace:*",
+        "effect": "4.0.5",
+      },
+      "devDependencies": {
+        "@effect/tsgo": "0.53.4",
+        "@effect/vitest": "4.0.5",
+        "@sth-life/lint": "workspace:*",
+        "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.0.5",
+        "oxfmt": "0.73.0",
+        "oxlint": "1.88.0",
+        "oxlint-tsgolint": "7.0.2004",
+        "typescript": "7.0.2",
+        "vitest": "5.0.5",
+      },
+    },
     "apps/suite": {
       "name": "suite",
       "dependencies": {
@@ -210,6 +238,7 @@
         "@sth-life/platform": "workspace:*",
         "effect": "4.0.5",
         "habits": "workspace:*",
+        "rewards": "workspace:*",
         "wish-farm": "workspace:*",
         "ynab-connector": "workspace:*",
       },
@@ -243,6 +272,7 @@
         "@sth-life/framework": "workspace:*",
         "@sth-life/kernel": "workspace:*",
         "@sth-life/platform": "workspace:*",
+        "@sth-life/rewards-slice": "workspace:*",
         "@sth-life/wish-farm-contract": "workspace:*",
         "@stylexjs/stylex": "0.19.1",
         "effect": "4.0.5",
@@ -418,6 +448,27 @@
       "devDependencies": {
         "@effect/vitest": "4.0.5",
         "@sth-life/kernel": "workspace:*",
+        "@sth-life/lint": "workspace:*",
+        "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.0.5",
+        "oxfmt": "0.73.0",
+        "oxlint": "1.88.0",
+        "oxlint-tsgolint": "7.0.2004",
+        "typescript": "7.0.2",
+        "vitest": "5.0.5",
+      },
+    },
+    "packages/rewards-slice": {
+      "name": "@sth-life/rewards-slice",
+      "dependencies": {
+        "@sth-life/framework": "workspace:*",
+        "@sth-life/kernel": "workspace:*",
+        "@stylexjs/stylex": "0.19.1",
+        "effect": "4.0.5",
+        "foldkit": "0.168.0",
+      },
+      "devDependencies": {
+        "@effect/vitest": "4.0.5",
         "@sth-life/lint": "workspace:*",
         "@types/bun": "1.4.3",
         "@vitest/coverage-istanbul": "5.0.5",
@@ -1052,6 +1103,8 @@
     "@sth-life/lint": ["@sth-life/lint@workspace:packages/lint"],
 
     "@sth-life/platform": ["@sth-life/platform@workspace:packages/platform"],
+
+    "@sth-life/rewards-slice": ["@sth-life/rewards-slice@workspace:packages/rewards-slice"],
 
     "@sth-life/wish-farm-contract": ["@sth-life/wish-farm-contract@workspace:packages/wish-farm-contract"],
 
@@ -1694,6 +1747,8 @@
     "require-from-string": ["require-from-string@2.0.2", "", {}, "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw=="],
 
     "resolve": ["resolve@1.22.13", "", { "dependencies": { "es-errors": "^1.3.0", "is-core-module": "^2.17.0", "path-parse": "^1.0.7", "supports-preserve-symlinks-flag": "^1.0.0" }, "bin": { "resolve": "bin/resolve" } }, "sha512-Dj/cW9zBV2aRj6XzCxuGIs3ESZKv02jixne3q6jFZYZ3/Tg09gHHviSMDL4kObh9pqSahdRHEnDoaP2gn8YLhA=="],
+
+    "rewards": ["rewards@workspace:apps/rewards"],
 
     "rolldown": ["rolldown@1.2.15", "", { "dependencies": { "@oxc-project/types": "=0.155.0", "@rolldown/pluginutils": "^1.0.0" }, "optionalDependencies": { "@rolldown/binding-android-arm-eabi": "1.2.15", "@rolldown/binding-android-arm64": "1.2.15", "@rolldown/binding-darwin-arm64": "1.2.15", "@rolldown/binding-darwin-x64": "1.2.15", "@rolldown/binding-freebsd-x64": "1.2.15", "@rolldown/binding-linux-arm-gnueabihf": "1.2.15", "@rolldown/binding-linux-arm64-gnu": "1.2.15", "@rolldown/binding-linux-arm64-musl": "1.2.15", "@rolldown/binding-linux-ppc64-gnu": "1.2.15", "@rolldown/binding-linux-s390x-gnu": "1.2.15", "@rolldown/binding-linux-x64-gnu": "1.2.15", "@rolldown/binding-linux-x64-musl": "1.2.15", "@rolldown/binding-openharmony-arm64": "1.2.15", "@rolldown/binding-win32-arm64-msvc": "1.2.15", "@rolldown/binding-win32-x64-msvc": "1.2.15" }, "bin": { "rolldown": "./bin/cli.mjs" } }, "sha512-6odND+fel5zVw3I4Yc2e69gvguDnX0CAAGiNDZSq4ik5WUcaLrkD2GLuog0XcODbor31hZ5ayEMgVDno+KPV5g=="],
 

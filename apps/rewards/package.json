@@ -1,0 +1,41 @@
+{
+  "name": "rewards",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "bun --bun vitest run",
+    "check": "bun run typecheck && bun run lint && bun run format:check && bun run test",
+    "dev": "DATA_DIR=./.data PORT=3105 bun --watch src/app/server.ts"
+  },
+  "dependencies": {
+    "@effect/platform-bun": "4.0.5",
+    "@effect/sql-sqlite-bun": "4.0.5",
+    "@sth-life/budget-contract": "workspace:*",
+    "@sth-life/framework": "workspace:*",
+    "@sth-life/habits-contract": "workspace:*",
+    "@sth-life/kernel": "workspace:*",
+    "@sth-life/platform": "workspace:*",
+    "@sth-life/rewards-slice": "workspace:*",
+    "@sth-life/wish-farm-contract": "workspace:*",
+    "effect": "4.0.5"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.53.4",
+    "@effect/vitest": "4.0.5",
+    "@sth-life/lint": "workspace:*",
+    "@types/bun": "1.4.3",
+    "@vitest/coverage-istanbul": "5.0.5",
+    "oxfmt": "0.73.0",
+    "oxlint": "1.88.0",
+    "oxlint-tsgolint": "7.0.2004",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  }
+}

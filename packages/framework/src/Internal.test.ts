@@ -73,6 +73,18 @@ describe("calls between units", () => {
     })
   )
 
+  it.effect("names the units running alongside this one", () =>
+    Effect.gen(function* () {
+      const running = yield* Internal.running.pipe(
+        Effect.provide(
+          ConfigProvider.layer(ConfigProvider.fromUnknown({ SUITE_PEERS: "ynab=http://y.test,habits=http://h.test" }))
+        )
+      )
+
+      assert.deepStrictEqual([...running], ["ynab", "habits"])
+    })
+  )
+
   it("reads the runner's list of peers", () => {
     assert.deepStrictEqual(
       [...Internal.peersOf(" ynab=http://127.0.0.1:3004 , wish-farm=http://127.0.0.1:3002,, bad, =http://x, habits= ")],
