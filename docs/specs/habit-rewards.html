@@ -70,27 +70,29 @@
 
 <h2>Part 2: habit rewards, the first flow</h2>
 <h3>What you get</h3>
-<p>In a habit (in Habits) or next to a treat (in Wish Farm), a "Reward" button opens a small dialog: put $250 on being perfect at this habit for a week. Each week the $250 is set aside in YNAB. A perfect week sends it to the treat Wish Farm is funding now; any other week sends it to the saving Wish Farm is funding now. Either way the money is put to use.</p>
-<h3>Slots: one front end, several hosts</h3>
+<p>In a habit's sheet in Habits, a Reward field: choose an amount, say $100. Each week, Wish Farm holds back that much of the money it would put toward the treat it's funding. A perfect week of the habit gives it back to the treat, as if there were no reward. Any other week sends it to the saving instead. So a reward doesn't add money; it puts part of the treat's money at stake. Turn rewards off and that money simply goes to the treat.</p>
 <ul>
-  <li>A host declares named slots with a narrow contract: Habits has "habit actions" (given a habit's id and name), Wish Farm has "wish actions". The host renders whatever slices registered for that slot, and routes their messages back.</li>
-  <li>The reward slice provides a FoldKit component (model, messages, update, view): the button, the dialog, and the week's state. The host imports only the slice's slot entry, and lint enforces that.</li>
-  <li>The slice's own server calls are carried by the host: the host forwards <code>/slices/rewards/*</code> to the flow over the internal path, adding who you are. The flow never sees the host's session, and the host never sees the flow's data.</li>
-  <li>The slice decides whether to show at all: only when Habits, Wish Farm and a budget connector are on and connected for you.</li>
+  <li>Each habit can have its own reward ($100 on Gym, $50 on Reading). Each holds its own amount and is judged on its own.</li>
+  <li>A hold never takes more than the treat has. A week where the treat has nothing to hold holds nothing.</li>
+  <li>A changed amount applies from the next week.</li>
+</ul>
+<h3>Where it shows</h3>
+<ul>
+  <li><b>Each app draws it in its own screens.</b> Habits has a Reward field in the habit sheet, with the other fields above the action row; Wish Farm lists each reward and what this week's money is doing at the top of the timeline. There is no shared front end and no slots.</li>
+  <li><b>An optional dependency.</b> Habits and Wish Farm read a <code>Rewards</code> service with <code>Effect.serviceOption</code>. The suite puts it in their layer graphs (<code>App.optional</code>) only when the rewards unit runs; without it the apps show nothing about rewards.</li>
+  <li><b>The person is named across units</b> by their sign-in subject, so rewards need a Pocket ID sign-in both apps share; otherwise the field says why.</li>
 </ul>
 <h3>The weekly run</h3>
 <pre>RewardWeek(reward, week)                     run id: reward + week
-  1. hold: Budget.EnsureCategory("Wish Farm", "Habit reward")
-           Budget.Assign("Habit reward", month, +$250)     refused: the week doesn't count
+  1. hold:   WishFarm.HoldTreat(person, hold id = run id, amount)
+             nothing to hold, or refused: the week ends here, with the reason
   2. wait for Habits' v1.HabitWeekScored(habit, week)
-  3. score 1:    WishFarm.FundCurrentWish(treat, $250, from "Habit reward")
-     otherwise:  WishFarm.FundCurrentWish(saving, $250, from "Habit reward")
-  4. done; next Sunday's run starts</pre>
+  3. settle: WishFarm.SettleHold(person, hold id, perfect = score is 1)
+  4. done; the next week's run started when this week's score arrived</pre>
 <ul>
-  <li><b>Wish Farm adjusts by itself.</b> Assigning $250 lowers Ready to Assign, which Wish Farm reads as cash, so its next refresh replans around it.</li>
-  <li><b>Habits doesn't know about rewards.</b> It publishes a plain fact when a week closes: <code>v1.HabitWeekScored(habit, week, score)</code>, using the same day scores its Progress page draws as weekly dots. A full dot is a score of 1. "Perfect means 1" is the flow's rule.</li>
-  <li><b>Wish Farm decides which wish.</b> "The treat or saving being funded now" is Wish Farm's call, so the flow sends a command and Wish Farm moves the money through the Budget connector from "Habit reward" to that wish's category. The existing YNAB sync then counts it as saved on that wish.</li>
-  <li><b>Durable.</b> Each step's result is journaled before the next starts; a run resumes at its first unrecorded step after a crash. Commands carry ids made from the run and step, so a retry returns the first answer.</li>
+  <li><b>Wish Farm owns the money.</b> A hold moves up to the amount from the treat's YNAB category to "Habit rewards" in a "Wish Farm Holds" group, which Wish Farm's wish logic doesn't read. Settling moves it to the treat funded now (perfect week) or the saving funded now (otherwise; with no saving it goes back to the treat). Holds and settlements are journalled before their moves, so a retry repeats the same moves with the same command ids.</li>
+  <li><b>Habits doesn't know about rewards' rules.</b> It publishes a plain fact when a week closes: <code>v1.HabitWeekScored(habit, week, score)</code>, using the same day scores its Progress page draws as weekly dots. A full dot is a score of 1. "Perfect means 1" is the rewards unit's rule.</li>
+  <li><b>Durable.</b> Each step's result is journalled before the next starts; a run resumes at its first unrecorded step after a crash. A settle that fails is retried with back-off.</li>
 </ul>
 <h3>Judging a week</h3>
 <ul>
@@ -110,16 +112,16 @@
   <tr><td>5</td><td>Habits publishes <code>v1.HabitWeekScored</code></td></tr>
   <tr><td>6</td><td>Wish Farm's <code>FundCurrentWish</code> command</td></tr>
   <tr><td>7</td><td>The durable runner in the framework</td></tr>
-  <tr><td>8</td><td>Slots in Habits and Wish Farm, and host-carried slice calls</td></tr>
-  <tr><td>9</td><td>The <code>rewards</code> flow: settings, the weekly run, the slice</td></tr>
+  <tr><td>8</td><td>Wish Farm's <code>HoldTreat</code> and <code>SettleHold</code> commands</td></tr>
+  <tr><td>9</td><td>The <code>rewards</code> unit: rewards with their own amounts, the weekly run, its contract; Habits and Wish Farm draw rewards from the optional <code>Rewards</code> service</td></tr>
   <tr><td>10</td><td>A suite end-to-end scenario across all of it</td></tr>
 </table>
 
 <h2>Decided defaults (change any of them)</h2>
 <div class="q">
 <ul>
-  <li>The $250 comes from Ready to Assign. If there isn't $250 to assign that week, the week doesn't count either way.</li>
-  <li>The money goes to the treat or saving Wish Farm is funding at payout time; nothing asks you.</li>
+  <li>The held money is part of the treat's money, never more than the treat has. It goes back to the treat after a perfect week and to the saving otherwise.</li>
+  <li>The treat and saving are the ones Wish Farm is funding when the week settles; nothing asks you.</li>
   <li>A reward is on one habit. Several habits can each have one.</li>
   <li>Putting a habit off is fine as long as it's done that week.</li>
   <li>The flow is called <code>rewards</code>; the connector is called <code>ynab</code>.</li>
