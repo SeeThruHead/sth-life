@@ -1,3 +1,5 @@
+import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
+import type { RewardsClient } from "@sth-life/rewards-slice/client/RewardsClient.ts"
 import { Option } from "effect"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import type { Update } from "foldkit"
@@ -21,7 +23,14 @@ import { Message } from "./messages.ts"
 import { ready } from "./model.ts"
 import type { Data, Model, Ready } from "./model.ts"
 
-export type Phone = ApiClient | AuthClient | AppVersion | LocalStore | Crypto.Crypto | OtlpExporter.Flusher
+export type Phone =
+  | ApiClient
+  | RewardsClient
+  | AuthClient
+  | AppVersion
+  | LocalStore
+  | Crypto.Crypto
+  | OtlpExporter.Flusher
 
 export type Return = Update.Return<Model, Message, Phone>
 
@@ -79,6 +88,15 @@ const plan = (model: Model, message: PlanUi.Message): Return => {
   if (next.model === session.ui.plan) return { model, commands }
 
   return { model: { ...model, session: { ...session, ui: { ...session.ui, plan: next.model } } }, commands }
+}
+
+const rewards = (session: Ready, message: Rewards.Message): Step => {
+  const next = Rewards.update(session.ui.rewards, message)
+
+  return {
+    session: { ...session, ui: { ...session.ui, rewards: next.model } },
+    commands: Command.mapMessages(next.commands, (child) => Message.GotRewards({ message: child }))
+  }
 }
 
 const setupCommand = (outMessage: Setup.OutMessage, session: Ready) =>
@@ -172,6 +190,7 @@ export const update = (model: Model, message: Message): Return =>
     GotPlan: ({ message: child }) => plan(model, child),
     GotSetup: ({ message: child }) => onReady(model, (session) => setup(session, child)),
     GotSettings: ({ message: child }) => onReady(model, (session) => settings(session, child)),
+    GotRewards: ({ message: child }) => onReady(model, (session) => rewards(session, child)),
     PlanChanged: () => ({ model, commands: [Commands.LoadAll()] }),
     ConnectionChanged: ({ online }) => ({ model: { ...model, offline: !online } }),
     DismissedOffline: () => ({ model: { ...model, offline: false } }),

@@ -21,6 +21,8 @@ fileGroups:
     - /packages/budget-contract/src/**/*
     - /packages/wish-farm-contract/package.json
     - /packages/wish-farm-contract/src/**/*
+    - /packages/rewards-slice/package.json
+    - /packages/rewards-slice/src/**/*
   pure:
     - src/kernel/**/*
     - src/client/lib/**/*

@@ -114,11 +114,16 @@ export const auth = (appearance: Appearance, mode: AuthUpdate.Mode, error: strin
     id(appearance, `auth-${mode}-${pocketId}`)
   )
 
-export const app = (appearance: Appearance, width: number, demo = false) => {
-  const loaded = AppUpdate.update(
-    AppModel.initial(width, "https://wish-farm.example", false, demo),
-    AppMessages.Message.Loaded({ data: Sample.data(appearance, Sample.plan) })
-  ).model
+export const app = (
+  appearance: Appearance,
+  width: number,
+  demo = false,
+  then: ReadonlyArray<AppMessages.Message> = []
+) => {
+  const loaded = [AppMessages.Message.Loaded({ data: Sample.data(appearance, Sample.plan) }), ...then].reduce(
+    (model, message) => AppUpdate.update(model, message).model,
+    AppModel.initial(width, "https://wish-farm.example", false, demo)
+  )
 
   return mount<AppModel.Model, AppMessages.Message>(
     {
@@ -129,6 +134,6 @@ export const app = (appearance: Appearance, width: number, demo = false) => {
     },
     appearance,
     width >= AppModel.wideAt ? "wide" : "phone",
-    id(appearance, `app-${width}${demo ? "-demo" : ""}`)
+    id(appearance, `app-${width}${demo ? "-demo" : ""}${then.length > 0 ? "-then" : ""}`)
   )
 }

@@ -1,3 +1,5 @@
+import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
+import type { RewardsClient } from "@sth-life/rewards-slice/client/RewardsClient.ts"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { Option } from "effect"
 import type { Update } from "foldkit"
@@ -37,6 +39,7 @@ import type { Data, Model, Ready } from "./model.ts"
 
 export type Phone =
   | ApiClient
+  | RewardsClient
   | AuthClient
   | AppVersion
   | BrowserPush
@@ -246,8 +249,18 @@ const habits = (session: Ready, message: Habits.Message): Step => {
         catalogue: { ...data.catalogue, groups: data.catalogue.groups.filter((group) => group.id !== groupId) }
       })),
       commands: [Commands.RemoveGroup({ groupId })]
-    })
+    }),
+    Rewards: ({ message: child }) => rewards(base, child)
   })
+}
+
+const rewards = (session: Ready, message: Rewards.Message): Step => {
+  const next = Rewards.update(session.ui.rewards, message)
+
+  return {
+    session: { ...session, ui: { ...session.ui, rewards: next.model } },
+    commands: Command.mapMessages(next.commands, (child) => Message.GotRewards({ message: child }))
+  }
 }
 
 const withPreferences = (data: Data, patch: PreferencesPatch): Data => ({
@@ -364,6 +377,7 @@ export const update = (model: Model, message: Message): Return =>
       onReady(model, (session) =>
         child._tag === "Restored" ? thenReload(settings(session, child)) : settings(session, child)
       ),
+    GotRewards: ({ message: child }) => onReady(model, (session) => rewards(session, child)),
     GotDashboard: ({ message: child }) => onReady(model, (session) => dashboard(session, child)),
     StoreChanged: ({ catalogue, counts, boards }) => stored(model, { catalogue, counts, boards }),
     ConnectionChanged: ({ online }) => ({ model: { ...model, offline: !online } }),

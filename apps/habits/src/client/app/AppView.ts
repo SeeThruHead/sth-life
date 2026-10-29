@@ -46,7 +46,7 @@ const habits = (h: HtmlBuilder<Message>, session: Ready, wide: boolean): Html =>
   h.submodel({
     slotId: wide ? "habits-desk" : "habits",
     view: wide ? HabitsPage.deskView : HabitsPage.view,
-    model: HabitsProps.propsFrom(session.data, session.ui.habits),
+    model: HabitsProps.propsFrom(session.data, session.ui.habits, session.ui.rewards),
     toParentMessage: (message) => Message.GotHabits({ message })
   })
 

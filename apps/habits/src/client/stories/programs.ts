@@ -1,3 +1,4 @@
+import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
@@ -65,7 +66,8 @@ export const habits = (
   appearance: Appearance,
   frame: "phone" | "wide",
   ui: HabitsUpdate.Model,
-  data = Sample.data(appearance)
+  data = Sample.data(appearance),
+  rewards: Rewards.Model = Rewards.initial
 ) =>
   mount<HabitsUpdate.Model, HabitsUpdate.Message>(
     {
@@ -75,7 +77,7 @@ export const habits = (
         model: HabitsUpdate.update(model, message, { ...data.catalogue, today: data.counts.today }).model
       }),
       view: (state, h) =>
-        (frame === "phone" ? HabitsPage.page : HabitsPage.deskPage)(HabitsProps.propsFrom(data, state), h)
+        (frame === "phone" ? HabitsPage.page : HabitsPage.deskPage)(HabitsProps.propsFrom(data, state, rewards), h)
     },
     appearance,
     frame === "phone" ? "phone" : "panel",

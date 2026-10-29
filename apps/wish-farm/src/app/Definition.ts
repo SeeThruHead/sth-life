@@ -44,6 +44,7 @@ const keepingInStep = Effect.map(Effect.context<Budget | Plan | Identity>(), (co
 export const declarationWith = <E, R>(budgetSources: Layer.Layer<Layer.Success<typeof sources>, E, R>) => ({
   name: "wish-farm",
   version,
+  slices: ["rewards"],
   migrations,
   live: schema,
   api: Api,

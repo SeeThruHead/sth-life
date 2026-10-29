@@ -1,3 +1,4 @@
+import { RewardsClient } from "@sth-life/rewards-slice/client/RewardsClient.ts"
 import "@fontsource-variable/nunito"
 import "@fontsource-variable/inter"
 import "@fontsource-variable/fraunces"
@@ -114,6 +115,7 @@ Runtime.run(
     resources: Layer.mergeAll(
       ApiClient.layer(origin),
       AuthClient.layer(origin),
+      RewardsClient.layer(origin),
       AppVersion.layer(origin),
       Phone,
       BrowserCrypto.layer,

@@ -5,6 +5,7 @@ import { Habit } from "../../domains/catalogue/Habit.ts"
 import { Board } from "../../domains/dashboards/Board.ts"
 import { ApiTokenSummary } from "@sth-life/framework/identity/ApiToken.ts"
 import { Preferences } from "../../domains/settings/Preferences.ts"
+import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
 import { defineMessageUnion } from "foldkit/message"
 import { BoardId, GroupId, HabitId } from "../../kernel/Ids.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
@@ -37,6 +38,7 @@ export const Message = defineMessageUnion({
   GotHabits: { message: Habits.Message },
   GotSettings: { message: Settings.Message },
   GotDashboard: { message: Dashboard.Message },
+  GotRewards: { message: Rewards.Message },
   StoreChanged: { catalogue: Catalogue, counts: Counts, boards: Schema.Array(Board) },
   ConnectionChanged: { online: Schema.Boolean },
   LoadedOffline: { data: Data },

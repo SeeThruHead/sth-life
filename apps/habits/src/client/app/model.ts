@@ -5,6 +5,7 @@ import { Catalogue } from "../../features/habits/contract.ts"
 import { Counts } from "../../features/log/contract.ts"
 import { BoardId } from "../../kernel/Ids.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
+import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
 import * as Dashboard from "../pages/dashboard/update.ts"
 import * as Habits from "../pages/habits/update.ts"
 import * as Progress from "../pages/progress/update.ts"
@@ -29,7 +30,8 @@ export const Ui = Schema.Struct({
   progress: Progress.Model,
   habits: Habits.Model,
   settings: Settings.Model,
-  dashboard: Dashboard.Model
+  dashboard: Dashboard.Model,
+  rewards: Rewards.Model
 })
 export type Ui = typeof Ui.Type
 
@@ -38,7 +40,8 @@ export const initialUi: Ui = {
   progress: Progress.initial,
   habits: Habits.initial,
   settings: Settings.initial,
-  dashboard: Dashboard.initial
+  dashboard: Dashboard.initial,
+  rewards: Rewards.initial
 }
 
 export const Session = Schema.Union([

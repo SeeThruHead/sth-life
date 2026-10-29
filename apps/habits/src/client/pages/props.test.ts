@@ -1,3 +1,4 @@
+import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
 import { assert, describe, it } from "@effect/vitest"
 import { Option } from "effect"
 import { Count } from "../../domains/tracking/DayCount.ts"
@@ -320,7 +321,9 @@ describe("page props", () => {
     }
 
     assert.strictEqual(Progress.propsFrom(sample, ProgressUpdate.initial).look, look)
-    assert.isFalse(Habits.propsFrom(archived, HabitsUpdate.initial).habits.some((one) => one.name === "Stretch"))
+    assert.isFalse(
+      Habits.propsFrom(archived, HabitsUpdate.initial, Rewards.initial).habits.some((one) => one.name === "Stretch")
+    )
     assert.deepInclude(Settings.propsFrom(sample, SettingsUpdate.initial, "https://habits.test"), {
       origin: "https://habits.test",
       displayName: "Shane"

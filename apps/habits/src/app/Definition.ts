@@ -63,6 +63,7 @@ const delivering = Effect.gen(function* () {
 export const declaration = {
   name: "habits",
   version,
+  slices: ["rewards"],
   migrations,
   live: schema,
   api: Api,

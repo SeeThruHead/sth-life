@@ -3,6 +3,7 @@ import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
 import { CategoryFields, CategoryNameInput } from "../../../domains/catalogue/Category.ts"
 import * as Form from "@sth-life/framework/Form.ts"
+import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
 import { HabitConfig, HabitPatch, changes, isEmptyPatch } from "../../../domains/catalogue/Habit.ts"
 import { Hue } from "../../../domains/catalogue/Hue.ts"
 import type { Category } from "../../../domains/catalogue/Category.ts"
@@ -57,7 +58,8 @@ export const Message = defineMessageUnion({
   CancelledGroup: {},
   ChoosingGroup: { open: Schema.Boolean },
   JoinedGroup: { id: GroupId },
-  LeftGroup: {}
+  LeftGroup: {},
+  GotRewards: { message: Rewards.Message }
 })
 export type Message = typeof Message.Type
 
@@ -68,7 +70,8 @@ export const OutMessage = defineMessageUnion({
   LogToday: { habitId: HabitId },
   CreateCategory: { fields: CategoryFields },
   SaveGroup: { groupId: Schema.NullOr(GroupId), fields: GroupFields },
-  RemoveGroup: { groupId: GroupId }
+  RemoveGroup: { groupId: GroupId },
+  Rewards: { message: Rewards.Message }
 })
 export type OutMessage = typeof OutMessage.Type
 
@@ -235,6 +238,7 @@ const openedGroup = (model: Model, context: Context, id: GroupId): Model => ({
 
 export const update = (model: Model, message: Message, context: Context): Return =>
   Message.match<Return>(message, {
+    GotRewards: ({ message: child }) => ({ model, outMessage: OutMessage.Rewards({ message: child }) }),
     OpenedHabit: ({ id }) => ({ model: opened(model, context, id) }),
     StartedNew: () => ({
       model: { ...model, choosingGroup: false, draft: Option.some(Editor.blank(context.categories, context.today)) }

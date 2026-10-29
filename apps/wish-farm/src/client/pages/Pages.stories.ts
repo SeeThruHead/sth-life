@@ -12,6 +12,9 @@ import * as Sample from "../sample/sample.ts"
 import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
 import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
 import * as Programs from "../stories/programs.ts"
+import * as AppMessages from "../app/messages.ts"
+import { Cents, RewardId } from "@sth-life/rewards-slice/Api.ts"
+import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
 
 const meta: Meta = { title: "Pages", parameters: { layout: "centered" } }
 
@@ -649,6 +652,58 @@ export const DeskAppDemoMode: StoryObj = {
     await userEvent.click(canvas.getByRole("button", { name: "Calendar" }))
     await canvas.findByRole("group", { name: "October 2026" })
     await noAmountsIn(canvasElement)
+  }
+}
+
+const rewardsOpen = (unavailable: string | null) => [
+  AppMessages.Message.GotRewards({ message: Rewards.Message.Opened({ opening: { habitId: null, habitName: "" } }) }),
+  AppMessages.Message.GotRewards({
+    message: Rewards.Message.Loaded({
+      overview: {
+        unavailable,
+        rewards: [
+          {
+            id: RewardId.make("01900000-0000-7000-8000-000000000001"),
+            habitId: "h-gym",
+            habitName: "Gym",
+            amount: Cents.make(25000),
+            weeks: [
+              { week: Day.make("2026-11-01"), state: "waiting", wishName: null, note: null },
+              { week: Day.make("2026-10-25"), state: "saving", wishName: "FHSA 2026", note: null }
+            ]
+          }
+        ]
+      }
+    })
+  })
+]
+
+export const HabitRewards: StoryObj = {
+  name: "App, habit rewards open",
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390, false, rewardsOpen(null)),
+  play: async ({ canvas }) => {
+    const dialog = await canvas.findByRole("dialog", { name: "Habit rewards" })
+    await expect(within(dialog).getByText("Week of Oct 25: Not perfect: $250 went to FHSA 2026")).toBeVisible()
+    await expect(within(dialog).getByRole("button", { name: "Stop the reward on Gym" })).toBeVisible()
+  }
+}
+
+export const HabitRewardsDemoMode: StoryObj = {
+  name: "App, habit rewards open, Demo mode",
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390, true, rewardsOpen(null)),
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole("dialog", { name: "Habit rewards" })
+    await noAmountsIn(canvasElement)
+  }
+}
+
+export const HabitRewardsUnavailable: StoryObj = {
+  name: "App, habit rewards unavailable",
+  render: (_args, { globals }: Context) =>
+    Programs.app(appearanceOf(globals), 390, false, rewardsOpen("Connect YNAB in Wish Farm's Settings first.")),
+  play: async ({ canvas }) => {
+    const dialog = await canvas.findByRole("dialog", { name: "Habit rewards" })
+    await expect(within(dialog).getByText("Connect YNAB in Wish Farm's Settings first.")).toBeVisible()
   }
 }
 

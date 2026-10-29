@@ -2,6 +2,10 @@ import type { Meta, StoryObj } from "@storybook/html-vite"
 import { Option } from "effect"
 import { expect, userEvent, waitFor, within } from "storybook/test"
 import * as Habits from "./habits/update.ts"
+import { Cents, RewardId } from "@sth-life/rewards-slice/Api.ts"
+import type { RewardView } from "@sth-life/rewards-slice/Api.ts"
+import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import * as Sample from "../sample/sample.ts"
 import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
 import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
@@ -67,6 +71,54 @@ export const HabitList: StoryObj = {
 export const HabitEditor: StoryObj = {
   name: "Habit editor",
   render: (_args, { globals }: Context) => Programs.habits(appearanceOf(globals), "phone", editingGym())
+}
+
+const gym = Sample.habits.find((habit) => habit.name === "Gym")
+
+const rewardOpen = (rewards: ReadonlyArray<RewardView>): Rewards.Model => ({
+  ...Rewards.initial,
+  open: { habitId: gym?.id ?? "", habitName: "Gym" },
+  overview: { unavailable: null, rewards }
+})
+
+const gymReward: RewardView = {
+  id: RewardId.make("01900000-0000-7000-8000-000000000001"),
+  habitId: gym?.id ?? "",
+  habitName: "Gym",
+  amount: Cents.make(25000),
+  weeks: [
+    { week: Day.make("2026-11-01"), state: "waiting", wishName: null, note: null },
+    { week: Day.make("2026-10-25"), state: "treat", wishName: "Tablet", note: null }
+  ]
+}
+
+export const HabitReward: StoryObj = {
+  name: "Habit editor, reward running",
+  render: (_args, { globals }: Context) =>
+    Programs.habits(
+      appearanceOf(globals),
+      "phone",
+      editingGym(),
+      Sample.data(appearanceOf(globals)),
+      rewardOpen([gymReward])
+    ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const dialog = await canvas.findByRole("dialog", { name: "Reward for Gym" })
+    await expect(within(dialog).getByText("Week of Oct 25: Perfect week: $250 went to Tablet")).toBeTruthy()
+    await expect(within(dialog).getByRole("button", { name: "Stop the reward on Gym" })).toBeTruthy()
+  }
+}
+
+export const HabitRewardOffer: StoryObj = {
+  name: "Habit editor, reward offered",
+  render: (_args, { globals }: Context) =>
+    Programs.habits(appearanceOf(globals), "phone", editingGym(), Sample.data(appearanceOf(globals)), rewardOpen([])),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const dialog = await canvas.findByRole("dialog", { name: "Reward for Gym" })
+    await expect(within(dialog).getByRole("button", { name: "Start the reward" })).toBeTruthy()
+  }
 }
 
 export const HabitsEmpty: StoryObj = {

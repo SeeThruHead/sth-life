@@ -27,10 +27,15 @@ import type { Draft } from "./editor/draft.ts"
 import { counted, slotLabels } from "../../lib/wording.ts"
 import { groupHabits, groupNote, groupOf, groupSlot, restBetween, summary } from "./habit.ts"
 import { Message } from "./update.ts"
+import * as RewardSlot from "@sth-life/rewards-slice/client/components/RewardSlot.ts"
+import type * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import type { Model } from "./update.ts"
 
 export type Props = {
   readonly ui: Model
+  readonly rewards: Rewards.Model
+  readonly today: Day
   readonly look: Look
   readonly categories: ReadonlyArray<Category>
   readonly habits: ReadonlyArray<Habit>
@@ -59,13 +64,34 @@ const editor = (h: HtmlBuilder<Message>, props: Props, draft: Draft): Html =>
     }
   })
 
+const rewardView = defineView<
+  { readonly rewards: Rewards.Model; readonly habit: RewardSlot.Habit; readonly today: Day },
+  Rewards.Message
+>((model, h) => RewardSlot.habitActions(model.rewards, model.habit, model.today, h))
+
+const rewardSlot = (h: HtmlBuilder<Message>, props: Props, draft: Draft): ReadonlyArray<Html> => {
+  const habit = props.habits.find((each) => each.id === draft.habitId)
+  if (habit === undefined) return []
+
+  return [
+    h.submodel({
+      slotId: "rewards",
+      view: rewardView,
+      model: { rewards: props.rewards, habit: { id: habit.id, name: habit.name }, today: props.today },
+      toParentMessage: (message) => Message.GotRewards({ message })
+    })
+  ]
+}
+
 const sheets = (h: HtmlBuilder<Message>, props: Props, placement: "cover" | "side"): ReadonlyArray<Html> =>
   stacked(h, props, placement).slice(-1)
 
 const stacked = (h: HtmlBuilder<Message>, props: Props, placement: "cover" | "side"): ReadonlyArray<Html> => [
   ...Option.match(props.ui.draft, {
     onNone: () => [],
-    onSome: (draft) => [Sheet(h, { label: "Habit", placement, children: [editor(h, props, draft)] })]
+    onSome: (draft) => [
+      Sheet(h, { label: "Habit", placement, children: [editor(h, props, draft), ...rewardSlot(h, props, draft)] })
+    ]
   }),
   ...Option.match(props.ui.category, {
     onNone: () => [],

@@ -1,3 +1,5 @@
+import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
+import { RewardsClient } from "@sth-life/rewards-slice/client/RewardsClient.ts"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Fiber, Layer, Option } from "effect"
@@ -40,6 +42,7 @@ const required = <A>(value: A | undefined): A => {
 const clients = Layer.mergeAll(
   ApiClient.layer("https://habits.test"),
   AuthClient.layer("https://habits.test"),
+  RewardsClient.layer("https://habits.test"),
   AppVersion.layer("https://habits.test"),
   BrowserPush.layer,
   Phone,
@@ -649,4 +652,45 @@ describe("layout", () => {
     )
     assert.strictEqual(update(phone, Message.GotToday({ message: Today.Message.PressedAddHabit() })).model, phone)
   })
+
+  it.effect("the reward slot's messages reach it from the habit sheet and from its own commands", () =>
+    Effect.gen(function* () {
+      const opening = { habitId: meditate.id, habitName: "Meditate" }
+      const opened = run(loadedOn(phone), [
+        Message.GotHabits({ message: Habits.Message.GotRewards({ message: Rewards.Message.Opened({ opening }) }) })
+      ])
+      const loaded = update(
+        opened.model,
+        Message.GotRewards({
+          message: Rewards.Message.Loaded({ overview: { unavailable: "Connect YNAB", rewards: [] } })
+        })
+      )
+
+      const answered = yield* (opened.commands?.[0]?.effect ?? Effect.die("no command")).pipe(
+        Effect.provide(
+          Layer.merge(
+            clients,
+            Layer.succeed(
+              RewardsClient,
+              RewardsClient.of({
+                overview: Effect.succeed({ unavailable: "Connect YNAB", rewards: [] }),
+                start: () => Effect.die("not used"),
+                stop: () => Effect.die("not used")
+              })
+            )
+          )
+        )
+      )
+
+      assert.deepStrictEqual(names(opened), ["Rewards.Load"])
+      assert.deepStrictEqual(sessionOf(opened.model).ui.rewards.open, opening)
+      assert.strictEqual(sessionOf(loaded.model).ui.rewards.overview?.unavailable, "Connect YNAB")
+      assert.deepStrictEqual(
+        answered,
+        Message.GotRewards({
+          message: Rewards.Message.Loaded({ overview: { unavailable: "Connect YNAB", rewards: [] } })
+        })
+      )
+    })
+  )
 })

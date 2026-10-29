@@ -1,3 +1,5 @@
+import { RewardsClient } from "@sth-life/rewards-slice/client/RewardsClient.ts"
+import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { TreatShare } from "../../domains/plan/Allocation.ts"
@@ -32,6 +34,7 @@ const required = <A>(value: A | undefined): A => {
 const clients = Layer.mergeAll(
   ApiClient.layer("https://wish-farm.test"),
   AuthClient.layer("https://wish-farm.test"),
+  RewardsClient.layer("https://wish-farm.test"),
   AppVersion.layer("https://wish-farm.test"),
   Phone,
   OtlpExporter.layerFlusher
@@ -428,4 +431,31 @@ describe("what each change sends", () => {
     assert.strictEqual(update(reloaded, Message.TelemetryFlushed()).model, reloaded)
     assert.strictEqual(update(reloaded, Message.VersionChecked()).model, reloaded)
   })
+})
+
+describe("habit rewards", () => {
+  it.effect("the slot beside the plan opens, loads through its own client and shows what it got", () =>
+    Effect.gen(function* () {
+      const opening = { habitId: null, habitName: "" }
+      const opened = update(loadedOn(phone), Message.GotRewards({ message: Rewards.Message.Opened({ opening }) }))
+      const overview = { unavailable: null, rewards: [] }
+      const fake = Layer.succeed(
+        RewardsClient,
+        RewardsClient.of({
+          overview: Effect.succeed(overview),
+          start: () => Effect.die("not used"),
+          stop: () => Effect.die("not used")
+        })
+      )
+      const answered = yield* (opened.commands?.[0]?.effect ?? Effect.die("no command")).pipe(
+        Effect.provide(Layer.merge(clients, fake))
+      )
+      const loaded = update(opened.model, answered)
+
+      assert.deepStrictEqual(names(opened), ["Rewards.Load"])
+      assert.deepStrictEqual(answered, Message.GotRewards({ message: Rewards.Message.Loaded({ overview }) }))
+      assert.deepStrictEqual(sessionOf(loaded.model).ui.rewards.overview, overview)
+      assert.strictEqual(update(phone, Message.GotRewards({ message: Rewards.Message.Closed() })).model, phone)
+    })
+  )
 })

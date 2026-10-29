@@ -18,6 +18,8 @@ fileGroups:
     - /packages/platform/src/**/*
     - /packages/habits-contract/package.json
     - /packages/habits-contract/src/**/*
+    - /packages/rewards-slice/package.json
+    - /packages/rewards-slice/src/**/*
   pure:
     - src/kernel/**/*
     - src/client/lib/**/*
