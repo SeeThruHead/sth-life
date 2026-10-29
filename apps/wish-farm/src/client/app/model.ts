@@ -1,4 +1,4 @@
-import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
+import { Overview } from "@sth-life/rewards-contract/Rewards.ts"
 import { Option, Schema } from "effect"
 import { Connection } from "../../features/budget/contract.ts"
 import { ProfileView } from "@sth-life/framework/account/contract.ts"
@@ -25,7 +25,7 @@ export const Ui = Schema.Struct({
   plan: PlanUi.Model,
   setup: Setup.Model,
   settings: Settings.Model,
-  rewards: Rewards.Model
+  rewards: Schema.NullOr(Overview)
 })
 export type Ui = typeof Ui.Type
 
@@ -33,7 +33,7 @@ export const initialUi: Ui = {
   plan: PlanUi.initial,
   setup: Setup.initial,
   settings: Settings.initial,
-  rewards: Rewards.initial
+  rewards: null
 }
 
 export const Session = Schema.Union([

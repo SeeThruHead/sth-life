@@ -1,8 +1,3 @@
-import { defineView } from "foldkit/submodel"
-import * as RewardSlot from "@sth-life/rewards-slice/client/components/RewardSlot.ts"
-import type * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
-import { Stack } from "@sth-life/framework/client/components/layout/Stack.ts"
-import { SlotRow } from "../components/layout/SlotRow.ts"
 import { Option } from "effect"
 import { maskAmounts } from "@sth-life/framework/client/Demo.ts"
 import type { Html, HtmlBuilder } from "foldkit/html"
@@ -43,7 +38,8 @@ const plan = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
       session.data.forecast,
       session.data.profile.profile.preferences.appearance.look,
       session.ui.plan,
-      model.width
+      model.width,
+      session.ui.rewards
     ),
     toParentMessage: (message) => Message.GotPlan({ message })
   })
@@ -59,21 +55,10 @@ const setup = (h: HtmlBuilder<Message>, session: Ready): Html =>
     toParentMessage: (message) => Message.GotSetup({ message })
   })
 
-const rewardView = defineView<Rewards.Model, Rewards.Message>((rewards, h) => RewardSlot.wishActions(rewards, h))
-
-const rewards = (h: HtmlBuilder<Message>, session: Ready): Html =>
-  h.submodel({
-    slotId: "rewards",
-    view: rewardView,
-    model: session.ui.rewards,
-    toParentMessage: (message) => Message.GotRewards({ message })
-  })
-
 const current = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: boolean): Html => {
   if (session.page === "setup") return setup(h, session)
-  if (session.page === "settings") return settings(h, model, session, wide)
 
-  return Stack(h, { children: [plan(h, model, session), SlotRow(h, { children: [rewards(h, session)] })] })
+  return session.page === "settings" ? settings(h, model, session, wide) : plan(h, model, session)
 }
 
 const phone = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>

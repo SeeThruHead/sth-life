@@ -1,5 +1,3 @@
-import { RewardsClient } from "@sth-life/rewards-slice/client/RewardsClient.ts"
-import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { TreatShare } from "../../domains/plan/Allocation.ts"
@@ -34,7 +32,6 @@ const required = <A>(value: A | undefined): A => {
 const clients = Layer.mergeAll(
   ApiClient.layer("https://wish-farm.test"),
   AuthClient.layer("https://wish-farm.test"),
-  RewardsClient.layer("https://wish-farm.test"),
   AppVersion.layer("https://wish-farm.test"),
   Phone,
   OtlpExporter.layerFlusher
@@ -282,8 +279,8 @@ describe("admin backups", () => {
     const again = update(first.model, Message.Loaded({ data }))
     const confirming = admin(first.model, AdminBackup.Message.GotFile({ file: "{}", summary: { tables: 1, rows: 2 } }))
 
-    assert.deepStrictEqual(names(first), ["CheckAdmin"])
-    assert.deepStrictEqual(names(again), [])
+    assert.deepStrictEqual(names(first), ["LoadRewards", "CheckAdmin"])
+    assert.deepStrictEqual(names(again), ["LoadRewards"])
     assert.deepStrictEqual(names(admin(first.model, AdminBackup.Message.PressedBackUp())), ["BackUpNow"])
     assert.deepStrictEqual(names(admin(first.model, AdminBackup.Message.PressedRestore())), ["ChooseAdminBackup"])
     assert.deepStrictEqual(names(admin(confirming.model, AdminBackup.Message.ConfirmedRestore())), [
@@ -434,28 +431,17 @@ describe("what each change sends", () => {
 })
 
 describe("habit rewards", () => {
-  it.effect("the slot beside the plan opens, loads through its own client and shows what it got", () =>
+  it.effect("load with everything else, and when the server can't be reached there are none", () =>
     Effect.gen(function* () {
-      const opening = { habitId: null, habitName: "" }
-      const opened = update(loadedOn(phone), Message.GotRewards({ message: Rewards.Message.Opened({ opening }) }))
+      const first = update(phone, Message.Loaded({ data }))
       const overview = { unavailable: null, rewards: [] }
-      const fake = Layer.succeed(
-        RewardsClient,
-        RewardsClient.of({
-          overview: Effect.succeed(overview),
-          start: () => Effect.die("not used"),
-          stop: () => Effect.die("not used")
-        })
-      )
-      const answered = yield* (opened.commands?.[0]?.effect ?? Effect.die("no command")).pipe(
-        Effect.provide(Layer.merge(clients, fake))
-      )
-      const loaded = update(opened.model, answered)
+      const withRewards = update(first.model, Message.RewardsLoaded({ overview })).model
+      const load = first.commands?.find((command) => command.name === "LoadRewards")
+      const offline = yield* (load?.effect ?? Effect.die("no command")).pipe(Effect.provide(clients))
 
-      assert.deepStrictEqual(names(opened), ["Rewards.Load"])
-      assert.deepStrictEqual(answered, Message.GotRewards({ message: Rewards.Message.Loaded({ overview }) }))
-      assert.deepStrictEqual(sessionOf(loaded.model).ui.rewards.overview, overview)
-      assert.strictEqual(update(phone, Message.GotRewards({ message: Rewards.Message.Closed() })).model, phone)
+      assert.deepStrictEqual(sessionOf(withRewards).ui.rewards, overview)
+      assert.deepStrictEqual(offline, Message.RewardsLoaded({ overview: null }))
+      assert.strictEqual(update(phone, Message.RewardsLoaded({ overview })).model, phone)
     })
   )
 })

@@ -23,6 +23,8 @@ import { internal } from "../features/budget/public.ts"
 import { PlanTools } from "../features/plan/contract.ts"
 import { PlanHandlers, PlanToolHandlers } from "../features/plan/handlers.ts"
 import { Api } from "./Api.ts"
+import { RewardsTools } from "../features/rewards/contract.ts"
+import { RewardsHandlers, RewardsToolHandlers } from "../features/rewards/handlers.ts"
 import { schema } from "./LiveSchema.ts"
 import { migrations } from "./migrations.ts"
 
@@ -44,13 +46,18 @@ const keepingInStep = Effect.map(Effect.context<Budget | Plan | Identity>(), (co
 export const declarationWith = <E, R>(budgetSources: Layer.Layer<Layer.Success<typeof sources>, E, R>) => ({
   name: "wish-farm",
   version,
-  slices: ["rewards"],
   migrations,
   live: schema,
   api: Api,
-  handlers: Layer.mergeAll(AccountHandlers, AdminHandlers, BudgetHandlers, PlanHandlers),
-  tools: Toolkit.merge(AccountTools, AdminTools, BudgetTools, PlanTools),
-  toolHandlers: Layer.mergeAll(AccountToolHandlers, AdminToolHandlers, BudgetToolHandlers, PlanToolHandlers),
+  handlers: Layer.mergeAll(AccountHandlers, AdminHandlers, BudgetHandlers, PlanHandlers, RewardsHandlers),
+  tools: Toolkit.merge(AccountTools, AdminTools, BudgetTools, PlanTools, RewardsTools),
+  toolHandlers: Layer.mergeAll(
+    AccountToolHandlers,
+    AdminToolHandlers,
+    BudgetToolHandlers,
+    PlanToolHandlers,
+    RewardsToolHandlers
+  ),
   domains: domainsWith(budgetSources),
   deliverers: keepingInStep,
   jobs: Layer.mergeAll(scheduledRefresh, handingOver),

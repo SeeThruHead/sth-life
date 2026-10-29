@@ -1,3 +1,4 @@
+import type { Overview } from "@sth-life/rewards-contract/Rewards.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import type { ForecastView } from "../../../domains/plan/Forecast.ts"
 import type { PlanView } from "../../../features/plan/contract.ts"
@@ -114,10 +115,18 @@ export type PageProps = Props & {
   readonly layout: Layout
   readonly ui: Ui
   readonly days: ReadonlyArray<PlanDay>
+  readonly rewards: Overview | null
 }
 
-export const pagePropsFrom = (plan: PlanView, forecast: ForecastView, look: Look, ui: Ui, width: number): PageProps => {
+export const pagePropsFrom = (
+  plan: PlanView,
+  forecast: ForecastView,
+  look: Look,
+  ui: Ui,
+  width: number,
+  rewards: Overview | null = null
+): PageProps => {
   const props = propsFrom(plan, forecast, look)
 
-  return { ...props, layout: layoutFor(width), ui, days: daysOf(props.feed) }
+  return { ...props, layout: layoutFor(width), ui, days: daysOf(props.feed), rewards }
 }

@@ -45,7 +45,7 @@
     "@sth-life/framework": "workspace:*",
     "@sth-life/kernel": "workspace:*",
     "@sth-life/platform": "workspace:*",
-    "@sth-life/rewards-slice": "workspace:*",
+    "@sth-life/rewards-contract": "workspace:*",
     "@sth-life/wish-farm-contract": "workspace:*",
     "@stylexjs/stylex": "0.19.1",
     "effect": "4.0.5",

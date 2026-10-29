@@ -22,6 +22,7 @@ import { calendarMonths, monthGrid, monthName, totalsOf } from "./days.ts"
 import { freedText, onDay, progressOf, titleOf } from "./feed.ts"
 import type { Entry, Share } from "./feed.ts"
 import { shown } from "./props.ts"
+import { rewardRows } from "./rewards.ts"
 import type { PageProps } from "./props.ts"
 import { Message, shownView } from "./update.ts"
 import type { View } from "./update.ts"
@@ -146,7 +147,18 @@ const boughtEarly = (h: H, props: PageProps): ReadonlyArray<Html> =>
     )
   )
 
+const habitRewards = (h: H, props: PageProps): ReadonlyArray<Html> =>
+  rowsCard(
+    h,
+    props,
+    "Habit rewards",
+    rewardRows(props.rewards).map((each, index) =>
+      SettingRow(h, { first: index === 0, children: [SettingText(h, { label: each.label, hint: each.hint })] })
+    )
+  )
+
 const timeline = (h: H, props: PageProps): ReadonlyArray<Html> => [
+  ...habitRewards(h, props),
   ...unmatched(h, props),
   ...boughtEarly(h, props),
   feedOf(h, props, props.feed),

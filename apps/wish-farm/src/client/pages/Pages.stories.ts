@@ -13,8 +13,7 @@ import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
 import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
 import * as Programs from "../stories/programs.ts"
 import * as AppMessages from "../app/messages.ts"
-import { Cents, RewardId } from "@sth-life/rewards-slice/Api.ts"
-import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
+import { Cents, RewardId } from "@sth-life/rewards-contract/Rewards.ts"
 
 const meta: Meta = { title: "Pages", parameters: { layout: "centered" } }
 
@@ -655,44 +654,46 @@ export const DeskAppDemoMode: StoryObj = {
   }
 }
 
-const rewardsOpen = (unavailable: string | null) => [
-  AppMessages.Message.GotRewards({ message: Rewards.Message.Opened({ opening: { habitId: null, habitName: "" } }) }),
-  AppMessages.Message.GotRewards({
-    message: Rewards.Message.Loaded({
-      overview: {
-        unavailable,
-        rewards: [
-          {
-            id: RewardId.make("01900000-0000-7000-8000-000000000001"),
-            habitId: "h-gym",
-            habitName: "Gym",
-            amount: Cents.make(25000),
-            weeks: [
-              { week: Day.make("2026-11-01"), state: "waiting", wishName: null, note: null },
-              { week: Day.make("2026-10-25"), state: "saving", wishName: "FHSA 2026", note: null }
-            ]
-          }
-        ]
-      }
-    })
+const rewardsLoaded = (unavailable: string | null) => [
+  AppMessages.Message.RewardsLoaded({
+    overview: {
+      unavailable,
+      rewards: [
+        {
+          id: RewardId.make("01900000-0000-7000-8000-000000000001"),
+          habitId: "h-gym",
+          habitName: "Gym",
+          amount: Cents.make(10000),
+          weeks: [{ week: Day.make("2026-10-25"), state: "waiting", amount: 10000, wishName: "Tablet", note: null }]
+        },
+        {
+          id: RewardId.make("01900000-0000-7000-8000-000000000002"),
+          habitId: "h-read",
+          habitName: "Read",
+          amount: Cents.make(5000),
+          weeks: [{ week: Day.make("2026-10-18"), state: "saving", amount: 5000, wishName: "FHSA 2026", note: null }]
+        }
+      ]
+    }
   })
 ]
 
 export const HabitRewards: StoryObj = {
-  name: "App, habit rewards open",
-  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390, false, rewardsOpen(null)),
+  name: "App, habit rewards on the timeline",
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390, false, rewardsLoaded(null)),
   play: async ({ canvas }) => {
-    const dialog = await canvas.findByRole("dialog", { name: "Habit rewards" })
-    await expect(within(dialog).getByText("Week of Oct 25: Not perfect: $250 went to FHSA 2026")).toBeVisible()
-    await expect(within(dialog).getByRole("button", { name: "Stop the reward on Gym" })).toBeVisible()
+    await expect(await canvas.findByText("Habit rewards")).toBeVisible()
+    await expect(canvas.getByText("Gym, $100 a week")).toBeVisible()
+    await expect(canvas.getByText("$100 held back from Tablet until the week ends")).toBeVisible()
+    await expect(canvas.getByText("Last week wasn't perfect: $50 went to FHSA 2026")).toBeVisible()
   }
 }
 
 export const HabitRewardsDemoMode: StoryObj = {
-  name: "App, habit rewards open, Demo mode",
-  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390, true, rewardsOpen(null)),
+  name: "App, habit rewards on the timeline, Demo mode",
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390, true, rewardsLoaded(null)),
   play: async ({ canvas, canvasElement }) => {
-    await canvas.findByRole("dialog", { name: "Habit rewards" })
+    await canvas.findByText("Habit rewards")
     await noAmountsIn(canvasElement)
   }
 }
@@ -700,10 +701,10 @@ export const HabitRewardsDemoMode: StoryObj = {
 export const HabitRewardsUnavailable: StoryObj = {
   name: "App, habit rewards unavailable",
   render: (_args, { globals }: Context) =>
-    Programs.app(appearanceOf(globals), 390, false, rewardsOpen("Connect YNAB in Wish Farm's Settings first.")),
+    Programs.app(appearanceOf(globals), 1400, false, rewardsLoaded("Rewards need Habits running alongside them.")),
   play: async ({ canvas }) => {
-    const dialog = await canvas.findByRole("dialog", { name: "Habit rewards" })
-    await expect(within(dialog).getByText("Connect YNAB in Wish Farm's Settings first.")).toBeVisible()
+    await expect(await canvas.findByText("Habit rewards are off")).toBeVisible()
+    await expect(canvas.getByText("Rewards need Habits running alongside them.")).toBeVisible()
   }
 }
 

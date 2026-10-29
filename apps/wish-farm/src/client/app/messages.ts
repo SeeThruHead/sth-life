@@ -1,4 +1,4 @@
-import * as Rewards from "@sth-life/rewards-slice/client/Slot.ts"
+import { Overview } from "@sth-life/rewards-contract/Rewards.ts"
 import { Schema } from "effect"
 import { ApiTokenSummary } from "@sth-life/framework/identity/ApiToken.ts"
 import { Preferences } from "@sth-life/framework/identity/Preferences.ts"
@@ -28,7 +28,7 @@ export const Message = defineMessageUnion({
   GotPlan: { message: PlanUi.Message },
   GotSetup: { message: Setup.Message },
   GotSettings: { message: Settings.Message },
-  GotRewards: { message: Rewards.Message },
+  RewardsLoaded: { overview: Schema.NullOr(Overview) },
   PlanChanged: {},
   ConnectionChanged: { online: Schema.Boolean },
   DismissedOffline: {},

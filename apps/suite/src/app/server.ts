@@ -15,7 +15,7 @@ const suite = Effect.gen(function* () {
 
   return yield* Runner.fromEnvironment([
     Runner.app(App.optional(habits, "rewards", rewardsRemote), 3001, { CLIENT_DIR: `${root}/habits/dist/client` }),
-    Runner.app(wishFarm, 3002, { CLIENT_DIR: `${root}/wish-farm/dist/client` }),
+    Runner.app(App.optional(wishFarm, "rewards", rewardsRemote), 3002, { CLIENT_DIR: `${root}/wish-farm/dist/client` }),
     Runner.app(ynab, 3004),
     Runner.app(rewards, 3005)
   ])

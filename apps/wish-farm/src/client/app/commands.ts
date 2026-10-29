@@ -88,6 +88,14 @@ export const CreateToken = Command.define("CreateToken", {
     )
 })
 
+export const LoadRewards = Command.define("LoadRewards", {
+  messages: [Message.RewardsLoaded],
+  execute: Effect.flatMap(ApiClient, (api) => api.GetRewards({})).pipe(
+    Effect.map((overview) => Message.RewardsLoaded({ overview })),
+    Effect.orElseSucceed(() => Message.RewardsLoaded({ overview: null }))
+  )
+})
+
 export const RevokeToken = Command.define("RevokeToken", {
   args: { tokenId: ApiTokenId },
   messages: [Message.TokenRevoked, Message.Failed],
