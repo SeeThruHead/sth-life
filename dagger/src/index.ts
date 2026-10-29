@@ -9,6 +9,7 @@ export class SthLifeCi {
    * Run one app's full check (typecheck, lint, format, tests) inside the monorepo.
    * With a moon cache token, tasks already run for the same inputs are served from the shared cache.
    * moonCache is moon's cache mode: read-write (default), write (run everything, refresh the cache; the nightly job), read, off.
+   * concurrency caps how many moon tasks run at once (default 2), so type-aware lint and the test suites don't all hold memory together.
    */
   @func()
   async check(
@@ -17,7 +18,8 @@ export class SthLifeCi {
     moonCacheToken?: Secret,
     moonCache = "read-write",
     endToEnd = true,
-    checks = true
+    checks = true,
+    concurrency = 2
   ): Promise<string> {
     const base = dag
       .container()
@@ -29,6 +31,7 @@ export class SthLifeCi {
       .withEnvVariable("CI", "true")
       .withEnvVariable("MOON_TOOLCHAIN_FORCE_GLOBALS", "true")
       .withEnvVariable("MOON_CACHE", moonCache)
+      .withEnvVariable("MOON_CONCURRENCY", String(concurrency))
       .withExec([
         "sh",
         "-c",
