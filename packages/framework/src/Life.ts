@@ -26,7 +26,6 @@ import { Outbox } from "./Outbox.ts"
 import type { Deliverer } from "./Outbox.ts"
 import { OutboxRepo } from "./OutboxRepo.ts"
 import * as ServerStores from "./ServerStores.ts"
-import * as Slice from "./Slice.ts"
 import * as SyncRoutes from "./SyncRoutes.ts"
 import * as TelemetryRoutes from "./TelemetryRoutes.ts"
 
@@ -59,7 +58,6 @@ export type Declaration<
   readonly jobs: Layer.Layer<never, JE, JR>
   readonly newUserPreferences: Preferences
   readonly internal?: Layer.Layer<never, IE, IR>
-  readonly slices?: ReadonlyArray<string>
 }
 
 export type Options = {
@@ -124,11 +122,6 @@ const login = (settings: Options) =>
   })
 
 const health = HttpRouter.add("GET", "/healthz", HttpServerResponse.text("ok"))
-
-const slicesOf = (app: string, slices: ReadonlyArray<string>) =>
-  Layer.mergeAll(Layer.empty, ...slices.map((slice) => Slice.forwarding(app, slice))).pipe(
-    Layer.provide(Authentication.sessionMiddleware.layer)
-  )
 
 export const live = (schema: LiveStoreSchema) =>
   ServerStores.layer(schema).pipe(Layer.provideMerge(EventLog.layer), Layer.provide(EventLogRepo.layer))
@@ -214,8 +207,7 @@ export const endpoints = <
     login(settings),
     telemetry,
     client(settings.clientRoot),
-    declaration.internal ?? Layer.empty,
-    slicesOf(declaration.name, declaration.slices ?? [])
+    declaration.internal ?? Layer.empty
   )
 }
 
