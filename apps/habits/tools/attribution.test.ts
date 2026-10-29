@@ -22,7 +22,9 @@ describe("AI attribution guard", () => {
       "Add habit groups",
       "",
       "Co-Authored-By: Claude <noreply@anthropic.com>",
-      "Generated with Claude Code"
+      "Generated with Claude Code",
+      "Claude-Session: https://claude.ai/code/session_01ABC",
+      "https://claude.ai/code/session_01ABC"
     ].join("\n")
 
     assert.deepStrictEqual(offendingLines(message), message.split("\n").slice(2))

@@ -23,6 +23,8 @@ export class MessageUnreadable extends Schema.TaggedError<MessageUnreadable, { r
 const patterns: ReadonlyArray<RegExp> = [
   /co-authored-by:[^\n]*\b(claude|anthropic|openai|codex|copilot|chatgpt|gpt-\d)/i,
   /generated (with|by)[^\n]*\b(claude|chatgpt|copilot|codex|an? ai)\b/i,
+  /claude-session:/i,
+  /claude\.ai\/code\/session/i,
   /\u{1F916}/u
 ]
 
