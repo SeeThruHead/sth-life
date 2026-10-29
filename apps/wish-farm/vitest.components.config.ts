@@ -9,6 +9,8 @@ export default defineConfig({
   optimizeDeps: {
     include: [
       "effect/ai",
+      "effect/encoding",
+      "effect/http",
       "effect/rpc",
       "foldkit",
       "foldkit/command",
