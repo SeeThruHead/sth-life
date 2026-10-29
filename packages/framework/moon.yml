@@ -14,6 +14,8 @@ tasks:
   lint:
     command: bun run lint
     inputs: ["**/*", "@group(upstream)"]
+    options:
+      mutex: type-aware-lint
   test:
     command: bun run test
     inputs: ["**/*", "@group(upstream)"]

@@ -32,6 +32,8 @@ export class SthLifeCi {
       .withEnvVariable("MOON_TOOLCHAIN_FORCE_GLOBALS", "true")
       .withEnvVariable("MOON_CACHE", moonCache)
       .withEnvVariable("MOON_CONCURRENCY", String(concurrency))
+      .withEnvVariable("GOMEMLIMIT", "1800MiB")
+      .withEnvVariable("PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT", "120000")
       .withExec([
         "sh",
         "-c",
