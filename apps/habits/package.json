@@ -22,7 +22,8 @@
     "test:components": "bun --bun vitest run --config vitest.components.config.ts",
     "test:e2e": "vite build && bddgen && playwright test",
     "build:client": "vite build",
-    "browsers:install": "playwright install --with-deps chromium webkit"
+    "browsers:install": "playwright install --with-deps chromium webkit",
+    "sheets": "bun ../../packages/framework/tools/sheets.ts --app habits --storybook http://localhost:6006"
   },
   "dependencies": {
     "@effect/opentelemetry": "4.0.5",

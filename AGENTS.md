@@ -60,6 +60,14 @@ Build and check against realistic data locally; never push to find out whether s
 - Test first, 100% coverage per suite, and read the trace of a flow before calling it done.
 - Work is tracked with `tk`: monorepo work in `.tickets/` at the root, app work in the app's own `.tickets/`. Put the ticket id first in every commit subject, one ticket per commit.
 
+## Screens
+
+Anything that shows on screen is designed where it sits, looked at, and only then committed. A passing play function proves the text and buttons are there; it says nothing about whether the screen looks right.
+
+- **Looked at before it's done.** Before changing something on screen, start the app's Storybook (`bun run storybook`) and run `bun run sheets -- --only <words in the story names>` in the app (`packages/framework/tools/sheets.ts`, ported from sth-retro): it shoots each matching story at desktop width, phone width and with a touch pointer, scrolls the frame's inner scroll area a screen at a time and stitches the shots, and writes one image per story under `~/tmp/storybook-sheets/<app>/<time>/`. Make the change, run it again with `--compare <the earlier folder>`, and read the phone and desktop images and the before, after and difference images it writes for whatever changed. A change to a screen is not done, and not committed, until its sheets have been read; a new piece of screen gets a story first.
+- **Layouts own the gaps.** No component sets a margin around itself. The screen places its parts in a layout component (`Stack`, `Section`, `Sheet`) that owns the space between them, and a component never ends with a margin. Something new on a screen goes into a section of that screen's layout, with its own heading when it is its own topic, never appended after another component's action row.
+- **One app, one look.** A screen is drawn by the app that owns it, with its own components. Something another unit contributes (rewards in Habits) is data the app draws in its own layout, never markup the other unit hands it.
+
 ## Demo mode
 
 Settings has a "Demo mode" switch in each app that shows money (Wish Farm, Budget), so the app can be shown without real numbers. It is per browser (`localStorage`, read before the first render so nothing flashes), changes only what the screen shows, and is separate from "Hide amounts and names from agents", which redacts what agents read on the server.

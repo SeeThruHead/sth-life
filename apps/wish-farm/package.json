@@ -23,7 +23,8 @@
     "test:mutation": "nice -n 19 stryker run --concurrency 2",
     "test:e2e": "vite build && bddgen && playwright test",
     "build:client": "vite build",
-    "browsers:install": "playwright install --with-deps chromium webkit"
+    "browsers:install": "playwright install --with-deps chromium webkit",
+    "sheets": "bun ../../packages/framework/tools/sheets.ts --app wish-farm --storybook http://localhost:6007"
   },
   "dependencies": {
     "@effect/opentelemetry": "4.0.5",

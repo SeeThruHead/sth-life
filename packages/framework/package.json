@@ -31,9 +31,12 @@
     "@storybook/html-vite": "10.6.2",
     "@types/bun": "1.4.3",
     "@vitest/coverage-istanbul": "5.0.5",
+    "fast-png": "8.0.0",
     "oxfmt": "0.73.0",
     "oxlint": "1.88.0",
     "oxlint-tsgolint": "7.0.2004",
+    "pixelmatch": "8.0.0",
+    "playwright": "1.64.1",
     "typescript": "7.0.2",
     "vitest": "5.0.5"
   }
