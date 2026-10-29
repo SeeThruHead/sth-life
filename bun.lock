@@ -6,7 +6,7 @@
       "name": "sth-life",
       "devDependencies": {
         "@effect/tsgo": "0.53.4",
-        "@moonrepo/cli": "2.6.2",
+        "@moonrepo/cli": "2.6.4",
         "lefthook": "2.2.2",
         "oxlint": "1.88.0",
         "oxlint-tsgolint": "7.0.2004",
@@ -59,7 +59,7 @@
       "devDependencies": {
         "@effect/tsgo": "0.53.4",
         "@effect/vitest": "4.0.5",
-        "@moonrepo/cli": "2.6.2",
+        "@moonrepo/cli": "2.6.4",
         "@playwright/test": "1.64.1",
         "@sth-life/lint": "workspace:*",
         "@storybook/addon-a11y": "10.6.2",
@@ -116,7 +116,7 @@
       "devDependencies": {
         "@effect/tsgo": "0.53.4",
         "@effect/vitest": "4.0.5",
-        "@moonrepo/cli": "2.6.2",
+        "@moonrepo/cli": "2.6.4",
         "@playwright/test": "1.64.1",
         "@sth-life/lint": "workspace:*",
         "@storybook/react-vite": "10.6.2",
@@ -175,7 +175,7 @@
       "devDependencies": {
         "@effect/tsgo": "0.53.4",
         "@effect/vitest": "4.0.5",
-        "@moonrepo/cli": "2.6.2",
+        "@moonrepo/cli": "2.6.4",
         "@playwright/test": "1.64.1",
         "@sth-life/lint": "workspace:*",
         "@storybook/addon-vitest": "10.6.2",
@@ -282,7 +282,7 @@
       "devDependencies": {
         "@effect/tsgo": "0.53.4",
         "@effect/vitest": "4.0.5",
-        "@moonrepo/cli": "2.6.2",
+        "@moonrepo/cli": "2.6.4",
         "@playwright/test": "1.64.1",
         "@sth-life/lint": "workspace:*",
         "@sth-life/ynab": "workspace:*",
@@ -845,21 +845,21 @@
 
     "@mantine/store": ["@mantine/store@7.17.8", "", { "peerDependencies": { "react": "^18.x || ^19.x" } }, "sha512-/FrB6PAVH4NEjQ1dsc9qOB+VvVlSuyjf4oOOlM9gscPuapDP/79Ryq7JkhHYfS55VWQ/YUlY24hDI2VV+VptXg=="],
 
-    "@moonrepo/cli": ["@moonrepo/cli@2.6.2", "", { "dependencies": { "detect-libc": "^2.1.2" }, "optionalDependencies": { "@moonrepo/core-linux-arm64-gnu": "2.6.2", "@moonrepo/core-linux-arm64-musl": "2.6.2", "@moonrepo/core-linux-x64-gnu": "2.6.2", "@moonrepo/core-linux-x64-musl": "2.6.2", "@moonrepo/core-macos-arm64": "2.6.2", "@moonrepo/core-macos-x64": "2.6.2", "@moonrepo/core-windows-x64-msvc": "2.6.2" }, "bin": { "moon": "moon.js", "moonx": "moonx.js" } }, "sha512-P+iqrVlYBLJb5CK+OFTXDu8AJ72kGT+dOdzsEFzC1hwx2N34RUvxXlaxBRBhRTkYIHL9Zg0SyN6EGoF1l++wjA=="],
+    "@moonrepo/cli": ["@moonrepo/cli@2.6.4", "", { "dependencies": { "detect-libc": "^2.1.2" }, "optionalDependencies": { "@moonrepo/core-linux-arm64-gnu": "2.6.4", "@moonrepo/core-linux-arm64-musl": "2.6.4", "@moonrepo/core-linux-x64-gnu": "2.6.4", "@moonrepo/core-linux-x64-musl": "2.6.4", "@moonrepo/core-macos-arm64": "2.6.4", "@moonrepo/core-macos-x64": "2.6.4", "@moonrepo/core-windows-x64-msvc": "2.6.4" }, "bin": { "moon": "moon.js", "moonx": "moonx.js" } }, "sha512-ek5nUwgLkuh5rNVzhsaCvzRnWvIerDdRJVbHESmeblSONIHL1R52MflKoeibqLJ2XhE5RNCyjfS78B1M7Qf/Cg=="],
 
-    "@moonrepo/core-linux-arm64-gnu": ["@moonrepo/core-linux-arm64-gnu@2.6.2", "", { "os": "linux", "cpu": "arm64" }, "sha512-u3nYPxD5Zr+FKmdAG/GDSPEwAkVwxCDhhYx0eIbRApry/vlNm1SYidoP3B5LFSQubtfP63fk2RP0LYzBMk2tFw=="],
+    "@moonrepo/core-linux-arm64-gnu": ["@moonrepo/core-linux-arm64-gnu@2.6.4", "", { "os": "linux", "cpu": "arm64" }, "sha512-BIzo1E7t1AnLO5TZr3YU8/p9I34WkmUypCdvIe/AUAdQUo+IES8DgaryBO16YeYB2anAveDGA8DxhhWds2lMiw=="],
 
-    "@moonrepo/core-linux-arm64-musl": ["@moonrepo/core-linux-arm64-musl@2.6.2", "", { "os": "linux", "cpu": "arm64" }, "sha512-0Xq9JnJ0FjRmM47OZe0d35W+Vm5SJD/V4DxG0TqkVLFVpwijqYtNyrzrBde3ay/FBkkZ+psLy4OIaa7z10S24g=="],
+    "@moonrepo/core-linux-arm64-musl": ["@moonrepo/core-linux-arm64-musl@2.6.4", "", { "os": "linux", "cpu": "arm64" }, "sha512-NBE08jmxc+XvAGfA3FmI4xhAMXS1f2H3ld3ZecQ+VQLV0dVH2yU6JIN0ZvseiSthJFv8p/SHh+eovI5/y54+pg=="],
 
-    "@moonrepo/core-linux-x64-gnu": ["@moonrepo/core-linux-x64-gnu@2.6.2", "", { "os": "linux", "cpu": "x64" }, "sha512-Ocb3m2ogfHCmX1DzEuWXctNRdf7qgiMVW4eE0wN5gxD663xUndgiR+hj07ed/32/0MNo3rXI79V4C4scLvvNLA=="],
+    "@moonrepo/core-linux-x64-gnu": ["@moonrepo/core-linux-x64-gnu@2.6.4", "", { "os": "linux", "cpu": "x64" }, "sha512-RJdBV8c3CVPZzqYx3Hd43mbfBds3mnvGn80rvogmK0YMKnQOb8MUEKt4LnKDzsbJPOItBKaRXGR2vVQ3ins1SA=="],
 
-    "@moonrepo/core-linux-x64-musl": ["@moonrepo/core-linux-x64-musl@2.6.2", "", { "os": "linux", "cpu": "x64" }, "sha512-BDAFwAppz2lMd/zcKqA9BIbL8eX2NceuJN0UNyLy2DWopqyguAA0fbkxOmYXTOtIMllK6Q7zX6fRT38I06Kp1A=="],
+    "@moonrepo/core-linux-x64-musl": ["@moonrepo/core-linux-x64-musl@2.6.4", "", { "os": "linux", "cpu": "x64" }, "sha512-IlmCBulxt81R3k+qgIM47iTz8whgwhkTWzZcel4cZMPQdArAqSv4x13kULVQ3SJ2q00wovdiBlqIWLpjqvQ9LQ=="],
 
-    "@moonrepo/core-macos-arm64": ["@moonrepo/core-macos-arm64@2.6.2", "", { "os": "darwin", "cpu": "arm64" }, "sha512-B5zVp9Wr0MJ4kgjJFJpUOPCNFKJblUzON4TA+SnlhuqC3X8ep6FBCszpsyc5YKCFa4sIJcKUt4CJGfOtvSrrbA=="],
+    "@moonrepo/core-macos-arm64": ["@moonrepo/core-macos-arm64@2.6.4", "", { "os": "darwin", "cpu": "arm64" }, "sha512-DY63ZWr+PgaIG91GnIXi1ZBuK67qQs+gkHPHU31zTn8M2hYf6lHPDSMeLJ7bXoDPmQTvMWSmNjpDLxet3nw5Iw=="],
 
-    "@moonrepo/core-macos-x64": ["@moonrepo/core-macos-x64@2.6.2", "", { "os": "darwin", "cpu": "x64" }, "sha512-Rj4gUI3SJwhgu8tCaixbqAyYBiXTzNVlXXhv9xcUoAm9pYQUoAluPh7FLPd5ubXGpDnHReftT58Miq3sI5SilA=="],
+    "@moonrepo/core-macos-x64": ["@moonrepo/core-macos-x64@2.6.4", "", { "os": "darwin", "cpu": "x64" }, "sha512-m3/yh5nYpCjtt9ulwV0DTdq9zgpFxk0+kzl0y2RFQgMpJ4SqYp+gIME3X/C3to8AyC1TVsuFJ995PVJHQvnRIg=="],
 
-    "@moonrepo/core-windows-x64-msvc": ["@moonrepo/core-windows-x64-msvc@2.6.2", "", { "os": "win32", "cpu": "x64" }, "sha512-ABfBlco/Qbn8ed6SvTL4bqqD5dMUrbCCkIthaWfNrviM8WHjnbaFt8oYpGwInC/S2zmyWuxoEroV3gjkFNfrTg=="],
+    "@moonrepo/core-windows-x64-msvc": ["@moonrepo/core-windows-x64-msvc@2.6.4", "", { "os": "win32", "cpu": "x64" }, "sha512-NvAFdbbpu1dpTx6L0y3LwQUnaezW6iPw0L1YBaGPm0/FD2qN0YFRE1FB5iqUz7oyiRhvn9uJiMIlt3wux8fSaw=="],
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.5", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || ^2.0.0-alpha.4", "@emnapi/runtime": "^1.7.1 || ^2.0.0-alpha.4" } }, "sha512-HshSvXzmBxNzqejd3k/KemgQ3hdREUYFRRrgxOZ+gPljDIsO2SDZrVZMd4Z/HsxudQbE62OVyVFE8z9BCurfjA=="],
 
