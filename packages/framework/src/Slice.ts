@@ -1,9 +1,10 @@
-import { Context, Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { RpcMiddleware, RpcSerialization, RpcServer } from "effect/rpc"
+import { RpcSerialization, RpcServer } from "effect/rpc"
 import type { Rpc, RpcGroup } from "effect/rpc"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Unauthenticated } from "./Auth.ts"
+import { Caller, SliceCaller, hostPath } from "./SliceContract.ts"
 import { ActorResolver } from "./Authentication.ts"
 import * as Internal from "./Internal.ts"
 
@@ -13,16 +14,7 @@ const personHeader = "x-suite-person"
 
 const ndjson = "application/ndjson"
 
-export const hostPath = (slice: string): `/slices/${string}/rpc` => `/slices/${slice}/rpc`
-
-export class Caller extends Context.Service<Caller, { readonly person: Internal.Person }>()(
-  "sth-life/framework/Slice/Caller"
-) {}
-
-export class SliceCaller extends RpcMiddleware.Service<SliceCaller, { provides: Caller }>()(
-  "sth-life/framework/Slice/SliceCaller",
-  { error: Unauthenticated }
-) {}
+export { Caller, SliceCaller, hostPath } from "./SliceContract.ts"
 
 const callerLayer = Layer.succeed(
   SliceCaller,

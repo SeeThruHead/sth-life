@@ -1,6 +1,6 @@
 import { Schema } from "effect"
 import { Rpc, RpcGroup } from "effect/rpc"
-import { SliceCaller } from "@sth-life/framework/Slice.ts"
+import { SliceCaller } from "@sth-life/framework/SliceContract.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 
 export const slice = "rewards"

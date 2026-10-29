@@ -2,7 +2,7 @@ import { Context, Effect, Layer, Schema } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { RpcClient, RpcSerialization } from "effect/rpc"
 import type { Day } from "@sth-life/kernel/Day.ts"
-import { hostPath } from "@sth-life/framework/Slice.ts"
+import { hostPath } from "@sth-life/framework/SliceContract.ts"
 import { RewardsApi, RewardsRefused, slice } from "../Api.ts"
 import type { Overview, RewardId, RewardView } from "../Api.ts"
 
