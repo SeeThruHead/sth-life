@@ -12,3 +12,9 @@ assignee: Shane Keulen
 
 moon ran budget's type-aware lint alongside its test suites inside one Dagger check; tsgolint reached 3.4 GB RSS and the kernel killed it. The Dagger check caps moon at 2 tasks at once.
 
+
+## Notes
+
+**2026-10-29T07:07:59Z**
+
+The cap did not stop the kills. The cause was packages/lint/typeOnly.test.ts calling path.toString() on a babel NodePath: type-aware lint resolved it across every node type and took tsgolint to 2.5 GB locally (3.4 GB on boat). Labelling findings with their source slice brings the package's lint to 0.41 GB.
