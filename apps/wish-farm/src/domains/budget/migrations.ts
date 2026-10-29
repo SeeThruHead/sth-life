@@ -40,3 +40,20 @@ export const fundings = Effect.gen(function* () {
     )
   `
 })
+
+export const holds = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+
+  yield* sql`
+    CREATE TABLE budget_holds (
+      hold_id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      wish_name TEXT NOT NULL,
+      from_category_id TEXT NOT NULL,
+      hold_category_id TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      month TEXT NOT NULL,
+      settlement TEXT
+    )
+  `
+})

@@ -37,6 +37,7 @@ const FakeYnab = Layer.succeed(
   BudgetSource,
   BudgetSource.of({
     kind: "ynab",
+    ensureCategory: () => Effect.die("not used"),
     connect: () => Effect.succeed({ planName: "PAYEE" }),
     disconnect: () => Effect.void,
     assign: () => Effect.void,

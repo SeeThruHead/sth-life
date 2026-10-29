@@ -6,7 +6,7 @@ import type { Day } from "@sth-life/kernel/Day.ts"
 import { UserId } from "../../kernel/Ids.ts"
 import { defineTopic } from "@sth-life/framework/Outbox.ts"
 import { BudgetRepo } from "./BudgetRepo.ts"
-import type { Funding, StoredConnection, SyncSettings } from "./BudgetRepo.ts"
+import type { Funding, Hold, Settlement, StoredConnection, SyncSettings } from "./BudgetRepo.ts"
 import type { Cents } from "../../kernel/Money.ts"
 import type { Connection } from "./Connection.ts"
 import type { BudgetSnapshot } from "./Snapshot.ts"
@@ -31,6 +31,7 @@ export class BudgetSource extends Context.Service<
     snapshot(person: Person, since: Day | null): Effect.Effect<BudgetSnapshot, BudgetUnavailable>
     apply(person: Person, change: Change): Effect.Effect<void, BudgetUnavailable>
     assign(person: Person, assigning: Assigning): Effect.Effect<void, BudgetUnavailable>
+    ensureCategory(person: Person, ensuring: Ensuring): Effect.Effect<string, BudgetUnavailable>
   }
 >()("wish-farm/domains/budget/BudgetSource") {}
 
@@ -40,6 +41,8 @@ export type Assigning = {
   readonly month: string
   readonly change: number
 }
+
+export type Ensuring = { readonly commandId: string; readonly group: string; readonly name: string }
 
 export type Moving = {
   readonly commandId: string
@@ -76,6 +79,10 @@ export class Budget extends Context.Service<
     move(userId: UserId, moving: Moving): Effect.Effect<void, BudgetUnavailable>
     funding(commandId: string): Effect.Effect<Option.Option<Funding>>
     recordFunding(funding: Funding): Effect.Effect<void>
+    ensureCategory(userId: UserId, ensuring: Ensuring): Effect.Effect<string, BudgetUnavailable>
+    hold(holdId: string): Effect.Effect<Option.Option<Hold>>
+    recordHold(hold: Hold): Effect.Effect<void>
+    settleHold(holdId: string, settlement: Settlement): Effect.Effect<void>
   }
 >()("wish-farm/domains/budget/Budget") {
   static readonly keepInStep = defineTopic(
@@ -174,6 +181,24 @@ export class Budget extends Context.Service<
           yield* repo.recordFunding(entry)
         }, Effect.orDie)
 
+        const ensureCategory = Effect.fn("Budget.ensureCategory")(function* (userId: UserId, ensuring: Ensuring) {
+          if (!(yield* connected(userId))) return yield* new BudgetUnavailable({ reason: "no budget is connected" })
+
+          return yield* source.ensureCategory(yield* personFor(userId), ensuring)
+        })
+
+        const hold = Effect.fn("Budget.hold")(function* (holdId: string) {
+          return yield* repo.hold(holdId)
+        }, Effect.orDie)
+
+        const recordHold = Effect.fn("Budget.recordHold")(function* (entry: Hold) {
+          yield* repo.recordHold(entry)
+        }, Effect.orDie)
+
+        const settleHold = Effect.fn("Budget.settleHold")(function* (holdId: string, settlement: Settlement) {
+          yield* repo.settleHold(holdId, settlement)
+        }, Effect.orDie)
+
         const handOver = Effect.fn("Budget.handOver")(function* (userId: UserId) {
           const stored = yield* repo.connection(userId).pipe(Effect.orDie)
           if (Option.isNone(stored)) return
@@ -211,7 +236,11 @@ export class Budget extends Context.Service<
           apply,
           move,
           funding,
-          recordFunding
+          recordFunding,
+          ensureCategory,
+          hold,
+          recordHold,
+          settleHold
         })
       })
     )

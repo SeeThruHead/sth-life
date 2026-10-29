@@ -26,4 +26,25 @@ export const FundCurrentWish = Rpc.make("FundCurrentWish", {
   error: WishFarmRefused
 })
 
-export const WishFarmApi = RpcGroup.make(FundCurrentWish)
+export const HoldId = Schema.String.check(Schema.isNonEmpty())
+
+export const HoldTreat = Rpc.make("HoldTreat", {
+  payload: { person: Person, holdId: HoldId, amount: Schema.Int.check(Schema.isGreaterThan(0)) },
+  success: Schema.Struct({ held: Schema.Int, wishName: Schema.NullOr(Schema.String) }),
+  error: WishFarmRefused
+})
+
+export const Settled = Schema.Struct({
+  amount: Schema.Int,
+  to: Schema.NullOr(WishKind),
+  wishName: Schema.NullOr(Schema.String)
+})
+export type Settled = typeof Settled.Type
+
+export const SettleHold = Rpc.make("SettleHold", {
+  payload: { person: Person, holdId: HoldId, perfect: Schema.Boolean },
+  success: Settled,
+  error: WishFarmRefused
+})
+
+export const WishFarmApi = RpcGroup.make(FundCurrentWish, HoldTreat, SettleHold)

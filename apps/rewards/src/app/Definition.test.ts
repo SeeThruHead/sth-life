@@ -60,6 +60,8 @@ const BudgetFake = BudgetApi.toLayer({
 })
 
 const WishFarmFake = WishFarmApi.toLayer({
+  HoldTreat: () => Effect.die("not used"),
+  SettleHold: () => Effect.die("not used"),
   FundCurrentWish: ({ kind, person }) =>
     refuse(person)
       ? Effect.fail(new WishFarmRefused({ reason: "no treat is being funded" }))

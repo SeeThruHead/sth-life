@@ -127,6 +127,7 @@ export const FakeBudget = Layer.succeed(
   BudgetSource,
   BudgetSource.of({
     kind: "ynab",
+    ensureCategory: () => Effect.succeed("c-held"),
     apply: () => Effect.void,
     connect: (_person, token) =>
       token === goodBudgetToken

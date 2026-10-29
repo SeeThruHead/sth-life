@@ -37,6 +37,7 @@ const sourceRecording = (down: boolean) =>
     Effect.map(Effect.context<Calls>(), (context) =>
       BudgetSource.of({
         kind: "ynab",
+        ensureCategory: () => Effect.die("not used"),
         connect: (person, token) =>
           token === "bad"
             ? Effect.fail(refused)
@@ -115,6 +116,10 @@ describe("the budget connection", () => {
         assert.isTrue(Option.isNone(yield* budget.snapshot(userId, null)))
         assert.strictEqual(
           (yield* Effect.flip(budget.apply(userId, { _tag: "Unschedule", id: "s1", name: "Tablet" }))).reason,
+          "no budget is connected"
+        )
+        assert.strictEqual(
+          (yield* Effect.flip(budget.ensureCategory(userId, { commandId: "c", group: "g", name: "n" }))).reason,
           "no budget is connected"
         )
       })

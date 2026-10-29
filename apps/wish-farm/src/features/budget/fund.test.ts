@@ -17,18 +17,29 @@ import { WishName } from "../../domains/plan/Wish.ts"
 import { dollars } from "../../kernel/Money.ts"
 import * as Plan from "../plan/handlers.ts"
 import * as BudgetActions from "./handlers.ts"
-import { fundCurrentWish, internal } from "./fund.ts"
+import { fundCurrentWish } from "./fund.ts"
+import { internal } from "./public.ts"
+import { holdTreat, settleHold } from "./holds.ts"
 
 const assigned = Ref.makeUnsafe<ReadonlyArray<string>>([])
 
 const down = Ref.makeUnsafe(false)
 
-const farm = (categoryId: string, name: string) => ({
+const balances = Ref.makeUnsafe<Readonly<Record<string, number>>>({})
+
+const broken = Ref.makeUnsafe<ReadonlyArray<string>>([])
+
+const unless = (what: string) =>
+  Effect.flatMap(Ref.get(broken), (all) =>
+    all.includes(what) ? Effect.fail(new BudgetUnavailable({ reason: `YNAB refused to ${what}` })) : Effect.void
+  )
+
+const farm = (categoryId: string, name: string, balance = 0) => ({
   categoryId,
   name,
   group: "farm" as const,
   target: null,
-  balance: dollars(0),
+  balance: dollars(balance),
   months: []
 })
 
@@ -36,23 +47,39 @@ const FakeYnab = Layer.succeed(
   BudgetSource,
   BudgetSource.of({
     kind: "ynab",
+    ensureCategory: (person, ensuring) =>
+      unless("make categories").pipe(
+        Effect.andThen(
+          Ref.update(assigned, (all) => [
+            ...all,
+            `${person} ${ensuring.commandId} ensure ${ensuring.group}/${ensuring.name}`
+          ])
+        ),
+        Effect.as("c-held")
+      ),
     connect: () => Effect.succeed({ planName: "PAYEE" }),
     disconnect: () => Effect.void,
     snapshot: () =>
       Effect.flatMap(Ref.get(down), (isDown) =>
         isDown
           ? Effect.fail(new BudgetUnavailable({ reason: "YNAB is down" }))
-          : Effect.succeed({
+          : Effect.map(Ref.get(balances), (held) => ({
               ...budgetSnapshot,
-              wishCategories: [farm("c-tablet", "Tablet"), farm("c-fhsa", "FHSA 2026")]
-            })
+              wishCategories: [
+                farm("c-tablet", "Tablet", held["c-tablet"]),
+                farm("c-fhsa", "FHSA 2026", held["c-fhsa"])
+              ]
+            }))
       ),
     apply: () => Effect.void,
     assign: (person, assigning) =>
-      Ref.update(assigned, (all) => [
-        ...all,
-        `${person} ${assigning.commandId} ${assigning.categoryId} ${assigning.month} ${assigning.change}`
-      ])
+      Effect.andThen(
+        unless(`assign ${assigning.commandId}`),
+        Ref.update(assigned, (all) => [
+          ...all,
+          `${person} ${assigning.commandId} ${assigning.categoryId} ${assigning.month} ${assigning.change}`
+        ])
+      )
   })
 )
 
@@ -74,6 +101,8 @@ const reasons = <A, E extends { readonly reason: string }, R>(attempt: Effect.Ef
 const setUp = Effect.gen(function* () {
   yield* Ref.set(assigned, [])
   yield* Ref.set(down, false)
+  yield* Ref.set(balances, {})
+  yield* Ref.set(broken, [])
   yield* atNow
   const actor = yield* signedIn
   const run = asActor(actor)
@@ -211,6 +240,15 @@ describe("funding the wish Wish Farm is funding now", () => {
         Effect.provide(Layer.mergeAll(throughHandler, settings))
       )
 
+      assert.deepStrictEqual(yield* wishFarm.HoldTreat({ person: shane, holdId: "week-2:hold", amount: 100 }), {
+        held: 0,
+        wishName: "Tablet"
+      })
+      assert.deepStrictEqual(yield* wishFarm.SettleHold({ person: shane, holdId: "week-2:hold", perfect: true }), {
+        amount: 0,
+        to: null,
+        wishName: null
+      })
       assert.deepStrictEqual(
         yield* wishFarm.FundCurrentWish({
           person: shane,
@@ -222,5 +260,114 @@ describe("funding the wish Wish Farm is funding now", () => {
         { wishName: "Tablet" }
       )
     }).pipe(Effect.scoped, Effect.provide(TestYnab))
+  )
+})
+
+describe("holding part of the treat for a reward week", () => {
+  it.effect(
+    "holds up to what the treat has in a holding category, then gives it back to the treat or moves it to the saving, once per hold",
+    () =>
+      Effect.gen(function* () {
+        const { run } = yield* setUp
+        yield* Ref.set(balances, { "c-tablet": 160 })
+        const gym = yield* holdTreat({ person: shane, holdId: "gym:2026-10-25", amount: 10000 })
+        const again = yield* holdTreat({ person: shane, holdId: "gym:2026-10-25", amount: 10000 })
+        const reading = yield* holdTreat({ person: shane, holdId: "reading:2026-10-25", amount: 9000 })
+        const perfect = yield* settleHold({ person: shane, holdId: "gym:2026-10-25", perfect: true })
+        const missed = yield* settleHold({ person: shane, holdId: "reading:2026-10-25", perfect: false })
+        const missedAgain = yield* settleHold({ person: shane, holdId: "reading:2026-10-25", perfect: true })
+        yield* Ref.set(balances, {})
+        const empty = yield* holdTreat({ person: shane, holdId: "gym:2026-11-01", amount: 10000 })
+        const nothing = yield* settleHold({ person: shane, holdId: "gym:2026-11-01", perfect: false })
+        const unknown = yield* reasons(settleHold({ person: shane, holdId: "never", perfect: true }))
+        yield* Plan.addWish
+          .run({ name: WishName.make("Boat"), cost: { _tag: "Fixed", amount: dollars(9000) }, kind: "saving" })
+          .pipe(run)
+        const wishes = (yield* Plan.getPlan.run({}).pipe(run)).wishes
+        yield* Plan.reorderWishes.run({ order: wishes.toReversed().map((wish) => wish.id) }).pipe(run)
+        yield* Ref.set(balances, { "c-tablet": 160 })
+        yield* holdTreat({ person: shane, holdId: "gym:2026-11-08", amount: 5000 })
+        const noSavingCategory = yield* settleHold({ person: shane, holdId: "gym:2026-11-08", perfect: false })
+        yield* Plan.addWish
+          .run({ name: WishName.make("Kayak"), cost: { _tag: "Fixed", amount: dollars(900) } })
+          .pipe(run)
+        const ordered = (yield* Plan.getPlan.run({}).pipe(run)).wishes
+        yield* Plan.reorderWishes.run({ order: ordered.toReversed().map((wish) => wish.id) }).pipe(run)
+        const treatWithoutCategory = yield* holdTreat({ person: shane, holdId: "gym:2026-11-15", amount: 5000 })
+
+        assert.deepStrictEqual(
+          [gym, again, reading, empty],
+          [
+            { held: 10000, wishName: "Tablet" },
+            { held: 10000, wishName: "Tablet" },
+            { held: 9000, wishName: "Tablet" },
+            { held: 0, wishName: "Tablet" }
+          ]
+        )
+        assert.deepStrictEqual(
+          [perfect, missed, missedAgain, nothing, noSavingCategory],
+          [
+            { amount: 10000, to: "treat", wishName: "Tablet" },
+            { amount: 9000, to: "saving", wishName: "FHSA 2026" },
+            { amount: 9000, to: "saving", wishName: "FHSA 2026" },
+            { amount: 0, to: null, wishName: null },
+            { amount: 5000, to: "treat", wishName: "Tablet" }
+          ]
+        )
+        assert.strictEqual(unknown, "nothing was held for that week")
+        assert.deepStrictEqual(treatWithoutCategory, { held: 0, wishName: null })
+        assert.deepStrictEqual((yield* Ref.get(assigned)).slice(0, 9), [
+          "pocket-id|shane gym:2026-10-25:category ensure Wish Farm Holds/Habit rewards",
+          "pocket-id|shane gym:2026-10-25:hold:from c-tablet 2026-10-01 -100000",
+          "pocket-id|shane gym:2026-10-25:hold:to c-held 2026-10-01 100000",
+          "pocket-id|shane gym:2026-10-25:hold:from c-tablet 2026-10-01 -100000",
+          "pocket-id|shane gym:2026-10-25:hold:to c-held 2026-10-01 100000",
+          "pocket-id|shane reading:2026-10-25:category ensure Wish Farm Holds/Habit rewards",
+          "pocket-id|shane reading:2026-10-25:hold:from c-tablet 2026-10-01 -90000",
+          "pocket-id|shane reading:2026-10-25:hold:to c-held 2026-10-01 90000",
+          "pocket-id|shane gym:2026-10-25:settle:from c-held 2026-10-01 -100000"
+        ])
+      }).pipe(Effect.provide(TestYnab))
+  )
+
+  it.effect("holds nothing when no treat is being funded", () =>
+    Effect.gen(function* () {
+      const { run, tablet } = yield* setUp
+      yield* Plan.closeWish.run({ wishId: tablet.id, outcome: "dropped" }).pipe(run)
+
+      assert.deepStrictEqual(yield* holdTreat({ person: shane, holdId: "none", amount: 100 }), {
+        held: 0,
+        wishName: null
+      })
+    }).pipe(Effect.provide(TestYnab))
+  )
+
+  it.effect("refuses, saying why, when YNAB can't be read or changed, or no budget is connected", () =>
+    Effect.gen(function* () {
+      const { run } = yield* setUp
+      yield* Ref.set(balances, { "c-tablet": 160 })
+      yield* Ref.set(broken, ["make categories"])
+      const noCategory = yield* reasons(holdTreat({ person: shane, holdId: "h1", amount: 100 }))
+      yield* Ref.set(broken, ["assign h2:hold:from"])
+      const noHold = yield* reasons(holdTreat({ person: shane, holdId: "h2", amount: 100 }))
+      yield* Ref.set(broken, ["assign h2:settle:from"])
+      const noSettle = yield* reasons(settleHold({ person: shane, holdId: "h2", perfect: true }))
+      yield* Ref.set(down, true)
+      const unreadable = yield* reasons(holdTreat({ person: shane, holdId: "h3", amount: 100 }))
+      yield* Ref.set(down, false)
+      yield* BudgetActions.disconnectBudget.run({}).pipe(run)
+      const unconnected = yield* reasons(holdTreat({ person: shane, holdId: "h4", amount: 100 }))
+
+      assert.deepStrictEqual(
+        [noCategory, noHold, noSettle, unreadable, unconnected],
+        [
+          "YNAB refused to make categories",
+          "YNAB refused to assign h2:hold:from",
+          "YNAB refused to assign h2:settle:from",
+          "YNAB is down",
+          "no budget is connected"
+        ]
+      )
+    }).pipe(Effect.provide(TestYnab))
   )
 })

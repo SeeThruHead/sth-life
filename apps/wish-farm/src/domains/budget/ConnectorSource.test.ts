@@ -233,7 +233,7 @@ const handlersOver = (ynab: YnabClient["Service"]) =>
     MoveCategory: ({ categoryId, groupId }) =>
       ynab.moveCategory("t", "p", categoryId, groupId).pipe(Effect.mapError(refusal)),
     Unschedule: ({ scheduledId }) => ynab.deleteScheduled("t", "p", scheduledId).pipe(Effect.mapError(refusal)),
-    EnsureCategory: () => Effect.die("not used"),
+    EnsureCategory: (asked) => Effect.succeed({ categoryId: `${asked.group}/${asked.name}` }),
     Assign: ({ categoryId, month, change }) =>
       ynab
         .setAssigned("t", "p", month, categoryId, change)
@@ -480,6 +480,10 @@ describe("writing the plan to YNAB", () => {
             change: -250000
           })
           assert.isNull((yield* source.snapshot(person, null)).completeGroupId)
+          assert.strictEqual(
+            yield* source.ensureCategory(person, { commandId: "c2", group: "Wish Farm Holds", name: "Habit rewards" }),
+            "Wish Farm Holds/Habit rewards"
+          )
 
           return yield* Effect.flip(source.apply(person, { _tag: "Unschedule", id: "refused", name: "Tablet" }))
         }).pipe(Effect.provide(layer))

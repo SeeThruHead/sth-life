@@ -1,8 +1,7 @@
 import { Effect, Option } from "effect"
-import { ActorResolver } from "@sth-life/framework/Authentication.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import * as Internal from "@sth-life/framework/Internal.ts"
-import { WishFarmApi, WishFarmRefused } from "@sth-life/wish-farm-contract/WishFarm.ts"
+import { refused, userFor } from "./people.ts"
 import type { WishKind } from "@sth-life/wish-farm-contract/WishFarm.ts"
 import { Budget } from "../../domains/budget/Budget.ts"
 import { farmCategoryOf } from "../../domains/budget/Proposal.ts"
@@ -18,19 +17,6 @@ export type Funding = {
   readonly amount: number
   readonly fromCategoryId: string
 }
-
-const refused = (reason: string) => new WishFarmRefused({ reason })
-
-const userFor = Effect.fnUntraced(function* (person: Internal.Person) {
-  const resolver = yield* ActorResolver
-  const subject = yield* Effect.fromOption(Internal.subjectFor("wish-farm", person)).pipe(
-    Effect.mapError(() => refused("that person doesn't use Wish Farm"))
-  )
-
-  return yield* Effect.fromOption(yield* resolver.userOf(subject)).pipe(
-    Effect.mapError(() => refused("that person doesn't use Wish Farm"))
-  )
-})
 
 const chosen = Effect.fnUntraced(function* (userId: UserId, funding: Funding) {
   const budget = yield* Budget
@@ -80,13 +66,3 @@ export const fundCurrentWish = Effect.fn("FundCurrentWish")(function* (funding: 
 
   return { wishName: entry.wishName }
 })
-
-export const WishFarmHandlers = WishFarmApi.toLayer(
-  Effect.map(Effect.context<Budget | Plan | Identity | ActorResolver>(), (context) =>
-    WishFarmApi.of({
-      FundCurrentWish: (funding) => fundCurrentWish(funding).pipe(Effect.provideContext(context))
-    })
-  )
-)
-
-export const internal = Internal.serve(WishFarmApi, WishFarmHandlers)

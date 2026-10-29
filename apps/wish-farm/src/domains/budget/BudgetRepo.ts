@@ -45,6 +45,37 @@ export const Funding = Schema.Struct({
 })
 export type Funding = typeof Funding.Type
 
+export const Settlement = Schema.Struct({
+  to: Schema.Literals(["treat", "saving"]),
+  wishName: Schema.String,
+  categoryId: Schema.String,
+  month: Schema.String
+})
+export type Settlement = typeof Settlement.Type
+
+export const Hold = Schema.Struct({
+  holdId: Schema.String,
+  userId: UserId,
+  wishName: Schema.String,
+  fromCategoryId: Schema.String,
+  holdCategoryId: Schema.String,
+  amount: Schema.Int,
+  month: Schema.String,
+  settlement: Schema.NullOr(Settlement)
+})
+export type Hold = typeof Hold.Type
+
+const HoldRow = Schema.Struct({
+  hold_id: Schema.String,
+  user_id: UserId,
+  wish_name: Schema.String,
+  from_category_id: Schema.String,
+  hold_category_id: Schema.String,
+  amount: Schema.Int,
+  month: Schema.String,
+  settlement: Schema.NullOr(Schema.fromJsonString(Settlement))
+})
+
 const FundingRow = Schema.Struct({
   command_id: Schema.String,
   user_id: UserId,
@@ -72,6 +103,9 @@ export class BudgetRepo extends Context.Service<
     clearToken(userId: UserId): Effect.Effect<void, BudgetRepoError>
     funding(commandId: string): Effect.Effect<Option.Option<Funding>, BudgetRepoError>
     recordFunding(funding: Funding): Effect.Effect<void, BudgetRepoError>
+    hold(holdId: string): Effect.Effect<Option.Option<Hold>, BudgetRepoError>
+    recordHold(hold: Hold): Effect.Effect<void, BudgetRepoError>
+    settleHold(holdId: string, settlement: Settlement): Effect.Effect<void, BudgetRepoError>
   }
 >()("wish-farm/domains/budget/BudgetRepo") {
   static readonly layer: Layer.Layer<BudgetRepo, never, SqlClient.SqlClient> = Layer.effect(
@@ -192,7 +226,48 @@ export class BudgetRepo extends Context.Service<
         `.pipe(repoError)
       })
 
+      const findHold = SqlSchema.findOneOption({
+        Request: Schema.String,
+        Result: HoldRow,
+        execute: (holdId) => sql`SELECT * FROM budget_holds WHERE hold_id = ${holdId}`
+      })
+
+      const hold = Effect.fn("BudgetRepo.hold")(function* (holdId: string) {
+        const row = yield* findHold(holdId).pipe(repoError)
+
+        return Option.map(row, (found) => ({
+          holdId: found.hold_id,
+          userId: found.user_id,
+          wishName: found.wish_name,
+          fromCategoryId: found.from_category_id,
+          holdCategoryId: found.hold_category_id,
+          amount: found.amount,
+          month: found.month,
+          settlement: found.settlement
+        }))
+      })
+
+      const recordHold = Effect.fn("BudgetRepo.recordHold")(function* (entry: Hold) {
+        yield* sql`
+          INSERT INTO budget_holds
+            (hold_id, user_id, wish_name, from_category_id, hold_category_id, amount, month)
+          VALUES (${entry.holdId}, ${entry.userId}, ${entry.wishName}, ${entry.fromCategoryId},
+            ${entry.holdCategoryId}, ${entry.amount}, ${entry.month})
+          ON CONFLICT (hold_id) DO NOTHING
+        `.pipe(repoError)
+      })
+
+      const settleHold = Effect.fn("BudgetRepo.settleHold")(function* (holdId: string, settlement: Settlement) {
+        const json = yield* Schema.encodeEffect(Schema.fromJsonString(Settlement))(settlement).pipe(Effect.orDie)
+        yield* sql`
+          UPDATE budget_holds SET settlement = ${json} WHERE hold_id = ${holdId} AND settlement IS NULL
+        `.pipe(repoError)
+      })
+
       return BudgetRepo.of({
+        hold,
+        recordHold,
+        settleHold,
         connection,
         connect,
         setSync,
