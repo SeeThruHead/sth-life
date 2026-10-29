@@ -37,10 +37,9 @@ concurrency:
 
 jobs:
   check:
-    runs-on: homelab
+    runs-on: boat
     env:
       DAGGER_NO_NAG: "1"
-      DOCKER_HOST: tcp://172.17.0.1:2375
     steps:
       - uses: actions/checkout@v4
       - name: Already checked elsewhere?
@@ -50,12 +49,6 @@ jobs:
           APP: budget
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
         run: ./scripts/ci/check-exists
-      - name: Install Dagger
-        if: steps.checked.outputs.exists != 'true'
-        run: |
-          curl -fsSL https://dl.dagger.io/dagger/install.sh | BIN_DIR=/usr/local/bin DAGGER_VERSION=0.21.7 sh
-          mkdir -p ~/.config/dagger
-          echo '{"gc":{"reservedSpace":"20GB","maxUsedSpace":"60GB","minFreeSpace":"100GB"}}' > ~/.config/dagger/engine.json
       - name: Check budget
         if: steps.checked.outputs.exists != 'true'
         env:
