@@ -1,4 +1,5 @@
 $schema: https://moonrepo.dev/schemas/workspace.json
+versionConstraint: "=2.6.2"
 projects:
   - apps/*
   - packages/*
