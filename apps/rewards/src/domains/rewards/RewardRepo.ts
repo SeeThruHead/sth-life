@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient, SqlSchema } from "effect/sql"
-import { Cents, RewardId } from "@sth-life/rewards-slice/Api.ts"
+import { Cents, RewardId } from "@sth-life/rewards-contract/Rewards.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 
 export const RewardRow = Schema.Struct({
@@ -33,6 +33,7 @@ export class RewardRepo extends Context.Service<
     list(person: string): Effect.Effect<ReadonlyArray<RewardRow>>
     insert(reward: NewReward): Effect.Effect<void>
     stop(person: string, id: RewardId, at: string): Effect.Effect<boolean>
+    setAmount(person: string, id: RewardId, amount: Cents): Effect.Effect<boolean>
     addWeek(rewardId: RewardId, week: Day, runId: string): Effect.Effect<boolean>
     weeks(rewardId: RewardId): Effect.Effect<ReadonlyArray<WeekRow>>
     reward(id: RewardId): Effect.Effect<Option.Option<RewardRow>>
@@ -100,6 +101,15 @@ export class RewardRepo extends Context.Service<
         return stopped.length > 0
       }, Effect.orDie)
 
+      const setAmount = Effect.fn("RewardRepo.setAmount")(function* (person: string, id: RewardId, amount: Cents) {
+        const changed = yield* sql<{ readonly id: string }>`
+          UPDATE rewards_rewards SET amount = ${amount}
+          WHERE id = ${id} AND person = ${person} AND stopped_at IS NULL RETURNING id
+        `
+
+        return changed.length > 0
+      }, Effect.orDie)
+
       const addWeek = Effect.fn("RewardRepo.addWeek")(function* (rewardId: RewardId, week: Day, runId: string) {
         const added = yield* sql<{ readonly week: string }>`
           INSERT INTO rewards_weeks (reward_id, week, run_id) VALUES (${rewardId}, ${week}, ${runId})
@@ -113,7 +123,7 @@ export class RewardRepo extends Context.Service<
         return yield* findWeeks(rewardId)
       }, Effect.orDie)
 
-      return RewardRepo.of({ active, list, insert, stop, addWeek, weeks, reward })
+      return RewardRepo.of({ active, list, insert, stop, setAmount, addWeek, weeks, reward })
     })
   )
 }

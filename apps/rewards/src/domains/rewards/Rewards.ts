@@ -1,14 +1,14 @@
 import { Context, Crypto, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { WorkflowRepo } from "@sth-life/framework/WorkflowRepo.ts"
-import { Cents, RewardId, RewardsRefused } from "@sth-life/rewards-slice/Api.ts"
-import type { RewardView } from "@sth-life/rewards-slice/Api.ts"
+import { RewardId, RewardsRefused } from "@sth-life/rewards-contract/Rewards.ts"
+import type { Cents, RewardView } from "@sth-life/rewards-contract/Rewards.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { RewardRepo } from "./RewardRepo.ts"
 import type { RewardRow, WeekRow } from "./RewardRepo.ts"
-import { Held, Paid, amount, firstWeek, nextWeek, runIdOf, weekViewOf } from "./Week.ts"
+import { Held, Settled, firstWeek, nextWeek, runIdOf, weekViewOf } from "./Week.ts"
 
-export type Habit = { readonly habitId: string; readonly habitName: string }
+export type Habit = { readonly habitId: string; readonly habitName: string; readonly amount: Cents }
 
 export type WeekRun = {
   readonly runId: string
@@ -39,6 +39,7 @@ export class Rewards extends Context.Service<
   {
     start(person: string, habit: Habit, today: Day): Effect.Effect<{ readonly run: WeekRun }, RewardsRefused>
     stop(person: string, id: RewardId): Effect.Effect<void, RewardsRefused>
+    change(person: string, id: RewardId, amount: Cents): Effect.Effect<RewardView, RewardsRefused>
     overview(person: string): Effect.Effect<ReadonlyArray<RewardView>>
     view(id: RewardId): Effect.Effect<RewardView>
     following(person: string, habitId: string, scored: Day): Effect.Effect<ReadonlyArray<WeekRun>>
@@ -67,9 +68,9 @@ export class Rewards extends Context.Service<
           person,
           habit_id: habit.habitId,
           habit_name: habit.habitName,
-          amount: Cents.make(amount)
+          amount: habit.amount
         }
-        yield* repo.insert({ id: reward.id, person, ...habit, amount: reward.amount, at: yield* now })
+        yield* repo.insert({ id: reward.id, person, ...habit, at: yield* now })
         const run = weekRun(reward, firstWeek(today))
         yield* repo.addWeek(reward.id, run.week, run.runId)
 
@@ -84,15 +85,22 @@ export class Rewards extends Context.Service<
       const weekOf = Effect.fnUntraced(function* (week: WeekRow) {
         const run = yield* Effect.flatMap(runs.run(week.run_id), Effect.fromOption).pipe(Effect.orDie)
         const held = yield* decoded(Held, yield* runs.step(week.run_id, "hold"))
-        const paid = yield* decoded(Paid, yield* runs.step(week.run_id, "pay"))
+        const settled = yield* decoded(Settled, yield* runs.step(week.run_id, "settle"))
 
         return weekViewOf({
           week: week.week,
           status: run.status,
           lastError: run.last_error,
           held,
-          paid
+          settled
         })
+      })
+
+      const change = Effect.fn("Rewards.change")(function* (person: string, id: RewardId, amount: Cents) {
+        const changed = yield* repo.setAmount(person, id, amount)
+        if (!changed) return yield* new RewardsRefused({ reason: "That reward isn't running" })
+
+        return yield* view(id)
       })
 
       const viewOf = Effect.fnUntraced(function* (reward: RewardRow) {
@@ -124,7 +132,7 @@ export class Rewards extends Context.Service<
         return (yield* Effect.forEach(active, (reward) => begin(reward, nextWeek(scored)))).flat()
       })
 
-      return Rewards.of({ start, stop, overview, view, following })
+      return Rewards.of({ start, stop, change, overview, view, following })
     })
   )
 

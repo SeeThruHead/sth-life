@@ -18,32 +18,22 @@ export class Unreachable extends Schema.TaggedError<Unreachable, { readonly bran
   }
 }
 
-export type Funding = {
-  readonly person: string
-  readonly commandId: string
-  readonly kind: WishKind
-  readonly amount: number
-  readonly fromCategoryId: string
-}
+export type Holding = { readonly person: string; readonly holdId: string; readonly amount: number }
 
-export type Assigning = {
-  readonly person: string
-  readonly commandId: string
-  readonly categoryId: string
-  readonly month: string
-  readonly change: number
-}
+export type Settling = { readonly person: string; readonly holdId: string; readonly perfect: boolean }
 
 export class Peers extends Context.Service<
   Peers,
   {
     readonly missing: ReadonlyArray<string>
-    connected(person: string): Effect.Effect<boolean, Unreachable>
-    currentMonth(
-      person: string
-    ): Effect.Effect<{ readonly month: string; readonly readyToAssign: number }, Refused | Unreachable>
-    ensureCategory(person: string, commandId: string): Effect.Effect<string, Refused | Unreachable>
-    assign(assigning: Assigning): Effect.Effect<void, Refused | Unreachable>
-    fund(funding: Funding): Effect.Effect<string, Refused | Unreachable>
+    hold(
+      holding: Holding
+    ): Effect.Effect<{ readonly held: number; readonly wishName: string | null }, Refused | Unreachable>
+    settle(
+      settling: Settling
+    ): Effect.Effect<
+      { readonly amount: number; readonly to: WishKind | null; readonly wishName: string | null },
+      Refused | Unreachable
+    >
   }
 >()("rewards/features/rewards/Peers") {}

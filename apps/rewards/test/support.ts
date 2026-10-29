@@ -3,7 +3,6 @@ import { TestClock } from "effect/testing"
 import { BusRepo } from "@sth-life/framework/BusRepo.ts"
 import * as Database from "@sth-life/framework/Database.ts"
 import { withPlatform } from "@sth-life/platform/Migrations.ts"
-import type { WishKind } from "@sth-life/wish-farm-contract/WishFarm.ts"
 import { servicesWith } from "../src/app/Definition.ts"
 import { migrations } from "../src/app/migrations.ts"
 import { Peers, Refused, Unreachable } from "../src/features/rewards/peers.ts"
@@ -11,28 +10,24 @@ import { memoryBus } from "./memoryBus.ts"
 
 export type World = {
   readonly missing: ReadonlyArray<string>
-  readonly connected: boolean | "unreachable"
-  readonly month: "refused" | number
-  readonly refuseCategory: boolean
-  readonly refuseAssign: boolean
-  readonly unreachableAssigns: number
-  readonly refuseFund: ReadonlyArray<WishKind>
+  readonly treat: { readonly name: string; readonly balance: number } | null
+  readonly refuseHold: string | null
+  readonly unreachableSettles: number
   readonly calls: ReadonlyArray<string>
 }
 
 export const calm: World = {
   missing: [],
-  connected: true,
-  month: 900000,
-  refuseCategory: false,
-  refuseAssign: false,
-  unreachableAssigns: 0,
-  refuseFund: [],
+  treat: { name: "Tablet", balance: 100000 },
+  refuseHold: null,
+  unreachableSettles: 0,
   calls: []
 }
 
 const note = (world: Ref.Ref<World>, call: string) =>
   Ref.update(world, (state) => ({ ...state, calls: [...state.calls, call] }))
+
+const held = (state: World, amount: number) => Math.min(amount, state.treat?.balance ?? 0)
 
 export const fakePeers = (world: Ref.Ref<World>) =>
   Layer.effect(
@@ -40,52 +35,30 @@ export const fakePeers = (world: Ref.Ref<World>) =>
     Effect.map(Ref.get(world), (start) =>
       Peers.of({
         missing: start.missing,
-        connected: () =>
-          Effect.flatMap(Ref.get(world), (state) =>
-            state.connected === "unreachable"
-              ? Effect.fail(new Unreachable({ reason: "YNAB can't be reached right now" }))
-              : Effect.succeed(state.connected)
-          ),
-        currentMonth: () =>
-          Effect.flatMap(Ref.get(world), (state) =>
-            state.month === "refused"
-              ? Effect.fail(new Refused({ reason: "no budget is connected" }))
-              : Effect.succeed({ month: "2026-10-01", readyToAssign: state.month })
-          ),
-        ensureCategory: (person, commandId) =>
-          Effect.flatMap(Ref.get(world), (state) =>
-            state.refuseCategory
-              ? Effect.fail(new Refused({ reason: "YNAB won't make categories" }))
-              : Effect.as(note(world, `category ${person} ${commandId}`), "c-reward")
-          ),
-        assign: (assigning) =>
+        hold: (holding) =>
+          Effect.flatMap(Ref.get(world), (state) => {
+            if (state.refuseHold !== null) return Effect.fail(new Refused({ reason: state.refuseHold }))
+            const amount = held(state, holding.amount)
+
+            return Effect.as(note(world, `hold ${holding.person} ${holding.holdId} ${amount}`), {
+              held: amount,
+              wishName: state.treat?.name ?? null
+            })
+          }),
+        settle: (settling) =>
           Effect.flatMap(
             Ref.modify(world, (state): readonly [World, World] => [
               state,
-              { ...state, unreachableAssigns: Math.max(0, state.unreachableAssigns - 1) }
+              { ...state, unreachableSettles: Math.max(0, state.unreachableSettles - 1) }
             ]),
-            (state): Effect.Effect<void, Refused | Unreachable> => {
-              if (state.unreachableAssigns > 0)
-                return Effect.fail(new Unreachable({ reason: "YNAB can't be reached right now" }))
-              if (state.refuseAssign) return Effect.fail(new Refused({ reason: "YNAB refused the change" }))
-
-              return note(
-                world,
-                `assign ${assigning.person} ${assigning.commandId} ${assigning.categoryId} ${assigning.month} ${assigning.change}`
-              )
-            }
-          ),
-        fund: (funding) =>
-          Effect.flatMap(Ref.get(world), (state) =>
-            state.refuseFund.includes(funding.kind)
-              ? Effect.fail(new Refused({ reason: `no ${funding.kind} is being funded` }))
-              : Effect.as(
-                  note(
-                    world,
-                    `fund ${funding.person} ${funding.commandId} ${funding.kind} ${funding.amount} ${funding.fromCategoryId}`
-                  ),
-                  funding.kind === "treat" ? "Tablet" : "FHSA 2026"
-                )
+            (state) =>
+              state.unreachableSettles > 0
+                ? Effect.fail(new Unreachable({ reason: "Wish Farm can't be reached right now" }))
+                : Effect.as(note(world, `settle ${settling.person} ${settling.holdId} ${settling.perfect}`), {
+                    amount: 10000,
+                    to: settling.perfect ? ("treat" as const) : ("saving" as const),
+                    wishName: settling.perfect ? "Tablet" : "FHSA 2026"
+                  })
           )
       })
     )

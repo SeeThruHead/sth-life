@@ -2,12 +2,12 @@ import { BunCrypto } from "@effect/platform-bun"
 import { Effect, Layer } from "effect"
 import type { Duration } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
-import * as Slice from "@sth-life/framework/Slice.ts"
+import * as Internal from "@sth-life/framework/Internal.ts"
 import * as Workflow from "@sth-life/framework/Workflow.ts"
 import { Workflows } from "@sth-life/framework/Workflow.ts"
 import { WorkflowRepo } from "@sth-life/framework/WorkflowRepo.ts"
 import * as App from "@sth-life/platform/App.ts"
-import { RewardsApi } from "@sth-life/rewards-slice/Api.ts"
+import { RewardsApi } from "@sth-life/rewards-contract/Rewards.ts"
 import { Rewards } from "../domains/rewards/Rewards.ts"
 import { RewardsHandlers } from "../features/rewards/handlers.ts"
 import type { Peers } from "../features/rewards/peers.ts"
@@ -29,7 +29,7 @@ export const servicesWith = <E, R>(peers: Layer.Layer<Peers, E, R>) =>
   Layer.mergeAll(workflowsWith(peers), Rewards.layer).pipe(Layer.provide(BunCrypto.layer))
 
 export const unitWith = <E, R>(peers: Layer.Layer<Peers, E, R>, every: Duration.Input) =>
-  Layer.mergeAll(Slice.serve(RewardsApi, RewardsHandlers), health, Workflows.worker(every), scores).pipe(
+  Layer.mergeAll(Internal.serve(RewardsApi, RewardsHandlers), health, Workflows.worker(every), scores).pipe(
     Layer.provide(servicesWith(peers))
   )
 

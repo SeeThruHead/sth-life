@@ -1,10 +1,10 @@
 import { Effect } from "effect"
 import * as Handler from "@sth-life/framework/Handler.ts"
-import { isShared } from "@sth-life/framework/Internal.ts"
-import type { Person } from "@sth-life/framework/Internal.ts"
-import { Caller } from "@sth-life/framework/Slice.ts"
+import { isShared } from "@sth-life/framework/Person.ts"
+import type { Person } from "@sth-life/framework/Person.ts"
 import { Workflows } from "@sth-life/framework/Workflow.ts"
-import { RewardsApi, RewardsRefused } from "@sth-life/rewards-slice/Api.ts"
+import { RewardsApi, RewardsRefused } from "@sth-life/rewards-contract/Rewards.ts"
+import type { Cents } from "@sth-life/rewards-contract/Rewards.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { Rewards } from "../../domains/rewards/Rewards.ts"
 import type { WeekRun } from "../../domains/rewards/Rewards.ts"
@@ -12,8 +12,6 @@ import { Peers } from "./peers.ts"
 import { rewardWeek } from "./week.ts"
 
 export const notShared = "Rewards need you signed in with Pocket ID in Habits and Wish Farm, so both know it's you."
-
-export const notConnected = "Connect YNAB in Wish Farm's Settings first."
 
 export const inputOf = (run: WeekRun) => ({
   rewardId: run.rewardId,
@@ -27,32 +25,31 @@ const unavailable = Effect.fn("Rewards.unavailable")(function* (person: Person) 
   const peers = yield* Peers
   if (!isShared(person)) return notShared
   if (peers.missing.length > 0) return `Rewards need ${peers.missing.join(" and ")} running alongside them.`
-  const connected = yield* peers.connected(person).pipe(Effect.catchTag("Unreachable", () => Effect.succeed(null)))
-  if (connected === null) return "YNAB can't be reached right now. Try again."
 
-  return connected ? null : notConnected
+  return null
 })
 
-const person = Effect.map(Caller, (caller) => caller.person)
+const available = Effect.fnUntraced(function* (person: Person) {
+  const reason = yield* unavailable(person)
+  if (reason !== null) return yield* new RewardsRefused({ reason })
+})
 
-const getOverview = Effect.fn("Rewards.getOverview")(function* () {
-  const who = yield* person
-
-  return { unavailable: yield* unavailable(who), rewards: yield* (yield* Rewards).overview(who) }
+const getOverview = Effect.fn("Rewards.getOverview")(function* (person: Person) {
+  return { unavailable: yield* unavailable(person), rewards: yield* (yield* Rewards).overview(person) }
 })
 
 const startReward = Effect.fn("Rewards.startReward")(function* (input: {
+  readonly person: Person
   readonly habitId: string
   readonly habitName: string
+  readonly amount: Cents
   readonly today: Day
 }) {
-  const who = yield* person
-  const reason = yield* unavailable(who)
-  if (reason !== null) return yield* new RewardsRefused({ reason })
+  yield* available(input.person)
   const rewards = yield* Rewards
   const workflows = yield* Workflows
   const started = yield* Handler.transaction(
-    Effect.tap(rewards.start(who, input, input.today), ({ run }) =>
+    Effect.tap(rewards.start(input.person, input, input.today), ({ run }) =>
       workflows.begin(rewardWeek, run.runId, inputOf(run))
     )
   )
@@ -62,15 +59,17 @@ const startReward = Effect.fn("Rewards.startReward")(function* (input: {
 
 export const RewardsHandlers = RewardsApi.toLayer(
   Effect.gen(function* () {
-    const context = yield* Effect.context<Exclude<Effect.Services<ReturnType<typeof startReward>>, Caller>>()
+    const context = yield* Effect.context<Effect.Services<ReturnType<typeof startReward>>>()
 
     return {
-      GetOverview: () => getOverview().pipe(Effect.provideContext(context)),
+      GetOverview: ({ person }) => getOverview(person).pipe(Effect.provideContext(context)),
       StartReward: (input) => startReward(input).pipe(Effect.provideContext(context)),
-      StopReward: ({ rewardId }) =>
-        Effect.flatMap(person, (who) => Effect.flatMap(Rewards, (rewards) => rewards.stop(who, rewardId))).pipe(
+      ChangeReward: ({ person, rewardId, amount }) =>
+        Effect.flatMap(Rewards, (rewards) => rewards.change(person, rewardId, amount)).pipe(
           Effect.provideContext(context)
-        )
+        ),
+      StopReward: ({ person, rewardId }) =>
+        Effect.flatMap(Rewards, (rewards) => rewards.stop(person, rewardId)).pipe(Effect.provideContext(context))
     }
   })
 )

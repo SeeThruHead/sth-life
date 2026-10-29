@@ -15,6 +15,8 @@ fileGroups:
     - /apps/ynab-connector/src/**/*
     - /apps/rewards/package.json
     - /apps/rewards/src/**/*
+    - /packages/rewards-contract/package.json
+    - /packages/rewards-contract/src/**/*
     - /packages/rewards-slice/package.json
     - /packages/rewards-slice/src/**/*
     - /packages/budget-contract/package.json
