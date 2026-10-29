@@ -25,3 +25,19 @@ export const setup = Effect.gen(function* () {
     )
   `
 })
+
+export const restartFirstDesignRuns = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  const firstDesign = sql`
+    SELECT steps.run_id FROM framework_workflow_steps AS steps
+    JOIN framework_workflow_runs AS runs ON runs.id = steps.run_id
+    WHERE runs.workflow = 'RewardWeek' AND steps.step = 'hold' AND json_type(steps.result, '$.amount') IS NULL
+  `
+
+  yield* sql`
+    UPDATE framework_workflow_runs
+    SET status = 'running', waiting_for = NULL, attempts = 0, last_error = NULL, next_at = '1970-01-01T00:00:00.000Z'
+    WHERE id IN (${firstDesign})
+  `
+  yield* sql`DELETE FROM framework_workflow_steps WHERE run_id IN (${firstDesign})`
+})
