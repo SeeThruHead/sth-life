@@ -10,6 +10,7 @@ import {
   Option,
   Queue,
   Ref,
+  Schedule,
   Schema,
   Scope,
   Stream
@@ -49,7 +50,7 @@ const Collector = (batches: Ref.Ref<ReadonlyArray<unknown>>, restart: (newBuild:
       HttpRouter.add("POST", "/deploy", Effect.as(restart(true), ignored))
     ),
     { disableLogger: true }
-  ).pipe(Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" })))
+  ).pipe(Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1", idleTimeout: 120 })))
 
 const addressOf = (context: Context.Context<HttpServer.HttpServer>) =>
   HttpServer.formatAddress(Context.get(context, HttpServer.HttpServer).address)
@@ -82,7 +83,8 @@ const Stack = Effect.gen(function* () {
         CLIENT_DIR: clientRoot
       },
       extendEnv: true,
-      stderr: "inherit"
+      stderr: "inherit",
+      forceKillAfter: "5 seconds"
     }).pipe(Scope.provide(scope))
     const line = yield* child.stdout.pipe(
       Stream.decodeText(),
@@ -90,7 +92,8 @@ const Stack = Effect.gen(function* () {
       Stream.filter((text) => text.startsWith("{")),
       Stream.runHead,
       Effect.flatMap((found) => Effect.fromOption(found)),
-      Effect.flatMap(Schema.decodeEffect(Started))
+      Effect.flatMap(Schema.decodeEffect(Started)),
+      Effect.onError(() => Scope.close(scope, Exit.void))
     )
     yield* Ref.set(port, Number(new URL(line.baseUrl).port))
     yield* Ref.set(running, Option.some(scope))
@@ -121,7 +124,7 @@ const Stack = Effect.gen(function* () {
     yield* stop
     if (request.newBuild) yield* nextBuild
     yield* Effect.sleep("2 seconds")
-    yield* start
+    yield* Effect.retry(start, { times: 5, schedule: Schedule.spaced("1 second") })
     yield* Deferred.succeed(request.done, undefined)
   })
 
