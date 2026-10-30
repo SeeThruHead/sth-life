@@ -1,6 +1,6 @@
 ---
 id: sl-vyx7
-status: in_progress
+status: closed
 deps: [sl-vjen]
 links: []
 created: 2026-10-30T04:18:41Z
