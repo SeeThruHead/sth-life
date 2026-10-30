@@ -19,9 +19,15 @@ export type BudgetSchedule = {
 
 export type BudgetAccount = { readonly id: string; readonly name: string; readonly transferPayeeId: string | null }
 
+export type TargetDue =
+  | { readonly _tag: "Monthly"; readonly day: number }
+  | { readonly _tag: "Yearly"; readonly month: number; readonly day: number }
+
 export type BudgetTarget = {
   readonly categoryId: string
   readonly name: string
+  readonly amount: Cents
+  readonly due: TargetDue | null
   readonly monthly: Cents
   readonly once: { readonly day: Day; readonly amount: Cents } | null
   readonly wish: boolean
@@ -138,6 +144,21 @@ const rollup = (amount: number, categoryIds: ReadonlyArray<string>): ReadonlyArr
       ]
     : []
 
+const datedBill = (target: BudgetTarget): ReadonlyArray<PlannedExpense> => {
+  if (target.due === null) return []
+  if (target.amount <= 0) return []
+
+  return [
+    {
+      budgetId: `target:${target.categoryId}`,
+      name: target.name.trim(),
+      cadence: target.due,
+      amount: target.amount,
+      categoryIds: [target.categoryId]
+    }
+  ]
+}
+
 const paidFrom = (schedule: BudgetSchedule): ReadonlyArray<string> =>
   schedule.categoryId === null ? [] : [schedule.categoryId]
 
@@ -182,13 +203,17 @@ export const planFrom = (
           }
         ]
   )
-  const monthly = unscheduled.reduce((sum, target) => sum + target.monthly, 0)
-  const rolledUp = unscheduled.filter((target) => target.monthly > 0).map((target) => target.categoryId)
+  const repeating = unscheduled.filter((target) => target.once === null)
+  const dated = repeating.flatMap((target) => datedBill(target))
+  const undated = unscheduled.filter((target) => datedBill(target).length === 0)
+  const monthly = undated.reduce((sum, target) => sum + target.monthly, 0)
+  const rolledUp = undated.filter((target) => target.monthly > 0).map((target) => target.categoryId)
   const expenses = [
     ...outflows.flatMap((schedule) =>
       planned(schedule, nameOf(schedule, outflows)).map((each) => ({ ...each, categoryIds: paidFrom(schedule) }))
     ),
     ...onceTargets,
+    ...dated,
     ...rollup(Math.round(monthly), rolledUp)
   ]
 

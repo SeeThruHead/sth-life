@@ -23,6 +23,7 @@ import type {
   BudgetSchedule,
   BudgetTarget,
   Held,
+  TargetDue,
   MonthMoney,
   WishCategory,
   WishGroup
@@ -69,6 +70,20 @@ const monthlyOf = (category: Category): number => {
   return category.goal_cadence === 13 ? target / 12 / every : 0
 }
 
+const targetDate = (category: Category): string | null => category.goal_target_date ?? category.goal_target_month
+
+const dayIn = (date: string | null): number => (date === null ? 31 : Number(date.slice(8, 10)))
+
+const dueOf = (category: Category): TargetDue | null => {
+  if ((category.goal_cadence_frequency ?? 1) !== 1) return null
+  if (category.goal_cadence === 1) return { _tag: "Monthly", day: category.goal_day ?? dayIn(targetDate(category)) }
+  const date = targetDate(category)
+  if (category.goal_cadence !== 13) return null
+  if (date === null) return null
+
+  return { _tag: "Yearly", month: Number(date.slice(5, 7)), day: Number(date.slice(8, 10)) }
+}
+
 const onceOf = (category: Category): BudgetTarget["once"] => {
   if (category.goal_target_month === null) return null
   if (![0, null].includes(category.goal_cadence)) return null
@@ -84,6 +99,8 @@ const targetsOf = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<BudgetTa
       .map((category) => ({
         categoryId: category.id,
         name: category.name,
+        amount: fromMilliunits(category.goal_target ?? 0),
+        due: dueOf(category),
         monthly: fromMilliunits(monthlyOf(category)),
         once: onceOf(category),
         wish: isWishGroup(group)

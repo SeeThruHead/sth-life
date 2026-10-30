@@ -6,6 +6,16 @@ import type { BudgetSnapshot } from "./Snapshot.ts"
 
 const day = Day.make
 
+const rentTarget = {
+  categoryId: "c-rent",
+  name: "🏠 Housing",
+  amount: dollars(1149.14),
+  due: { _tag: "Monthly" as const, day: 31 },
+  monthly: dollars(1149.14),
+  once: null,
+  wish: false
+}
+
 const snapshot: BudgetSnapshot = {
   cash: signedDollars(5.26),
   completeGroupId: null,
@@ -125,13 +135,66 @@ const snapshot: BudgetSnapshot = {
     }
   ],
   targets: [
-    { categoryId: "c-rent", name: "🏠 Housing", monthly: dollars(1149.14), once: null, wish: false },
-    { categoryId: "c-car", name: "Car Loan Payment - 1st", monthly: dollars(451.78), once: null, wish: false },
-    { categoryId: "c-grocery", name: "🛒 Groceries", monthly: dollars(100), once: null, wish: false },
-    { categoryId: "c-musicapp", name: "Music app - Dec 1st", monthly: dollars(83.33), once: null, wish: false },
+    rentTarget,
+    {
+      categoryId: "c-car",
+      name: "Car Loan Payment - 1st",
+      amount: dollars(451.78),
+      due: { _tag: "Monthly", day: 1 },
+      monthly: dollars(451.78),
+      once: null,
+      wish: false
+    },
+    {
+      categoryId: "c-grocery",
+      name: "🛒 Groceries",
+      amount: dollars(100),
+      due: null,
+      monthly: dollars(100),
+      once: null,
+      wish: false
+    },
+    {
+      categoryId: "c-musicapp",
+      name: "Music app - Dec 1st",
+      amount: dollars(83.33),
+      due: null,
+      monthly: dollars(83.33),
+      once: null,
+      wish: false
+    },
+    {
+      categoryId: "c-claude",
+      name: "Claude - 26th ",
+      amount: dollars(308.6),
+      due: { _tag: "Monthly", day: 25 },
+      monthly: dollars(308.6),
+      once: null,
+      wish: false
+    },
+    {
+      categoryId: "c-blank",
+      name: "Blank monthly target",
+      amount: dollars(0),
+      due: { _tag: "Monthly", day: 31 },
+      monthly: dollars(0),
+      once: null,
+      wish: false
+    },
+    {
+      categoryId: "c-costco",
+      name: "Sample Target",
+      amount: dollars(150),
+      due: { _tag: "Yearly", month: 7, day: 1 },
+      monthly: dollars(12.5),
+      once: null,
+      wish: false
+    },
     {
       categoryId: "c-tax",
       name: "Annual fees",
+      amount: dollars(400),
+      due: null,
       monthly: dollars(0),
       once: { day: day("2026-11-30"), amount: dollars(400) },
       wish: false
@@ -139,6 +202,8 @@ const snapshot: BudgetSnapshot = {
     {
       categoryId: "c-tablet",
       name: "Tablet",
+      amount: dollars(2203.1),
+      due: { _tag: "Monthly", day: 13 },
       monthly: dollars(0),
       once: { day: day("2026-11-13"), amount: dollars(2203.1) },
       wish: true
@@ -201,7 +266,7 @@ describe("a budget turned into a plan", () => {
     )
   })
 
-  it("scheduled outflows are named expenses; targets with no schedule add up into one; a dated target is a one-off; wish groups are left out", () => {
+  it("scheduled outflows are named expenses; a target with no schedule is a bill on its due date, monthly or yearly; targets with no due date add up into one; a dated target is a one-off; wish groups are left out", () => {
     const { expenses, skipped, cash } = planFrom(snapshot, day("2026-10-24"))
 
     expect(expenses).toEqual([
@@ -239,6 +304,20 @@ describe("a budget turned into a plan", () => {
         cadence: { _tag: "Once", day: "2026-11-30" },
         amount: dollars(400),
         categoryIds: ["c-tax"]
+      },
+      {
+        budgetId: "target:c-claude",
+        name: "Claude - 26th",
+        cadence: { _tag: "Monthly", day: 25 },
+        amount: dollars(308.6),
+        categoryIds: ["c-claude"]
+      },
+      {
+        budgetId: "target:c-costco",
+        name: "Sample Target",
+        cadence: { _tag: "Yearly", month: 7, day: 1 },
+        amount: dollars(150),
+        categoryIds: ["c-costco"]
       },
       {
         budgetId: "targets",

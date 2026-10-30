@@ -94,7 +94,17 @@ export const budgetSnapshot: BudgetSnapshot = {
       payeeId: null
     }
   ],
-  targets: [{ categoryId: "c-grocery", name: "🛒 Groceries", monthly: cents(10000), once: null, wish: false }],
+  targets: [
+    {
+      categoryId: "c-grocery",
+      name: "🛒 Groceries",
+      amount: cents(0),
+      due: null,
+      monthly: cents(10000),
+      once: null,
+      wish: false
+    }
+  ],
   categories: [
     { categoryId: "c-grocery", name: "🛒 Groceries", target: { amount: cents(10000), by: null }, months: [] },
     { categoryId: "c-fun", name: "Discretionary", target: null, months: [] }

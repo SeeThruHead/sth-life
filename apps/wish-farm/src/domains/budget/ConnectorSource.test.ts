@@ -45,7 +45,12 @@ const groups: ReadonlyArray<CategoryGroup> = [
       goal_cadence: 1,
       goal_cadence_frequency: 1
     }),
-    category("c-car", "Car Loan Payment - 1st", { goal_type: "DEBT", goal_target: 451780, goal_cadence: 1 }),
+    category("c-car", "Car Loan Payment - 1st", {
+      goal_type: "DEBT",
+      goal_target: 451780,
+      goal_cadence: 1,
+      goal_day: 1
+    }),
     category("c-coffee", "Coffee", {
       goal_type: "NEED",
       goal_target: 10000,
@@ -54,7 +59,7 @@ const groups: ReadonlyArray<CategoryGroup> = [
     }),
     category("c-hidden", "Hidden", { goal_type: "NEED", goal_target: 1000, goal_cadence: 1, hidden: true }),
     category("c-balance", "Puppy care", { goal_type: "TB", goal_target: 2000000 }),
-    category("c-blank", "Blank target", { goal_type: "NEED", goal_cadence: 1 }),
+    category("c-blank", "Blank target", { goal_type: "NEED", goal_cadence: 1, goal_target_month: "2026-11-07" }),
     category("c-blank-date", "Blank dated target", { goal_type: "NEED", goal_target_month: "2026-12-31" })
   ]),
   group("Yearly Bills", [
@@ -62,7 +67,8 @@ const groups: ReadonlyArray<CategoryGroup> = [
       goal_type: "NEED",
       goal_target: 1000000,
       goal_cadence: 13,
-      goal_cadence_frequency: 1
+      goal_cadence_frequency: 1,
+      goal_target_date: "2026-12-01"
     }),
     category("c-tax", "Annual fees", {
       goal_type: "NEED",
@@ -73,9 +79,11 @@ const groups: ReadonlyArray<CategoryGroup> = [
     category("c-odd", "Every other month", {
       goal_type: "NEED",
       goal_target: 5000,
-      goal_cadence: 4,
+      goal_cadence: 1,
+      goal_cadence_frequency: 2,
       goal_target_month: "2026-12-01"
-    })
+    }),
+    category("c-yearly", "Yearly, no date", { goal_type: "NEED", goal_target: 120000, goal_cadence: 13 })
   ]),
   group("Wish Farm", [
     category("c-tablet", "Tablet", {
@@ -306,22 +314,34 @@ describe("the budget connector as a budget source", () => {
         assert.strictEqual(snapshot.cash, signedDollars(0 - 50))
         assert.deepStrictEqual(snapshot.held, [{ categoryId: "c-tablet", balance: dollars(1450) }])
         assert.deepStrictEqual(
-          snapshot.targets.map((target) => [target.name, target.monthly, target.once, target.wish]),
+          snapshot.targets.map((target) => [target.name, target.monthly, target.once, target.wish, target.due]),
           [
-            ["🏠 Housing", dollars(1149.14), null, false],
-            ["Car Loan Payment - 1st", dollars(451.78), null, false],
-            ["Coffee", dollars(43.33), null, false],
-            ["Blank target", dollars(0), null, false],
-            ["Blank dated target", dollars(0), { day: Day.make("2026-12-31"), amount: dollars(0) }, false],
-            ["Music app - Dec 1st", dollars(83.33), null, false],
-            ["Annual fees", dollars(0), { day: Day.make("2026-11-30"), amount: dollars(400) }, false],
-            ["Every other month", dollars(0), null, false],
-            ["Tablet", dollars(0), { day: Day.make("2026-11-13"), amount: dollars(2203.1) }, true]
+            ["🏠 Housing", dollars(1149.14), null, false, { _tag: "Monthly", day: 31 }],
+            ["Car Loan Payment - 1st", dollars(451.78), null, false, { _tag: "Monthly", day: 1 }],
+            ["Coffee", dollars(43.33), null, false, null],
+            ["Blank target", dollars(0), null, false, { _tag: "Monthly", day: 7 }],
+            ["Blank dated target", dollars(0), { day: Day.make("2026-12-31"), amount: dollars(0) }, false, null],
+            ["Music app - Dec 1st", dollars(83.33), null, false, { _tag: "Yearly", month: 12, day: 1 }],
+            ["Annual fees", dollars(0), { day: Day.make("2026-11-30"), amount: dollars(400) }, false, null],
+            ["Every other month", dollars(2.5), null, false, null],
+            ["Yearly, no date", dollars(10), null, false, null],
+            ["Tablet", dollars(0), { day: Day.make("2026-11-13"), amount: dollars(2203.1) }, true, null]
           ]
         )
         assert.deepStrictEqual(
           snapshot.categories.map((each) => each.categoryId),
-          ["c-rent", "c-car", "c-coffee", "c-balance", "c-blank", "c-blank-date", "c-musicapp", "c-tax", "c-odd"]
+          [
+            "c-rent",
+            "c-car",
+            "c-coffee",
+            "c-balance",
+            "c-blank",
+            "c-blank-date",
+            "c-musicapp",
+            "c-tax",
+            "c-odd",
+            "c-yearly"
+          ]
         )
         assert.deepStrictEqual(snapshot.lines, [
           {
