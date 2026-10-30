@@ -92,7 +92,8 @@ export const addIncome = Effect.fnUntraced(function* (input: Action.Input<typeof
     landing: input.landing ?? "onTheDay",
     amounts: [{ from: startsOn, amount: input.amount }],
     startsOn,
-    ...(input.endsOn === undefined ? {} : { endsOn: input.endsOn })
+    ...(input.endsOn === undefined ? {} : { endsOn: input.endsOn }),
+    ...(input.estimate === true ? { estimate: true } : {})
   })
 })
 

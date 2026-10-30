@@ -196,7 +196,7 @@ describe("Plan", () => {
   )
 
   it.effect(
-    "income is a list: added, changed in place keeping its history, removed; the old pay schedule can be cleared",
+    "income is a list: added, changed in place keeping its history and next payday, removed; the old pay schedule can be cleared",
     () =>
       Effect.gen(function* () {
         yield* atNow
@@ -206,7 +206,8 @@ describe("Plan", () => {
           cadence: { _tag: "SemiMonthly" },
           landing: "dayBefore",
           amounts: [{ from: day("2026-01-01"), amount: dollars(6700.36) }],
-          startsOn: day("2026-01-01")
+          startsOn: day("2026-01-01"),
+          nextPay: day("2026-10-31")
         })
         const changed = yield* plan.changeIncome(
           userId,

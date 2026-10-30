@@ -21,12 +21,15 @@ export type Unmatched = { readonly lineId: string; readonly memo: string; readon
 
 export type WishChoice = { readonly value: string; readonly label: string }
 
+export type Waiting = { readonly name: string; readonly left: number }
+
 export type Props = {
   readonly look: Look
   readonly today: Day
   readonly started: boolean
   readonly feed: ReadonlyArray<Entry>
-  readonly waiting: ReadonlyArray<string>
+  readonly projected: boolean
+  readonly waiting: ReadonlyArray<Waiting>
   readonly boughtEarly: ReadonlyArray<BoughtEarly>
   readonly unmatched: ReadonlyArray<Unmatched>
   readonly wishChoices: ReadonlyArray<WishChoice>
@@ -55,7 +58,8 @@ export const propsFrom = (plan: PlanView, forecast: ForecastView, look: Look): P
   today: forecast.today,
   started: [plan.incomes, plan.wishes, plan.expenses].some((list) => list.length > 0) || plan.schedule !== null,
   feed: feedOf(plan, forecast),
-  waiting: forecast.waiting.map((wish) => wish.name),
+  projected: forecast.projected,
+  waiting: forecast.waiting.map((wish) => ({ name: wish.name, left: wish.left })),
   boughtEarly: boughtEarlyOf(plan),
   unmatched: plan.unmatched.map((each) => ({
     lineId: each.lineId,

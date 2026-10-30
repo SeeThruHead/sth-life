@@ -38,6 +38,7 @@ const ordinal = (day: number): string => `${day}${suffixOf(day)}`
 export const cadenceText = (cadence: IncomeCadence, today: Day): string =>
   Match.valueTags(cadence, {
     SemiMonthly: () => "twice a month",
+    Weekly: ({ from }) => `every week from ${shortDay(from, today)}`,
     Biweekly: ({ from }) => `every 2 weeks from ${shortDay(from, today)}`,
     Monthly: ({ day }) => `monthly on the ${ordinal(day)}`,
     Yearly: ({ month, day }) => `yearly on ${day} ${months[month - 1]}`,
@@ -64,7 +65,7 @@ export const propsFrom = (plan: PlanView, ui: Model): Props => ({
     id: income.id,
     label: income.name,
     detail: [
-      `${money(latest(income.amounts))} ${cadenceText(income.cadence, plan.today)}`,
+      `${income.estimate === true ? "About " : ""}${money(latest(income.amounts))} ${cadenceText(income.cadence, plan.today)}`,
       ...(income.landing === "dayBefore" ? ["the day before"] : [])
     ].join(", "),
     linked: income.budgetId !== undefined

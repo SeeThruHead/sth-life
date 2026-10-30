@@ -119,6 +119,7 @@ const incomeFields = (h: H, props: PageProps, editor: Extract<Editor, { _tag: "I
     label: "How often",
     options: [
       { value: "twiceAMonth", label: "Twice a month" },
+      { value: "weekly", label: "Every week" },
       { value: "everyOtherWeek", label: "Every 2 weeks" },
       { value: "monthly", label: "Monthly" },
       { value: "yearly", label: "Yearly" },
@@ -128,7 +129,8 @@ const incomeFields = (h: H, props: PageProps, editor: Extract<Editor, { _tag: "I
     onChoose: (choice) => Message.ChoseIncome({ choice })
   }),
   ...(editor.choice === "twiceAMonth" ? [] : [text(h, editor, "on", "Next on", "", true)]),
-  switchRow(h, "Lands the business day before", editor.dayBefore, Message.ToggledDayBefore())
+  switchRow(h, "Lands the business day before", editor.dayBefore, Message.ToggledDayBefore()),
+  switchRow(h, "The amount is an average (tips, shifts)", editor.average, Message.ToggledAverage())
 ]
 
 const spentFrom = (h: H, editor: Extract<Editor, { _tag: "Expense" }>): ReadonlyArray<Html> => {

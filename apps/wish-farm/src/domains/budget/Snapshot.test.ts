@@ -172,6 +172,15 @@ describe("a budget turned into a plan", () => {
     ])
   })
 
+  it("a weekly scheduled inflow is weekly income from its next date", () => {
+    const pay = snapshot.schedules[0]
+    const weekly = pay === undefined ? [] : [{ ...pay, frequency: "weekly", next: day("2026-10-30") }]
+
+    expect(planFrom({ ...snapshot, schedules: weekly }, day("2026-10-24")).incomes.map((each) => each.cadence)).toEqual(
+      [{ _tag: "Weekly", from: "2026-10-30" }]
+    )
+  })
+
   it("scheduled outflows are named expenses; targets with no schedule add up into one; a dated target is a one-off; wish groups are left out", () => {
     const { expenses, skipped, cash } = planFrom(snapshot, day("2026-10-24"))
 

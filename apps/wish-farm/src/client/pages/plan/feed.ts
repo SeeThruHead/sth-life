@@ -71,7 +71,15 @@ const sharesIn = (plan: PlanView, entry: LedgerDay): ReadonlyArray<Share> =>
 
 const earnedIn = (entry: LedgerDay): ReadonlyArray<Earned> =>
   entry.movements.flatMap((movement) =>
-    movement._tag === "Income" ? [{ label: movement.label, amount: movement.amount, once: movement.once }] : []
+    movement._tag === "Income"
+      ? [
+          {
+            label: movement.estimate ? `${movement.label} (average)` : movement.label,
+            amount: movement.amount,
+            once: movement.once
+          }
+        ]
+      : []
   )
 
 const paidIn = (entry: LedgerDay): number =>

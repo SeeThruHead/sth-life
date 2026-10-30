@@ -70,6 +70,7 @@ export type BudgetSnapshot = {
 
 export type Cadence =
   | { readonly _tag: "SemiMonthly" }
+  | { readonly _tag: "Weekly"; readonly from: Day }
   | { readonly _tag: "Biweekly"; readonly from: Day }
   | { readonly _tag: "Monthly"; readonly day: number }
   | { readonly _tag: "Yearly"; readonly month: number; readonly day: number }
@@ -98,6 +99,7 @@ const monthOf = (day: Day): number => Number(day.slice(5, 7))
 const cadenceOf = (schedule: BudgetSchedule): Cadence | null => {
   if (schedule.frequency === "twiceAMonth") return { _tag: "SemiMonthly" }
   if (schedule.frequency === "everyOtherWeek") return { _tag: "Biweekly", from: schedule.next }
+  if (schedule.frequency === "weekly" && schedule.inflow) return { _tag: "Weekly", from: schedule.next }
   if (schedule.frequency === "monthly") return { _tag: "Monthly", day: dayOf(schedule.next) }
   if (schedule.frequency === "yearly")
     return { _tag: "Yearly", month: monthOf(schedule.next), day: dayOf(schedule.next) }

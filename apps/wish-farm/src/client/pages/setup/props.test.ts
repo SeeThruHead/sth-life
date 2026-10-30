@@ -15,6 +15,7 @@ describe("setup rows", () => {
     expect(
       [
         { _tag: "SemiMonthly" as const },
+        { _tag: "Weekly" as const, from: Day.make("2026-10-30") },
         { _tag: "Biweekly" as const, from: Day.make("2026-10-30") },
         { _tag: "Monthly" as const, day: DayOfMonth.make(1) },
         { _tag: "Monthly" as const, day: DayOfMonth.make(2) },
@@ -26,6 +27,7 @@ describe("setup rows", () => {
       ].map((cadence) => cadenceText(cadence, today))
     ).toEqual([
       "twice a month",
+      "every week from Fri 30 Oct",
       "every 2 weeks from Fri 30 Oct",
       "monthly on the 1st",
       "monthly on the 2nd",
@@ -49,6 +51,15 @@ describe("setup rows", () => {
           amounts: [{ from: today, amount: dollars(7312.73) }] as const,
           startsOn: today,
           budgetId: "s-pay"
+        },
+        {
+          id: IncomeId.make("01900000-0000-7000-8000-b00000000002"),
+          name: IncomeName.make("Tips"),
+          cadence: { _tag: "Weekly" as const, from: Day.make("2026-10-30") },
+          landing: "onTheDay" as const,
+          amounts: [{ from: today, amount: dollars(600) }] as const,
+          startsOn: today,
+          estimate: true
         }
       ]
     }
@@ -60,6 +71,12 @@ describe("setup rows", () => {
         label: "Employer",
         detail: "$7,312.73 twice a month, the day before",
         linked: true
+      },
+      {
+        id: "01900000-0000-7000-8000-b00000000002",
+        label: "Tips",
+        detail: "About $600 every week from Fri 30 Oct",
+        linked: false
       }
     ])
     expect(props.expenses.find((row) => row.label === "Car")).toMatchObject({

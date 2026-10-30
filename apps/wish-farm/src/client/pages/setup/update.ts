@@ -44,6 +44,7 @@ export const Editor = Schema.Union([
     id: Schema.NullOr(IncomeId),
     choice: IncomeChoice,
     dayBefore: Schema.Boolean,
+    average: Schema.Boolean,
     texts: Texts
   }),
   Schema.TaggedStruct("Expense", {
@@ -83,6 +84,7 @@ export const Message = defineMessageUnion({
   ChoseCategory: { categoryId: Schema.String },
   GotCategories: { categories: Schema.Array(BudgetCategoryView) },
   ToggledDayBefore: {},
+  ToggledAverage: {},
   ChosePayoff: { expenseId: Schema.String },
   ToggledDeadline: {},
   ToggledStart: {},
@@ -101,7 +103,8 @@ export const OutMessage = defineMessageUnion({
     name: IncomeName,
     cadence: IncomeCadence,
     landing: PayLanding,
-    amount: Cents
+    amount: Cents,
+    average: Schema.Boolean
   },
   RemoveIncome: { id: IncomeId },
   SaveExpense: {
@@ -158,13 +161,21 @@ const cashEditor = (context: Context): Editor => ({
 const incomeEditor = (context: Context, id: IncomeId | null): Editor => {
   const income = context.plan.incomes.find((each) => each.id === id)
   if (income === undefined)
-    return { _tag: "Income", id: null, choice: "monthly", dayBefore: false, texts: texts({ on: context.today }) }
+    return {
+      _tag: "Income",
+      id: null,
+      choice: "monthly",
+      dayBefore: false,
+      average: false,
+      texts: texts({ on: context.today })
+    }
 
   return {
     _tag: "Income",
     id: income.id,
     choice: choiceOf(income.cadence),
     dayBefore: income.landing === "dayBefore",
+    average: income.estimate === true,
     texts: texts({
       name: income.name,
       amount: asMoney(latest(income.amounts)),
@@ -306,7 +317,8 @@ const outOf = (editor: Editor, context: Context): Option.Option<OutMessage> => {
           name,
           cadence: incomeCadenceOf(editor.choice, on),
           landing: editor.dayBefore ? "dayBefore" : "onTheDay",
-          amount
+          amount,
+          average: editor.average
         })
     )
   if (editor._tag === "Expense")
@@ -434,6 +446,8 @@ export const update = (model: Model, message: Message, context: Context): Return
       change(model, (editor) => (editor._tag === "Expense" ? { ...editor, categories } : editor)),
     ToggledDayBefore: () =>
       change(model, (editor) => (editor._tag === "Income" ? { ...editor, dayBefore: !editor.dayBefore } : editor)),
+    ToggledAverage: () =>
+      change(model, (editor) => (editor._tag === "Income" ? { ...editor, average: !editor.average } : editor)),
     ChosePayoff: ({ expenseId }) =>
       change(model, (editor) => (editor._tag === "Wish" ? { ...editor, payoff: expenseId } : editor)),
     ToggledDeadline: () =>

@@ -305,7 +305,7 @@ describe("the plan, worked through", () => {
     expect(fundedOn(result, id("a", 1))).toBe("2027-03-15")
   })
 
-  it("every income in the list pays in on its days, named, and says whether it comes once", () => {
+  it("every income in the list pays in on its days, named, and says whether it comes once and whether it's an average", () => {
     const gig: Income = {
       id: IncomeId.make("01900000-0000-7000-8000-b00000000001"),
       name: IncomeName.make("Gig"),
@@ -316,6 +316,7 @@ describe("the plan, worked through", () => {
     }
     const refund: Income = {
       ...gig,
+      estimate: true,
       id: IncomeId.make("01900000-0000-7000-8000-b00000000002"),
       name: IncomeName.make("Tax refund"),
       cadence: { _tag: "Once", day: day("2026-12-15") },
@@ -325,9 +326,9 @@ describe("the plan, worked through", () => {
     const earned = movements(result).filter(({ movement }) => movement._tag === "Income")
 
     expect(earned.map(({ day: on, movement }) => [on, movement])).toEqual([
-      ["2026-11-09", { _tag: "Income", label: "Gig", amount: dollars(192.34), once: false }],
-      ["2026-12-09", { _tag: "Income", label: "Gig", amount: dollars(192.34), once: false }],
-      ["2026-12-15", { _tag: "Income", label: "Tax refund", amount: dollars(8432), once: true }]
+      ["2026-11-09", { _tag: "Income", label: "Gig", amount: dollars(192.34), once: false, estimate: false }],
+      ["2026-12-09", { _tag: "Income", label: "Gig", amount: dollars(192.34), once: false, estimate: false }],
+      ["2026-12-15", { _tag: "Income", label: "Tax refund", amount: dollars(8432), once: true, estimate: true }]
     ])
   })
 })

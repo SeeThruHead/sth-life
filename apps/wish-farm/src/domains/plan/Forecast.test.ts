@@ -1,9 +1,9 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { ExpenseId, WishId } from "../../kernel/Ids.ts"
+import { ExpenseId, IncomeId, WishId } from "../../kernel/Ids.ts"
 import { dollars, signedDollars } from "../../kernel/Money.ts"
 import { ExpenseName } from "./Expense.ts"
-import { DayOfMonth } from "./Income.ts"
+import { DayOfMonth, IncomeName } from "./Income.ts"
 import { currentWish, forecastView, fundingOf } from "./Forecast.ts"
 import { Priority, WishName } from "./Wish.ts"
 
@@ -41,7 +41,7 @@ const wish = (
 })
 
 describe("the forecast view", () => {
-  it("lists funded wishes with their day, the ones still waiting, and the expenses that end; with no income, every bill to come is held back first", () => {
+  it("with no income coming, only the next month's bills are held back, the rest of the cash goes to wishes in order, and each wish still waiting says what it needs", () => {
     const small = {
       id: WishId.make("01900000-0000-7000-8000-a00000000001"),
       name: WishName.make("Book"),
@@ -70,10 +70,42 @@ describe("the forecast view", () => {
       day("2027-01-31")
     )
 
+    expect(view.projected).toBe(false)
+    expect(view.until).toBe("2026-11-23")
     expect(view.funded).toEqual([{ wishId: small.id, name: small.name, day: day("2026-10-23") }])
-    expect(view.waiting).toEqual([{ wishId: big.id, name: big.name }])
-    expect(view.ended).toEqual([{ expenseId: loan.id, name: loan.name, day: day("2026-12-01") }])
+    expect(view.waiting).toEqual([{ wishId: big.id, name: big.name, left: dollars(89720) }])
+    expect(view.ended).toEqual([])
     expect(view.cash).toBe(0)
+  })
+
+  it("with income coming, the plan is projected to the end, holding back every bill it can't cover from pay", () => {
+    const pay = {
+      id: IncomeId.make("01900000-0000-7000-8000-b00000000001"),
+      name: IncomeName.make("Pay"),
+      cadence: { _tag: "Monthly" as const, day: DayOfMonth.make(15) },
+      landing: "onTheDay" as const,
+      amounts: [{ from: day("2026-01-01"), amount: dollars(1000) }] as const,
+      startsOn: day("2026-01-01")
+    }
+    const car = wish(2, "Car", { _tag: "Fixed", amount: dollars(90000) })
+
+    const view = forecastView(
+      {
+        schedule: null,
+        cash: { cash: signedDollars(500), floor: dollars(0), countedOn: day("2026-10-23") },
+        lumpSums: [],
+        incomes: [pay],
+        expenses: [loan, gym],
+        wishes: [car]
+      },
+      day("2026-10-23"),
+      day("2027-01-31")
+    )
+
+    expect(view.projected).toBe(true)
+    expect(view.until).toBe("2027-01-31")
+    expect(view.ended).toEqual([{ expenseId: loan.id, name: loan.name, day: day("2026-12-01") }])
+    expect(view.waiting).toEqual([{ wishId: car.id, name: car.name, left: dollars(90000 - 500 - 3000 + 450) }])
   })
 
   it("with nothing saved, nothing happens", () => {

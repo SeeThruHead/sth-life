@@ -116,6 +116,7 @@ describe("income on its days", () => {
   it("monthly, every two weeks, yearly and once each come on their own days, shifted off weekends", () => {
     const gig = income({ _tag: "Monthly", day: DayOfMonth.make(9) }, { landing: "onTheDay" })
     const biweekly = income({ _tag: "Biweekly", from: day("2026-10-30") }, { landing: "onTheDay" })
+    const weekly = income({ _tag: "Weekly", from: day("2026-10-30") }, { landing: "onTheDay" })
     const refund = income({ _tag: "Once", day: day("2027-03-15") }, { landing: "onTheDay" })
     const bonus = income({ _tag: "Yearly", month: 4, day: DayOfMonth.make(15) }, { landing: "onTheDay" })
 
@@ -128,6 +129,11 @@ describe("income on its days", () => {
       "2026-10-30",
       "2026-11-13",
       "2026-11-27"
+    ])
+    expect(incomeDays(weekly, day("2026-10-24"), day("2026-11-16")).map((each) => each.day)).toEqual([
+      "2026-10-30",
+      "2026-11-06",
+      "2026-11-13"
     ])
     expect(incomeDays(refund, day("2026-10-24"), day("2027-12-31")).map((each) => each.day)).toEqual(["2027-03-15"])
     expect(incomeDays(bonus, day("2026-10-24"), day("2028-12-31")).map((each) => each.day)).toEqual([

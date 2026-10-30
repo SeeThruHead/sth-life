@@ -79,10 +79,34 @@ describe("the setup page", () => {
         name: IncomeName.make("Employer"),
         cadence: { _tag: "SemiMonthly" },
         landing: "dayBefore",
-        amount: dollars(7312.73)
+        amount: dollars(7312.73),
+        average: false
       })
     )
     expect(saved.model).toEqual(initial)
+  })
+
+  it("an income paid every week can be marked as an average", () => {
+    const saved = run(
+      run(initial, Message.OpenedIncome({ id: null })).model,
+      Message.Edited({ field: "name", value: "Tips" }),
+      Message.Edited({ field: "amount", value: "600" }),
+      Message.ChoseIncome({ choice: "weekly" }),
+      Message.Edited({ field: "on", value: "2026-10-30" }),
+      Message.ToggledAverage(),
+      Message.Saved()
+    )
+
+    expect(saved.outMessage).toEqual(
+      OutMessage.SaveIncome({
+        id: null,
+        name: IncomeName.make("Tips"),
+        cadence: { _tag: "Weekly", from: Day.make("2026-10-30") },
+        landing: "onTheDay",
+        amount: dollars(600),
+        average: true
+      })
+    )
   })
 
   it("an income opens filled in, keeps its date, and can be removed", () => {
@@ -104,7 +128,8 @@ describe("the setup page", () => {
         name: IncomeName.make("Gig"),
         cadence: { _tag: "Monthly", day: DayOfMonth.make(9) },
         landing: "onTheDay",
-        amount: dollars(192.34)
+        amount: dollars(192.34),
+        average: false
       })
     )
     expect(run(open.model, Message.Removed()).outMessage).toEqual(OutMessage.RemoveIncome({ id: joonId }))
@@ -261,6 +286,7 @@ describe("the setup page", () => {
       Message.ChoseIncome({ choice: "once" }),
       Message.ChoseExpense({ choice: "once" }),
       Message.ToggledDayBefore(),
+      Message.ToggledAverage(),
       Message.ChosePayoff({ expenseId: car }),
       Message.ToggledDeadline(),
       Message.ToggledStart(),

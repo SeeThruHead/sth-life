@@ -80,6 +80,40 @@ export const Plan: StoryObj = {
   }
 }
 
+export const PlanCashOnly: StoryObj = {
+  name: "iPhone, timeline with no pay planned",
+  render: (_args, { globals }: Context) => Programs.plan(appearanceOf(globals), "iphone", Sample.cashOnly),
+  play: async ({ canvas }) => {
+    const timeline = await canvas.findByRole("list", { name: "Wish Farm timeline" })
+    await expect(timeline).not.toHaveTextContent("Expenses before the next payday")
+    await expect(canvas.getByRole("heading", { name: "Next in line" })).toBeVisible()
+    await expect(timeline).toHaveTextContent("From cash on hand")
+    await expect(canvas.getByText("After next month's bills, money you add fills these from the top")).toBeVisible()
+    await expect(canvas.getByText(/^1\. /)).toBeVisible()
+    await expect(canvas.getAllByText(/ to go$/).length).toBeGreaterThan(0)
+  }
+}
+
+export const PlanNothingOnHand: StoryObj = {
+  name: "iPhone, nothing on hand and no pay planned",
+  render: (_args, { globals }: Context) =>
+    Programs.plan(appearanceOf(globals), "iphone", { ...Sample.cashOnly, cash: null }),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("heading", { name: "Next in line" })).toBeVisible()
+    await expect(canvas.queryByRole("list", { name: "Wish Farm timeline" })).toBeNull()
+  }
+}
+
+export const PlanAveragePay: StoryObj = {
+  name: "iPhone, timeline planned from average pay",
+  render: (_args, { globals }: Context) => Programs.plan(appearanceOf(globals), "iphone", Sample.averagePay),
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole("list", { name: "Wish Farm timeline" })
+    await expect(await entryOn(canvasElement, "2026-10-30")).toHaveTextContent("Tips (average)+$1,900")
+    await expect(canvas.queryByRole("heading", { name: "Next in line" })).toBeNull()
+  }
+}
+
 export const PlanPurchases: StoryObj = {
   name: "iPhone, timeline with purchases tagged #wf",
   render: (_args, { globals }: Context) => Programs.plan(appearanceOf(globals), "iphone", Sample.withPurchases),
@@ -554,6 +588,18 @@ export const Setup: StoryObj = {
     await userEvent.click(canvas.getByRole("switch", { name: "Lands the business day before" }))
     await waitFor(() => expect(canvas.getByRole("switch", { name: "Lands the business day before" })).toBeChecked())
     await expect(canvas.queryByRole("button", { name: "Remove" })).toBeNull()
+  }
+}
+
+export const SetupAveragePay: StoryObj = {
+  name: "Setup, adding pay that's an average",
+  render: (_args, { globals }: Context) => Programs.setup(appearanceOf(globals), Sample.averagePay, "setup-average"),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText("About $1,900 every week from Fri 30 Oct")).toBeVisible()
+    await userEvent.click(canvas.getAllByRole("button", { name: "Edit" })[1] ?? canvas.getByRole("dialog"))
+    await expect(await canvas.findByRole("dialog")).toBeVisible()
+    await expect(canvas.getByRole("button", { name: "Every week" })).toHaveAttribute("aria-pressed", "true")
+    await expect(canvas.getByRole("switch", { name: "The amount is an average (tips, shifts)" })).toBeChecked()
   }
 }
 

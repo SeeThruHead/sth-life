@@ -19,11 +19,12 @@ describe("what a person picks for an income or expense", () => {
   })
 
   it("each income choice and its date make the income's cadence, and back again", () => {
-    const choices = ["twiceAMonth", "everyOtherWeek", "monthly", "yearly", "once"] as const
+    const choices = ["twiceAMonth", "weekly", "everyOtherWeek", "monthly", "yearly", "once"] as const
     const cadences = choices.map((choice) => incomeCadenceOf(choice, day("2026-10-30")))
 
     expect(cadences).toEqual([
       { _tag: "SemiMonthly" },
+      { _tag: "Weekly", from: "2026-10-30" },
       { _tag: "Biweekly", from: "2026-10-30" },
       { _tag: "Monthly", day: 30 },
       { _tag: "Yearly", month: 10, day: 30 },
@@ -32,6 +33,7 @@ describe("what a person picks for an income or expense", () => {
     expect(cadences.map(choiceOf)).toEqual(choices)
     expect(cadences.map((cadence) => dateOf(cadence, today))).toEqual([
       "2026-10-24",
+      "2026-10-30",
       "2026-10-30",
       "2026-10-30",
       "2026-10-30",

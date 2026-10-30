@@ -31,7 +31,7 @@ const Label = Private.name(Schema.String)
 const Amount = Private.amount(Schema.Int)
 
 export const Movement = Schema.Union([
-  Schema.TaggedStruct("Income", { label: Label, amount: Amount, once: Schema.Boolean }),
+  Schema.TaggedStruct("Income", { label: Label, amount: Amount, once: Schema.Boolean, estimate: Schema.Boolean }),
   Schema.TaggedStruct("Paid", { expenseId: ExpenseId, label: Label, amount: Amount }),
   Schema.TaggedStruct("Saved", {
     wishId: WishId,
@@ -58,6 +58,7 @@ export type Forecast = {
   readonly ended: ReadonlyMap<ExpenseId, Day>
   readonly missed: ReadonlyArray<WishId>
   readonly cash: number
+  readonly left: ReadonlyMap<WishId, number>
 }
 
 type State = {
@@ -72,7 +73,7 @@ type State = {
 
 type Charge = { readonly expense: Expense; readonly amount: number }
 
-type Earning = { readonly label: string; readonly amount: number; readonly once: boolean }
+type Earning = { readonly label: string; readonly amount: number; readonly once: boolean; readonly estimate: boolean }
 
 type Calendar = {
   readonly income: ReadonlyMap<Day, ReadonlyArray<Earning>>
@@ -128,12 +129,22 @@ const calendarOf = (input: PlanInput): Calendar => {
   const pay = input.schedule === undefined ? [] : paydays(input.schedule, input.today, input.until)
   const lumps = input.lumpSums.filter((lump) => lump.day >= input.today && lump.day <= input.until)
   const income = groupBy<Earning>([
-    ...pay.map((payday) => [payday.day, { label: "Pay", amount: payday.amount, once: false }] as const),
-    ...lumps.map((lump) => [lump.day, { label: lump.name, amount: lump.amount, once: true }] as const),
+    ...pay.map(
+      (payday) => [payday.day, { label: "Pay", amount: payday.amount, once: false, estimate: false }] as const
+    ),
+    ...lumps.map((lump) => [lump.day, { label: lump.name, amount: lump.amount, once: true, estimate: false }] as const),
     ...input.incomes.flatMap((entry) =>
       incomeDays(entry, input.today, input.until).map(
         (payday) =>
-          [payday.day, { label: entry.name, amount: payday.amount, once: entry.cadence._tag === "Once" }] as const
+          [
+            payday.day,
+            {
+              label: entry.name,
+              amount: payday.amount,
+              once: entry.cadence._tag === "Once",
+              estimate: entry.estimate === true
+            }
+          ] as const
       )
     )
   ])
@@ -428,5 +439,7 @@ export const forecast = (input: PlanInput): Forecast => {
     .filter(({ wish, deadline }) => (state.funded.get(wish.id) ?? "9999-12-31") > deadline)
     .map(({ wish }) => wish.id)
 
-  return { ledger, funded: state.funded, ended: state.ended, missed, cash: state.cash }
+  const left = new Map(wishes.filter((wish) => pending(wish, state)).map((wish) => [wish.id, remaining(wish, state)]))
+
+  return { ledger, funded: state.funded, ended: state.ended, missed, cash: state.cash, left }
 }

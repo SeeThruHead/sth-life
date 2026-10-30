@@ -6,7 +6,7 @@ import type { ExpenseCadence } from "./Expense.ts"
 import { DayOfMonth } from "./Income.ts"
 import type { IncomeCadence } from "./Income.ts"
 
-export const IncomeChoice = Schema.Literals(["twiceAMonth", "everyOtherWeek", "monthly", "yearly", "once"])
+export const IncomeChoice = Schema.Literals(["twiceAMonth", "weekly", "everyOtherWeek", "monthly", "yearly", "once"])
 export type IncomeChoice = typeof IncomeChoice.Type
 
 export const ExpenseChoice = Schema.Literals(["monthly", "everyOtherWeek", "yearly", "spreadYearly", "once"])
@@ -22,6 +22,7 @@ const monthOf = (on: Day) => Number(on.slice(5, 7))
 
 export const incomeCadenceOf = (choice: IncomeChoice, on: Day): IncomeCadence => {
   if (choice === "twiceAMonth") return { _tag: "SemiMonthly" }
+  if (choice === "weekly") return { _tag: "Weekly", from: on }
   if (choice === "everyOtherWeek") return { _tag: "Biweekly", from: on }
   if (choice === "monthly") return { _tag: "Monthly", day: dayOf(on) }
 
@@ -45,6 +46,7 @@ const nextOn = (today: Day, month: number, day: number): Day =>
 
 export const choiceOf = (cadence: IncomeCadence): IncomeChoice => {
   if (cadence._tag === "SemiMonthly") return "twiceAMonth"
+  if (cadence._tag === "Weekly") return "weekly"
   if (cadence._tag === "Biweekly") return "everyOtherWeek"
   if (cadence._tag === "Monthly") return "monthly"
 
@@ -53,6 +55,7 @@ export const choiceOf = (cadence: IncomeCadence): IncomeChoice => {
 
 export const dateOf = (cadence: IncomeCadence, today: Day): Day => {
   if (cadence._tag === "Biweekly") return cadence.from
+  if (cadence._tag === "Weekly") return cadence.from
   if (cadence._tag === "Once") return cadence.day
   if (cadence._tag === "Yearly") return nextOn(today, cadence.month, cadence.day)
 

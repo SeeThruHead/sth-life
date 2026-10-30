@@ -92,20 +92,39 @@ const feedOf = (h: H, props: PageProps, entries: ReadonlyArray<Entry>): Html =>
     )
   })
 
+const inLine = {
+  label: "After next month's bills, money you add fills these from the top",
+  hint: "Each time, it's shared between the next treat and the next saving. No pay is planned, so there are no dates: add your pay, or what you make on average, in Setup to see when each one fills."
+}
+
+const waitingRows = (h: H, props: PageProps): ReadonlyArray<Html> =>
+  props.waiting.map((wish, index) =>
+    SettingRow(h, {
+      first: props.projected && index === 0,
+      children: [
+        SettingText(h, {
+          label: props.projected ? wish.name : `${index + 1}. ${wish.name}`,
+          hint: `${money(wish.left)} to go`
+        })
+      ]
+    })
+  )
+
 const notYet = (h: H, props: PageProps): ReadonlyArray<Html> =>
   props.waiting.length === 0
     ? []
     : [
         Section(h, {
           look: props.look,
-          title: "Not in the next three years",
+          title: props.projected ? "Not in the next three years" : "Next in line",
           spaced: true,
           children: [
             Card(h, {
               look: props.look,
-              children: props.waiting.map((name, index) =>
-                SettingRow(h, { first: index === 0, children: [SettingText(h, { label: name })] })
-              )
+              children: [
+                ...(props.projected ? [] : [SettingRow(h, { first: true, children: [SettingText(h, inLine)] })]),
+                ...waitingRows(h, props)
+              ]
             })
           ]
         })
@@ -161,7 +180,7 @@ const timeline = (h: H, props: PageProps): ReadonlyArray<Html> => [
   ...habitRewards(h, props),
   ...unmatched(h, props),
   ...boughtEarly(h, props),
-  feedOf(h, props, props.feed),
+  ...(props.feed.length === 0 ? [] : [feedOf(h, props, props.feed)]),
   ...notYet(h, props)
 ]
 

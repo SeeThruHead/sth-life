@@ -19,8 +19,9 @@ import type { Allocation } from "./Allocation.ts"
 export const ForecastView = Schema.Struct({
   today: Day,
   until: Day,
+  projected: Schema.Boolean,
   funded: Schema.Array(Schema.Struct({ wishId: WishId, name: WishName, day: Day })),
-  waiting: Schema.Array(Schema.Struct({ wishId: WishId, name: WishName })),
+  waiting: Schema.Array(Schema.Struct({ wishId: WishId, name: WishName, left: Private.amount(Schema.Int) })),
   missed: Schema.Array(WishId),
   ended: Schema.Array(Schema.Struct({ expenseId: ExpenseId, name: ExpenseName, day: Day })),
   ledger: Schema.Array(LedgerDay),
@@ -38,8 +39,8 @@ export type Planned = {
   readonly allocation?: Allocation | null
 }
 
-export const forecastView = (planned: Planned, today: Day, until: Day): ForecastView => {
-  const result = forecast({
+const forecastTo = (planned: Planned, today: Day, until: Day) =>
+  forecast({
     today,
     until,
     cash: planned.cash?.cash ?? 0,
@@ -52,17 +53,29 @@ export const forecastView = (planned: Planned, today: Day, until: Day): Forecast
     allocation: planned.allocation ?? defaultAllocation
   })
 
+const earns = (ledger: ReadonlyArray<LedgerDay>): boolean =>
+  ledger.some((entry) => entry.movements.some((movement) => movement._tag === "Income"))
+
+export const forecastView = (planned: Planned, today: Day, until: Day): ForecastView => {
+  const full = forecastTo(planned, today, until)
+  const projected = earns(full.ledger)
+  const end = projected ? until : addMonths(today, 1)
+  const result = projected ? full : forecastTo(planned, today, end)
+
   return {
     today,
-    until,
+    until: end,
+    projected,
     funded: planned.wishes.flatMap((wish) => {
       const day = result.funded.get(wish.id)
 
       return day === undefined ? [] : [{ wishId: wish.id, name: wish.name, day }]
     }),
-    waiting: planned.wishes
-      .filter((wish) => !result.funded.has(wish.id))
-      .map((wish) => ({ wishId: wish.id, name: wish.name })),
+    waiting: planned.wishes.flatMap((wish) => {
+      const left = result.left.get(wish.id)
+
+      return left === undefined ? [] : [{ wishId: wish.id, name: wish.name, left }]
+    }),
     missed: result.missed,
     ended: planned.expenses.flatMap((expense) => {
       const day = result.ended.get(expense.id)

@@ -123,6 +123,15 @@ describe("plan actions", () => {
           amount: dollars(192.34)
         })
         .pipe(run)
+      const tips = yield* Plan.addIncome
+        .run({
+          name: IncomeName.make("Tips"),
+          cadence: { _tag: "Weekly", from: day("2026-10-30") },
+          amount: dollars(600),
+          estimate: true
+        })
+        .pipe(run)
+      yield* Plan.removeIncome.run({ incomeId: tips.id }).pipe(run)
       const pay = yield* Plan.addIncome
         .run({
           name: IncomeName.make("Employer"),
@@ -149,6 +158,7 @@ describe("plan actions", () => {
         [gig.landing, gig.startsOn, pay.endsOn, raisedPay.amounts.map((each) => each.amount), raisedPay.budgetId],
         ["onTheDay", "2026-10-23", "2027-12-31", [dollars(7312.73), dollars(7500)], "s-pay"]
       )
+      assert.deepStrictEqual([tips.estimate, gig.estimate], [true, undefined])
       const after = yield* Plan.getPlan.run({}).pipe(run)
       assert.deepStrictEqual([after.incomes.map((each) => each.name), after.schedule], [["Employer"], null])
       const renamed = yield* Plan.changeExpense

@@ -15,6 +15,18 @@ describe("plan page", () => {
     expect(propsFrom(Sample.plan, forecast, "soft").feed).toEqual(feedOf(Sample.plan, forecast))
   })
 
+  it("with no pay planned, the wishes wait in plan order with what each still needs", () => {
+    const props = propsFrom(Sample.cashOnly, Sample.forecastFor(Sample.cashOnly), "soft")
+    const order = Sample.cashOnly.wishes.toSorted((a, b) => a.priority - b.priority).map((wish) => wish.name)
+
+    expect(props.projected).toBe(false)
+    expect(props.feed.every((entry) => entry._tag !== "Payday")).toBe(true)
+    expect(props.waiting.map((wish) => wish.name)).toEqual(
+      order.filter((name) => props.waiting.some((wish) => wish.name === name))
+    )
+    expect(props.waiting.every((wish) => wish.left > 0)).toBe(true)
+  })
+
   it("a new account has not started, and wishes that never fit are listed as waiting", () => {
     const fresh = propsFrom(Sample.emptyPlan, Sample.forecastFor(Sample.emptyPlan), "soft")
     const full = propsFrom(Sample.plan, Sample.forecastFor(Sample.plan, Day.make("2026-11-30")), "calm")
@@ -24,7 +36,8 @@ describe("plan page", () => {
     expect(full.started).toBe(true)
     expect(full.look).toBe("calm")
     expect(full.today).toBe("2026-10-23")
-    expect(full.waiting).toContain("New laptop")
+    expect(full.projected).toBe(true)
+    expect(full.waiting.map((wish) => wish.name)).toContain("New laptop")
     expect(
       propsFrom(
         { ...Sample.emptyPlan, wishes: Sample.plan.wishes.slice(0, 1) },

@@ -53,6 +53,7 @@ export const IncomeNameInput = Schema.Trim.pipe(Schema.decodeTo(IncomeName))
 
 export const IncomeCadence = Schema.Union([
   Schema.TaggedStruct("SemiMonthly", {}),
+  Schema.TaggedStruct("Weekly", { from: Day }),
   Schema.TaggedStruct("Biweekly", { from: Day }),
   Schema.TaggedStruct("Monthly", { day: DayOfMonth }),
   Schema.TaggedStruct("Yearly", { month: Month, day: DayOfMonth }),
@@ -72,7 +73,8 @@ export const Income = Schema.Struct({
   startsOn: Day,
   endsOn: Schema.optionalKey(Day),
   budgetId: Schema.optionalKey(Schema.String),
-  nextPay: Schema.optionalKey(Day)
+  nextPay: Schema.optionalKey(Day),
+  estimate: Schema.optionalKey(Schema.Boolean)
 })
 export type Income = typeof Income.Type
 
@@ -91,19 +93,22 @@ const monthsCovering = (from: Day, to: Day): ReadonlyArray<Day> =>
 
 const inMonth = (month: Day, number: number): boolean => Number(month.slice(5, 7)) === number
 
+const everyFrom = (start: Day, step: number, from: Day, to: Day): ReadonlyArray<Day> => {
+  const first = Math.ceil(daysBetween(start, from) / step)
+
+  return Array.from({ length: Math.ceil(daysBetween(from, to) / step) + 1 }, (_, index) =>
+    addDays(start, (first + index) * step)
+  )
+}
+
 const nominalDays = (cadence: IncomeCadence, from: Day, to: Day): ReadonlyArray<Day> => {
   if (cadence._tag === "Once") return [cadence.day]
   if (cadence._tag === "Yearly")
     return monthsCovering(from, to)
       .filter((month) => inMonth(month, cadence.month))
       .map((month) => inMonthOn(month, cadence.day))
-  if (cadence._tag === "Biweekly") {
-    const first = Math.ceil(daysBetween(cadence.from, from) / 14)
-
-    return Array.from({ length: Math.ceil(daysBetween(from, to) / 14) + 1 }, (_, index) =>
-      addDays(cadence.from, (first + index) * 14)
-    )
-  }
+  if (cadence._tag === "Biweekly") return everyFrom(cadence.from, 14, from, to)
+  if (cadence._tag === "Weekly") return everyFrom(cadence.from, 7, from, to)
   if (cadence._tag === "Monthly") return monthsCovering(from, to).map((month) => inMonthOn(month, cadence.day))
 
   return monthsCovering(from, to).flatMap((month) => [inMonthOn(month, 15), inMonthOn(month, daysInMonth(month))])

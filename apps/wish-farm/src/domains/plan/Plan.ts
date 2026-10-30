@@ -310,6 +310,7 @@ export class Plan extends Context.Service<
           id: income.id,
           startsOn: income.startsOn,
           amounts: Arr.append(earlier, { from, amount }),
+          ...(income.nextPay === undefined ? {} : { nextPay: income.nextPay }),
           ...details
         }
         yield* repo.saveIncome(userId, changed).pipe(Effect.orDie)

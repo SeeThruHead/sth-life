@@ -3,12 +3,12 @@ import { DisplayName, Username } from "@sth-life/framework/identity/Account.ts"
 import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
 import { defaultPreferences } from "@sth-life/framework/identity/Preferences.ts"
 import type { Appearance } from "@sth-life/framework/Appearance.ts"
-import { ApiTokenId, ExpenseId, LumpSumId, UserId, WishId } from "../../kernel/Ids.ts"
+import { ApiTokenId, ExpenseId, IncomeId, LumpSumId, UserId, WishId } from "../../kernel/Ids.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { dollars, signedDollars } from "../../kernel/Money.ts"
 import { ExpenseName } from "../../domains/plan/Expense.ts"
 import type { Expense, ExpenseKind } from "../../domains/plan/Expense.ts"
-import { DayOfMonth, LumpSumName } from "../../domains/plan/Income.ts"
+import { DayOfMonth, IncomeName, LumpSumName } from "../../domains/plan/Income.ts"
 import { forecastView } from "../../domains/plan/Forecast.ts"
 import type { ForecastView } from "../../domains/plan/Forecast.ts"
 import { Priority, WishName } from "../../domains/plan/Wish.ts"
@@ -178,3 +178,25 @@ export const forecastFor = (planned: PlanView = plan, until: Day = Day.make("202
   forecastView(planned, planned.today, until)
 
 export const emptyPlan: PlanView = emptyPlanned
+
+export const cashOnly: PlanView = {
+  ...plan,
+  schedule: null,
+  lumpSums: [],
+  cash: { cash: signedDollars(9000), floor: dollars(1000), countedOn: plannedDay }
+}
+
+export const averagePay: PlanView = {
+  ...cashOnly,
+  incomes: [
+    {
+      id: IncomeId.make(uuid("b", 1)),
+      name: IncomeName.make("Tips"),
+      cadence: { _tag: "Weekly", from: Day.make("2026-10-30") },
+      landing: "onTheDay",
+      amounts: [{ from: plannedDay, amount: dollars(1900) }],
+      startsOn: plannedDay,
+      estimate: true
+    }
+  ]
+}

@@ -13,13 +13,20 @@ const kept = { endsOn: Schema.optionalKey(Day), budgetId: Schema.optionalKey(Sch
 
 export const Request = Schema.Union([
   Schema.TaggedStruct("CountCash", { cash: Cents, floor: Cents }),
-  Schema.TaggedStruct("AddIncome", { name: IncomeName, cadence: IncomeCadence, landing: PayLanding, amount: Cents }),
+  Schema.TaggedStruct("AddIncome", {
+    name: IncomeName,
+    cadence: IncomeCadence,
+    landing: PayLanding,
+    amount: Cents,
+    estimate: Schema.optionalKey(Schema.Boolean)
+  }),
   Schema.TaggedStruct("ChangeIncome", {
     incomeId: IncomeId,
     name: IncomeName,
     cadence: IncomeCadence,
     landing: PayLanding,
     amount: Cents,
+    estimate: Schema.optionalKey(Schema.Boolean),
     ...kept
   }),
   Schema.TaggedStruct("RemoveIncome", { incomeId: IncomeId }),
@@ -85,14 +92,16 @@ const deadlineOf = (deadline: Day | null) => (deadline === null ? {} : { deadlin
 
 export type Change = Exclude<OutMessage, { readonly _tag: "LoadCategories" }>
 
+const estimateOf = (average: boolean) => (average ? { estimate: true } : {})
+
 const categoryOf = (categoryId: string | null) => (categoryId === null ? {} : { categoryId })
 
 export const requestOf = (change: Change, plan: PlanView): Request =>
   Match.valueTags(change, {
     SaveCash: ({ cash, floor }): Request => ({ _tag: "CountCash", cash, floor }),
-    SaveIncome: ({ id, name, cadence, landing, amount }): Request =>
+    SaveIncome: ({ id, name, cadence, landing, amount, average }): Request =>
       id === null
-        ? { _tag: "AddIncome", name, cadence, landing, amount }
+        ? { _tag: "AddIncome", name, cadence, landing, amount, ...estimateOf(average) }
         : {
             _tag: "ChangeIncome",
             incomeId: id,
@@ -100,6 +109,7 @@ export const requestOf = (change: Change, plan: PlanView): Request =>
             cadence,
             landing,
             amount,
+            ...estimateOf(average),
             ...keptOf(plan.incomes.find((income) => income.id === id))
           },
     RemoveIncome: ({ id }): Request => ({ _tag: "RemoveIncome", incomeId: id }),

@@ -59,14 +59,36 @@ describe("setup changes as server requests", () => {
       amount: dollars(200)
     }
 
-    expect(requestOf(OutMessage.SaveIncome({ id: joonId, ...income }), plan)).toEqual({
+    expect(requestOf(OutMessage.SaveIncome({ id: joonId, ...income, average: false }), plan)).toEqual({
       _tag: "ChangeIncome",
       incomeId: joonId,
       ...income,
       endsOn: "2027-12-31",
       budgetId: "s-gig"
     })
-    expect(requestOf(OutMessage.SaveIncome({ id: null, ...income }), plan)).toEqual({ _tag: "AddIncome", ...income })
+    expect(requestOf(OutMessage.SaveIncome({ id: null, ...income, average: false }), plan)).toEqual({
+      _tag: "AddIncome",
+      ...income
+    })
+  })
+
+  it("an income whose amount is an average is sent as an estimate, new or changed", () => {
+    const tips = {
+      name: IncomeName.make("Tips"),
+      cadence: { _tag: "Weekly" as const, from: Day.make("2026-10-30") },
+      landing: "onTheDay" as const,
+      amount: dollars(600)
+    }
+
+    expect(requestOf(OutMessage.SaveIncome({ id: null, ...tips, average: true }), plan)).toEqual({
+      _tag: "AddIncome",
+      ...tips,
+      estimate: true
+    })
+    expect(requestOf(OutMessage.SaveIncome({ id: joonId, ...tips, average: true }), plan)).toMatchObject({
+      _tag: "ChangeIncome",
+      estimate: true
+    })
   })
 
   it("a changed expense sends a new amount only when it changed, and a balance dated today only when it changed", () => {
