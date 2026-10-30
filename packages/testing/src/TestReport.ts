@@ -20,4 +20,6 @@ export const TestReport = Schema.Struct({
 })
 export type TestReport = typeof TestReport.Type
 
-export const firstLine = (message: string): string => message.split("\n", 1).join("").slice(0, 300)
+const colours = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g")
+
+export const firstLine = (message: string): string => message.replace(colours, "").split("\n", 1).join("").slice(0, 300)

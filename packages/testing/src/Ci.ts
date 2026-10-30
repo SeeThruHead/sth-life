@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs"
+import { env } from "node:process"
 import type { ViteUserConfig } from "vitest/config"
 import { ciReporter } from "./CiReporter.ts"
 import { decodeQuarantine, quarantinedIn, skipPattern, type QuarantineList } from "./Quarantine.ts"
@@ -26,7 +27,7 @@ const suiteName = (name: string | { readonly label: string } | undefined): strin
 
 export const withCi = (
   config: Config,
-  environment: Environment = Bun.env,
+  environment: Environment = env,
   quarantine: () => QuarantineList = readQuarantine
 ): Config => {
   if (!environment["CI"]) return config
@@ -46,7 +47,7 @@ export const withCi = (
 
 export type PlaywrightReporter = ["list"] | ["json", { outputFile: string }]
 
-export const playwrightReporters = (environment: Environment = Bun.env): Array<PlaywrightReporter> => {
+export const playwrightReporters = (environment: Environment = env): Array<PlaywrightReporter> => {
   const folder = environment["CI_REPORTS"]
   const app = environment["MOON_PROJECT_ID"] ?? "e2e"
   return folder ? [["list"], ["json", { outputFile: `${folder}/playwright/${app}.json` }]] : [["list"]]

@@ -1,3 +1,4 @@
+import { env } from "node:process"
 import { type Config, withCi } from "./Ci.ts"
 
 export type { Config } from "./Ci.ts"
@@ -110,7 +111,7 @@ export const packageSuite = (suite: PackageSuite): Config =>
     }
   })
 
-export const select = (suites: Readonly<Record<string, Config>>, chosen = Bun.env["VITEST_SUITE"] ?? ""): Config => {
+export const select = (suites: Readonly<Record<string, Config>>, chosen = env["VITEST_SUITE"] ?? ""): Config => {
   const suite = suites[chosen]
   if (suite) return withCi(suite)
   throw new Error(`Set VITEST_SUITE to one of: ${Object.keys(suites).join(", ")} (got "${chosen}")`)
