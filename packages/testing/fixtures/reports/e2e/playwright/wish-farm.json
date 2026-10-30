@@ -13,27 +13,81 @@
             {
               "title": "Shows paydays",
               "file": "plan.feature.spec.js",
-              "tests": [{ "status": "expected", "results": [{}] }]
+              "tests": [
+                {
+                  "projectName": "desktop",
+                  "status": "expected",
+                  "results": [{}]
+                }
+              ]
             },
             {
               "title": "Adds a wish",
               "file": "plan.feature.spec.js",
-              "tests": [{ "status": "flaky", "results": [{ "error": { "message": "Timed out" } }, {}] }]
+              "tests": [
+                {
+                  "projectName": "desktop",
+                  "status": "flaky",
+                  "results": [
+                    {
+                      "error": {
+                        "message": "Timed out"
+                      }
+                    },
+                    {}
+                  ]
+                }
+              ]
             },
             {
               "title": "Deletes a wish",
               "file": "plan.feature.spec.js",
               "tests": [
                 {
+                  "projectName": "desktop",
                   "status": "unexpected",
                   "results": [
-                    { "error": { "message": "first try" } },
-                    { "error": { "message": "locator not found\n  at x" } }
+                    {
+                      "error": {
+                        "message": "first try"
+                      }
+                    },
+                    {
+                      "error": {
+                        "message": "locator not found\n  at x"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "projectName": "iphone",
+                  "status": "unexpected",
+                  "results": [
+                    {
+                      "error": {
+                        "message": "first try"
+                      }
+                    },
+                    {
+                      "error": {
+                        "message": "locator not found\n  at x"
+                      }
+                    }
                   ]
                 }
               ]
             },
-            { "title": "Later", "file": "plan.feature.spec.js", "tests": [{ "status": "skipped", "results": [] }] }
+            {
+              "title": "Later",
+              "file": "plan.feature.spec.js",
+              "tests": [
+                {
+                  "projectName": "desktop",
+                  "status": "skipped",
+                  "results": []
+                }
+              ]
+            }
           ]
         }
       ]

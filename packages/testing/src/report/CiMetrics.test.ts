@@ -44,9 +44,9 @@ describe("CiMetrics", () => {
       })
       const prior = yield* CiMetrics.use((metrics) => metrics.history("abc123")).pipe(Effect.provide(layer))
       assert.deepStrictEqual(prior, [
-        { kind: "test_failure", app: "habits", task: "check", file: "a.test.ts", test: "bad", how: "" },
-        { kind: "flake", app: "", task: "", file: "", test: "", how: "" },
-        { kind: "", app: "", task: "", file: "", test: "", how: "" }
+        { kind: "test_failure", app: "habits", task: "check", file: "a.test.ts", test: "bad", project: "", how: "" },
+        { kind: "flake", app: "", task: "", file: "", test: "", project: "", how: "" },
+        { kind: "", app: "", task: "", file: "", test: "", project: "", how: "" }
       ])
       const [request] = yield* Ref.get(seen)
       assert.strictEqual(request?.auth, "Bearer read-token")

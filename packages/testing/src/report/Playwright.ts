@@ -8,7 +8,9 @@ const Result = Schema.Struct({
 const Spec = Schema.Struct({
   title: Schema.String,
   file: Schema.String,
-  tests: Schema.Array(Schema.Struct({ status: Schema.String, results: Schema.Array(Result) }))
+  tests: Schema.Array(
+    Schema.Struct({ status: Schema.String, projectName: Schema.String, results: Schema.Array(Result) })
+  )
 })
 type Spec = typeof Spec.Type
 
@@ -36,10 +38,10 @@ const errorOf = (test: Test) => {
 
 const recordOf = (titles: ReadonlyArray<string>, spec: Spec, test: Test): TestRecord => {
   const name = [...titles, spec.title].join(" > ")
-  if (test.status === "unexpected")
-    return { file: spec.file, test: name, state: "failed", flaky: false, ...errorOf(test) }
-  if (test.status === "skipped") return { file: spec.file, test: name, state: "skipped", flaky: false }
-  return { file: spec.file, test: name, state: "passed", flaky: test.status === "flaky" }
+  const at = { file: spec.file, test: name, project: test.projectName }
+  if (test.status === "unexpected") return { ...at, state: "failed", flaky: false, ...errorOf(test) }
+  if (test.status === "skipped") return { ...at, state: "skipped", flaky: false }
+  return { ...at, state: "passed", flaky: test.status === "flaky" }
 }
 
 const recordsIn = (suite: Suite, titles: ReadonlyArray<string>): ReadonlyArray<TestRecord> => [

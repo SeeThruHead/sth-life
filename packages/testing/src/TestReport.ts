@@ -8,6 +8,7 @@ export const TestRecord = Schema.Struct({
   test: Schema.String,
   state: TestState,
   flaky: Schema.Boolean,
+  project: Schema.optionalKey(Schema.String),
   error: Schema.optionalKey(Schema.String)
 })
 export type TestRecord = typeof TestRecord.Type

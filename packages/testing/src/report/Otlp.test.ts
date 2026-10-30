@@ -34,5 +34,6 @@ describe("logsRequest", () => {
     expect(task?.attributes).toContainEqual({ key: "sha", value: { stringValue: "abc123" } })
     expect(task?.attributes).toContainEqual({ key: "duration_ms", value: { doubleValue: 12 } })
     expect(flake?.severityText).toBe("WARN")
+    expect(flake?.timeUnixNano).toBe("1700000000000000001")
   })
 })

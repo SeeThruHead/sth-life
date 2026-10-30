@@ -14,16 +14,23 @@ describe("playwrightTests", () => {
       task: "e2e",
       suite: "e2e",
       tests: [
-        { file: "plan.feature.spec.js", test: "Plan > Shows paydays", state: "passed", flaky: false },
-        { file: "plan.feature.spec.js", test: "Plan > Adds a wish", state: "passed", flaky: true },
         {
           file: "plan.feature.spec.js",
+          test: "Plan > Shows paydays",
+          project: "desktop",
+          state: "passed",
+          flaky: false
+        },
+        { file: "plan.feature.spec.js", test: "Plan > Adds a wish", project: "desktop", state: "passed", flaky: true },
+        ...["desktop", "iphone"].map((project) => ({
+          file: "plan.feature.spec.js",
           test: "Plan > Deletes a wish",
+          project,
           state: "failed",
           flaky: false,
           error: "locator not found"
-        },
-        { file: "plan.feature.spec.js", test: "Plan > Later", state: "skipped", flaky: false }
+        })),
+        { file: "plan.feature.spec.js", test: "Plan > Later", project: "desktop", state: "skipped", flaky: false }
       ]
     })
   })
@@ -36,12 +43,20 @@ describe("playwrightTests", () => {
           suites: [
             {
               title: "s",
-              specs: [{ title: "t", file: "f", tests: [{ status: "unexpected", results: [{}, { error: {} }] }] }]
+              specs: [
+                {
+                  title: "t",
+                  file: "f",
+                  tests: [{ status: "unexpected", projectName: "iphone", results: [{}, { error: {} }] }]
+                }
+              ]
             }
           ]
         }
       ]
     }
-    expect(playwrightTests("habits", bare).tests).toEqual([{ file: "f", test: "s > t", state: "failed", flaky: false }])
+    expect(playwrightTests("habits", bare).tests).toEqual([
+      { file: "f", test: "s > t", project: "iphone", state: "failed", flaky: false }
+    ])
   })
 })

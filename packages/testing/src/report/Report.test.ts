@@ -20,7 +20,15 @@ const context = {
 }
 
 const prior: ReadonlyArray<Prior> = [
-  { kind: "test_failure", app: "wish-farm", task: "check", file: "src/x.test.ts", test: "x > wobbles", how: "" }
+  {
+    kind: "test_failure",
+    app: "wish-farm",
+    task: "check",
+    file: "src/x.test.ts",
+    test: "x > wobbles",
+    project: "pure",
+    how: ""
+  }
 ]
 
 const metrics = Effect.gen(function* () {
@@ -69,11 +77,16 @@ describe("report", () => {
         "task wish-farm e2e",
         "test_failure habits log > records a check-in",
         "test_failure wish-farm Plan > Deletes a wish",
+        "test_failure wish-farm Plan > Deletes a wish",
         "flake wish-farm Timeline > holds back for the dip",
         "flake wish-farm Plan > Adds a wish",
         "flake wish-farm x > wobbles",
         "quarantined wish-farm Forecast > waits"
       ])
+      assert.deepStrictEqual(
+        records.filter((record) => record["test"] === "Plan > Deletes a wish").map((record) => record["project"]),
+        ["desktop", "iphone"]
+      )
       assert.strictEqual(records[0]?.["run_attempt"], "2")
       assert.strictEqual(records[1]?.["duration_ms"], 61500)
     })

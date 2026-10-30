@@ -28,9 +28,11 @@ record: `kind`, `repo`, `workflow`, `job`, `run_id`, `run_attempt`, `sha`, `ref`
 | kind | one per | attributes |
 | --- | --- | --- |
 | `task` | moon task in the run | `app`, `task`, `status` (passed, failed, skipped), `cached` (true, false), `duration_ms` |
-| `test_failure` | failed test, or test file that failed to load (test `(file)`) | `app`, `task`, `file`, `test` (full name), `error` (first line, at most 300 characters) |
-| `flake` | flaky test | `app`, `task`, `file`, `test`, `how` |
-| `quarantined` | quarantined test that was skipped | `app`, `file`, `test` |
+| `test_failure` | failed test, or test file that failed to load (test `(file)`) | `app`, `task`, `project`, `file`, `test` (full name), `error` (first line without terminal colours, at most 300 characters) |
+| `flake` | flaky test | `app`, `task`, `project`, `file`, `test`, `how` |
+| `quarantined` | quarantined test that was skipped | `app`, `project`, `file`, `test` |
+
+`project` is the vitest suite (`pure`, `logic`, `server`, `components`, or the package's name) or the Playwright project (`desktop`, `iphone`), so the same test failing in two projects is two events. It is also in the record's text, and each record in a batch is a nanosecond apart: Loki drops a record whose time and text match another in the stream (attributes don't count), so two identical records would collapse into one.
 
 Never move `sha`, `test` or `run_id` onto the resource: they would become Loki labels.
 

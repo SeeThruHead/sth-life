@@ -27,6 +27,7 @@ const priorOf = (stream: Readonly<Record<string, string>>): Prior => ({
   task: stream["task"] ?? "",
   file: stream["file"] ?? "",
   test: stream["test"] ?? "",
+  project: stream["project"] ?? "",
   how: stream["how"] ?? ""
 })
 

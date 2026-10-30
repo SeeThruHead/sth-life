@@ -14,6 +14,7 @@ const failure = (app: string, test: string): Prior => ({
   kind: "test_failure",
   app,
   task: "check",
+  project: "server",
   file: "a.test.ts",
   test,
   how: ""
@@ -62,7 +63,7 @@ describe("eventsOf", () => {
       ["flake", "wobbly", "retry"],
       ["quarantined", "q", undefined]
     ])
-    expect(events.at(-1)?.body).toBe("habits quarantined: q")
+    expect(events.at(-1)?.body).toBe("habits [server] quarantined: q")
   })
 
   it("calls a failure on this commit a flake once the task runs again uncached and passes", () => {
@@ -74,8 +75,8 @@ describe("eventsOf", () => {
     expect(events.filter((event) => event.kind === "flake")).toEqual([
       {
         kind: "flake",
-        body: "habits:check flaked (rerun): bad",
-        attributes: { app: "habits", task: "check", file: "a.test.ts", test: "bad", how: "rerun" }
+        body: "habits:check [server] flaked (rerun): bad",
+        attributes: { app: "habits", task: "check", project: "server", file: "a.test.ts", test: "bad", how: "rerun" }
       }
     ])
   })

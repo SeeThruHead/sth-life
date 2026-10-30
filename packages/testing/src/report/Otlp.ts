@@ -23,8 +23,8 @@ export const logsRequest = (events: ReadonlyArray<Event>, context: Context, nano
       scopeLogs: [
         {
           scope: { name: "sth-life-ci" },
-          logRecords: events.map((event) => ({
-            timeUnixNano: String(nanos),
+          logRecords: events.map((event, index) => ({
+            timeUnixNano: String(nanos + BigInt(index)),
             severityText: event.kind === "task" ? "INFO" : "WARN",
             body: { stringValue: event.body },
             attributes: attributes({ kind: event.kind, ...context, ...event.attributes })

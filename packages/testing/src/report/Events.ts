@@ -10,14 +10,15 @@ export type Event = {
   readonly attributes: Readonly<Record<string, string | number>>
 }
 
-export type Prior = {
-  readonly kind: string
+type Located = {
   readonly app: string
   readonly task: string
+  readonly project: string
   readonly file: string
   readonly test: string
-  readonly how: string
 }
+
+export type Prior = Located & { readonly kind: string; readonly how: string }
 
 export type Collected = {
   readonly tasks: ReadonlyArray<TaskRun>
@@ -37,32 +38,56 @@ const taskEvent = (task: TaskRun): Event => ({
   }
 })
 
+type Found = { readonly at: Located; readonly record: TestRecord }
+
 const testsWhere = (
   reports: ReadonlyArray<TestReport>,
   keep: (report: TestReport, test: TestRecord) => boolean
-): ReadonlyArray<readonly [TestReport, TestRecord]> =>
-  reports.flatMap((report) => report.tests.filter((test) => keep(report, test)).map((test) => [report, test] as const))
+): ReadonlyArray<Found> =>
+  reports.flatMap((report) =>
+    report.tests
+      .filter((test) => keep(report, test))
+      .map((record) => ({
+        at: {
+          app: report.app,
+          task: report.task,
+          project: record.project ?? report.suite,
+          file: record.file,
+          test: record.test
+        },
+        record
+      }))
+  )
 
-const failureEvent = ([report, test]: readonly [TestReport, TestRecord]): Event => ({
+const where = (at: Located): string => `${at.app}:${at.task} [${at.project}]`
+
+const failureEvent = ({ at, record }: Found): Event => ({
   kind: "test_failure",
-  body: `${report.app}:${report.task} failed: ${test.test}`,
-  attributes: { app: report.app, task: report.task, file: test.file, test: test.test, error: test.error ?? "" }
+  body: `${where(at)} failed: ${at.test}`,
+  attributes: { ...at, error: record.error ?? "" }
 })
 
-const flakeEvent = (how: "retry" | "rerun", app: string, task: string, file: string, test: string): Event => ({
+const flakeEvent = (how: "retry" | "rerun", at: Located): Event => ({
   kind: "flake",
-  body: `${app}:${task} flaked (${how}): ${test}`,
-  attributes: { app, task, file, test, how }
+  body: `${where(at)} flaked (${how}): ${at.test}`,
+  attributes: { ...at, how }
 })
 
-const quarantinedEvent = ([report, test]: readonly [TestReport, TestRecord]): Event => ({
+const quarantinedEvent = ({ at }: Found): Event => ({
   kind: "quarantined",
-  body: `${report.app} quarantined: ${test.test}`,
-  attributes: { app: report.app, file: test.file, test: test.test }
+  body: `${at.app} [${at.project}] quarantined: ${at.test}`,
+  attributes: { app: at.app, project: at.project, file: at.file, test: at.test }
 })
 
-const key = (prior: Pick<Prior, "app" | "task" | "file" | "test">): string =>
-  JSON.stringify([prior.app, prior.task, prior.file, prior.test])
+const located = (prior: Prior): Located => ({
+  app: prior.app,
+  task: prior.task,
+  project: prior.project,
+  file: prior.file,
+  test: prior.test
+})
+
+const key = (prior: Prior): string => JSON.stringify(located(prior))
 
 const rerunFlakes = (tasks: ReadonlyArray<TaskRun>, prior: ReadonlyArray<Prior>): ReadonlyArray<Event> => {
   const proven = new Set(
@@ -71,14 +96,14 @@ const rerunFlakes = (tasks: ReadonlyArray<TaskRun>, prior: ReadonlyArray<Prior>)
   const reported = new Set(prior.filter((event) => event.kind === "flake" && event.how === "rerun").map(key))
   const failures = prior.filter((event) => event.kind === "test_failure" && proven.has(`${event.app}:${event.task}`))
   const fresh = new Map(failures.filter((event) => !reported.has(key(event))).map((event) => [key(event), event]))
-  return [...fresh.values()].map((event) => flakeEvent("rerun", event.app, event.task, event.file, event.test))
+  return [...fresh.values()].map((event) => flakeEvent("rerun", located(event)))
 }
 
 export const eventsOf = (collected: Collected, prior: ReadonlyArray<Prior>): ReadonlyArray<Event> => [
   ...collected.tasks.map(taskEvent),
   ...testsWhere(collected.tests, (_, test) => test.state === "failed").map(failureEvent),
-  ...testsWhere(collected.tests, (_, test) => test.state === "passed" && test.flaky).map(([report, test]) =>
-    flakeEvent("retry", report.app, report.task, test.file, test.test)
+  ...testsWhere(collected.tests, (_, test) => test.state === "passed" && test.flaky).map(({ at }) =>
+    flakeEvent("retry", at)
   ),
   ...rerunFlakes(collected.tasks, prior),
   ...testsWhere(
