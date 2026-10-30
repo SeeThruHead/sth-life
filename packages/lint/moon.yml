@@ -16,6 +16,6 @@ tasks:
     inputs: ["**/*", "@group(upstream)"]
   format:
     command: bun run format:check
-    inputs: ["**/*"]
+    inputs: ["**/*", /.oxfmtrc.json]
   check:
     deps: [typecheck, lint, format, test]

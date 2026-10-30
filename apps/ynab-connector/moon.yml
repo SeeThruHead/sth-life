@@ -19,9 +19,7 @@ fileGroups:
     - /packages/budget-contract/src/**/*
 tasks:
   check:
-    command: bun run check
-    deps: ["^:check"]
-    inputs: ["**/*", "@group(upstream)", /apps/suite/Dockerfile]
+    deps: [typecheck, lint, format, test, "^:check"]
   typecheck:
     command: bun run typecheck
     inputs: ["**/*", "@group(upstream)"]
@@ -31,3 +29,6 @@ tasks:
   test:
     command: bun run test
     inputs: ["**/*", "@group(upstream)", /apps/suite/Dockerfile]
+  format:
+    command: bun run format:check
+    inputs: ["**/*", /.oxfmtrc.json]

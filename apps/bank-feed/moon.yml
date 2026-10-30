@@ -11,9 +11,7 @@ fileGroups:
     - /packages/kernel/src/**/*
 tasks:
   check:
-    command: bun run check
-    deps: ["^:check"]
-    inputs: ["**/*", "@group(upstream)"]
+    deps: [typecheck, lint, format, test-pure, "^:check"]
   typecheck:
     command: bun run typecheck
     inputs: ["**/*", "@group(upstream)"]
@@ -23,3 +21,6 @@ tasks:
   test-pure:
     command: bun run test:pure
     inputs: ["src/**/*", "vitest.config.ts", "package.json", "@group(upstream)"]
+  format:
+    command: bun run format:check
+    inputs: ["**/*", /.oxfmtrc.json]
