@@ -53,6 +53,14 @@ export type Account = typeof Account.Type
 export const Month = Schema.Struct({ month: Schema.String, to_be_budgeted: Schema.Int })
 export type Month = typeof Month.Type
 
+export const MonthSummary = Schema.Struct({
+  month: Schema.String,
+  budgeted: Schema.Int,
+  to_be_budgeted: Schema.Int,
+  deleted: Schema.Boolean
+})
+export type MonthSummary = typeof MonthSummary.Type
+
 export const MonthCategory = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
@@ -136,6 +144,7 @@ const PlansBody = data(Schema.Struct({ plans: Schema.Array(Plan) }))
 const CategoriesBody = data(Schema.Struct({ category_groups: Schema.Array(CategoryGroup) }))
 const AccountsBody = data(Schema.Struct({ accounts: Schema.Array(Account) }))
 const MonthBody = data(Schema.Struct({ month: Month }))
+const MonthsBody = data(Schema.Struct({ months: Schema.Array(MonthSummary) }))
 const MonthDetailBody = data(Schema.Struct({ month: MonthDetail }))
 const ScheduledBody = data(Schema.Struct({ scheduled_transactions: Schema.Array(ScheduledTransaction) }))
 const TransactionsBody = data(Schema.Struct({ transactions: Schema.Array(Transaction) }))
@@ -170,6 +179,7 @@ export class YnabClient extends Context.Service<
     categories(token: string, planId: string): Effect.Effect<ReadonlyArray<CategoryGroup>, YnabError>
     accounts(token: string, planId: string): Effect.Effect<ReadonlyArray<Account>, YnabError>
     currentMonth(token: string, planId: string): Effect.Effect<Month, YnabError>
+    months(token: string, planId: string): Effect.Effect<ReadonlyArray<MonthSummary>, YnabError>
     month(token: string, planId: string, month: string): Effect.Effect<MonthDetail, YnabError>
     scheduledTransactions(token: string, planId: string): Effect.Effect<ReadonlyArray<ScheduledTransaction>, YnabError>
     scheduledTransaction(
@@ -244,6 +254,11 @@ export class YnabClient extends Context.Service<
           const body = yield* json(token, `/plans/${planId}/months/current`)
 
           return (yield* Schema.decodeUnknownEffect(MonthBody)(body).pipe(Effect.mapError(unreadable))).data.month
+        }),
+        months: Effect.fn("YnabClient.months")(function* (token: string, planId: string) {
+          const body = yield* json(token, `/plans/${planId}/months`)
+
+          return (yield* Schema.decodeUnknownEffect(MonthsBody)(body).pipe(Effect.mapError(unreadable))).data.months
         }),
         month: Effect.fn("YnabClient.month")(function* (token: string, planId: string, month: string) {
           const body = yield* json(token, `/plans/${planId}/months/${month}`)

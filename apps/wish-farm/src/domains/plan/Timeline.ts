@@ -24,6 +24,7 @@ export type PlanInput = {
   readonly expenses: ReadonlyArray<Expense>
   readonly wishes: ReadonlyArray<Wish>
   readonly allocation: Allocation
+  readonly held: ReadonlyMap<string, number>
 }
 
 const Label = Private.name(Schema.String)
@@ -71,7 +72,7 @@ type State = {
   readonly movements: ReadonlyArray<Movement>
 }
 
-type Charge = { readonly expense: Expense; readonly amount: number }
+type Charge = { readonly expense: Expense; readonly amount: number; readonly full: number }
 
 type Earning = { readonly label: string; readonly amount: number; readonly once: boolean; readonly estimate: boolean }
 
@@ -125,6 +126,34 @@ const deepestDip = (flows: ReadonlyArray<Flow>): ReadonlyArray<number> =>
     { ahead: [], carry: 0 }
   ).ahead
 
+const categoriesOf = (expense: Expense): ReadonlyArray<string> => [
+  ...new Set([...(expense.fundedFrom ?? []), ...(expense.categoryId === undefined ? [] : [expense.categoryId])])
+]
+
+type Pools = { readonly left: ReadonlyMap<string, number>; readonly owed: number }
+
+const drawn = (pools: Pools, categoryId: string): Pools => {
+  const take = Math.min(pools.owed, valueIn(pools.left, categoryId))
+
+  return {
+    left: new Map([...pools.left, [categoryId, valueIn(pools.left, categoryId) - take]]),
+    owed: pools.owed - take
+  }
+}
+
+const fromCategories = (
+  held: ReadonlyMap<string, number>,
+  dues: ReadonlyArray<readonly [Day, Charge]>
+): ReadonlyArray<readonly [Day, Charge]> =>
+  dues.reduce<{ readonly left: ReadonlyMap<string, number>; readonly kept: ReadonlyArray<readonly [Day, Charge]> }>(
+    (acc, [day, due]) => {
+      const pools = categoriesOf(due.expense).reduce(drawn, { left: acc.left, owed: due.amount })
+
+      return { left: pools.left, kept: [...acc.kept, [day, { ...due, amount: pools.owed }] as const] }
+    },
+    { left: held, kept: [] }
+  ).kept
+
 const calendarOf = (input: PlanInput): Calendar => {
   const pay = input.schedule === undefined ? [] : paydays(input.schedule, input.today, input.until)
   const lumps = input.lumpSums.filter((lump) => lump.day >= input.today && lump.day <= input.until)
@@ -149,10 +178,15 @@ const calendarOf = (input: PlanInput): Calendar => {
     )
   ])
   const charges = groupBy<Charge>(
-    input.expenses.flatMap((expense) =>
-      upToBalance(expense, dueDates(expense, input.today, input.until)).map(
-        (due) => [due.day, { expense, amount: due.amount }] as const
-      )
+    fromCategories(
+      input.held,
+      input.expenses
+        .flatMap((expense) =>
+          upToBalance(expense, dueDates(expense, input.today, input.until)).map(
+            (due) => [due.day, { expense, amount: due.amount, full: due.amount }] as const
+          )
+        )
+        .toSorted(([a], [b]) => a.localeCompare(b))
     )
   )
   const days = daysFrom(input.today, input.until)
@@ -211,7 +245,7 @@ const charge =
     if (!owing(due.expense, day, state)) return state
     const balance = state.balances.get(due.expense.id)
     const amount = due.amount
-    const left = balance === undefined ? undefined : balance - amount
+    const left = balance === undefined ? undefined : balance - due.full
     const paid = withMovement(
       {
         ...state,

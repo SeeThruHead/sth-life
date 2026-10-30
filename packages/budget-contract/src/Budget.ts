@@ -7,11 +7,12 @@ import {
   CategoryGroup,
   Month,
   MonthDetail,
+  MonthSummary,
   ScheduledTransaction,
   Transaction
 } from "@sth-life/ynab/YnabClient.ts"
 
-export { Account, Category, CategoryGroup, Month, MonthDetail, ScheduledTransaction, Transaction }
+export { Account, Category, CategoryGroup, Month, MonthDetail, MonthSummary, ScheduledTransaction, Transaction }
 
 export class BudgetRefused extends Schema.TaggedError<BudgetRefused, { readonly brand: unique symbol }>()(
   "BudgetRefused",
@@ -59,6 +60,7 @@ export const Categories = query("Categories", {}, Schema.Array(CategoryGroup))
 export const Accounts = query("Accounts", {}, Schema.Array(Account))
 export const CurrentMonth = query("CurrentMonth", {}, Month)
 export const MonthOf = query("MonthOf", { month: Schema.String }, MonthDetail)
+export const Months = query("Months", {}, Schema.Array(MonthSummary))
 export const Scheduled = query("Scheduled", {}, Schema.Array(ScheduledTransaction))
 export const Transactions = query("Transactions", { since: Schema.String }, Schema.Array(Transaction))
 
@@ -84,6 +86,7 @@ export const BudgetApi = RpcGroup.make(
   Accounts,
   CurrentMonth,
   MonthOf,
+  Months,
   Scheduled,
   Transactions,
   SetTarget,

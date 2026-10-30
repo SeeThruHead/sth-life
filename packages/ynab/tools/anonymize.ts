@@ -34,6 +34,8 @@ const scrub = (value: unknown): unknown => {
 
 const write = (name: string, body: unknown) =>
   Bun.write(`${outDir}/${name}.json`, `${JSON.stringify(scrub(body), null, 2)}\n`)
+const fakedOrZero = (value: Json, key: string, low: number, high: number): number =>
+  value[key] === 0 ? 0 : money(`${text(value, "month")}:${key}`, low, high, Math.sign(Number(value[key])) || 1)
 const list = (value: unknown): ReadonlyArray<Json> => (Array.isArray(value) ? value : [])
 const field = (value: Json, key: string): unknown => value[key]
 const text = (value: Json, key: string): string => String(field(value, key) ?? "")
@@ -46,8 +48,8 @@ const kept = new Set([
   "Uncategorized"
 ])
 
-const [plans, categories, accounts, month, scheduled, transactions] = await Promise.all(
-  ["plans", "categories", "accounts", "month-current", "scheduled_transactions", "transactions"].map(read)
+const [plans, categories, accounts, month, months, scheduled, transactions] = await Promise.all(
+  ["plans", "categories", "accounts", "month-current", "months", "scheduled_transactions", "transactions"].map(read)
 )
 const dataOf = (body: Json | undefined): Json => (body === undefined ? {} : (body["data"] as Json))
 
@@ -212,6 +214,19 @@ await Promise.all([
         to_be_budgeted: income - sum("budgeted"),
         categories: monthCategories
       }
+    }
+  }),
+  write("months", {
+    data: {
+      ...dataOf(months),
+      months: list(dataOf(months)["months"]).map((each) => ({
+        ...each,
+        note: null,
+        income: fakedOrZero(each, "income", 1000, 15000),
+        budgeted: fakedOrZero(each, "budgeted", 1000, 15000),
+        activity: -Math.abs(fakedOrZero(each, "activity", 1000, 15000)),
+        to_be_budgeted: fakedOrZero(each, "to_be_budgeted", 10, 500)
+      }))
     }
   }),
   write("scheduled_transactions", {

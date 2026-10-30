@@ -1,0 +1,61 @@
+{
+  "data": {
+    "months": [
+      {
+        "month": "2026-08-01",
+        "note": null,
+        "income": 6000000,
+        "income_formatted": "$6,000.00",
+        "income_currency": 6000,
+        "budgeted": 7960600,
+        "budgeted_formatted": "$7,960.60",
+        "budgeted_currency": 7960.6,
+        "activity": -3508860,
+        "activity_formatted": "-$3,508.86",
+        "activity_currency": -3508.86,
+        "to_be_budgeted": 380000,
+        "to_be_budgeted_formatted": "$380.00",
+        "to_be_budgeted_currency": 380,
+        "age_of_money": 40,
+        "deleted": false
+      },
+      {
+        "month": "2026-09-01",
+        "note": null,
+        "income": 6000000,
+        "income_formatted": "$6,000.00",
+        "income_currency": 6000,
+        "budgeted": 5690000,
+        "budgeted_formatted": "$5,690.00",
+        "budgeted_currency": 5690,
+        "activity": -3526430,
+        "activity_formatted": "-$3,526.43",
+        "activity_currency": -3526.43,
+        "to_be_budgeted": 690000,
+        "to_be_budgeted_formatted": "$690.00",
+        "to_be_budgeted_currency": 690,
+        "age_of_money": 40,
+        "deleted": false
+      },
+      {
+        "month": "2026-10-01",
+        "note": null,
+        "income": 6000000,
+        "income_formatted": "$6,000.00",
+        "income_currency": 6000,
+        "budgeted": 5690000,
+        "budgeted_formatted": "$5,690.00",
+        "budgeted_currency": 5690,
+        "activity": -3505310,
+        "activity_formatted": "-$3,505.31",
+        "activity_currency": -3505.31,
+        "to_be_budgeted": 1000000,
+        "to_be_budgeted_formatted": "$1,000.00",
+        "to_be_budgeted_currency": 1000,
+        "age_of_money": 40,
+        "deleted": false
+      }
+    ],
+    "server_knowledge": 1
+  }
+}

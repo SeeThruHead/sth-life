@@ -145,7 +145,22 @@ const spending: ReadonlyArray<Transaction> = [
   spent("t-move", -5000, "#wf ipad", { transfer_account_id: "a-savings" })
 ]
 
-const client = (failing: boolean) =>
+type Funded = ReadonlyArray<{
+  readonly month: string
+  readonly budgeted: number
+  readonly to_be_budgeted: number
+  readonly deleted: boolean
+}>
+
+const fundedAhead: Funded = [
+  { month: "2026-09-01", budgeted: 900000, to_be_budgeted: 0, deleted: false },
+  { month: "2026-10-01", budgeted: 1000000, to_be_budgeted: 5260, deleted: false },
+  { month: "2026-11-01", budgeted: 200000, to_be_budgeted: 0, deleted: false },
+  { month: "2026-12-01", budgeted: 300000, to_be_budgeted: 0, deleted: true },
+  { month: "2027-01-01", budgeted: 0, to_be_budgeted: 0, deleted: false }
+]
+
+const client = (failing: boolean, funded: Funded = fundedAhead) =>
   Layer.succeed(
     YnabClient,
     YnabClient.of({
@@ -176,6 +191,7 @@ const client = (failing: boolean) =>
           { id: "a-old", name: "Old", type: "checking", on_budget: true, closed: true, deleted: false, balance: 0 }
         ]),
       currentMonth: () => Effect.succeed({ month: "2026-10-01", to_be_budgeted: 5260 }),
+      months: () => Effect.succeed(funded),
       month: (_token, _plan, month) =>
         Effect.succeed({
           month,
@@ -227,6 +243,7 @@ const handlersOver = (ynab: YnabClient["Service"]) =>
     Accounts: () => ynab.accounts("t", "p").pipe(Effect.mapError(refusal)),
     CurrentMonth: () => ynab.currentMonth("t", "p").pipe(Effect.mapError(refusal)),
     MonthOf: ({ month }) => ynab.month("t", "p", month).pipe(Effect.mapError(refusal)),
+    Months: () => ynab.months("t", "p").pipe(Effect.mapError(refusal)),
     Scheduled: () => ynab.scheduledTransactions("t", "p").pipe(Effect.mapError(refusal)),
     Transactions: ({ since }) => ynab.transactions("t", "p", since).pipe(Effect.mapError(refusal)),
     SetTarget: ({ categoryId, target }) => ynab.setTarget("t", "p", categoryId, target).pipe(Effect.mapError(refusal)),
@@ -273,11 +290,11 @@ const overClient = <E>(ynab: Layer.Layer<YnabClient, E>) =>
     }).pipe(Effect.provide(ynab))
   )
 
-const sourceWith = (failing: boolean) => overClient(client(failing))
+const sourceWith = (failing: boolean, funded: Funded = fundedAhead) => overClient(client(failing, funded))
 
 describe("the budget connector as a budget source", () => {
   it.effect(
-    "lists plans and turns categories, schedules and Ready to Assign, less any overspending not yet covered, into a snapshot",
+    "lists plans and turns categories, schedules and Ready to Assign of the furthest month with money given, less any overspending not yet covered, into a snapshot with what that month holds in each category",
     () =>
       Effect.gen(function* () {
         const source = yield* BudgetSource
@@ -286,7 +303,8 @@ describe("the budget connector as a budget source", () => {
 
         assert.deepStrictEqual(yield* source.connect(person, "token"), { planName: "PAYEE" })
         yield* source.disconnect(person)
-        assert.strictEqual(snapshot.cash, signedDollars(5.26 - 50))
+        assert.strictEqual(snapshot.cash, signedDollars(0 - 50))
+        assert.deepStrictEqual(snapshot.held, [{ categoryId: "c-tablet", balance: dollars(1450) }])
         assert.deepStrictEqual(
           snapshot.targets.map((target) => [target.name, target.monthly, target.once, target.wish]),
           [
@@ -390,6 +408,17 @@ describe("the budget connector as a budget source", () => {
       }).pipe(Effect.provide(sourceWith(false)))
   )
 
+  it.effect(
+    "with nothing given to a later month, Ready to Assign and what each category holds come from this month",
+    () =>
+      Effect.gen(function* () {
+        const snapshot = yield* (yield* BudgetSource).snapshot(person, null)
+
+        assert.strictEqual(snapshot.cash, signedDollars(5.26 - 50))
+        assert.deepStrictEqual(snapshot.held, [{ categoryId: "c-tablet", balance: dollars(1200) }])
+      }).pipe(Effect.provide(sourceWith(false, fundedAhead.slice(0, 2))))
+  )
+
   it.effect("a YNAB refusal is the budget being unavailable", () =>
     Effect.gen(function* () {
       const source = yield* BudgetSource
@@ -425,6 +454,7 @@ const writing = Effect.gen(function* () {
       YnabClient.of({
         plans: () => Effect.succeed([]),
         categories: () => Effect.succeed([]),
+        months: () => Effect.succeed([]),
         accounts: () => Effect.succeed([]),
         currentMonth: () => Effect.succeed({ month: "2026-10-01", to_be_budgeted: 0 }),
         month: () => Effect.die("not used"),

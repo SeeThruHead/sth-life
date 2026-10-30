@@ -39,7 +39,7 @@ const nothingSaved = (): undefined => undefined
 
 const inYnab = (name: string) => (name === "Savings 2026" ? dollars(5020) : undefined)
 
-const noPurchases = { lines: [], categories: [], ownCategory: () => undefined, monthsOf: () => [] }
+const noPurchases = { lines: [], categories: [], ownCategory: () => undefined, monthsOf: () => [], held: [] }
 
 describe("Plan", () => {
   it.effect("keeps the pay schedule, the cash count and lump sums, for each person apart", () =>
@@ -92,7 +92,8 @@ describe("Plan", () => {
           budgetId: "s-car",
           name: ExpenseName.make("Car loan"),
           cadence: { _tag: "Biweekly" as const, from: day("2026-11-05") },
-          amount: dollars(226.07)
+          amount: dollars(226.07),
+          categoryIds: ["c-car"]
         }
         const old = { ...car, budgetId: "s-old", name: ExpenseName.make("Cancelled") }
 
@@ -116,7 +117,8 @@ describe("Plan", () => {
             incomes: [{ ...pay, amount: dollars(7500) }],
             expenses: [car],
             savedFor: nothingSaved,
-            ...noPurchases
+            ...noPurchases,
+            held: [{ categoryId: "c-car", amount: dollars(452.14) }]
           },
           day("2026-10-25")
         )
@@ -137,8 +139,10 @@ describe("Plan", () => {
         assert.deepStrictEqual(Option.getOrThrow(after.cash), {
           cash: signedDollars(10),
           floor: dollars(500),
-          countedOn: "2026-10-25"
+          countedOn: day("2026-10-25"),
+          held: [{ categoryId: "c-car", amount: dollars(452.14) }]
         })
+        assert.deepStrictEqual(after.expenses.find((each) => each.budgetId === "s-car")?.fundedFrom, ["c-car"])
         assert.strictEqual(fun.budgetId, undefined)
 
         const fresh = UserId.make("01900000-0000-7000-8000-000000000077")

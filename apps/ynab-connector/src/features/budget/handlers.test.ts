@@ -20,6 +20,7 @@ describe("the YNAB connector", () => {
         yield* budget.Categories({ person: shane })
         yield* budget.Accounts({ person: shane })
         yield* budget.CurrentMonth({ person: shane })
+        const months = yield* budget.Months({ person: shane })
         const october = yield* budget.MonthOf({ person: shane, month: "2026-10-01" })
         yield* budget.Scheduled({ person: shane })
         yield* budget.Transactions({ person: shane, since: "2026-10-01" })
@@ -29,10 +30,15 @@ describe("the YNAB connector", () => {
         assert.isNull(before)
         assert.deepStrictEqual([connected, shown], [{ planName: "My budget" }, { planName: "My budget" }])
         assert.strictEqual(october.categories[0]?.budgeted, 100000)
+        assert.deepStrictEqual(
+          months.map((each) => each.month),
+          ["2026-10-01"]
+        )
         assert.deepStrictEqual((yield* Ref.get(fake)).calls, [
           "categories good p-new",
           "accounts good p-new",
           "current good p-new",
+          "months good p-new",
           "scheduled good p-new",
           "transactions good p-new 2026-10-01"
         ])

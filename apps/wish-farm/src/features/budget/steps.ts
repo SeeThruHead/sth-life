@@ -99,6 +99,7 @@ export const refreshFromBudget = Effect.fnUntraced(function* (
     userId,
     {
       cash: pulled.cash,
+      held: pulled.held,
       incomes: incomes.kept,
       expenses: expenses.kept,
       savedFor: savedIn(snapshot.value.wishCategories),

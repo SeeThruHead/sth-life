@@ -42,7 +42,8 @@ export const Expense = Schema.Struct({
   endsOn: Schema.optionalKey(Day),
   balance: Schema.optionalKey(Balance),
   budgetId: Schema.optionalKey(Schema.String),
-  categoryId: Schema.optionalKey(Schema.String)
+  categoryId: Schema.optionalKey(Schema.String),
+  fundedFrom: Schema.optionalKey(Schema.Array(Schema.String))
 })
 export type Expense = typeof Expense.Type
 

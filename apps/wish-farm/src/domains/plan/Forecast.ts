@@ -50,7 +50,8 @@ const forecastTo = (planned: Planned, today: Day, until: Day) =>
     incomes: planned.incomes,
     expenses: planned.expenses,
     wishes: planned.wishes,
-    allocation: planned.allocation ?? defaultAllocation
+    allocation: planned.allocation ?? defaultAllocation,
+    held: new Map((planned.cash?.held ?? []).map((each) => [each.categoryId, each.amount] as const))
   })
 
 const earns = (ledger: ReadonlyArray<LedgerDay>): boolean =>

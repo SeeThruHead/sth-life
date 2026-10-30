@@ -78,6 +78,28 @@ describe("the forecast view", () => {
     expect(view.cash).toBe(0)
   })
 
+  it("money already in a bill's YNAB category pays that bill, so cash isn't held back for it", () => {
+    const car = wish(2, "Car", { _tag: "Fixed", amount: dollars(90000) })
+    const view = (held: ReadonlyArray<{ readonly categoryId: string; readonly amount: ReturnType<typeof dollars> }>) =>
+      forecastView(
+        {
+          schedule: null,
+          cash: { cash: signedDollars(500), floor: dollars(0), countedOn: day("2026-10-23"), held },
+          lumpSums: [],
+          incomes: [],
+          expenses: [loan, { ...gym, fundedFrom: ["c-gym"] }],
+          wishes: [car]
+        },
+        day("2026-10-23"),
+        day("2027-01-31")
+      )
+
+    expect(view([]).waiting).toEqual([{ wishId: car.id, name: car.name, left: dollars(90000 - 300) }])
+    expect(view([{ categoryId: "c-gym", amount: dollars(300) }]).waiting).toEqual([
+      { wishId: car.id, name: car.name, left: dollars(90000 - 400) }
+    ])
+  })
+
   it("with income coming, the plan is projected to the end, holding back every bill it can't cover from pay", () => {
     const pay = {
       id: IncomeId.make("01900000-0000-7000-8000-b00000000001"),

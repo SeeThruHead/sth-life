@@ -7,7 +7,7 @@ import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { cents } from "../../kernel/Money.ts"
 import type { Cents, SignedCents } from "../../kernel/Money.ts"
-import type { Cash } from "./Events.ts"
+import type { Cash, Held } from "./Events.ts"
 import { currentWish, fundingOf } from "./Forecast.ts"
 import type { Funding } from "./Forecast.ts"
 import { ExpenseNotFound, assignedIn, isOver } from "./Expense.ts"
@@ -40,6 +40,7 @@ export type FromBudget = {
   readonly ownCategory: (wishName: string) => string | undefined
   readonly monthsOf: (categoryId: string) => ReadonlyArray<MonthAssigned>
   readonly cash: SignedCents
+  readonly held: ReadonlyArray<Held>
   readonly incomes: ReadonlyArray<LinkedIncome>
   readonly expenses: ReadonlyArray<LinkedExpense>
 }
@@ -252,7 +253,7 @@ export class Plan extends Context.Service<
           yield* Effect.forEach(goneIncomes, (each) => repo.removeIncome(userId, each.id))
           yield* Effect.forEach(goneExpenses, (each) => repo.removeExpense(userId, each.id))
           const floor = Option.match(current.cash, { onNone: () => cents(0), onSome: (cash) => cash.floor })
-          const cash = { cash: linked.cash, floor, countedOn: today }
+          const cash = { cash: linked.cash, floor, countedOn: today, held: linked.held }
           yield* repo.countCash(userId, cash)
 
           return {

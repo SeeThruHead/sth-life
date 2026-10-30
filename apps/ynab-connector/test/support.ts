@@ -79,6 +79,10 @@ export const fakeYnab = (fake: Ref.Ref<Fake>) =>
       accounts: (token, planId) => Effect.as(noted(fake, `accounts ${token} ${planId}`), []),
       currentMonth: (token, planId) =>
         Effect.as(noted(fake, `current ${token} ${planId}`), { month: "2026-10-01", to_be_budgeted: 5260 }),
+      months: (token, planId) =>
+        Effect.as(noted(fake, `months ${token} ${planId}`), [
+          { month: "2026-10-01", budgeted: 100000, to_be_budgeted: 5260, deleted: false }
+        ]),
       month: (_token, _planId, month) =>
         Effect.map(Ref.get(fake), (state) => ({
           month,

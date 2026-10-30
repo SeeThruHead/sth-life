@@ -64,6 +64,14 @@ const bodies: { readonly [path: string]: unknown } = {
       }
     }
   },
+  [`/v1/plans/${plan}/months`]: {
+    data: {
+      months: [
+        { month: "2026-10-01", budgeted: 21286470, to_be_budgeted: 293680, deleted: false },
+        { month: "2026-11-01", budgeted: 4605190, to_be_budgeted: 0, deleted: false }
+      ]
+    }
+  },
   [`/v1/plans/${plan}/scheduled_transactions`]: {
     data: {
       scheduled_transactions: [
@@ -138,7 +146,7 @@ const fake = Effect.gen(function* () {
 
 describe("the YNAB client", () => {
   it.effect(
-    "reads plans, categories with their targets, accounts, this month, schedules, any month's categories and the transactions since a day, split lines included, with the token",
+    "reads plans, categories with their targets, accounts, this month, every month's totals, schedules, any month's categories and the transactions since a day, split lines included, with the token",
     () =>
       Effect.gen(function* () {
         const { seen, layer } = yield* fake
@@ -150,17 +158,22 @@ describe("the YNAB client", () => {
             groups: ynab.categories("secret", plan),
             accounts: ynab.accounts("secret", plan),
             month: ynab.currentMonth("secret", plan),
+            months: ynab.months("secret", plan),
             scheduled: ynab.scheduledTransactions("secret", plan),
             october: ynab.month("secret", plan, "2026-10-01"),
             spent: ynab.transactions("secret", plan, "2026-10-01")
           })
         }).pipe(Effect.provide(layer))
-        const { plans, groups, accounts, month, scheduled, october, spent } = yield* read
+        const { plans, groups, accounts, month, months, scheduled, october, spent } = yield* read
 
         assert.strictEqual(plans[0]?.name, "PAYEE")
         assert.strictEqual(groups[0]?.categories[0]?.goal_target, 1149140)
         assert.strictEqual(accounts[0]?.balance, 2827430)
         assert.strictEqual(month.to_be_budgeted, 5260)
+        assert.deepStrictEqual(months, [
+          { month: "2026-10-01", budgeted: 21286470, to_be_budgeted: 293680, deleted: false },
+          { month: "2026-11-01", budgeted: 4605190, to_be_budgeted: 0, deleted: false }
+        ])
         assert.strictEqual(scheduled[0]?.payee_name, "Gig")
         assert.deepStrictEqual(october.categories, [
           { id: "c9", name: "Savings 2026", budgeted: 5000000, activity: -5000000, balance: 0, deleted: false }
@@ -170,6 +183,7 @@ describe("the YNAB client", () => {
           `GET /v1/plans/${plan}/categories Bearer secret`,
           `GET /v1/plans/${plan}/accounts Bearer secret`,
           `GET /v1/plans/${plan}/months/current Bearer secret`,
+          `GET /v1/plans/${plan}/months Bearer secret`,
           `GET /v1/plans/${plan}/scheduled_transactions Bearer secret`,
           `GET /v1/plans/${plan}/months/2026-10-01 Bearer secret`,
           `GET /v1/plans/${plan}/transactions?since_date=2026-10-01 Bearer secret`

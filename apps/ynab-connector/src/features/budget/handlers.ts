@@ -36,6 +36,7 @@ export const BudgetHandlers = BudgetApi.toLayer(
       Accounts: ({ person }) => reading(person, ynab.accounts),
       CurrentMonth: ({ person }) => reading(person, ynab.currentMonth),
       MonthOf: ({ person, month }) => reading(person, (token, planId) => ynab.month(token, planId, month)),
+      Months: ({ person }) => reading(person, ynab.months),
       Scheduled: ({ person }) => reading(person, ynab.scheduledTransactions),
       Transactions: ({ person, since }) => reading(person, (token, planId) => ynab.transactions(token, planId, since)),
       SetTarget: ({ person, categoryId, target }) =>

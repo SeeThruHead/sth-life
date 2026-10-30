@@ -146,7 +146,8 @@ const snapshot: BudgetSnapshot = {
   ],
   wishCategories: [],
   categories: [],
-  lines: []
+  lines: [],
+  held: []
 }
 
 const rollup = (assigned?: ReadonlySet<string>) =>
@@ -172,6 +173,25 @@ describe("a budget turned into a plan", () => {
     ])
   })
 
+  it("money already in the categories that pay the plan's bills comes along to pay them; a wish's or an unplanned category's money doesn't, and cash stays Ready to Assign", () => {
+    const held = [
+      { categoryId: "c-rent", balance: dollars(1583.11) },
+      { categoryId: "c-grocery", balance: dollars(100) },
+      { categoryId: "c-fun", balance: dollars(300) },
+      { categoryId: "c-tablet", balance: dollars(900) },
+      { categoryId: "c-coffee", balance: dollars(20) },
+      { categoryId: "c-unplanned", balance: dollars(50) }
+    ]
+    const pulled = planFrom({ ...snapshot, held }, day("2026-10-24"), new Set(["c-fun"]))
+
+    expect(pulled.held).toEqual([
+      { categoryId: "c-rent", amount: dollars(1583.11) },
+      { categoryId: "c-grocery", amount: dollars(100) },
+      { categoryId: "c-fun", amount: dollars(300) }
+    ])
+    expect(pulled.cash).toBe(signedDollars(5.26))
+  })
+
   it("a weekly scheduled inflow is weekly income from its next date", () => {
     const pay = snapshot.schedules[0]
     const weekly = pay === undefined ? [] : [{ ...pay, frequency: "weekly", next: day("2026-10-30") }]
@@ -185,31 +205,47 @@ describe("a budget turned into a plan", () => {
     const { expenses, skipped, cash } = planFrom(snapshot, day("2026-10-24"))
 
     expect(expenses).toEqual([
-      { budgetId: "s-rent", name: "🏠 Housing", cadence: { _tag: "Monthly", day: 31 }, amount: dollars(1149.14) },
+      {
+        budgetId: "s-rent",
+        name: "🏠 Housing",
+        cadence: { _tag: "Monthly", day: 31 },
+        amount: dollars(1149.14),
+        categoryIds: ["c-rent"]
+      },
       {
         budgetId: "s-car",
         name: "Car Loan Payment - 1st",
         cadence: { _tag: "Biweekly", from: "2026-11-05" },
-        amount: dollars(226.07)
+        amount: dollars(226.07),
+        categoryIds: ["c-car"]
       },
       {
         budgetId: "s-streaming",
         name: "Streaming - Nov 1st",
         cadence: { _tag: "Yearly", month: 11, day: 8 },
-        amount: dollars(145.05)
+        amount: dollars(145.05),
+        categoryIds: ["c-streaming"]
       },
-      { budgetId: "s-dentist", name: "Dental", cadence: { _tag: "Once", day: "2026-11-20" }, amount: dollars(200) },
+      {
+        budgetId: "s-dentist",
+        name: "Dental",
+        cadence: { _tag: "Once", day: "2026-11-20" },
+        amount: dollars(200),
+        categoryIds: []
+      },
       {
         budgetId: "target:c-tax",
         name: "Annual fees",
         cadence: { _tag: "Once", day: "2026-11-30" },
-        amount: dollars(400)
+        amount: dollars(400),
+        categoryIds: ["c-tax"]
       },
       {
         budgetId: "targets",
         name: "Other budget targets",
         cadence: { _tag: "Monthly", day: 1 },
-        amount: dollars(183.33)
+        amount: dollars(183.33),
+        categoryIds: ["c-grocery", "c-musicapp"]
       }
     ])
     expect(skipped).toEqual(["Coffee (weekly)"])
@@ -227,12 +263,14 @@ describe("a budget turned into a plan", () => {
           targets: [],
           wishCategories: [],
           categories: [],
-          lines: []
+          lines: [],
+          held: []
         },
         day("2026-10-24")
       )
     ).toEqual({
       cash: signedDollars(0),
+      held: [],
       incomes: [],
       expenses: [],
       skipped: []
@@ -267,7 +305,8 @@ describe("a budget turned into a plan", () => {
         targets: [],
         wishCategories: [],
         categories: [],
-        lines: []
+        lines: [],
+        held: []
       },
       day("2026-10-24")
     )

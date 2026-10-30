@@ -22,6 +22,7 @@ import type {
   BudgetLine,
   BudgetSchedule,
   BudgetTarget,
+  Held,
   MonthMoney,
   WishCategory,
   WishGroup
@@ -33,6 +34,31 @@ const fromMilliunits = (amount: number): Cents => cents(Math.abs(amount) / 10)
 const isWishGroup = (group: CategoryGroup): boolean => group.name.startsWith("Wish")
 
 const live = (group: CategoryGroup): boolean => !group.hidden && !group.deleted
+
+type Funded = { readonly month: string; readonly budgeted: number; readonly deleted: boolean }
+
+const fundedFrom =
+  (current: string) =>
+  (each: Funded): boolean => {
+    if (each.deleted) return false
+    if (each.month <= current) return false
+
+    return each.budgeted !== 0
+  }
+
+const furthestFunded = (months: ReadonlyArray<Funded>, current: string): string | undefined =>
+  months
+    .filter(fundedFrom(current))
+    .map((each) => each.month)
+    .toSorted()
+    .at(-1)
+
+type Balance = { readonly id: string; readonly balance: number; readonly deleted: boolean }
+
+const heldIn = (categories: ReadonlyArray<Balance>): ReadonlyArray<Held> =>
+  categories
+    .filter((category) => !category.deleted && category.balance > 0)
+    .map((category) => ({ categoryId: category.id, balance: cents(category.balance / 10) }))
 
 const monthlyOf = (category: Category): number => {
   const target = category.goal_target ?? 0
@@ -217,15 +243,21 @@ export const sourceOver = (calls: BudgetCalls, commandIds: Effect.Effect<Command
   }, Effect.mapError(unavailable))
 
   const snapshot = Effect.fn("ConnectorSource.snapshot")(function* (person: Person, since: Day | null) {
-    const { groups, month, scheduled, accounts } = yield* Effect.all(
+    const { groups, month, scheduled, accounts, funded } = yield* Effect.all(
       {
         groups: calls.Categories({ person }),
         accounts: calls.Accounts({ person }),
         month: calls.CurrentMonth({ person }),
-        scheduled: calls.Scheduled({ person })
+        scheduled: calls.Scheduled({ person }),
+        funded: calls.Months({ person })
       },
-      { concurrency: 4 }
+      { concurrency: 5 }
     )
+    const ahead = furthestFunded(funded, month.month)
+    const last =
+      ahead === undefined
+        ? { to_be_budgeted: month.to_be_budgeted, categories: groups.flatMap((group) => group.categories) }
+        : yield* calls.MonthOf({ person, month: ahead })
     const counted = since === null ? [] : monthsThrough(since, Day.make(month.month))
     const months = yield* Effect.forEach(counted, (first) => calls.MonthOf({ person, month: first }), {
       concurrency: 4
@@ -236,7 +268,8 @@ export const sourceOver = (calls: BudgetCalls, commandIds: Effect.Effect<Command
     )
 
     return {
-      cash: signedCents((month.to_be_budgeted - overspentIn(groups)) / 10),
+      cash: signedCents((last.to_be_budgeted - overspentIn(groups)) / 10),
+      held: heldIn(last.categories),
       completeGroupId: groups.find((group) => live(group) && wishGroups.get(group.name) === "complete")?.id ?? null,
       accounts: accounts
         .filter((account) => !account.deleted && !account.closed)

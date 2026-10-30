@@ -61,6 +61,7 @@ const input = (overrides: Partial<PlanInput>): PlanInput => ({
   expenses: [],
   wishes: [],
   allocation: defaultAllocation,
+  held: new Map(),
   ...overrides
 })
 
@@ -75,6 +76,40 @@ const savedOn = (result: Forecast, on: string) =>
   )
 
 describe("the plan, worked through", () => {
+  it("a bill is paid first from the money already in its budget categories, earliest due first, and only the rest from cash", () => {
+    const rent = bill(1, "Rent", 1000, { fundedFrom: ["c-rent"] })
+    const phone = bill(2, "Phone", 150, { categoryId: "c-phone" })
+    const result = plan(
+      input({
+        schedule: undefined,
+        cash: dollars(5000),
+        until: addDays(today, 120),
+        expenses: [rent, phone],
+        held: new Map([
+          ["c-rent", dollars(2500)],
+          ["c-phone", dollars(150)],
+          ["c-other", dollars(9999)]
+        ])
+      })
+    )
+    const paid = movements(result).flatMap(({ day: on, movement }) =>
+      movement._tag === "Paid" ? [[on, movement.label, movement.amount]] : []
+    )
+
+    expect(paid.filter(([, label]) => label === "Rent").map(([, , amount]) => amount)).toEqual([
+      dollars(0),
+      dollars(0),
+      dollars(500),
+      dollars(1000)
+    ])
+    expect(paid.filter(([, label]) => label === "Phone").map(([, , amount]) => amount)).toEqual([
+      dollars(0),
+      dollars(150),
+      dollars(150),
+      dollars(150)
+    ])
+  })
+
   it("a wish is funded on the payday the cash covers it, and leftover rolls to the next wish that day", () => {
     const result = plan(input({ wishes: [wish(1, "Tablet", 1700), wish(2, "Ray-Bans", 587)] }))
 

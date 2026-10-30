@@ -8,6 +8,7 @@ type Files = {
   readonly categories: unknown
   readonly accounts: unknown
   readonly month: unknown
+  readonly months: unknown
   readonly scheduled: unknown
   readonly transactions: unknown
 }
@@ -34,6 +35,7 @@ const reads = (files: Files): ReadonlyArray<Route> => [
   { pattern: /^\/plans$/, body: () => files.plans },
   { pattern: /^\/plans\/[^/]+\/categories$/, body: () => files.categories },
   { pattern: /^\/plans\/[^/]+\/accounts$/, body: () => files.accounts },
+  { pattern: /^\/plans\/[^/]+\/months$/, body: () => files.months },
   { pattern: /^\/plans\/[^/]+\/months\/[^/]+$/, body: () => files.month },
   { pattern: /^\/plans\/[^/]+\/scheduled_transactions$/, body: () => files.scheduled },
   { pattern: /^\/plans\/[^/]+\/transactions$/, body: () => files.transactions },
@@ -89,13 +91,13 @@ const read = (folder: string, name: string): Promise<unknown> => Bun.file(`${fol
 
 const load = (folder: string) =>
   Effect.promise(async (): Promise<Files> => {
-    const [plans, categories, accounts, month, scheduled, transactions] = await Promise.all(
-      ["plans", "categories", "accounts", "month-current", "scheduled_transactions", "transactions"].map((name) =>
-        read(folder, name)
+    const [plans, categories, accounts, month, months, scheduled, transactions] = await Promise.all(
+      ["plans", "categories", "accounts", "month-current", "months", "scheduled_transactions", "transactions"].map(
+        (name) => read(folder, name)
       )
     )
 
-    return { plans, categories, accounts, month, scheduled, transactions }
+    return { plans, categories, accounts, month, months, scheduled, transactions }
   })
 
 export const http = (folder: string): Layer.Layer<HttpClient.HttpClient> =>

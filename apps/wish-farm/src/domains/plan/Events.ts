@@ -28,7 +28,15 @@ export const tables = {
   wishes: record("plan_wishes")
 }
 
-export const Cash = Schema.Struct({ cash: SignedCents, floor: Cents, countedOn: Day })
+export const Held = Schema.Struct({ categoryId: Schema.String, amount: Cents })
+export type Held = typeof Held.Type
+
+export const Cash = Schema.Struct({
+  cash: SignedCents,
+  floor: Cents,
+  countedOn: Day,
+  held: Schema.optionalKey(Schema.Array(Held))
+})
 export type Cash = typeof Cash.Type
 
 export const events = {

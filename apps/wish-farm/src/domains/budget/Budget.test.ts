@@ -21,7 +21,8 @@ const snapshot = {
   targets: [],
   wishCategories: [],
   categories: [],
-  lines: []
+  lines: [],
+  held: []
 }
 
 const refused = new BudgetUnavailable({ reason: "YNAB refused the token" })

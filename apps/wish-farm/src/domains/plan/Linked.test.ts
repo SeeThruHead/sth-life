@@ -25,7 +25,8 @@ const linkedCar = {
   budgetId: "s-car",
   name: ExpenseName.make("Car Loan Payment - 1st"),
   cadence: { _tag: "Biweekly" as const, from: day("2026-11-05") },
-  amount: dollars(226.07)
+  amount: dollars(226.07),
+  categoryIds: ["c-car"]
 }
 
 describe("budget entries merged into the plan", () => {
@@ -91,6 +92,7 @@ describe("budget entries merged into the plan", () => {
       ...known,
       name: "Car Loan Payment - 1st",
       cadence: { _tag: "Biweekly", from: day("2026-11-05") },
+      fundedFrom: ["c-car"],
       amounts: [
         { from: day("2026-01-01"), amount: dollars(451.78) },
         { from: today, amount: dollars(226.07) }
@@ -103,7 +105,8 @@ describe("budget entries merged into the plan", () => {
       cadence: { _tag: "Biweekly", from: day("2026-11-05") },
       amounts: [{ from: today, amount: dollars(226.07) }],
       startsOn: today,
-      budgetId: "s-car"
+      budgetId: "s-car",
+      fundedFrom: ["c-car"]
     })
   })
 })

@@ -36,6 +36,7 @@ describe("YNAB sample fixtures", () => {
       assert.isAbove((yield* ynab.accounts(token, plan.id)).length, 0)
       const current = yield* ynab.currentMonth(token, plan.id)
       assert.isDefined(current)
+      assert.isAbove((yield* ynab.months(token, plan.id)).length, 0)
       assert.isDefined(yield* ynab.month(token, plan.id, "2026-10-01"))
       const spent = yield* ynab.transactions(token, plan.id, "2026-08-01")
       assert.isAbove(spent.length, 0)

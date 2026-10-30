@@ -66,6 +66,7 @@ export type BudgetSnapshot = {
   readonly wishCategories: ReadonlyArray<WishCategory>
   readonly categories: ReadonlyArray<BudgetCategory>
   readonly lines: ReadonlyArray<BudgetLine>
+  readonly held: ReadonlyArray<Held>
 }
 
 export type Cadence =
@@ -85,10 +86,15 @@ export type Planned = {
 
 export type PlannedIncome = Planned & { readonly next: Day }
 
+export type PlannedExpense = Planned & { readonly categoryIds: ReadonlyArray<string> }
+
+export type Held = { readonly categoryId: string; readonly balance: Cents }
+
 export type PlanFromBudget = {
   readonly cash: SignedCents
   readonly incomes: ReadonlyArray<PlannedIncome>
-  readonly expenses: ReadonlyArray<Planned>
+  readonly expenses: ReadonlyArray<PlannedExpense>
+  readonly held: ReadonlyArray<{ readonly categoryId: string; readonly amount: Cents }>
   readonly skipped: ReadonlyArray<string>
 }
 
@@ -119,17 +125,33 @@ const sharesCategory = (schedule: BudgetSchedule, outflows: ReadonlyArray<Budget
 const nameOf = (schedule: BudgetSchedule, outflows: ReadonlyArray<BudgetSchedule>): string =>
   (sharesCategory(schedule, outflows) ? schedule.payee : schedule.categoryName).trim()
 
-const rollup = (amount: number): ReadonlyArray<Planned> =>
+const rollup = (amount: number, categoryIds: ReadonlyArray<string>): ReadonlyArray<PlannedExpense> =>
   amount > 0
     ? [
         {
           budgetId: "targets",
           name: "Other budget targets",
           cadence: { _tag: "Monthly", day: 1 },
-          amount: cents(amount)
+          amount: cents(amount),
+          categoryIds
         }
       ]
     : []
+
+const paidFrom = (schedule: BudgetSchedule): ReadonlyArray<string> =>
+  schedule.categoryId === null ? [] : [schedule.categoryId]
+
+const heldFor = (
+  held: ReadonlyArray<Held>,
+  expenses: ReadonlyArray<PlannedExpense>,
+  assigned: ReadonlySet<string>
+): PlanFromBudget["held"] => {
+  const paying = new Set([...expenses.flatMap((expense) => expense.categoryIds), ...assigned])
+
+  return held
+    .filter((each) => paying.has(each.categoryId))
+    .map((each) => ({ categoryId: each.categoryId, amount: each.balance }))
+}
 
 const counted = (target: BudgetTarget, scheduled: ReadonlySet<string>, assigned: ReadonlySet<string>): boolean => {
   if (target.wish) return false
@@ -155,11 +177,20 @@ export const planFrom = (
             budgetId: `target:${target.categoryId}`,
             name: target.name.trim(),
             cadence: { _tag: "Once" as const, day: target.once.day },
-            amount: target.once.amount
+            amount: target.once.amount,
+            categoryIds: [target.categoryId]
           }
         ]
   )
   const monthly = unscheduled.reduce((sum, target) => sum + target.monthly, 0)
+  const rolledUp = unscheduled.filter((target) => target.monthly > 0).map((target) => target.categoryId)
+  const expenses = [
+    ...outflows.flatMap((schedule) =>
+      planned(schedule, nameOf(schedule, outflows)).map((each) => ({ ...each, categoryIds: paidFrom(schedule) }))
+    ),
+    ...onceTargets,
+    ...rollup(Math.round(monthly), rolledUp)
+  ]
 
   return {
     cash: snapshot.cash,
@@ -168,11 +199,8 @@ export const planFrom = (
       .flatMap((schedule) =>
         planned(schedule, schedule.payee.trim()).map((each) => ({ ...each, next: schedule.next }))
       ),
-    expenses: [
-      ...outflows.flatMap((schedule) => planned(schedule, nameOf(schedule, outflows))),
-      ...onceTargets,
-      ...rollup(Math.round(monthly))
-    ],
+    expenses,
+    held: heldFor(snapshot.held, expenses, assigned),
     skipped: schedules
       .filter((schedule) => cadenceOf(schedule) === null)
       .map((schedule) => `${schedule.payee} (${schedule.frequency})`)

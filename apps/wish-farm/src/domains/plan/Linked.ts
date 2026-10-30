@@ -20,7 +20,8 @@ export const LinkedExpense = Schema.Struct({
   budgetId: Schema.String,
   name: ExpenseName,
   cadence: ExpenseCadence,
-  amount: Cents
+  amount: Cents,
+  categoryIds: Schema.Array(Schema.String)
 })
 export type LinkedExpense = typeof LinkedExpense.Type
 
@@ -63,11 +64,13 @@ export const mergeExpense = (known: Expense | undefined, linked: LinkedExpense, 
         cadence: linked.cadence,
         amounts: [{ from: today, amount: linked.amount }],
         startsOn: today,
-        budgetId: linked.budgetId
+        budgetId: linked.budgetId,
+        fundedFrom: linked.categoryIds
       }
     : {
         ...known,
         name: linked.name,
         cadence: linked.cadence,
+        fundedFrom: linked.categoryIds,
         amounts: withAmount(known.amounts, linked.amount, today)
       }
