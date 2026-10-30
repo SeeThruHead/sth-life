@@ -36,10 +36,12 @@ export const LoadAll = Command.define("LoadAll", {
   execute: Effect.gen(function* () {
     const api = yield* ApiClient
     const local = yield* LocalStore
-    const profile = yield* api.GetProfile({ withTokens: true })
+    const [profile, ynab] = yield* Effect.all([api.GetProfile({ withTokens: true }), api.GetYnabCopy({})], {
+      concurrency: 2
+    })
     yield* local.use(profile.profile.userId)
 
-    return Message.Loaded({ data: { profile } })
+    return Message.Loaded({ data: { profile, ynab } })
   }).pipe(Effect.catch((error) => Effect.succeed(fromServer(error))))
 })
 
@@ -164,4 +166,28 @@ export const RememberDemoMode = Command.define("RememberDemoMode", {
   args: { on: Schema.Boolean },
   messages: [Message.DemoModeChanged],
   execute: ({ on }) => Demo.remember(on).pipe(Effect.as(Message.DemoModeChanged({ on })))
+})
+
+const ynabAfter = <E>(change: (api: ApiClient["Service"]) => Effect.Effect<unknown, E>) =>
+  Effect.gen(function* () {
+    const api = yield* ApiClient
+    yield* change(api)
+
+    return Message.YnabLoaded({ ynab: yield* api.GetYnabCopy({}) })
+  }).pipe(Effect.catch(failed))
+
+export const ConnectYnab = Command.define("ConnectYnab", {
+  args: { token: Schema.String },
+  messages: [Message.YnabLoaded, Message.Failed],
+  execute: ({ token }) => ynabAfter((api) => api.ConnectYnab({ token }))
+})
+
+export const StartYnabCopy = Command.define("StartYnabCopy", {
+  messages: [Message.YnabLoaded, Message.Failed],
+  execute: ynabAfter((api) => api.StartYnabCopy({}))
+})
+
+export const SyncFromYnab = Command.define("SyncFromYnab", {
+  messages: [Message.YnabLoaded, Message.Failed],
+  execute: ynabAfter((api) => api.SyncFromYnab({}))
 })

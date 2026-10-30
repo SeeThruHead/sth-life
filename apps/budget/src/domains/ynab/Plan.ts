@@ -24,7 +24,7 @@ export type YnabRead = { readonly plan: YnabPlan; readonly month: Month }
 export const Difference = Schema.Struct({
   what: Schema.Literals(["account", "category", "ready"]),
   name: Schema.String,
-  field: Schema.String,
+  field: Schema.Literals(["balance", "cleared", "assigned", "activity", "available", "ready"]),
   ynab: Schema.Int,
   budget: Schema.Int
 })
@@ -36,8 +36,7 @@ export const CopyState = Schema.Struct({
   syncedAt: Schema.NullOr(Schema.String),
   planName: Schema.NullOr(Schema.String),
   error: Schema.NullOr(Schema.String),
-  month: Schema.NullOr(Month),
-  differences: Schema.NullOr(Schema.Array(Difference))
+  audit: Schema.NullOr(Schema.Struct({ month: Month, differences: Schema.Array(Difference) }))
 })
 export type CopyState = typeof CopyState.Type
 
@@ -59,3 +58,16 @@ export class NoCopy extends Schema.TaggedError<NoCopy, { readonly brand: unique 
     return "The YNAB copy hasn't started"
   }
 }
+
+export class YnabUnavailable extends Schema.TaggedError<YnabUnavailable, { readonly brand: unique symbol }>()(
+  "YnabUnavailable",
+  { reason: Schema.String }
+) {
+  override get message() {
+    return this.reason
+  }
+}
+
+export const YnabTokenInput = Schema.Trim.pipe(
+  Schema.decodeTo(Schema.String.check(Schema.isNonEmpty({ message: "Paste the token from YNAB" })))
+)

@@ -9,5 +9,6 @@ export const propsFrom = (data: Data, ui: Model, origin: string, demo = false): 
   tokens: data.profile.tokens,
   displayName: data.profile.profile.displayName,
   username: data.profile.profile.username,
-  origin
+  origin,
+  ynab: data.ynab
 })

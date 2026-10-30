@@ -34,6 +34,89 @@ export const SettingsPage: StoryObj = {
   }
 }
 
+export const SettingsYnabNotConnected: StoryObj = {
+  name: "Settings, YNAB not connected",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(
+      appearanceOf(globals),
+      "phone",
+      Settings.initial,
+      Sample.data(appearanceOf(globals), Sample.notConnected)
+    ),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText("Connect YNAB")).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Connect" }))
+    await expect(await canvas.findByText("Paste the token from YNAB")).toBeVisible()
+    await userEvent.type(canvas.getByRole("textbox", { name: "YNAB token" }), "token")
+    await userEvent.click(canvas.getByRole("button", { name: "Connect" }))
+    await expect(await canvas.findByText("Working…")).toBeVisible()
+  }
+}
+
+export const SettingsYnabConnected: StoryObj = {
+  name: "Settings, YNAB connected and no copy yet",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(
+      appearanceOf(globals),
+      "phone",
+      Settings.initial,
+      Sample.data(appearanceOf(globals), Sample.connected)
+    ),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText("Connected to Household")).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Start the copy" }))
+    await expect(await canvas.findByText("Working…")).toBeVisible()
+  }
+}
+
+export const SettingsYnabCopying: StoryObj = {
+  name: "Settings, copying YNAB and matching it",
+  render: (_args, { globals }: Context) => Programs.settings(appearanceOf(globals), "phone"),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText("Copying Household from November 2026")).toBeVisible()
+    await expect(canvas.getByText("Synced Nov 2, 9:15 AM, and every hour")).toBeVisible()
+    await expect(canvas.getByText("Matches YNAB")).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Sync now" }))
+    await expect(await canvas.findByText("Working…")).toBeVisible()
+  }
+}
+
+export const SettingsYnabJustStarted: StoryObj = {
+  name: "Settings, YNAB copy waiting for its first sync",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(
+      appearanceOf(globals),
+      "phone",
+      Settings.initial,
+      Sample.data(appearanceOf(globals), Sample.justStarted)
+    ),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Copying YNAB from November 2026")).toBeVisible()
+    await expect(canvas.getByText("Waiting for the first sync")).toBeVisible()
+  }
+}
+
+export const SettingsYnabDrifting: StoryObj = {
+  name: "Settings, YNAB copy with differences and a failed sync",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(
+      appearanceOf(globals),
+      "phone",
+      Settings.initial,
+      Sample.data(appearanceOf(globals), Sample.drifting)
+    ),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Differences from YNAB: 3")).toBeVisible()
+    await expect(
+      canvas.getByText("The last sync failed: YNAB refused the request (429): Too many requests")
+    ).toBeVisible()
+    await expect(canvas.getByText("Chequing, Cleared balance")).toBeVisible()
+    await expect(canvas.getByText("YNAB $1,250.00, Budget $1,210.00")).toBeVisible()
+    await expect(canvas.getByText("Groceries, Available")).toBeVisible()
+    await expect(canvas.getByText("YNAB $0.00, Budget $40.00")).toBeVisible()
+  }
+}
+
 export const SettingsAdminRestore: StoryObj = {
   name: "Settings, an admin confirming a whole-app restore",
   render: (_args, { globals }: Context) =>

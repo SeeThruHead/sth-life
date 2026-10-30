@@ -2,13 +2,14 @@ import { Option, Schema } from "effect"
 import { ProfileView } from "@sth-life/framework/account/contract.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
+import { YnabCopy } from "../../features/ynab/contract.ts"
 
 export const wideAt = 960
 
 export const Page = Schema.Literals(["budget", "settings"])
 export type Page = typeof Page.Type
 
-export const Data = Schema.Struct({ profile: ProfileView })
+export const Data = Schema.Struct({ profile: ProfileView, ynab: YnabCopy })
 export type Data = typeof Data.Type
 
 export const Ui = Schema.Struct({ settings: Settings.Model })

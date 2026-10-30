@@ -207,7 +207,7 @@ describe("copying YNAB into Budget", () => {
         const early = yield* Handlers.startYnabCopy.run({ start: november }).pipe(run, Effect.flip)
         const wrongToken = yield* Handlers.connectYnab.run({ token: "nope" }).pipe(run, Effect.flip)
         const connected = yield* Handlers.connectYnab.run({ token: "good" }).pipe(run)
-        yield* Handlers.startYnabCopy.run({ start: november }).pipe(run)
+        yield* Handlers.startYnabCopy.run({}).pipe(run)
         const started = yield* Handlers.getYnabCopy.run({}).pipe(run)
         yield* deliverAll
         const synced = yield* Handlers.getYnabCopy.run({}).pipe(run)
@@ -221,7 +221,7 @@ describe("copying YNAB into Budget", () => {
         assert.strictEqual(started.copy?.syncedAt, null)
         expect(synced).toMatchObject({
           connected: "Household",
-          copy: { start: "2026-11", planName: "Household", error: null, month: "2026-11", differences: [] }
+          copy: { start: "2026-11", planName: "Household", error: null, audit: { month: "2026-11", differences: [] } }
         })
         assert.strictEqual(again._tag, "CopyStarted")
         assert.deepStrictEqual(
@@ -261,12 +261,12 @@ describe("copying YNAB into Budget", () => {
         }))
 
         yield* Handlers.syncFromYnab.run({}).pipe(run)
-        const synced = yield* Handlers.getYnabCopy.run({ differences: false }).pipe(run)
+        const synced = yield* Handlers.getYnabCopy.run({ audit: false }).pipe(run)
         yield* Handlers.syncFromYnab.run({ audit: false }).pipe(run)
         const audited = yield* Handlers.getYnabCopy.run({}).pipe(run)
 
-        assert.strictEqual(synced.copy?.differences, null)
-        assert.deepStrictEqual(audited.copy?.differences, [])
+        assert.strictEqual(synced.copy?.audit, null)
+        assert.deepStrictEqual(audited.copy?.audit?.differences, [])
       })
     )
   )
@@ -284,7 +284,7 @@ describe("copying YNAB into Budget", () => {
 
         const audited = yield* Handlers.getYnabCopy.run({}).pipe(run)
 
-        assert.deepStrictEqual(audited.copy?.differences, [
+        assert.deepStrictEqual(audited.copy?.audit?.differences, [
           { what: "ready", name: "Ready to Assign", field: "ready", ynab: 1, budget: 1450000 }
         ])
       })
@@ -355,7 +355,7 @@ describe("copying YNAB into Budget", () => {
             Effect.void
         )
 
-        expect(yield* Handlers.getYnabCopy.run({}).pipe(run)).toMatchObject({ copy: { differences: [] } })
+        expect(yield* Handlers.getYnabCopy.run({}).pipe(run)).toMatchObject({ copy: { audit: { differences: [] } } })
         assert.deepStrictEqual(yield* ynab.copying, [actor.userId])
       })
     )

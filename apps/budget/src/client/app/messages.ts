@@ -4,6 +4,7 @@ import { Preferences } from "@sth-life/framework/identity/Preferences.ts"
 import { defineMessageUnion } from "foldkit/message"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
+import { YnabCopy } from "../../features/ynab/contract.ts"
 import { Data, Page } from "./model.ts"
 
 export const Message = defineMessageUnion({
@@ -25,6 +26,7 @@ export const Message = defineMessageUnion({
   DismissedOffline: {},
   PreferencesSaved: { preferences: Preferences },
   TokenCreated: { secret: Schema.String, token: ApiTokenSummary },
-  TokenRevoked: { tokenId: Schema.String }
+  TokenRevoked: { tokenId: Schema.String },
+  YnabLoaded: { ynab: YnabCopy }
 })
 export type Message = typeof Message.Type

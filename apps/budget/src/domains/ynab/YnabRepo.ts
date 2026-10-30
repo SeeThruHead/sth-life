@@ -29,6 +29,14 @@ export type Synced = { readonly at: string; readonly planName: string }
 
 export type Audit = { readonly month: Month; readonly differences: ReadonlyArray<Difference> }
 
+const auditOf = (month: Month | null, differences: ReadonlyArray<Difference> | null): Audit | null =>
+  Option.getOrNull(
+    Option.zipWith(Option.fromNullOr(month), Option.fromNullOr(differences), (audited, found) => ({
+      month: audited,
+      differences: found
+    }))
+  )
+
 const chunkSize = 300
 
 export class YnabRepo extends Context.Service<
@@ -64,8 +72,7 @@ export class YnabRepo extends Context.Service<
           syncedAt: found.synced_at,
           planName: found.plan_name,
           error: found.error,
-          month: found.audited_month,
-          differences: found.differences
+          audit: auditOf(found.audited_month, found.differences)
         }))
       })
 

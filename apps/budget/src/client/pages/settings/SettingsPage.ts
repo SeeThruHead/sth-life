@@ -19,6 +19,9 @@ import type { ApiTokenSummary } from "@sth-life/framework/identity/ApiToken.ts"
 import type { Preferences } from "@sth-life/framework/identity/Preferences.ts"
 import { looks, palettes } from "@sth-life/framework/client/theme/themes.ts"
 import { Toggle } from "@sth-life/framework/client/components/controls/Toggle.ts"
+import type { Difference } from "../../../domains/ynab/Plan.ts"
+import type { YnabCopy } from "../../../features/ynab/contract.ts"
+import { momentText, monthTitle, money as moneyText } from "../../lib/format.ts"
 import { Message } from "./update.ts"
 import type { Model } from "./update.ts"
 
@@ -30,6 +33,7 @@ export type Props = {
   readonly username: string | null
   readonly origin: string
   readonly demo: boolean
+  readonly ynab: YnabCopy
 }
 
 const group = (h: HtmlBuilder<Message>, props: Props, title: string, rows: ReadonlyArray<Html>): Html =>
@@ -187,6 +191,123 @@ const account = (h: HtmlBuilder<Message>, props: Props): Html =>
     })
   ])
 
+const connectHint =
+  "Paste a personal access token from YNAB's Developer Settings. If you sign in with Pocket ID and connected YNAB in Wish Farm, you're connected already."
+
+const startHint =
+  "Budget starts on the 1st of next month with every account's balance and what each category carries in, then copies every transaction, assignment and scheduled transaction from YNAB, every hour. YNAB stays as it is."
+
+const fieldNames: Readonly<Record<Difference["field"], string>> = {
+  balance: "Balance",
+  cleared: "Cleared balance",
+  assigned: "Assigned",
+  activity: "Activity",
+  available: "Available",
+  ready: "Ready to Assign"
+}
+
+const differenceRow = (h: HtmlBuilder<Message>, difference: Difference): Html =>
+  SettingRow(h, {
+    children: [
+      SettingText(h, {
+        label: difference.what === "ready" ? "Ready to Assign" : `${difference.name}, ${fieldNames[difference.field]}`,
+        hint: `YNAB ${moneyText(difference.ynab)}, Budget ${moneyText(difference.budget)}`
+      })
+    ]
+  })
+
+const action = (h: HtmlBuilder<Message>, props: Props, label: string, onPress: Message): Html =>
+  props.ui.ynabWorking ? SettingValue(h, { text: "Working…" }) : Button(h, { label, onPress, tone: "quiet" })
+
+const notConnected = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> => [
+  SettingRow(h, {
+    first: true,
+    stacked: true,
+    children: [
+      SettingText(h, { label: "Connect YNAB", hint: props.ynab.problem ?? connectHint }),
+      ...TextControl(h, {
+        inputLabel: "YNAB token",
+        field: props.ui.ynabToken,
+        placeholder: "Personal access token",
+        onChange: (token) => Message.ChangedYnabToken({ token }),
+        onLeave: Message.LeftYnabToken(),
+        action: action(h, props, "Connect", Message.PressedConnectYnab())
+      })
+    ]
+  })
+]
+
+const notStarted = (h: HtmlBuilder<Message>, props: Props, planName: string): ReadonlyArray<Html> => [
+  SettingRow(h, {
+    first: true,
+    children: [
+      SettingText(h, { label: `Connected to ${planName}`, hint: startHint }),
+      action(h, props, "Start the copy", Message.PressedStartCopy())
+    ]
+  })
+]
+
+type Copying = NonNullable<YnabCopy["copy"]>
+
+const syncLine = (copy: Copying, timeZone: string): string => {
+  if (copy.error !== null) return `The last sync failed: ${copy.error}`
+  if (copy.syncedAt === null) return "Waiting for the first sync"
+
+  return `Synced ${momentText(copy.syncedAt, timeZone)}, and every hour`
+}
+
+const auditRows = (h: HtmlBuilder<Message>, copy: Copying): ReadonlyArray<Html> => {
+  if (copy.audit === null) return []
+  const { differences } = copy.audit
+  const month = ` for ${monthTitle(copy.audit.month)}`
+  if (differences.length === 0)
+    return [
+      SettingRow(h, {
+        children: [
+          SettingText(h, {
+            label: "Matches YNAB",
+            hint: `Every account, category and Ready to Assign${month} agrees with YNAB.`
+          })
+        ]
+      })
+    ]
+
+  return [
+    SettingRow(h, {
+      children: [
+        SettingText(h, {
+          label: `Differences from YNAB: ${differences.length}`,
+          hint: `Checked after the last sync${month}.`
+        })
+      ]
+    }),
+    ...differences.map((difference) => differenceRow(h, difference))
+  ]
+}
+
+const copying = (h: HtmlBuilder<Message>, props: Props, copy: Copying): ReadonlyArray<Html> => [
+  SettingRow(h, {
+    first: true,
+    children: [
+      SettingText(h, {
+        label: `Copying ${copy.planName ?? "YNAB"} from ${monthTitle(copy.start)}`,
+        hint: syncLine(copy, props.preferences.timeZone)
+      }),
+      action(h, props, "Sync now", Message.PressedSyncNow())
+    ]
+  }),
+  ...auditRows(h, copy)
+]
+
+const ynabRows = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> => {
+  if (props.ynab.copy !== null) return copying(h, props, props.ynab.copy)
+  if (props.ynab.connected === null) return notConnected(h, props)
+
+  return notStarted(h, props, props.ynab.connected)
+}
+
+const ynab = (h: HtmlBuilder<Message>, props: Props): Html => group(h, props, "YNAB", ynabRows(h, props))
+
 const adminMessage = (message: AdminBackup.Message) => Message.Admin({ message })
 
 const admin = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> => {
@@ -206,6 +327,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
   Screen(h, {
     children: [
       PageHeader(h, { look: props.preferences.appearance.look, title: "Settings" }),
+      ynab(h, props),
       appearance(h, props),
       demoMode(h, props),
       money(h, props),
@@ -228,7 +350,7 @@ export const deskPage = (props: Props, h: HtmlBuilder<Message>): Html =>
             gap: 0,
             children: [appearance(h, props), demoMode(h, props), agents(h, props), ...admin(h, props)]
           }),
-          Stack(h, { gap: 0, children: [money(h, props), account(h, props)] })
+          Stack(h, { gap: 0, children: [ynab(h, props), money(h, props), account(h, props)] })
         ]
       })
     ]

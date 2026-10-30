@@ -1,3 +1,4 @@
+import { DateTime } from "effect"
 import type { Month } from "../../kernel/Month.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import type { Status } from "../../domains/transactions/Funding.ts"
@@ -51,4 +52,13 @@ export const statusText = (status: Status): string => {
     case "Quiet":
       return ""
   }
+}
+
+const formatted = (millis: number, timeZone: string, options: Intl.DateTimeFormatOptions): string =>
+  new Intl.DateTimeFormat("en-US", { timeZone, ...options }).format(millis)
+
+export const momentText = (iso: string, timeZone: string): string => {
+  const millis = DateTime.toEpochMillis(DateTime.makeUnsafe(iso))
+
+  return `${formatted(millis, timeZone, { month: "short", day: "numeric" })}, ${formatted(millis, timeZone, { hour: "numeric", minute: "2-digit" })}`
 }

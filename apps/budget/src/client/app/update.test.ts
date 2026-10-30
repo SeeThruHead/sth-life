@@ -287,3 +287,43 @@ describe("what each change sends", () => {
     assert.strictEqual(update(reloaded, Message.VersionChecked()).model, reloaded)
   })
 })
+
+const settingsUi = (model: Model) => sessionOf(model).ui.settings
+
+describe("the YNAB copy in settings", () => {
+  const onSettings = run(loadedOn(phone), [Message.Navigated({ page: "settings" })]).model
+
+  it("asks for a token before connecting, then connects and waits for YNAB's answer", () => {
+    const empty = update(onSettings, settingsMessage(Settings.Message.PressedConnectYnab()))
+    const typed = run(onSettings, [
+      settingsMessage(Settings.Message.ChangedYnabToken({ token: " secret " })),
+      settingsMessage(Settings.Message.LeftYnabToken())
+    ])
+    const connecting = update(typed.model, settingsMessage(Settings.Message.PressedConnectYnab()))
+
+    assert.deepStrictEqual(names(empty), [])
+    assert.strictEqual(settingsUi(empty.model).ynabToken._tag, "Invalid")
+    assert.deepStrictEqual(names(connecting), ["ConnectYnab"])
+    assert.isTrue(settingsUi(connecting.model).ynabWorking)
+    assert.strictEqual(settingsUi(connecting.model).ynabToken.value, "")
+  })
+
+  it("starts the copy and syncs it on demand", () => {
+    const started = update(onSettings, settingsMessage(Settings.Message.PressedStartCopy()))
+    const synced = update(onSettings, settingsMessage(Settings.Message.PressedSyncNow()))
+
+    assert.deepStrictEqual([names(started), names(synced)], [["StartYnabCopy"], ["SyncFromYnab"]])
+    assert.isTrue(settingsUi(synced.model).ynabWorking)
+  })
+
+  it("shows what YNAB answered and stops waiting, or stops waiting when it failed", () => {
+    const working = update(onSettings, settingsMessage(Settings.Message.PressedSyncNow())).model
+    const answered = update(working, Message.YnabLoaded({ ynab: Sample.drifting })).model
+    const failed = update(working, Message.Failed({ error: "YNAB is down" })).model
+
+    assert.deepStrictEqual(sessionOf(answered).data.ynab, Sample.drifting)
+    assert.isFalse(settingsUi(answered).ynabWorking)
+    assert.isFalse(settingsUi(failed).ynabWorking)
+    assert.deepStrictEqual(failed.notice, Option.some("YNAB is down"))
+  })
+})

@@ -8,20 +8,27 @@ import { Look, Mode, Palette } from "@sth-life/framework/Appearance.ts"
 import { PreferencesPatch } from "@sth-life/framework/identity/Preferences.ts"
 import type { Preferences } from "@sth-life/framework/identity/Preferences.ts"
 import { ApiTokenId } from "../../../kernel/Ids.ts"
+import { YnabTokenInput } from "../../../domains/ynab/Plan.ts"
 
 const tokenForm = Form.make({ tokenName: ApiTokenNameInput })
+
+const ynabForm = Form.make({ ynabToken: YnabTokenInput })
 
 export const Model = Schema.Struct({
   tokenName: Form.Text,
   secret: Schema.Option(Schema.String),
-  admin: AdminBackup.State
+  admin: AdminBackup.State,
+  ynabToken: Form.Text,
+  ynabWorking: Schema.Boolean
 })
 export type Model = typeof Model.Type
 
 export const initial: Model = {
   ...tokenForm.blank,
+  ...ynabForm.blank,
   secret: Option.none(),
-  admin: AdminBackup.initial
+  admin: AdminBackup.initial,
+  ynabWorking: false
 }
 
 export const Message = defineMessageUnion({
@@ -37,7 +44,13 @@ export const Message = defineMessageUnion({
   DismissedSecret: {},
   ReceivedSecret: { secret: Schema.String },
   PressedLogOut: {},
-  Admin: { message: AdminBackup.Message }
+  Admin: { message: AdminBackup.Message },
+  ChangedYnabToken: { token: Schema.String },
+  LeftYnabToken: {},
+  PressedConnectYnab: {},
+  PressedStartCopy: {},
+  PressedSyncNow: {},
+  YnabSettled: {}
 })
 export type Message = typeof Message.Type
 
@@ -47,7 +60,10 @@ export const OutMessage = defineMessageUnion({
   CreateToken: { name: ApiTokenName },
   RevokeToken: { id: ApiTokenId },
   LogOut: {},
-  Admin: { request: AdminBackup.Request }
+  Admin: { request: AdminBackup.Request },
+  ConnectYnab: { token: Schema.String },
+  StartYnabCopy: {},
+  SyncFromYnab: {}
 })
 export type OutMessage = typeof OutMessage.Type
 
@@ -69,6 +85,23 @@ const createdToken = (model: Model): Return => {
     })
   })
 }
+
+const connectYnab = (model: Model): Return => {
+  const checked = ynabForm.submit(model)
+
+  return Option.match(checked.values, {
+    onNone: () => ({ model: checked.draft }),
+    onSome: ({ ynabToken }) => ({
+      model: { ...model, ...ynabForm.blank, ynabWorking: true },
+      outMessage: OutMessage.ConnectYnab({ token: ynabToken })
+    })
+  })
+}
+
+const working = (model: Model, outMessage: OutMessage): Return => ({
+  model: { ...model, ynabWorking: true },
+  outMessage
+})
 
 const admin = (model: Model, message: AdminBackup.Message): Return => {
   const next = AdminBackup.update(model.admin, message)
@@ -92,5 +125,11 @@ export const update = (model: Model, message: Message, preferences: Preferences)
     DismissedSecret: () => ({ model: { ...model, secret: Option.none() } }),
     ReceivedSecret: ({ secret }) => ({ model: { ...model, secret: Option.some(secret) } }),
     PressedLogOut: () => ({ model, outMessage: OutMessage.LogOut() }),
-    Admin: (got) => admin(model, got.message)
+    Admin: (got) => admin(model, got.message),
+    ChangedYnabToken: ({ token }) => ({ model: ynabForm.edit(model, "ynabToken", token) }),
+    LeftYnabToken: () => ({ model: ynabForm.leave(model, "ynabToken") }),
+    PressedConnectYnab: () => connectYnab(model),
+    PressedStartCopy: () => working(model, OutMessage.StartYnabCopy()),
+    PressedSyncNow: () => working(model, OutMessage.SyncFromYnab()),
+    YnabSettled: () => ({ model: { ...model, ynabWorking: false } })
   })

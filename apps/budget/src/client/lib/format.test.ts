@@ -2,7 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { Month } from "../../kernel/Month.ts"
-import { money, monthTitle, shortDate, slashDate, statusText, unsignedMoney } from "./format.ts"
+import { momentText, money, monthTitle, shortDate, slashDate, statusText, unsignedMoney } from "./format.ts"
 
 describe("format", () => {
   it("money is dollars and cents, with the minus sign before the dollar sign", () => {
@@ -30,5 +30,11 @@ describe("format", () => {
     expect(statusText({ _tag: "Spent", spent: dollars(320), target: dollars(500) })).toBe("Spent $320.00 of $500.00")
     expect(statusText({ _tag: "Funded" })).toBe("Funded")
     expect(statusText({ _tag: "Quiet" })).toBe("")
+  })
+})
+
+describe("a moment in the person's time zone", () => {
+  it("reads as a short date and time where they are", () => {
+    expect(momentText("2026-11-02T14:15:00.000Z", "America/Toronto")).toBe("Nov 2, 9:15 AM")
   })
 })

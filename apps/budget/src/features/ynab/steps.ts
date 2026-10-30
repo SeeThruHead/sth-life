@@ -2,12 +2,14 @@ import { Effect, Option } from "effect"
 import type * as Action from "@sth-life/framework/Action.ts"
 import { Outbox } from "@sth-life/framework/Outbox.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
+import { Today } from "@sth-life/kernel/Today.ts"
 import type { UserId } from "../../kernel/Ids.ts"
+import { addMonths, monthOf } from "../../kernel/Month.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
 import { BudgetExists } from "../../domains/configuration/Budget.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
-import { CopyStarted, NoCopy } from "../../domains/ynab/Plan.ts"
-import { Ynab, YnabUnavailable } from "../../domains/ynab/Ynab.ts"
+import { CopyStarted, NoCopy, YnabUnavailable } from "../../domains/ynab/Plan.ts"
+import { Ynab } from "../../domains/ynab/Ynab.ts"
 import { audit } from "./Audit.ts"
 import { copyPlan } from "./Copy.ts"
 import type { ConnectYnab, GetYnabCopy, StartYnabCopy, SyncFromYnab } from "./contract.ts"
@@ -43,7 +45,7 @@ export const ynabCopy = Effect.fnUntraced(function* (input: Action.Input<typeof 
   const actor = yield* Actor
   const ynab = yield* Ynab
   const copy = Option.map(yield* ynab.copy(actor.userId), (found) =>
-    input.differences === false ? { ...found, differences: null } : found
+    input.audit === false ? { ...found, audit: null } : found
   )
 
   return { ...connected, copy: Option.getOrNull(copy) }
@@ -69,7 +71,8 @@ export const startCopy = Effect.fnUntraced(function* (input: Action.Input<typeof
   const configuration = yield* Configuration
   if (Option.isSome(yield* ynab.copy(actor.userId))) return yield* new CopyStarted()
   if (Option.isSome(yield* Effect.option(configuration.setup(actor.userId)))) return yield* new BudgetExists()
-  yield* ynab.start(actor.userId, input.start)
+  const today = yield* (yield* Today).of(actor.userId)
+  yield* ynab.start(actor.userId, input.start ?? addMonths(monthOf(today), 1))
 
   yield* (yield* Outbox).enqueue(Ynab.syncing, { userId: actor.userId })
 })

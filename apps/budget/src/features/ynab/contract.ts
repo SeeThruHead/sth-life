@@ -4,8 +4,7 @@ import { RpcGroup } from "effect/rpc"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Month } from "../../kernel/Month.ts"
 import { BudgetExists } from "../../domains/configuration/Budget.ts"
-import { CopyStarted, CopyState, NoCopy } from "../../domains/ynab/Plan.ts"
-import { YnabUnavailable } from "../../domains/ynab/Ynab.ts"
+import { CopyStarted, CopyState, NoCopy, YnabTokenInput, YnabUnavailable } from "../../domains/ynab/Plan.ts"
 
 export const YnabCopy = Schema.Struct({
   connected: Schema.NullOr(Schema.String),
@@ -16,8 +15,8 @@ export type YnabCopy = typeof YnabCopy.Type
 
 export const GetYnabCopy = Action.query("GetYnabCopy", {
   description:
-    "Whether YNAB is connected (the plan's name, or the problem reaching it), and the YNAB copy: the month it started, when it last synced, its last error, and the audit of the month it compared: every account balance, category (assigned, activity, available) and Ready to Assign that differs between YNAB and Budget, in milliunits. differences: false leaves the audit's list out.",
-  input: { differences: Schema.optionalKey(Schema.Boolean) },
+    "Whether YNAB is connected (the plan's name, or the problem reaching it), and the YNAB copy: the month it started, when it last synced, its last error, and the audit of the month it compared: every account balance, category (assigned, activity, available) and Ready to Assign that differs between YNAB and Budget, in milliunits. audit: false leaves the audit out.",
+  input: { audit: Schema.optionalKey(Schema.Boolean) },
   success: YnabCopy,
   error: Schema.Never
 })
@@ -25,15 +24,15 @@ export const GetYnabCopy = Action.query("GetYnabCopy", {
 export const ConnectYnab = Action.command("ConnectYnab", {
   description:
     "Connect YNAB with a personal access token from YNAB's developer settings. Someone who signs in with Pocket ID and connected YNAB in Wish Farm is connected here already.",
-  input: { token: Schema.String.check(Schema.isNonEmpty({ message: "Paste the token" })) },
+  input: { token: YnabTokenInput },
   success: Schema.Struct({ planName: Schema.String }),
   error: YnabUnavailable
 })
 
 export const StartYnabCopy = Action.command("StartYnabCopy", {
   description:
-    "Start a budget that copies YNAB from the first day of start (YYYY-MM): each account opens at its balance the day before, each category with what YNAB carries into start, then every transaction from start on, every month's assignments and the scheduled transactions are copied, and the copy syncs every hour. Only for someone with no budget yet.",
-  input: { start: Month },
+    "Start a budget that copies YNAB from the first day of start (YYYY-MM, the month after this one unless given): each account opens at its balance the day before, each category with what YNAB carries into start, then every transaction from start on, every month's assignments and the scheduled transactions are copied, and the copy syncs every hour. Only for someone with no budget yet.",
+  input: { start: Schema.optionalKey(Month) },
   success: Schema.Void,
   error: Schema.Union([YnabUnavailable, BudgetExists, CopyStarted])
 })

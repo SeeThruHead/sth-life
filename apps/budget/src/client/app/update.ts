@@ -92,7 +92,10 @@ const settings = (session: Ready, message: Settings.Message): Step => {
     }),
     LogOut: () => ({ session: base, commands: [Commands.LogOut()] }),
     Admin: ({ request }) => ({ session: base, commands: [adminCommand(request)] }),
-    ChoseDemoMode: ({ on }) => ({ session: base, commands: [Commands.RememberDemoMode({ on })] })
+    ChoseDemoMode: ({ on }) => ({ session: base, commands: [Commands.RememberDemoMode({ on })] }),
+    ConnectYnab: ({ token }) => ({ session: base, commands: [Commands.ConnectYnab({ token })] }),
+    StartYnabCopy: () => ({ session: base, commands: [Commands.StartYnabCopy()] }),
+    SyncFromYnab: () => ({ session: base, commands: [Commands.SyncFromYnab()] })
   })
 }
 
@@ -110,10 +113,14 @@ export const update = (model: Model, message: Message): Return =>
     VersionChecked: () => ({ model }),
     DemoModeChanged: ({ on }) => ({ model: { ...model, demo: on } }),
     Authenticated: () => ({ model: { ...model, session: { _tag: "Loading" } }, commands: [Commands.LoadAll()] }),
-    Failed: ({ error }) => ({
-      model: { ...model, notice: Option.some(error) },
-      commands: model.session._tag === "Ready" ? [Commands.LoadAll()] : []
-    }),
+    Failed: ({ error }) => {
+      const settled = onReady(model, (session) => settings(session, Settings.Message.YnabSettled()))
+
+      return {
+        model: { ...settled.model, notice: Option.some(error) },
+        commands: model.session._tag === "Ready" ? [Commands.LoadAll()] : []
+      }
+    },
     DismissedNotice: () => ({ model: { ...model, notice: Option.none() } }),
     Navigated: ({ page }) => onReady(model, (session) => ({ session: { ...session, page } })),
     GotAuth: ({ message: child }) => auth(model, child),
@@ -131,7 +138,14 @@ export const update = (model: Model, message: Message): Return =>
 
         return settings(withToken, Settings.Message.ReceivedSecret({ secret }))
       }),
-    TokenRevoked: () => ({ model })
+    TokenRevoked: () => ({ model }),
+    YnabLoaded: ({ ynab }) =>
+      onReady(model, (session) =>
+        settings(
+          withData(session, (data) => ({ ...data, ynab })),
+          Settings.Message.YnabSettled()
+        )
+      )
   })
 
 export const init = (model: Model): Return => ({ model, commands: [Commands.LoadAll()] })

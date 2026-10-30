@@ -10,21 +10,12 @@ import { defineTopic } from "@sth-life/framework/Outbox.ts"
 import { Stores } from "@sth-life/framework/Stores.ts"
 import { UserId } from "../../kernel/Ids.ts"
 import type { Month } from "../../kernel/Month.ts"
-import { auditedMonth, monthOfYnab } from "./Plan.ts"
+import { YnabUnavailable, auditedMonth, monthOfYnab } from "./Plan.ts"
 import type { CopyState, YnabRead } from "./Plan.ts"
 import { YnabRepo } from "./YnabRepo.ts"
 import type { Audit } from "./YnabRepo.ts"
 
 export type BudgetCalls = RpcClient.FromGroup<typeof BudgetApi, RpcClientError.RpcClientError>
-
-export class YnabUnavailable extends Schema.TaggedError<YnabUnavailable, { readonly brand: unique symbol }>()(
-  "YnabUnavailable",
-  { reason: Schema.String }
-) {
-  override get message() {
-    return this.reason
-  }
-}
 
 export class Connector extends Context.Service<Connector, { readonly calls: Option.Option<BudgetCalls> }>()(
   "budget/domains/ynab/Connector"

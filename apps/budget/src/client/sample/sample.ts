@@ -5,8 +5,60 @@ import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
 import { ApiTokenId, UserId } from "../../kernel/Ids.ts"
 import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
 import type { Data } from "../app/model.ts"
+import type { YnabCopy } from "../../features/ynab/contract.ts"
+import { Month } from "../../kernel/Month.ts"
 
-export const data = (appearance: Appearance = defaultPreferences.appearance): Data => ({
+export const copying: YnabCopy = {
+  connected: "Household",
+  problem: null,
+  copy: {
+    start: Month.make("2026-11"),
+    startedAt: "2026-10-30T20:00:00.000Z",
+    syncedAt: "2026-11-02T14:15:00.000Z",
+    planName: "Household",
+    error: null,
+    audit: { month: Month.make("2026-11"), differences: [] }
+  }
+}
+
+export const justStarted: YnabCopy = {
+  connected: "Household",
+  problem: null,
+  copy: {
+    start: Month.make("2026-11"),
+    startedAt: "2026-10-30T20:00:00.000Z",
+    syncedAt: null,
+    planName: null,
+    error: null,
+    audit: null
+  }
+}
+
+export const notConnected: YnabCopy = { connected: null, problem: null, copy: null }
+
+export const connected: YnabCopy = { connected: "Household", problem: null, copy: null }
+
+export const drifting: YnabCopy = {
+  ...copying,
+  copy: {
+    start: Month.make("2026-11"),
+    startedAt: "2026-10-30T20:00:00.000Z",
+    syncedAt: "2026-11-02T14:15:00.000Z",
+    planName: "Household",
+    error: "YNAB refused the request (429): Too many requests",
+    audit: {
+      month: Month.make("2026-11"),
+      differences: [
+        { what: "account", name: "Chequing", field: "cleared", ynab: 1250000, budget: 1210000 },
+        { what: "category", name: "Groceries", field: "available", ynab: 230000, budget: 270000 },
+        { what: "ready", name: "Ready to Assign", field: "ready", ynab: 0, budget: 40000 }
+      ]
+    }
+  }
+}
+
+export const data = (appearance: Appearance = defaultPreferences.appearance, ynab: YnabCopy = copying): Data => ({
+  ynab,
   profile: {
     profile: {
       userId: UserId.make("01900000-0000-7000-8000-e00000000001"),
