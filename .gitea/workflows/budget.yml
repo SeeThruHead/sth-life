@@ -8,11 +8,13 @@ on:
       - "packages/framework/**"
       - "packages/platform/**"
       - "packages/lint/**"
+      - "packages/testing/**"
+      - "ci/**"
       - "package.json"
       - "bun.lock"
       - ".moon/**"
       - "dagger/**"
-      - "scripts/ci/check-exists"
+      - "scripts/ci/**"
       - ".gitea/workflows/budget.yml"
       - "!**/.tickets/**"
       - "!**/*.md"
@@ -23,6 +25,8 @@ on:
       - "packages/framework/**"
       - "packages/platform/**"
       - "packages/lint/**"
+      - "packages/testing/**"
+      - "ci/**"
       - "package.json"
       - "bun.lock"
       - ".moon/**"
@@ -53,4 +57,10 @@ jobs:
         if: steps.checked.outputs.exists != 'true'
         env:
           MOON_CACHE_TOKEN: ${{ secrets.MOON_CACHE_TOKEN }}
-        run: dagger call check --source . --app budget --moon-cache-token env:MOON_CACHE_TOKEN
+        run: ./scripts/ci/check check --app budget --moon-cache-token env:MOON_CACHE_TOKEN
+      - name: Report CI metrics
+        if: always()
+        env:
+          CI_METRICS_TOKEN: ${{ secrets.CI_METRICS_TOKEN }}
+          CI_GRAFANA_TOKEN: ${{ secrets.CI_GRAFANA_TOKEN }}
+        run: ./scripts/ci/report

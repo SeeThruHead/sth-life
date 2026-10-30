@@ -9,5 +9,6 @@ dagger/sdk/
 .moon/cache/
 image.txt
 test-results/
+.ci-reports/
 playwright-report/
 .DS_Store

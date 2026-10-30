@@ -1,6 +1,6 @@
-import type { ViteUserConfig } from "vitest/config"
+import { type Config, withCi } from "./Ci.ts"
 
-export type Config = ViteUserConfig
+export type { Config } from "./Ci.ts"
 type Test = NonNullable<Config["test"]>
 type Coverage = NonNullable<Test["coverage"]>
 
@@ -99,18 +99,19 @@ export type PackageSuite = {
   readonly sequential?: boolean
 }
 
-export const packageSuite = (suite: PackageSuite): Config => ({
-  test: {
-    testTimeout,
-    name: suite.name,
-    include: [...(suite.include ?? ["src/**/*.test.ts"])],
-    ...(suite.sequential ? { sequence: { concurrent: false } } : {}),
-    coverage: fullCoverage(suite.covered ?? ["src/**"], suite.uncovered ?? [])
-  }
-})
+export const packageSuite = (suite: PackageSuite): Config =>
+  withCi({
+    test: {
+      testTimeout,
+      name: suite.name,
+      include: [...(suite.include ?? ["src/**/*.test.ts"])],
+      ...(suite.sequential ? { sequence: { concurrent: false } } : {}),
+      coverage: fullCoverage(suite.covered ?? ["src/**"], suite.uncovered ?? [])
+    }
+  })
 
 export const select = (suites: Readonly<Record<string, Config>>, chosen = Bun.env["VITEST_SUITE"] ?? ""): Config => {
   const suite = suites[chosen]
-  if (suite) return suite
+  if (suite) return withCi(suite)
   throw new Error(`Set VITEST_SUITE to one of: ${Object.keys(suites).join(", ")} (got "${chosen}")`)
 }

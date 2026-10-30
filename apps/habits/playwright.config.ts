@@ -1,3 +1,4 @@
+import { playwrightReporters } from "@sth-life/testing/Ci.ts"
 import { defineConfig, devices } from "@playwright/test"
 import { defineBddConfig } from "playwright-bdd"
 
@@ -14,7 +15,7 @@ export default defineConfig({
   workers: 1,
   retries: 1,
   fullyParallel: false,
-  reporter: [["list"]],
+  reporter: playwrightReporters(),
   timeout: 90_000,
   expect: { timeout: 10_000 },
   use: { trace: "retain-on-failure" },

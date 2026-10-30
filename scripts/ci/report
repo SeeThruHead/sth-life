@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -uo pipefail
+if [ ! -d .ci-reports ]; then
+  echo "No CI reports to send"
+  exit 0
+fi
+if ! dagger call report --source . --reports .ci-reports \
+  --metrics-token env:CI_METRICS_TOKEN --grafana-token env:CI_GRAFANA_TOKEN \
+  --repo "$GITHUB_REPOSITORY" --workflow "$GITHUB_WORKFLOW" --job "$GITHUB_JOB" \
+  --run-id "$GITHUB_RUN_ID" --run-attempt "${GITHUB_RUN_ATTEMPT:-1}" \
+  --sha "$GITHUB_SHA" --ref "$GITHUB_REF" --box "${GITEA_RUNNER_NAME:-${RUNNER_NAME:-}}"; then
+  echo "CI metrics were not sent; the run's own result stands" >&2
+fi
+exit 0

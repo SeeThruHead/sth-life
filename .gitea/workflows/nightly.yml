@@ -19,4 +19,10 @@ jobs:
       - name: Check ${{ matrix.app }} with the cache in write-only mode
         env:
           MOON_CACHE_TOKEN: ${{ secrets.MOON_CACHE_TOKEN }}
-        run: dagger call check --source . --app ${{ matrix.app }} --moon-cache-token env:MOON_CACHE_TOKEN --moon-cache write
+        run: ./scripts/ci/check check --app ${{ matrix.app }} --moon-cache-token env:MOON_CACHE_TOKEN --moon-cache write
+      - name: Report CI metrics
+        if: always()
+        env:
+          CI_METRICS_TOKEN: ${{ secrets.CI_METRICS_TOKEN }}
+          CI_GRAFANA_TOKEN: ${{ secrets.CI_GRAFANA_TOKEN }}
+        run: ./scripts/ci/report

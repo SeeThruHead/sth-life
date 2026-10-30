@@ -9,6 +9,7 @@ on:
       - "apps/rewards/**"
       - "apps/suite/**"
       - "packages/**"
+      - "ci/**"
       - "package.json"
       - "bun.lock"
       - ".moon/**"
@@ -26,6 +27,7 @@ on:
       - "apps/rewards/**"
       - "apps/suite/**"
       - "packages/**"
+      - "ci/**"
       - "package.json"
       - "bun.lock"
       - ".moon/**"
@@ -57,7 +59,7 @@ jobs:
         if: steps.image.outputs.exists != 'true'
         env:
           MOON_CACHE_TOKEN: ${{ secrets.MOON_CACHE_TOKEN }}
-        run: dagger call check --source . --app suite --end-to-end=false --moon-cache-token env:MOON_CACHE_TOKEN
+        run: ./scripts/ci/check check --app suite --end-to-end=false --moon-cache-token env:MOON_CACHE_TOKEN
       - name: Publish
         if: github.event_name == 'push' && steps.image.outputs.exists != 'true'
         env:
@@ -78,4 +80,10 @@ jobs:
       - name: End to end, after the deploy
         env:
           MOON_CACHE_TOKEN: ${{ secrets.MOON_CACHE_TOKEN }}
-        run: dagger call check --source . --app suite --checks=false --moon-cache-token env:MOON_CACHE_TOKEN
+        run: ./scripts/ci/check e2e --app suite --checks=false --moon-cache-token env:MOON_CACHE_TOKEN
+      - name: Report CI metrics
+        if: always()
+        env:
+          CI_METRICS_TOKEN: ${{ secrets.CI_METRICS_TOKEN }}
+          CI_GRAFANA_TOKEN: ${{ secrets.CI_GRAFANA_TOKEN }}
+        run: ./scripts/ci/report

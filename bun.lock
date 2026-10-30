@@ -499,9 +499,12 @@
     "packages/testing": {
       "name": "@sth-life/testing",
       "dependencies": {
+        "@effect/platform-bun": "4.0.5",
+        "effect": "4.0.5",
         "vitest": "5.0.5",
       },
       "devDependencies": {
+        "@effect/vitest": "4.0.5",
         "@types/bun": "1.4.3",
         "@vitest/coverage-istanbul": "5.0.5",
         "oxfmt": "0.73.0",
