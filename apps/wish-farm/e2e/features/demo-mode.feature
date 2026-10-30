@@ -8,9 +8,8 @@ Feature: Demo mode
     When I go to "Settings"
     And I turn "Demo mode" on
     And I go to "Plan"
-    And I see "From cash on hand"
-    Then no amount from my plan shows on screen
     And I see "Bike"
+    Then no amount from my plan shows on screen
     When I switch to the calendar
     Then no amount from my plan shows on screen
     When I go to "Setup"
@@ -23,5 +22,5 @@ Feature: Demo mode
     When I go to "Settings"
     And I turn "Demo mode" off
     And I go to "Plan"
-    And I see "From cash on hand"
+    And I see "Bike"
     Then the amount "$2,345.67" shows on screen
