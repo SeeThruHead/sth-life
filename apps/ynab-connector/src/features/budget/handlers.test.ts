@@ -24,6 +24,7 @@ describe("the YNAB connector", () => {
         const october = yield* budget.MonthOf({ person: shane, month: "2026-10-01" })
         yield* budget.Scheduled({ person: shane })
         yield* budget.Transactions({ person: shane, since: "2026-10-01" })
+        yield* budget.Payees({ person: shane })
         yield* budget.Disconnect({ person: shane })
         const after = yield* Effect.flip(budget.Categories({ person: shane }))
 
@@ -40,7 +41,8 @@ describe("the YNAB connector", () => {
           "current good p-new",
           "months good p-new",
           "scheduled good p-new",
-          "transactions good p-new 2026-10-01"
+          "transactions good p-new 2026-10-01",
+          "payees good p-new"
         ])
         assert.strictEqual(after.message, "no YNAB account is connected")
       }).pipe(Effect.scoped)

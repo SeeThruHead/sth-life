@@ -41,6 +41,18 @@ describe("YNAB sample fixtures", () => {
       const spent = yield* ynab.transactions(token, plan.id, "2026-08-01")
       assert.isAbove(spent.length, 0)
       assert.isTrue(spent.every((each) => each.memo === null || each.memo === "memo"))
+      assert.isTrue(spent.every((each) => each.cleared !== undefined))
+      const partnered = spent.flatMap((each) => {
+        const partner = spent.find((other) => other.id === each.transfer_transaction_id)
+
+        return partner === undefined ? [] : [each.amount + partner.amount]
+      })
+      assert.isAbove(partnered.length, 0)
+      assert.isTrue(partnered.every((total) => total === 0))
+      const payees = yield* ynab.payees(token, plan.id)
+      assert.isTrue(payees.some((payee) => payee.name === "Starting Balance"))
+      assert.isTrue(payees.some((payee) => payee.transfer_account_id !== null))
+      assert.isTrue((yield* ynab.accounts(token, plan.id)).every((account) => account.cleared_balance !== undefined))
       const scheduled = yield* ynab.scheduledTransactions(token, plan.id)
       const first = scheduled[0]
       if (first === undefined) return assert.fail("the captured scheduled transactions are empty")

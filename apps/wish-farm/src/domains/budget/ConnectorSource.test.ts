@@ -222,6 +222,7 @@ const client = (failing: boolean, funded: Funded = fundedAhead) =>
       updateScheduled: () => Effect.die("not used"),
       deleteScheduled: () => Effect.void,
       transactions: () => Effect.succeed(spending),
+      payees: () => Effect.succeed([]),
       createCategoryGroup: () => Effect.succeed("g"),
       createCategory: () => Effect.succeed("c"),
       setAssigned: () => Effect.void,
@@ -254,6 +255,7 @@ const handlersOver = (ynab: YnabClient["Service"]) =>
     Months: () => ynab.months("t", "p").pipe(Effect.mapError(refusal)),
     Scheduled: () => ynab.scheduledTransactions("t", "p").pipe(Effect.mapError(refusal)),
     Transactions: ({ since }) => ynab.transactions("t", "p", since).pipe(Effect.mapError(refusal)),
+    Payees: () => ynab.payees("t", "p").pipe(Effect.mapError(refusal)),
     SetTarget: ({ categoryId, target }) => ynab.setTarget("t", "p", categoryId, target).pipe(Effect.mapError(refusal)),
     MoveCategory: ({ categoryId, groupId }) =>
       ynab.moveCategory("t", "p", categoryId, groupId).pipe(Effect.mapError(refusal)),
@@ -480,6 +482,7 @@ const writing = Effect.gen(function* () {
         month: () => Effect.die("not used"),
         scheduledTransactions: () => Effect.succeed([]),
         transactions: () => Effect.succeed([]),
+        payees: () => Effect.succeed([]),
         createCategoryGroup: () => Effect.succeed("g"),
         createCategory: () => Effect.succeed("c"),
         setAssigned: (_token, _plan, month, categoryId, budgeted) =>

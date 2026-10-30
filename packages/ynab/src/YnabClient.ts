@@ -25,7 +25,8 @@ export const Category = Schema.Struct({
   goal_cadence_frequency: Schema.NullOr(Schema.Int),
   goal_day: Schema.NullOr(Schema.Int),
   goal_target_month: Schema.NullOr(Schema.String),
-  goal_target_date: Schema.optionalKey(Schema.NullOr(Schema.String))
+  goal_target_date: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  note: Schema.optionalKey(Schema.NullOr(Schema.String))
 })
 export type Category = typeof Category.Type
 
@@ -46,6 +47,8 @@ export const Account = Schema.Struct({
   closed: Schema.Boolean,
   deleted: Schema.Boolean,
   balance: Schema.Int,
+  cleared_balance: Schema.optionalKey(Schema.Int),
+  note: Schema.optionalKey(Schema.NullOr(Schema.String)),
   transfer_payee_id: Schema.optionalKey(Schema.NullOr(Schema.String))
 })
 export type Account = typeof Account.Type
@@ -86,6 +89,8 @@ export const ScheduledTransaction = Schema.Struct({
   payee_name: Schema.NullOr(Schema.String),
   category_id: Schema.NullOr(Schema.String),
   category_name: Schema.NullOr(Schema.String),
+  transfer_account_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  flag_color: Schema.optionalKey(Schema.NullOr(Schema.String)),
   deleted: Schema.Boolean
 })
 export type ScheduledTransaction = typeof ScheduledTransaction.Type
@@ -96,6 +101,8 @@ export const SubTransaction = Schema.Struct({
   amount: Schema.Int,
   memo: Schema.NullOr(Schema.String),
   category_id: Schema.NullOr(Schema.String),
+  payee_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  transfer_account_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
   deleted: Schema.Boolean
 })
 export type SubTransaction = typeof SubTransaction.Type
@@ -106,13 +113,26 @@ export const Transaction = Schema.Struct({
   amount: Schema.Int,
   memo: Schema.NullOr(Schema.String),
   account_id: Schema.String,
+  payee_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
   payee_name: Schema.NullOr(Schema.String),
   category_id: Schema.NullOr(Schema.String),
   transfer_account_id: Schema.NullOr(Schema.String),
+  transfer_transaction_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  cleared: Schema.optionalKey(Schema.Literals(["cleared", "uncleared", "reconciled"])),
+  approved: Schema.optionalKey(Schema.Boolean),
+  flag_color: Schema.optionalKey(Schema.NullOr(Schema.String)),
   deleted: Schema.Boolean,
   subtransactions: Schema.Array(SubTransaction)
 })
 export type Transaction = typeof Transaction.Type
+
+export const Payee = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  transfer_account_id: Schema.NullOr(Schema.String),
+  deleted: Schema.Boolean
+})
+export type Payee = typeof Payee.Type
 
 export type NewScheduled = {
   readonly account_id: string
@@ -148,6 +168,7 @@ const MonthsBody = data(Schema.Struct({ months: Schema.Array(MonthSummary) }))
 const MonthDetailBody = data(Schema.Struct({ month: MonthDetail }))
 const ScheduledBody = data(Schema.Struct({ scheduled_transactions: Schema.Array(ScheduledTransaction) }))
 const TransactionsBody = data(Schema.Struct({ transactions: Schema.Array(Transaction) }))
+const PayeesBody = data(Schema.Struct({ payees: Schema.Array(Payee) }))
 const CreatedGroupBody = data(Schema.Struct({ category_group: Schema.Struct({ id: Schema.String }) }))
 const CreatedCategoryBody = data(Schema.Struct({ category: Schema.Struct({ id: Schema.String }) }))
 const OneScheduledBody = data(Schema.Struct({ scheduled_transaction: ScheduledTransaction }))
@@ -188,6 +209,7 @@ export class YnabClient extends Context.Service<
       id: string
     ): Effect.Effect<Option.Option<ScheduledTransaction>, YnabError>
     transactions(token: string, planId: string, sinceDate: string): Effect.Effect<ReadonlyArray<Transaction>, YnabError>
+    payees(token: string, planId: string): Effect.Effect<ReadonlyArray<Payee>, YnabError>
     setTarget(token: string, planId: string, categoryId: string, target: Target | null): Effect.Effect<void, YnabError>
     moveCategory(token: string, planId: string, categoryId: string, groupId: string): Effect.Effect<void, YnabError>
     createScheduled(
@@ -298,6 +320,11 @@ export class YnabClient extends Context.Service<
 
           return (yield* Schema.decodeUnknownEffect(TransactionsBody)(body).pipe(Effect.mapError(unreadable))).data
             .transactions
+        }),
+        payees: Effect.fn("YnabClient.payees")(function* (token: string, planId: string) {
+          const body = yield* json(token, `/plans/${planId}/payees`)
+
+          return (yield* Schema.decodeUnknownEffect(PayeesBody)(body).pipe(Effect.mapError(unreadable))).data.payees
         }),
         setTarget: Effect.fn("YnabClient.setTarget")(function* (
           token: string,

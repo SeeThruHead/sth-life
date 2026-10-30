@@ -48,8 +48,17 @@ const kept = new Set([
   "Uncategorized"
 ])
 
-const [plans, categories, accounts, month, months, scheduled, transactions] = await Promise.all(
-  ["plans", "categories", "accounts", "month-current", "months", "scheduled_transactions", "transactions"].map(read)
+const [plans, categories, accounts, month, months, scheduled, transactions, payees] = await Promise.all(
+  [
+    "plans",
+    "categories",
+    "accounts",
+    "month-current",
+    "months",
+    "scheduled_transactions",
+    "transactions",
+    "payees"
+  ].map(read)
 )
 const dataOf = (body: Json | undefined): Json => (body === undefined ? {} : (body["data"] as Json))
 
@@ -57,6 +66,16 @@ const accountList = list(dataOf(accounts)["accounts"])
 const accountNames = new Map(
   accountList.map((account, at) => [text(account, "id"), `${text(account, "type")} account ${at + 1}`] as const)
 )
+const builtInPayees = new Set(["Starting Balance", "Manual Balance Adjustment", "Reconciliation Balance Adjustment"])
+const payeeList = list(dataOf(payees)["payees"])
+const payeeName = (entry: Json): string => {
+  const account = field(entry, "transfer_account_id")
+  if (typeof account === "string") return `Transfer : ${accountNames.get(account) ?? "Account"}`
+  if (builtInPayees.has(text(entry, "name"))) return text(entry, "name")
+
+  return `Payee ${text(entry, "id").slice(0, 8)}`
+}
+const payeeNames = new Map(payeeList.map((entry) => [text(entry, "id"), payeeName(entry)] as const))
 const groups = list(dataOf(categories)["category_groups"])
 const categoryList = groups.flatMap((group) => list(group["categories"]))
 const categoryNames = new Map(
@@ -144,7 +163,15 @@ const fakeScheduled = (entry: Json): Json => {
 }
 
 const payee = (value: Json, key: string): string | null =>
-  field(value, key) === null ? null : `Payee ${text(value, "payee_id").slice(0, 8)}`
+  field(value, key) === null
+    ? null
+    : (payeeNames.get(text(value, "payee_id")) ?? `Payee ${text(value, "payee_id").slice(0, 8)}`)
+
+const amountKey = (entry: Json): string => {
+  const partner = field(entry, "transfer_transaction_id")
+
+  return typeof partner === "string" ? [text(entry, "id"), partner].toSorted().join(":") : text(entry, "id")
+}
 
 const description = (value: Json, key: string, id: string): string | null =>
   field(value, key) === null || field(value, key) === undefined ? null : `SPEND ${id.slice(0, 6)}`
@@ -163,7 +190,7 @@ const fakeTransaction = (entry: Json): Json => {
   const amount =
     subtransactions.length > 0
       ? subtransactions.reduce((sum, sub) => sum + Number(sub["amount"]), 0)
-      : money(`${id}:amount`, 2, 900, sign)
+      : money(`${amountKey(entry)}:amount`, 2, 900, sign)
 
   return {
     ...entry,
@@ -233,6 +260,12 @@ await Promise.all([
     data: {
       ...dataOf(scheduled),
       scheduled_transactions: list(dataOf(scheduled)["scheduled_transactions"]).map(fakeScheduled)
+    }
+  }),
+  write("payees", {
+    data: {
+      ...dataOf(payees),
+      payees: payeeList.map((entry) => ({ ...entry, name: payeeNames.get(text(entry, "id")) ?? "Payee" }))
     }
   }),
   write("transactions", {

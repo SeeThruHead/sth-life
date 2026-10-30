@@ -1,0 +1,211 @@
+{
+  "data": {
+    "payees": [
+      {
+        "id": "0531c0be-ed44-4146-87ae-ce43ba8530e2",
+        "name": "Sample Property Co",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "50c4a6c2-40e7-4a31-845a-113c724eb114",
+        "name": "Sample Video",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "276eed05-782b-4cd2-822d-93cf17897533",
+        "name": "Farm Stand",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "6f34096a-c0bf-437e-8b77-ca1e475749ad",
+        "name": "Regional Train",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "614a2212-c030-4ce2-89e4-f9fe5e12bc7f",
+        "name": "Sample Insurance Co",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "0c15d264-b6ec-4fb0-8043-e77db684551b",
+        "name": "Noodle Bar",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "fb440703-e26e-40d7-86b7-05e0c8ceb6ed",
+        "name": "Game Store",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "3e5ed7ca-2aa6-430e-89eb-968932252b9f",
+        "name": "Fresh Market",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "dfb6acd9-401f-476d-8687-5510a25089f0",
+        "name": "Online Store",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "d21d2a37-ac94-4e01-8950-9c6b926266f8",
+        "name": "Pharmacy",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "a2bb790b-c3d4-4d5c-84d1-0c63e12953a2",
+        "name": "Sample Telecom",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "6323f851-f3e5-46fc-850c-883fde3120ad",
+        "name": "Pizza Place",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "027ba56b-f5b7-4371-8831-1d860396904e",
+        "name": "Hardware Store",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "3c0b2d46-4400-4613-808f-961982ed0cd9",
+        "name": "Sample Cloud",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "0e2cd501-4b61-4674-8553-76d3a2017787",
+        "name": "Ride Share",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "7668c7ff-332f-4d79-8b8a-77faa321ee63",
+        "name": "Acme Payroll",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "bd3f5a6a-3ddb-45de-8f12-c575b3ca1921",
+        "name": "Cinema",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "991d0887-1a82-4bea-84fb-7daeaace7dd2",
+        "name": "Sample Power",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "094c13a6-7634-4459-8c1f-3096e9947d79",
+        "name": "Bulk Foods",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "707aabaf-e8b2-49b8-8bfb-736a3f18a86e",
+        "name": "Sample Gas Co",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "93125241-9ee8-4fd0-8aa5-970335ad9b0e",
+        "name": "Bookshop",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "cffc5114-11da-4029-8198-4ae74e310254",
+        "name": "Sample Streaming",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "7ff40336-026b-43bf-8036-ed81b08ee168",
+        "name": "City Transit",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "e2818cad-50a3-4a5b-8a1f-d97cf2fc14d2",
+        "name": "Sample City Water",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "e8b6d72d-e2d2-4902-81e1-96c9f65f018a",
+        "name": "Corner Grocer",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "b32151ad-0851-4161-83cc-101d8c3a319b",
+        "name": "Electronics Store",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "3b69d79f-2294-4677-837c-35c4a92ed451",
+        "name": "Sample Music",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "f876ab41-0b7c-4968-8ae9-d47adf96552a",
+        "name": "Starting Balance",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "b269da28-b062-40c1-8737-caaf7021f53b",
+        "name": "Manual Balance Adjustment",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "0884a078-4c90-457f-89fc-3d2e32a713ce",
+        "name": "Reconciliation Balance Adjustment",
+        "transfer_account_id": null,
+        "deleted": false
+      },
+      {
+        "id": "eec92d5a-b172-4b6f-8ef4-eff1ee346495",
+        "name": "Transfer : Bank Chequing",
+        "transfer_account_id": "218c08ab-07ca-4777-8a60-5c574a596f72",
+        "deleted": false
+      },
+      {
+        "id": "5f443cd7-9926-4a89-8323-894015648f60",
+        "name": "Transfer : Bank Savings",
+        "transfer_account_id": "5fa988c1-4974-42e7-8ed2-a68fce924a12",
+        "deleted": false
+      },
+      {
+        "id": "0dea1aab-c8c1-44f6-8a2d-b43945f8fe80",
+        "name": "Transfer : Bank FHSA",
+        "transfer_account_id": "868d98d7-83ab-424b-8523-01c815f49251",
+        "deleted": false
+      },
+      {
+        "id": "20cf856b-8ab0-4392-8783-74d320126ae4",
+        "name": "Transfer : Bank TFSA",
+        "transfer_account_id": "c0884ed7-4577-489f-8c99-da561856ed4b",
+        "deleted": false
+      }
+    ],
+    "server_knowledge": 1
+  }
+}

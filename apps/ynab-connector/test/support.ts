@@ -99,6 +99,7 @@ export const fakeYnab = (fake: Ref.Ref<Fake>) =>
       scheduledTransactions: (token, planId) => Effect.as(noted(fake, `scheduled ${token} ${planId}`), []),
       scheduledTransaction: () => Effect.die("not used"),
       transactions: (token, planId, since) => Effect.as(noted(fake, `transactions ${token} ${planId} ${since}`), []),
+      payees: (token, planId) => Effect.as(noted(fake, `payees ${token} ${planId}`), []),
       setTarget: (_token, _planId, categoryId, target) =>
         Effect.flatMap(
           Ref.modify(fake, (state): readonly [boolean, Fake] => [
