@@ -153,10 +153,22 @@ const rollup = (assigned?: ReadonlySet<string>) =>
   planFrom(snapshot, day("2026-10-24"), assigned).expenses.find((expense) => expense.budgetId === "targets")
 
 describe("a budget turned into a plan", () => {
-  it("scheduled inflows become income on the budget's days and cadence", () => {
+  it("scheduled inflows become income on the budget's days and cadence, from the budget's next scheduled payday", () => {
     expect(planFrom(snapshot, day("2026-10-24")).incomes).toEqual([
-      { budgetId: "s-pay", name: "Income Employer", cadence: { _tag: "SemiMonthly" }, amount: dollars(7312.73) },
-      { budgetId: "s-gig", name: "Gig", cadence: { _tag: "Monthly", day: 9 }, amount: dollars(192.34) }
+      {
+        budgetId: "s-pay",
+        name: "Income Employer",
+        cadence: { _tag: "SemiMonthly" },
+        amount: dollars(7312.73),
+        next: day("2026-10-30")
+      },
+      {
+        budgetId: "s-gig",
+        name: "Gig",
+        cadence: { _tag: "Monthly", day: 9 },
+        amount: dollars(192.34),
+        next: day("2026-11-09")
+      }
     ])
   })
 

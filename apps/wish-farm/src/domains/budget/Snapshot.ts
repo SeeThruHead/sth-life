@@ -82,9 +82,11 @@ export type Planned = {
   readonly amount: Cents
 }
 
+export type PlannedIncome = Planned & { readonly next: Day }
+
 export type PlanFromBudget = {
   readonly cash: SignedCents
-  readonly incomes: ReadonlyArray<Planned>
+  readonly incomes: ReadonlyArray<PlannedIncome>
   readonly expenses: ReadonlyArray<Planned>
   readonly skipped: ReadonlyArray<string>
 }
@@ -161,7 +163,9 @@ export const planFrom = (
     cash: snapshot.cash,
     incomes: schedules
       .filter((schedule) => schedule.inflow)
-      .flatMap((schedule) => planned(schedule, schedule.payee.trim())),
+      .flatMap((schedule) =>
+        planned(schedule, schedule.payee.trim()).map((each) => ({ ...each, next: schedule.next }))
+      ),
     expenses: [
       ...outflows.flatMap((schedule) => planned(schedule, nameOf(schedule, outflows))),
       ...onceTargets,

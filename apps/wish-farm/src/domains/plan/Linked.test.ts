@@ -17,7 +17,8 @@ const linkedPay = {
   budgetId: "s-pay",
   name: IncomeName.make("Income Employer"),
   cadence: { _tag: "SemiMonthly" as const },
-  amount: dollars(7312.73)
+  amount: dollars(7312.73),
+  next: day("2026-11-15")
 }
 
 const linkedCar = {
@@ -28,7 +29,7 @@ const linkedCar = {
 }
 
 describe("budget entries merged into the plan", () => {
-  it("a new income starts today at its amount, lands on the day and remembers its budget entry", () => {
+  it("a new income starts today at its amount, lands on the day and remembers its budget entry and next payday", () => {
     expect(mergeIncome(undefined, linkedPay, today, incomeId)).toEqual({
       id: incomeId,
       name: "Income Employer",
@@ -36,11 +37,12 @@ describe("budget entries merged into the plan", () => {
       landing: "onTheDay",
       amounts: [{ from: today, amount: dollars(7312.73) }],
       startsOn: today,
-      budgetId: "s-pay"
+      budgetId: "s-pay",
+      nextPay: day("2026-11-15")
     })
   })
 
-  it("a known income keeps its id, start and history; a new amount applies from today, the same one changes nothing", () => {
+  it("a known income keeps its id, start and history and takes the budget's next payday; a new amount applies from today, the same one changes nothing", () => {
     const known: Income = {
       id: incomeId,
       name: IncomeName.make("Employer pay"),
@@ -49,12 +51,14 @@ describe("budget entries merged into the plan", () => {
       amounts: [{ from: day("2026-01-01"), amount: dollars(6700.36) }],
       startsOn: day("2026-01-01"),
       endsOn: day("2027-12-31"),
-      budgetId: "s-pay"
+      budgetId: "s-pay",
+      nextPay: day("2026-10-31")
     }
 
     expect(mergeIncome(known, linkedPay, today, IncomeId.make("01900000-0000-7000-8000-b00000000009"))).toEqual({
       ...known,
       name: "Income Employer",
+      nextPay: day("2026-11-15"),
       amounts: [
         { from: day("2026-01-01"), amount: dollars(6700.36) },
         { from: today, amount: dollars(7312.73) }

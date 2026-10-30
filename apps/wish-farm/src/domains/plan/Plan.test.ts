@@ -85,7 +85,8 @@ describe("Plan", () => {
           budgetId: "s-pay",
           name: IncomeName.make("Income Employer"),
           cadence: { _tag: "SemiMonthly" as const },
-          amount: dollars(7312.73)
+          amount: dollars(7312.73),
+          next: day("2026-10-30")
         }
         const car = {
           budgetId: "s-car",

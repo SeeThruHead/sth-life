@@ -1,5 +1,5 @@
 import { Array as Arr, Schema } from "effect"
-import type { Day } from "@sth-life/kernel/Day.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import type { ExpenseId, IncomeId } from "../../kernel/Ids.ts"
 import { Cents } from "../../kernel/Money.ts"
 import { ExpenseCadence, ExpenseName } from "./Expense.ts"
@@ -11,7 +11,8 @@ export const LinkedIncome = Schema.Struct({
   budgetId: Schema.String,
   name: IncomeName,
   cadence: IncomeCadence,
-  amount: Cents
+  amount: Cents,
+  next: Day
 })
 export type LinkedIncome = typeof LinkedIncome.Type
 
@@ -42,12 +43,14 @@ export const mergeIncome = (known: Income | undefined, linked: LinkedIncome, tod
         landing: "onTheDay",
         amounts: [{ from: today, amount: linked.amount }],
         startsOn: today,
-        budgetId: linked.budgetId
+        budgetId: linked.budgetId,
+        nextPay: linked.next
       }
     : {
         ...known,
         name: linked.name,
         cadence: linked.cadence,
+        nextPay: linked.next,
         amounts: withAmount(known.amounts, linked.amount, today)
       }
 

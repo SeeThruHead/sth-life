@@ -101,6 +101,18 @@ describe("income on its days", () => {
     ])
   })
 
+  it("a linked income counts no payday before the budget's next scheduled one, because that pay is already in cash", () => {
+    const enteredEarly = income({ _tag: "SemiMonthly" }, { nextPay: day("2026-11-15") })
+
+    expect(incomeDays(enteredEarly, day("2026-10-29"), day("2026-11-30")).map((each) => each.day)).toEqual([
+      "2026-11-13",
+      "2026-11-29"
+    ])
+    expect(
+      incomeDays(income({ _tag: "SemiMonthly" }), day("2026-10-29"), day("2026-11-30")).map((each) => each.day)
+    ).toEqual(["2026-10-30", "2026-11-13", "2026-11-29"])
+  })
+
   it("monthly, every two weeks, yearly and once each come on their own days, shifted off weekends", () => {
     const gig = income({ _tag: "Monthly", day: DayOfMonth.make(9) }, { landing: "onTheDay" })
     const biweekly = income({ _tag: "Biweekly", from: day("2026-10-30") }, { landing: "onTheDay" })

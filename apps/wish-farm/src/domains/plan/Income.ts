@@ -71,7 +71,8 @@ export const Income = Schema.Struct({
   amounts: Schema.NonEmptyArray(IncomeAmount),
   startsOn: Day,
   endsOn: Schema.optionalKey(Day),
-  budgetId: Schema.optionalKey(Schema.String)
+  budgetId: Schema.optionalKey(Schema.String),
+  nextPay: Schema.optionalKey(Day)
 })
 export type Income = typeof Income.Type
 
@@ -126,6 +127,7 @@ const amountFrom = (amounts: ReadonlyArray<IncomeAmount>, nominal: Day): Cents |
 
 const earning = (income: Income, nominal: Day): boolean => {
   if (nominal < income.startsOn) return false
+  if (income.nextPay !== undefined && nominal < income.nextPay) return false
 
   return income.endsOn === undefined || nominal <= income.endsOn
 }
