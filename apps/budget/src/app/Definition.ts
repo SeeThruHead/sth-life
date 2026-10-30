@@ -1,4 +1,4 @@
-import { Effect, Layer } from "effect"
+import { Layer } from "effect"
 import { Toolkit } from "effect/ai"
 import { AccountTools } from "@sth-life/framework/account/contract.ts"
 import { AccountHandlers, AccountToolHandlers } from "@sth-life/framework/account/handlers.ts"
@@ -14,6 +14,10 @@ import { MoneyTools } from "../features/money/contract.ts"
 import { MoneyHandlers, MoneyToolHandlers } from "../features/money/handlers.ts"
 import { TransactionsTools } from "../features/transactions/contract.ts"
 import { TransactionsHandlers, TransactionsToolHandlers } from "../features/transactions/handlers.ts"
+import { Ynab } from "../domains/ynab/Ynab.ts"
+import { YnabTools } from "../features/ynab/contract.ts"
+import { YnabHandlers, YnabToolHandlers } from "../features/ynab/handlers.ts"
+import { scheduledSync, syncing } from "../features/ynab/scheduled.ts"
 import { Api } from "./Api.ts"
 import { schema } from "./LiveSchema.ts"
 import { migrations } from "./migrations.ts"
@@ -26,18 +30,26 @@ export const declaration = {
   migrations,
   live: schema,
   api: Api,
-  handlers: Layer.mergeAll(AccountHandlers, AdminHandlers, ConfigurationHandlers, MoneyHandlers, TransactionsHandlers),
-  tools: Toolkit.merge(AccountTools, AdminTools, ConfigurationTools, MoneyTools, TransactionsTools),
+  handlers: Layer.mergeAll(
+    AccountHandlers,
+    AdminHandlers,
+    ConfigurationHandlers,
+    MoneyHandlers,
+    TransactionsHandlers,
+    YnabHandlers
+  ),
+  tools: Toolkit.merge(AccountTools, AdminTools, ConfigurationTools, MoneyTools, TransactionsTools, YnabTools),
   toolHandlers: Layer.mergeAll(
     AccountToolHandlers,
     AdminToolHandlers,
     ConfigurationToolHandlers,
     MoneyToolHandlers,
-    TransactionsToolHandlers
+    TransactionsToolHandlers,
+    YnabToolHandlers
   ),
-  domains: Layer.mergeAll(Configuration.layer, Transactions.layer),
-  deliverers: Effect.succeed([]),
-  jobs: Layer.empty,
+  domains: Layer.mergeAll(Configuration.layer, Transactions.layer, Ynab.layer),
+  deliverers: syncing,
+  jobs: scheduledSync,
   newUserPreferences: Life.standardPreferences
 }
 

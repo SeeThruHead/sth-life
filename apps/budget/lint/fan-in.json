@@ -1,7 +1,8 @@
 {
-  "domains/configuration/Account.ts": 4,
-  "domains/configuration/Budget.ts": 3,
-  "domains/configuration/Category.ts": 5,
+  "domains/configuration/Account.ts": 5,
+  "domains/configuration/Budget.ts": 4,
+  "domains/configuration/Category.ts": 6,
   "domains/transactions/Assigning.ts": 3,
-  "domains/transactions/Transaction.ts": 3
+  "domains/transactions/Ledger.ts": 3,
+  "domains/transactions/Transaction.ts": 4
 }

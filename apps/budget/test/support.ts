@@ -1,6 +1,7 @@
 import { BunCrypto } from "@effect/platform-bun"
 import { DateTime, Effect, Layer, Option } from "effect"
 import { TestClock, TestCrypto } from "effect/testing"
+import { HttpClient } from "effect/http"
 import { SqlClient } from "effect/sql"
 import { migrations as own } from "../src/app/migrations.ts"
 import { withPlatform } from "@sth-life/platform/Migrations.ts"
@@ -26,7 +27,14 @@ const Storage = Layer.mergeAll(Life.live(schema), Snapshot.layer("budget", Effec
 
 export const Infrastructure = Layer.mergeAll(Storage, Crypto)
 
-export const TestServices = Life.services(declaration, Passwords.bun).pipe(Layer.provideMerge(Infrastructure))
+const NoOutsideCalls = Layer.succeed(HttpClient.HttpClient)(
+  HttpClient.make((request) => Effect.die(`a test tried to call ${request.url}`))
+)
+
+export const TestServices = Life.services(declaration, Passwords.bun).pipe(
+  Layer.provide(NoOutsideCalls),
+  Layer.provideMerge(Infrastructure)
+)
 
 export const now = DateTime.makeUnsafe("2026-10-24T16:00:00Z")
 

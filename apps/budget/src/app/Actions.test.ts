@@ -5,13 +5,14 @@ import * as Account from "@sth-life/framework/account/contract.ts"
 import * as Configuration from "../features/configuration/contract.ts"
 import * as Money from "../features/money/contract.ts"
 import * as TransactionsContract from "../features/transactions/contract.ts"
+import * as YnabContract from "../features/ynab/contract.ts"
 import { Api } from "./Api.ts"
 import { declaration } from "./Definition.ts"
 
 const isAction = (value: unknown): value is { readonly name: string } =>
   Predicate.hasProperty(value, "rpc") && Predicate.hasProperty(value, "tool") && Predicate.hasProperty(value, "name")
 
-const actions = [AdminBackup, Account, Configuration, Money, TransactionsContract]
+const actions = [AdminBackup, Account, Configuration, Money, TransactionsContract, YnabContract]
   .flatMap((contract) => Object.values(contract).filter(isAction))
   .map((action) => action.name)
   .toSorted()
