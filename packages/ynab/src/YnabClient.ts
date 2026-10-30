@@ -26,6 +26,7 @@ export const Category = Schema.Struct({
   goal_day: Schema.NullOr(Schema.Int),
   goal_target_month: Schema.NullOr(Schema.String),
   goal_target_date: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  goal_needs_whole_amount: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
   note: Schema.optionalKey(Schema.NullOr(Schema.String))
 })
 export type Category = typeof Category.Type

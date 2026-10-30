@@ -17,6 +17,10 @@ fileGroups:
     - /packages/framework/src/**/*
     - /packages/platform/package.json
     - /packages/platform/src/**/*
+    - /packages/ynab/package.json
+    - /packages/ynab/src/**/*
+    - /packages/budget-contract/package.json
+    - /packages/budget-contract/src/**/*
   pure:
     - src/kernel/**/*
     - src/client/lib/**/*
@@ -26,6 +30,7 @@ fileGroups:
     - "!src/domains/*/*Repo.ts"
     - "!src/domains/configuration/Configuration*.ts"
     - "!src/domains/transactions/Transactions*.ts"
+    - "!src/domains/ynab/Ynab.ts"
 tasks:
   check:
     deps: [typecheck, lint, format, test, "^:check"]

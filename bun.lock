@@ -49,6 +49,7 @@
         "@livestore/common": "0.5.0",
         "@livestore/livestore": "0.5.0",
         "@livestore/wa-sqlite": "0.5.0",
+        "@sth-life/budget-contract": "workspace:*",
         "@sth-life/framework": "workspace:*",
         "@sth-life/kernel": "workspace:*",
         "@sth-life/platform": "workspace:*",
