@@ -18,6 +18,7 @@
     "@babel/types": "8.0.6",
     "@effect/tsgo": "0.53.4",
     "@effect/vitest": "4.0.5",
+    "@sth-life/testing": "workspace:*",
     "@types/bun": "1.4.3",
     "@vitest/coverage-istanbul": "5.0.5",
     "effect": "4.0.5",

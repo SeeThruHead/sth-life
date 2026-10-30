@@ -2,6 +2,8 @@ $schema: https://moonrepo.dev/schemas/project.json
 fileGroups:
   upstream:
     - /package.json
+    - /packages/testing/package.json
+    - /packages/testing/src/**/*
 tasks:
   typecheck:
     command: bun run typecheck

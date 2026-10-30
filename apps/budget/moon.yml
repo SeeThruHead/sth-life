@@ -3,12 +3,14 @@ fileGroups:
   config:
     - package.json
     - tsconfig.json
-    - vitest.shared.ts
+    - vitest.config.ts
   upstream:
     - /package.json
     - /packages/lint/package.json
     - /packages/lint/*.ts
     - /packages/lint/oxlintrc.json
+    - /packages/testing/package.json
+    - /packages/testing/src/**/*
     - /packages/kernel/package.json
     - /packages/kernel/src/**/*
     - /packages/framework/package.json
@@ -46,7 +48,6 @@ tasks:
       - "@group(config)"
       - "@group(upstream)"
       - "@group(pure)"
-      - vitest.pure.config.ts
   test-logic:
     command: bun run test:logic
     inputs:
@@ -57,7 +58,6 @@ tasks:
       - lint/**/*
       - tools/**/*
       - .oxlintrc.json
-      - vitest.logic.config.ts
   test-server:
     command: bun run test:server
     inputs:
@@ -66,7 +66,6 @@ tasks:
       - src/**/*
       - "!src/client/**/*"
       - test/**/*
-      - vitest.server.config.ts
   test-components:
     command: bun run test:components
     inputs:
@@ -78,7 +77,6 @@ tasks:
       - src/features/**/contract.ts
       - src/app/Api.ts
       - .storybook/**/*
-      - vitest.components.config.ts
     options:
       mutex: browser
   e2e:

@@ -1,7 +1,7 @@
 {
   "$schema": "../../node_modules/@stryker-mutator/core/schema/stryker-schema.json",
   "testRunner": "command",
-  "commandRunner": { "command": "bun --bun vitest run --config vitest.mutation.config.ts --bail 1" },
+  "commandRunner": { "command": "VITEST_SUITE=mutation bun --bun vitest run --bail 1" },
   "coverageAnalysis": "off",
   "tsconfigFile": "no-tsconfig-rewrite.json",
   "plugins": ["@stryker-mutator/*", "./node_modules/@sth-life/lint/stryker.ts"],

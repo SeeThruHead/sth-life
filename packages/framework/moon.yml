@@ -5,6 +5,8 @@ fileGroups:
     - /packages/lint/package.json
     - /packages/lint/*.ts
     - /packages/lint/oxlintrc.json
+    - /packages/testing/package.json
+    - /packages/testing/src/**/*
     - /packages/kernel/package.json
     - /packages/kernel/src/**/*
 tasks:

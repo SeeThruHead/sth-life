@@ -1,0 +1,36 @@
+import stylex from "@stylexjs/unplugin/vite"
+import { storybookTest } from "@storybook/addon-vitest/vitest-plugin"
+import { playwright } from "@vitest/browser-playwright"
+import { isPureDomainModule } from "@sth-life/lint/layout.ts"
+import { domainLayout, logicSuite, pureSuite, select, serverSuite } from "@sth-life/testing/Suites.ts"
+
+const layout = domainLayout(isPureDomainModule)
+
+export default select({
+  pure: pureSuite(layout),
+  logic: logicSuite(),
+  server: serverSuite(layout),
+  components: {
+    plugins: [stylex({ devMode: "full" }), storybookTest({ configDir: ".storybook" })],
+    optimizeDeps: {
+      include: [
+        "effect/ai",
+        "effect/encoding",
+        "effect/http",
+        "effect/rpc",
+        "foldkit",
+        "foldkit/command",
+        "foldkit/html",
+        "foldkit/message",
+        "foldkit/mount",
+        "foldkit/submodel",
+        "foldkit/subscription"
+      ]
+    },
+    test: {
+      testTimeout: 20_000,
+      name: "components",
+      browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: "chromium" }] }
+    }
+  }
+})

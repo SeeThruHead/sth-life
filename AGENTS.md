@@ -21,6 +21,7 @@ for how the apps run together and talk to each other.
 | `packages/framework` | actions, handlers, auth, database, outbox, observability, LiveStore sync and server stores, forms, the app side of the event bus (publisher, subscriptions, relay) |
 | `packages/platform` | the app runner: an app definition (`App.make`), the runner, the services the platform gives each app, and the bus log (`docs/architecture.md`) |
 | `packages/lint` | the house lint rules (oxlint plugin), their fixtures, the base oxlint config |
+| `packages/testing` | the vitest suites every project runs (pure, logic, server, package; full coverage), so each app and package has one `vitest.config.ts` and each package script picks its suite with `VITEST_SUITE` |
 | `packages/ynab` | YNAB API client (Effect HttpClient, schemas for the endpoints in use) |
 | `packages/budget-contract`, `habits-contract`, `wish-farm-contract` | public contracts: the Budget RPC a connector implements, Habits' published events, Wish Farm's public commands |
 | `packages/rewards-contract` | the rewards unit's contract (`Rewards.ts`, RPC with the person in each call) and `Remote.ts`, the `Rewards` service an app reads with `Effect.serviceOption` and the layer the suite provides with `App.optional` only when rewards runs |
@@ -106,7 +107,7 @@ Every form is built the same way, with `packages/framework/src/Form.ts`. Never w
 | `house/no-loops`, `no-let`, `no-mutation`                   | loops, `let`/`var`, in-place array methods, property assignment, `Object.assign` onto existing values, `++`/`--`                                                                                                                                    |
 | `house/no-comments`, `no-nested-if`, `no-multiline-logical` | comments, nested `if`, multi-line and/or chains                                                                                                                                                                                                     |
 
-`packages/lint/layout.ts` is the one place that says which domain files are server-only (the service named after its domain, `*Repo.ts`, `migrations.ts`, identity's `Passwords` and `Secrets`); every other file in a domain is a pure concept module that the client may share. Each app's vitest configs read the same list.
+`packages/lint/layout.ts` is the one place that says which domain files are server-only (the service named after its domain, `*Repo.ts`, `migrations.ts`, identity's `Passwords` and `Secrets`); every other file in a domain is a pure concept module that the client may share. Each app's `vitest.config.ts` passes it to `domainLayout` (`packages/testing`) to split the pure and server suites.
 
 Built-in rules also on: `typescript/no-explicit-any`, `typescript/consistent-type-definitions` (type), `typescript/no-non-null-assertion`, `import/no-cycle`, and the correctness and suspicious categories. Lint is type-aware (`oxlint-tsgolint`), so those categories include the type-aware TypeScript rules, except the ones that clash with house conventions: `consistent-return` (`return yield*` on failure), `unbound-method` (service members are closures), `no-unnecessary-type-conversion` (`String()` strips a brand), and the two type-assertion rules (`house/no-casts` already bans casts).
 

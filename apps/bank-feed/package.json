@@ -12,7 +12,7 @@
     "format:check": "oxfmt --check",
     "test": "bun run test:pure",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test",
-    "test:pure": "bun --bun vitest run --config vitest.pure.config.ts"
+    "test:pure": "bun --bun vitest run"
   },
   "dependencies": {
     "@sth-life/kernel": "workspace:*",
@@ -21,6 +21,7 @@
   "devDependencies": {
     "@effect/vitest": "4.0.5",
     "@sth-life/lint": "workspace:*",
+    "@sth-life/testing": "workspace:*",
     "@types/bun": "1.4.3",
     "@vitest/coverage-istanbul": "5.0.5",
     "oxfmt": "0.73.0",
