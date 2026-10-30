@@ -27,7 +27,7 @@ import { existingPayee } from "./PayeeMatching.ts"
 import { PayeeExists, PayeeNotFound, TransactionNotFound } from "./Transaction.ts"
 import type { Cleared, Flag, Memo, Payee, PayeeEntry } from "./Transaction.ts"
 import { TransactionsRepo } from "./TransactionsRepo.ts"
-import type { EntryFilter, Partner } from "./TransactionsRepo.ts"
+import type { EntryFilter, Partner, Standing } from "./TransactionsRepo.ts"
 
 export type Move = {
   readonly month: Month
@@ -87,6 +87,7 @@ export class Transactions extends Context.Service<
     approve(userId: UserId, ids: ReadonlyArray<TransactionId>): Effect.Effect<void, TransactionNotFound>
     flag(userId: UserId, ids: ReadonlyArray<TransactionId>, flag: Flag): Effect.Effect<void, TransactionNotFound>
     transfer(userId: UserId, transfer: Transfer): Effect.Effect<Transferred>
+    standing(userId: UserId, month: Month): Effect.Effect<Standing>
   }
 >()("budget/domains/transactions/Transactions") {
   static readonly layerNoDeps: Layer.Layer<Transactions, never, TransactionsRepo | Crypto.Crypto> = Layer.effect(
@@ -252,6 +253,10 @@ export class Transactions extends Context.Service<
         return { out, in: into }
       }, Effect.provideContext(context))
 
+      const standing = Effect.fn("Transactions.standing")(function* (userId: UserId, month: Month) {
+        return yield* repo.standing(userId, month).pipe(Effect.orDie)
+      })
+
       return Transactions.of({
         assign,
         move,
@@ -267,7 +272,8 @@ export class Transactions extends Context.Service<
         setCleared,
         approve,
         flag,
-        transfer
+        transfer,
+        standing
       })
     })
   )

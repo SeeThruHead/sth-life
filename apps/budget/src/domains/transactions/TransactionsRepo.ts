@@ -3,9 +3,10 @@ import { LiveError, commit, read, storeOf } from "@sth-life/framework/Live.ts"
 import type { Event } from "@sth-life/framework/Live.ts"
 import { Stores } from "@sth-life/framework/Stores.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { AccountId, PayeeId, TransactionId } from "../../kernel/Ids.ts"
+import { AccountId, CategoryId, PayeeId, TransactionId } from "../../kernel/Ids.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { Milliunits } from "../../kernel/Money.ts"
+import { Month } from "../../kernel/Month.ts"
 import { ExternalId, Placement } from "./Ledger.ts"
 import type { Recorded } from "./Ledger.ts"
 import { Cleared, Flag, Memo, Payee } from "./Transaction.ts"
@@ -56,6 +57,42 @@ const recordedOf = (row: (typeof EntryRows.Type)[number]): Recorded => ({
   placement: row.placement
 })
 
+const AccountStandingRows = Schema.Array(
+  Schema.Struct({ account_id: AccountId, cleared: Milliunits, working: Milliunits })
+)
+
+const CategoryStandingRows = Schema.Array(
+  Schema.Struct({
+    category_id: CategoryId,
+    month: Month,
+    assigned: Milliunits,
+    activity: Milliunits,
+    available: Milliunits
+  })
+)
+
+const ReadyRows = Schema.Array(Schema.Struct({ month: Month, ready: Milliunits }))
+
+export type AccountStanding = {
+  readonly accountId: AccountId
+  readonly cleared: Milliunits
+  readonly working: Milliunits
+}
+
+export type CategoryStanding = {
+  readonly categoryId: CategoryId
+  readonly month: Month
+  readonly assigned: Milliunits
+  readonly activity: Milliunits
+  readonly available: Milliunits
+}
+
+export type Standing = {
+  readonly accounts: ReadonlyArray<AccountStanding>
+  readonly categories: ReadonlyArray<CategoryStanding>
+  readonly ready: Option.Option<{ readonly month: Month; readonly ready: Milliunits }>
+}
+
 export type EntryFilter = {
   readonly accountId: AccountId | null
   readonly from: Day | null
@@ -70,6 +107,7 @@ export class TransactionsRepo extends Context.Service<
     entries(userId: UserId, filter: EntryFilter): Effect.Effect<ReadonlyArray<Recorded>, TransactionsRepoError>
     entry(userId: UserId, id: TransactionId): Effect.Effect<Option.Option<Recorded>, TransactionsRepoError>
     partner(userId: UserId, id: TransactionId): Effect.Effect<Option.Option<Partner>, TransactionsRepoError>
+    standing(userId: UserId, month: Month): Effect.Effect<Standing, TransactionsRepoError>
   }
 >()("budget/domains/transactions/TransactionsRepo") {
   static readonly layer: Layer.Layer<TransactionsRepo, never, Stores> = Layer.effect(
@@ -150,7 +188,49 @@ export class TransactionsRepo extends Context.Service<
         Effect.provideContext(context)
       )
 
-      return TransactionsRepo.of({ record, payees, entries, entry, partner })
+      const standing = Effect.fn("TransactionsRepo.standing")(
+        function* (userId: UserId, month: Month) {
+          const store = yield* storeOf(userId)
+          const accounts = yield* read(
+            store,
+            "SELECT account_id, cleared, working FROM transactions_account_months a WHERE month = (SELECT max(month) FROM transactions_account_months b WHERE b.account_id = a.account_id AND b.month <= $month)",
+            { month },
+            AccountStandingRows
+          )
+          const categories = yield* read(
+            store,
+            "SELECT category_id, month, assigned, activity, available FROM transactions_category_months c WHERE month = (SELECT max(month) FROM transactions_category_months d WHERE d.category_id = c.category_id AND d.month <= $month)",
+            { month },
+            CategoryStandingRows
+          )
+          const ready = yield* read(
+            store,
+            "SELECT month, ready FROM transactions_months WHERE month <= $month ORDER BY month DESC LIMIT 1",
+            { month },
+            ReadyRows
+          )
+
+          return {
+            accounts: accounts.map((row) => ({
+              accountId: row.account_id,
+              cleared: row.cleared,
+              working: row.working
+            })),
+            categories: categories.map((row) => ({
+              categoryId: row.category_id,
+              month: row.month,
+              assigned: row.assigned,
+              activity: row.activity,
+              available: row.available
+            })),
+            ready: Array.head(ready)
+          }
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      return TransactionsRepo.of({ record, payees, entries, entry, partner, standing })
     })
   )
 }
