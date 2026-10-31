@@ -112,7 +112,9 @@ When("I cover {string} from {string}", async ({ page }, name: string, from: stri
 
 When("I move {string} from {string} to {string}", async ({ page }, amount: string, from: string, to: string) => {
   await onBudget(page)
-  await budgetTable(page).getByRole("button", { name: new RegExp(`^Available in ${from}: `) }).click()
+  await budgetTable(page)
+    .getByRole("button", { name: new RegExp(`^Available in ${from}: `) })
+    .click()
   const popover = page.getByRole("dialog", { name: `Move money for ${from}` })
   await popover.getByRole("textbox", { name: "Amount to move" }).fill(amount)
   const picker = popover.getByRole("combobox", { name: "To" })
