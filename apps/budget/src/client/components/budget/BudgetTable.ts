@@ -33,7 +33,7 @@ const styles = stylex.create({
     position: "sticky",
     top: 0,
     zIndex: 2,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.empty,
     boxShadow: `inset 0 -1px 0 ${colors.line}`
   },
   headCell: {

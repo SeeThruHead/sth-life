@@ -34,10 +34,12 @@ const styles = stylex.create({
     fontFamily: "inherit",
     fontSize: "13px",
     fontWeight: 650,
-    paddingBlock: "12px",
+    paddingBlock: "8px",
     cursor: "pointer"
   },
-  tabOn: { color: colors.accent }
+  tabOn: { color: colors.accent },
+  pill: { display: "inline-block", paddingBlock: "6px", paddingInline: "14px", borderRadius: "999px" },
+  pillOn: { backgroundColor: `color-mix(in srgb, ${colors.accent} 16%, transparent)` }
 })
 
 export type Tab<A> = { readonly value: A; readonly label: string }
@@ -62,7 +64,7 @@ export const PhoneShell = <M, const A extends string>(h: HtmlBuilder<M>, props: 
             h.AriaCurrent(tab.value === props.active ? "page" : "false"),
             h.OnClick(props.onChoose(tab.value))
           ],
-          [tab.label]
+          [h.span(sx(h, styles.pill, tab.value === props.active && styles.pillOn), [tab.label])]
         )
       )
     )

@@ -14,7 +14,10 @@ const styles = stylex.create({
     gap: "16px",
     padding: "16px",
     fontFamily: shape.fontBody,
-    color: colors.ink
+    color: colors.ink,
+    backgroundColor: colors.surface,
+    borderRadius: shape.radiusRow,
+    boxShadow: `0 0 0 1px ${colors.line}`
   },
   top: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 24px" },
   title: { margin: 0, fontSize: "18px", fontWeight: 750 },
@@ -66,7 +69,7 @@ const styles = stylex.create({
     fontWeight: 650,
     cursor: "pointer"
   },
-  choiceOn: { borderColor: colors.accent, color: colors.accent },
+  choiceOn: { borderColor: colors.accent, backgroundColor: colors.accent, color: colors.accentInk },
   track: { gridColumn: "2 / -1", height: "8px" },
   swatch: { width: "12px", height: "12px", borderRadius: "3px", backgroundColor: "var(--swatch)" },
   name: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },

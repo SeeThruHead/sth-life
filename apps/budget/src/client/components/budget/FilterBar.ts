@@ -38,7 +38,7 @@ const styles = stylex.create({
     fontWeight: 650,
     cursor: "pointer"
   },
-  chipOn: { borderColor: colors.accent, backgroundColor: colors.surface, color: colors.accent },
+  chipOn: { borderColor: colors.accent, backgroundColor: colors.accent, color: colors.accentInk },
   danger: {
     backgroundColor: {
       default: `color-mix(in srgb, ${colors.clay} 14%, transparent)`,

@@ -15,7 +15,10 @@ const styles = stylex.create({
     gap: "12px",
     padding: "16px",
     fontFamily: shape.fontBody,
-    color: colors.ink
+    color: colors.ink,
+    backgroundColor: colors.surface,
+    borderRadius: shape.radiusRow,
+    boxShadow: `0 0 0 1px ${colors.line}`
   },
   flip: {
     marginLeft: "auto",
@@ -32,7 +35,7 @@ const styles = stylex.create({
     fontWeight: 650,
     cursor: "pointer"
   },
-  flipOn: { borderColor: colors.accent, color: colors.accent },
+  flipOn: { borderColor: colors.accent, backgroundColor: colors.accent, color: colors.accentInk },
   chart: { width: "100%", height: "240px", display: "block", overflow: "visible" }
 })
 

@@ -6,8 +6,17 @@ import { SmallButton } from "../controls/SmallButton.ts"
 import { Icon } from "../icons/Icon.ts"
 
 const styles = stylex.create({
-  report: { padding: "16px" },
-  frame: { overflow: "auto", maxWidth: "100%", backgroundColor: colors.surface },
+  report: {
+    padding: "16px",
+    backgroundColor: colors.surface,
+    borderRadius: shape.radiusRow,
+    boxShadow: `0 0 0 1px ${colors.line}`
+  },
+  frame: {
+    overflow: "auto",
+    maxWidth: "100%",
+    backgroundColor: colors.surface
+  },
   table: {
     borderCollapse: "collapse",
     fontFamily: shape.fontBody,
@@ -16,7 +25,7 @@ const styles = stylex.create({
     fontVariantNumeric: "tabular-nums",
     minWidth: "100%"
   },
-  head: { position: "sticky", top: 0, zIndex: 1, backgroundColor: colors.bg },
+  head: { position: "sticky", top: 0, zIndex: 1, backgroundColor: colors.empty },
   headCell: {
     paddingBlock: "8px",
     paddingInline: "12px",
@@ -29,7 +38,7 @@ const styles = stylex.create({
     whiteSpace: "nowrap",
     borderBottom: `1px solid ${colors.line}`
   },
-  nameHead: { textAlign: "left", position: "sticky", left: 0, backgroundColor: colors.bg },
+  nameHead: { textAlign: "left", position: "sticky", left: 0, backgroundColor: colors.empty },
   section: {
     paddingBlock: "10px 4px",
     paddingInline: "12px",
@@ -38,8 +47,11 @@ const styles = stylex.create({
     letterSpacing: "0.04em",
     textTransform: "uppercase",
     color: colors.inkSoft,
-    textAlign: "left"
+    textAlign: "left",
+    backgroundColor: colors.bg,
+    borderBottom: `1px solid ${colors.line}`
   },
+  sectionFill: { backgroundColor: colors.bg, borderBottom: `1px solid ${colors.line}` },
   cell: { paddingBlock: "6px", paddingInline: "12px", textAlign: "right", whiteSpace: "nowrap" },
   name: {
     textAlign: "left",
@@ -49,7 +61,8 @@ const styles = stylex.create({
     minWidth: "180px",
     maxWidth: "240px",
     overflow: "hidden",
-    textOverflow: "ellipsis"
+    textOverflow: "ellipsis",
+    boxShadow: `inset -1px 0 0 ${colors.line}`
   },
   child: { paddingLeft: "32px", color: colors.inkSoft },
   group: { fontWeight: 650 },
@@ -117,7 +130,10 @@ const row = <M>(
 const section = <M>(h: HtmlBuilder<M>, title: string, width: number): Html =>
   h.tr(
     [],
-    [h.th([...sx(h, styles.section, styles.name), h.Scope("colgroup")], [title]), h.td([h.Colspan(width - 1)], [])]
+    [
+      h.th([...sx(h, styles.name, styles.section), h.Scope("colgroup")], [title]),
+      h.td([...sx(h, styles.sectionFill), h.Colspan(width - 1)], [])
+    ]
   )
 
 const groupRows = <M>(h: HtmlBuilder<M>, group: ReportGroup, props: IncomeExpenseProps<M>): ReadonlyArray<Html> => [

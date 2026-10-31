@@ -67,7 +67,9 @@ const payeeRow = (page: Page, payee: string) =>
   page.getByRole("row", { name: new RegExp(payee) }).and(page.locator("[data-transaction]"))
 
 const lineFor = (page: Page, category: string) =>
-  page.getByLabel(/^Split line \d+$/).filter({ has: page.getByRole("button", { name: `Category: ${category}`, exact: true }) })
+  page
+    .getByLabel(/^Split line \d+$/)
+    .filter({ has: page.getByRole("button", { name: `Category: ${category}`, exact: true }) })
 
 When(
   "I change the {string} split to {string} for {string} and {string} for {string}",

@@ -23,7 +23,11 @@ const styles = stylex.create({
     flexDirection: "column",
     alignItems: "center"
   },
-  on: { color: colors.ink, fontWeight: 700, backgroundColor: colors.railHover },
+  on: {
+    color: colors.accent,
+    fontWeight: 750,
+    backgroundColor: `color-mix(in srgb, ${colors.accent} 18%, transparent)`
+  },
   first: { alignItems: "flex-start" },
   label: { position: "relative", zIndex: 1 },
   year: { fontSize: "9px", color: colors.inkFaint, position: "relative", zIndex: 1 }

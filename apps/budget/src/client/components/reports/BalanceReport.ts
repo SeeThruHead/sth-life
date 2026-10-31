@@ -16,7 +16,10 @@ const styles = stylex.create({
     gap: "12px",
     padding: "16px",
     fontFamily: shape.fontBody,
-    color: colors.ink
+    color: colors.ink,
+    backgroundColor: colors.surface,
+    borderRadius: shape.radiusRow,
+    boxShadow: `0 0 0 1px ${colors.line}`
   },
   bar: { display: "flex", flexWrap: "wrap", gap: "6px", alignItems: "center" },
   toggle: {
