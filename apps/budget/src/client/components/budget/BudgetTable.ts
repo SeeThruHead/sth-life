@@ -93,7 +93,8 @@ const styles = stylex.create({
     fontSize: "13px"
   },
   moveActions: { display: "flex", justifyContent: "flex-end", gap: "6px", paddingTop: "10px" },
-  popoverActions: { display: "flex", justifyContent: "flex-start", paddingTop: "8px" },
+  popoverActions: { display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: "8px" },
+  popoverButtons: { display: "flex", gap: "6px" },
   hide: {
     display: "inline-flex",
     alignItems: "center",
@@ -473,6 +474,7 @@ const renaming = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableMessa
               value: line.opened.text,
               placeholder: line.name,
               invalid: line.opened.errors.length > 0,
+              blurSaves: false,
               onInput: messages.typed,
               onSave: messages.save,
               onCancel: messages.cancel,
@@ -488,7 +490,11 @@ const renaming = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableMessa
                   h.OnClick(messages.hide(line.id), { propagation: "Stop" })
                 ],
                 [Icon(h, { name: "eyeOff", size: 14 }), "Hide"]
-              )
+              ),
+              h.div(sx(h, styles.popoverButtons), [
+                SmallButton(h, { label: "Cancel", tone: "quiet", onPress: messages.cancel }),
+                SmallButton(h, { label: "OK", tone: "primary", onPress: messages.save })
+              ])
             ])
           ]
         : []
