@@ -1,7 +1,7 @@
 pre-commit:
   commands:
     affected:
-      run: bun run moon run :typecheck :lint --affected
+      run: bun run moon run :typecheck :lint :format --affected
 
 commit-msg:
   commands:
