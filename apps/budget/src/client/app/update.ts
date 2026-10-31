@@ -191,22 +191,22 @@ type Save = Extract<AccountUi.OutMessage, { readonly _tag: "Save" }>
 
 const saved = (save: Save, budget: BudgetData, at: Destination): Update.Commands<Message, Phone> => {
   const assignment = save.assignment
-  if (Option.isSome(save.transactionId)) return notYet
   if (assignment._tag === "Transfer") return notYet
+  const month = Option.some(budget.month.month)
+  const entry = {
+    date: Day.make(save.date),
+    payee: save.payee,
+    placement: assignment,
+    memo: save.memo,
+    amount: milliunits(save.amount),
+    month
+  }
+  if (Option.isSome(save.transactionId))
+    return [Commands.EditEntry({ transactionId: save.transactionId.value, ...entry })]
 
   return Option.match(entryAccount(budget, at), {
     onNone: () => notYet,
-    onSome: (accountId) => [
-      Commands.RecordEntry({
-        accountId,
-        date: Day.make(save.date),
-        payee: save.payee,
-        placement: assignment,
-        memo: save.memo,
-        amount: milliunits(save.amount),
-        month: Option.some(budget.month.month)
-      })
-    ]
+    onSome: (accountId) => [Commands.RecordEntry({ accountId, ...entry })]
   })
 }
 

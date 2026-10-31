@@ -2,7 +2,7 @@ import { Effect, Option, Result } from "effect"
 import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { monthOf } from "../../kernel/Month.ts"
-import type { AccountId } from "../../kernel/Ids.ts"
+import type { AccountId, TransactionId } from "../../kernel/Ids.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
@@ -176,9 +176,14 @@ export type Entry = {
   readonly amount: Milliunits
 }
 
+const payeeNamed = Effect.fnUntraced(function* (text: string) {
+  const name = text.trim()
+
+  return name === "" ? Option.none() : Option.some((yield* addPayee({ name: Payee.make(name) })).id)
+})
+
 export const recordEntry = Effect.fnUntraced(function* (entry: Entry) {
-  const name = entry.payee.trim()
-  const payee = name === "" ? Option.none() : Option.some((yield* addPayee({ name: Payee.make(name) })).id)
+  const payee = yield* payeeNamed(entry.payee)
 
   return yield* recordTransaction({
     accountId: entry.accountId,
@@ -187,5 +192,18 @@ export const recordEntry = Effect.fnUntraced(function* (entry: Entry) {
     placement: entry.placement,
     memo: Memo.make(entry.memo.trim()),
     ...Option.match(payee, { onNone: () => ({}), onSome: (payeeId) => ({ payeeId }) })
+  })
+})
+
+export const editEntry = Effect.fnUntraced(function* (transactionId: TransactionId, entry: Omit<Entry, "accountId">) {
+  const payee = yield* payeeNamed(entry.payee)
+
+  return yield* editTransaction({
+    transactionId,
+    date: entry.date,
+    amount: entry.amount,
+    placement: entry.placement,
+    memo: Memo.make(entry.memo.trim()),
+    payeeId: Option.getOrNull(payee)
   })
 })

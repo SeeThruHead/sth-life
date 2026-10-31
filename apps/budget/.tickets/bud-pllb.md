@@ -1,6 +1,6 @@
 ---
 id: bud-pllb
-status: open
+status: closed
 deps: [bud-ar64, bud-2gqz]
 links: []
 created: 2026-10-31T00:17:26Z
@@ -17,3 +17,9 @@ Write the Playwright scenario first (playwright-bdd feature in apps/budget/e2e, 
 
 Scenario: Each edit shows in the register and moves the balances and month numbers, including a date moved into another month. The scenario passes on desktop and iphone in bun run moon run budget:e2e; budget:check passes with 100% coverage in every suite; screenshots of each state the action touches are read and saved under ~/tmp/ralph/<epic>/<ticket>/.
 
+
+## Notes
+
+**2026-10-31T01:14:03Z**
+
+Proof. (1) Checks: bun run moon run budget:check passed, 100% coverage; server test: editEntry clears a blank payee, trims the memo and changes date and amount; app test: saving an existing row sends EditEntry. (2) Real behaviour: bun run test:e2e, 26 scenarios passed on desktop and iphone, including 'Changing a transaction's payee, amount, category and memo' (Market $60.00 in Rent, Chequing $940.00, Groceries back to $0.00 activity and $300.00 available, Rent -$60.00, server stores v1.TransactionEdited) and 'Moving a transaction into next month' (this month's Groceries activity returns to $0.00; next month shows -$45.50 and $254.50 available carried in). Drove the stack with ~/tmp/ralph/bud-27dj/bud-pllb/drive.ts. (3) Screenshots read: ~/tmp/ralph/bud-27dj/bud-pllb/{desktop,phone}-{1-editing,2-edited,3-budget}.png. Transfers still edit nowhere; that is bud-hr4m.

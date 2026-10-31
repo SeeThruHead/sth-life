@@ -455,7 +455,7 @@ describe("saving in the register", () => {
     )
   })
 
-  it("a transfer, an edit, or a budget with no open account isn't connected yet", () => {
+  it("an edit is saved, while a transfer or a budget with no open account isn't connected yet", () => {
     const inAccount = update(
       started,
       Message.Navigated({ destination: { _tag: "Account", accountId: first.id } })
@@ -484,7 +484,7 @@ describe("saving in the register", () => {
       Message.GotAccount({ message: AccountUi.Message.SavedEdit({ andAnother: false }) })
     ])
 
-    assert.deepStrictEqual([names(transfer), names(nowhere), names(edited)], [["NotYet"], ["NotYet"], ["NotYet"]])
+    assert.deepStrictEqual([names(transfer), names(nowhere), names(edited)], [["NotYet"], ["NotYet"], ["EditEntry"]])
   })
 })
 

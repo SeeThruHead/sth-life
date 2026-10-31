@@ -37,3 +37,45 @@ Then(
     await expect(row.getByLabel("Uncleared")).toBeVisible()
   }
 )
+
+const openEditor = async (page: Page, payee: string) => {
+  await page.getByRole("row", { name: new RegExp(payee) }).click()
+  await page.getByRole("row", { name: new RegExp(payee) }).click()
+  await expect(page.getByLabel("Transaction being edited").first()).toBeVisible()
+}
+
+const nextMonthStart = (shown: string): string => {
+  const [month = "1", , year = "2000"] = shown.split("/")
+  const next =
+    Number(month) === 12 ? { year: Number(year) + 1, month: 1 } : { year: Number(year), month: Number(month) + 1 }
+
+  return `${String(next.year)}-${String(next.month).padStart(2, "0")}-01`
+}
+
+When(
+  "I edit {string} to {string} spending {string} in {string} with the memo {string}",
+  async ({ page }, from: string, payee: string, amount: string, category: string, memo: string) => {
+    await openEditor(page, from)
+    const editor = page.getByLabel("Transaction being edited")
+    await editor.getByRole("combobox", { name: "Payee" }).fill(payee)
+    await editor.getByRole("combobox", { name: "Category" }).selectOption({ label: category })
+    await editor.getByRole("textbox", { name: "Memo" }).fill(memo)
+    await editor.getByRole("textbox", { name: "Outflow" }).fill(amount)
+    await page.getByRole("button", { name: "Save", exact: true }).click()
+    await expect(page.getByRole("row", { name: new RegExp(payee) })).toBeVisible()
+  }
+)
+
+When("I move {string} to the first day of next month", async ({ page }, payee: string) => {
+  const shown =
+    (await page.getByRole("row", { name: new RegExp(payee) }).innerText()).match(/\d{2}\/\d{2}\/\d{4}/)?.[0] ?? ""
+  await openEditor(page, payee)
+  await page.getByLabel("Transaction being edited").getByLabel("Date").fill(nextMonthStart(shown))
+  await page.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(page.getByLabel("Transaction being edited")).toHaveCount(0)
+})
+
+When("I go to the next month", async ({ page }) => {
+  await page.getByRole("button", { name: "Budget", exact: true }).first().click()
+  await page.getByRole("button", { name: "Next month" }).click()
+})
