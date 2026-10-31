@@ -1,8 +1,8 @@
 ---
 id: bud-i3uc
 status: open
-deps: []
-links: []
+deps: [bud-hlq4]
+links: [bud-biia]
 created: 2026-10-31T17:52:08Z
 type: feature
 priority: 1
@@ -16,3 +16,9 @@ Shane (2026-10-31): Cmd+N starts a transaction dated today with the cursor in pa
 
 e2e on desktop does the whole entry without the mouse and the transaction is in the register; story for the focus order.
 
+
+## Notes
+
+**2026-10-31T20:40:44Z**
+
+Shane (2026-10-31): also editing an existing row inline: Tab moves through date, payee, category, memo, outflow, inflow without the browser's own tab order leaving the row, Shift+Enter saves from any field. Keys come from the keymap (bud-hlq4).
