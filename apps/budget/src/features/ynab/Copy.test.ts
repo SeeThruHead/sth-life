@@ -615,49 +615,51 @@ const userId = UserId.make("01900000-0000-7000-8000-0000000000aa")
 const Balance = Schema.Struct({ account_id: Schema.String, working: Schema.Int, cleared: Schema.Int })
 
 describe("copying the captured YNAB plan", () => {
-  it.effect("every event lands in a real store, and each account ends at YNAB's balance", () =>
-    Effect.gen(function* () {
-      yield* atNow
-      const loaded = yield* Effect.promise(async () => ({
-        accounts: await fixture("accounts"),
-        categories: await fixture("categories"),
-        payees: await fixture("payees"),
-        transactions: await fixture("transactions"),
-        scheduled: await fixture("scheduled_transactions")
-      }))
-      const files = yield* Schema.decodeEffect(Fixtures)(loaded)
-      const captured: YnabPlan = {
-        planName: "Captured",
-        accounts: files.accounts.data.accounts,
-        groups: files.categories.data.category_groups,
-        payees: files.payees.data.payees,
-        months: [],
-        transactions: files.transactions.data.transactions,
-        scheduled: files.scheduled.data.scheduled_transactions
-      }
-      const start = Month.make("2026-09")
-      const copied = copyPlan(captured, start, new Map())
-      const store = yield* storeOf(userId)
-      yield* commit(store, ...copied.events)
-      yield* commit(store, ...copyPlan(captured, start, new Map()).events)
-      const rows = yield* read(
-        store,
-        "SELECT account_id, working, cleared FROM transactions_account_months a WHERE month = (SELECT max(month) FROM transactions_account_months b WHERE b.account_id = a.account_id)",
-        {},
-        Schema.Array(Balance)
-      )
-      const live = captured.accounts.filter((each) => !each.deleted && each.balance !== 0)
+  it.effect(
+    "every event lands in a real store, and each account ends at YNAB's balance",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const loaded = yield* Effect.promise(async () => ({
+          accounts: await fixture("accounts"),
+          categories: await fixture("categories"),
+          payees: await fixture("payees"),
+          transactions: await fixture("transactions"),
+          scheduled: await fixture("scheduled_transactions")
+        }))
+        const files = yield* Schema.decodeEffect(Fixtures)(loaded)
+        const captured: YnabPlan = {
+          planName: "Captured",
+          accounts: files.accounts.data.accounts,
+          groups: files.categories.data.category_groups,
+          payees: files.payees.data.payees,
+          months: [],
+          transactions: files.transactions.data.transactions,
+          scheduled: files.scheduled.data.scheduled_transactions
+        }
+        const start = Month.make("2026-09")
+        const copied = copyPlan(captured, start, new Map())
+        const store = yield* storeOf(userId)
+        yield* commit(store, ...copied.events)
+        yield* commit(store, ...copyPlan(captured, start, new Map()).events)
+        const rows = yield* read(
+          store,
+          "SELECT account_id, working, cleared FROM transactions_account_months a WHERE month = (SELECT max(month) FROM transactions_account_months b WHERE b.account_id = a.account_id)",
+          {},
+          Schema.Array(Balance)
+        )
+        const live = captured.accounts.filter((each) => !each.deleted && each.balance !== 0)
 
-      assert.deepStrictEqual(
-        live.map((each) => ({ id: accountId(each.id), working: each.balance, cleared: each.cleared_balance })),
-        live.map((each) => {
-          const row = rows.find((found) => found.account_id === accountId(each.id))
+        assert.deepStrictEqual(
+          live.map((each) => ({ id: accountId(each.id), working: each.balance, cleared: each.cleared_balance })),
+          live.map((each) => {
+            const row = rows.find((found) => found.account_id === accountId(each.id))
 
-          return { id: accountId(each.id), working: row?.working, cleared: row?.cleared }
-        })
-      )
-      assert.deepStrictEqual(copyPlan(captured, start, copied.written).events, [])
-    }).pipe(Effect.provide(Infrastructure)),
+            return { id: accountId(each.id), working: row?.working, cleared: row?.cleared }
+          })
+        )
+        assert.deepStrictEqual(copyPlan(captured, start, copied.written).events, [])
+      }).pipe(Effect.provide(Infrastructure)),
     { timeout: 90_000 }
   )
 })
