@@ -42,6 +42,8 @@ const styles = stylex.create({
     fontWeight: 600,
     paddingBlock: "8px",
     paddingInline: "12px",
+    outline: { default: "none", ":focus-visible": `2px solid ${colors.accent}` },
+    outlineOffset: "-2px",
     cursor: "pointer",
     ":hover": { backgroundColor: colors.railHover }
   },

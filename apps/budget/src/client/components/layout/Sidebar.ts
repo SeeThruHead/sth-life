@@ -37,6 +37,8 @@ const styles = stylex.create({
     font: "inherit",
     fontSize: "14px",
     textAlign: "left",
+    outline: { default: "none", ":focus-visible": `2px solid ${colors.accent}` },
+    outlineOffset: "-2px",
     cursor: "pointer"
   },
   active: {
@@ -66,6 +68,8 @@ const styles = stylex.create({
     fontWeight: 750,
     letterSpacing: "0.04em",
     textTransform: "uppercase",
+    outline: { default: "none", ":focus-visible": `2px solid ${colors.accent}` },
+    outlineOffset: "-2px",
     cursor: "pointer"
   },
   groupLabel: { display: "inline-flex", alignItems: "center", gap: "4px" },
@@ -85,6 +89,8 @@ const styles = stylex.create({
     font: "inherit",
     fontSize: "12px",
     fontWeight: 700,
+    outline: { default: "none", ":focus-visible": `2px solid ${colors.accent}` },
+    outlineOffset: "-2px",
     cursor: "pointer"
   },
   footer: { padding: "10px", borderTop: `1px solid ${colors.line}` },
