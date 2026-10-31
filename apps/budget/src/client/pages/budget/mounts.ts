@@ -14,6 +14,17 @@ export const FocusInput = Mount.define("FocusInput", {
   execute: ({ element }) => Effect.sync(() => focus(element)).pipe(Effect.as(Message.Focused()))
 })
 
+const focusFirst = (element: Element): void => {
+  const control = element.querySelector("select, button")
+  if (!(control instanceof HTMLElement)) return
+  control.focus({ preventScroll: true })
+}
+
+export const FocusFirstControl = Mount.define("FocusFirstControl", {
+  messages: [Message.Focused],
+  execute: ({ element }) => Effect.sync(() => focusFirst(element)).pipe(Effect.as(Message.Focused()))
+})
+
 export const KeepOnScreen = Mount.define("KeepOnScreen", {
   messages: [Message.Placed],
   execute: ({ element }) =>

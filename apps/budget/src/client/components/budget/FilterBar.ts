@@ -47,6 +47,10 @@ const styles = stylex.create({
     color: colors.clay
   },
   dangerOn: { borderColor: colors.clay },
+  cover: {
+    backgroundColor: { default: colors.clay, ":hover": `color-mix(in srgb, ${colors.clay} 85%, black)` },
+    color: colors.surface
+  },
   bar: {
     display: "flex",
     alignItems: "center",
@@ -91,6 +95,7 @@ export type QuickFiltersProps<M> = {
   readonly filter: QuickFilter
   readonly overspent: number
   readonly onChoose: (filter: QuickFilter) => M
+  readonly onCover: M
 }
 
 const chip = <M>(h: HtmlBuilder<M>, props: QuickFiltersProps<M>, value: QuickFilter, label: string): Html =>
@@ -115,12 +120,23 @@ const overspentChip = <M>(h: HtmlBuilder<M>, props: QuickFiltersProps<M>): Html 
     [Icon(h, { name: "alertTriangle", size: 14 }), `${props.overspent} Overspent`]
   )
 
+const coverChip = <M>(h: HtmlBuilder<M>, props: QuickFiltersProps<M>): Html =>
+  h.button(
+    [
+      ...sx(h, styles.chip, styles.cover),
+      h.Type("button"),
+      h.AriaLabel("Cover all overspending"),
+      h.OnClick(props.onCover)
+    ],
+    ["Cover"]
+  )
+
 export const QuickFilters = <M>(h: HtmlBuilder<M>, props: QuickFiltersProps<M>): Html =>
   h.div(
     [...sx(h, styles.quick), h.Role("group"), h.AriaLabel("Show categories")],
     [
       chip(h, props, "all", "All"),
-      ...(props.overspent > 0 ? [overspentChip(h, props)] : []),
+      ...(props.overspent > 0 ? [overspentChip(h, props), coverChip(h, props)] : []),
       chip(h, props, "underfunded", "Underfunded"),
       chip(h, props, "available", "Money Available")
     ]

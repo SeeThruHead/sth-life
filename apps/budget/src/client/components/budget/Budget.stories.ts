@@ -190,24 +190,9 @@ export const Popovers: StoryObj = {
       "Uber Eats refund$10.00"
     )
 
-    await userEvent.click(canvas.getByRole("button", { name: "Available in 🍽️ Dining Out: -$25.00" }))
-    const cover = await canvas.findByRole("dialog", { name: "Move money for 🍽️ Dining Out" })
-    await expect(cover).toHaveTextContent("Cover $25.00 from another category")
-    await expect(within(cover).getByRole("textbox", { name: "Amount to move" })).toHaveValue("25.00")
-    await userEvent.selectOptions(within(cover).getByRole("combobox", { name: "From" }), "🛒 Groceries  $180.00")
-    await userEvent.click(within(cover).getByRole("button", { name: "Move" }))
-    await expect(await canvas.findByRole("button", { name: "Available in 🍽️ Dining Out: $0.00" })).toBeVisible()
-    await expect(canvas.getByRole("button", { name: "Available in 🛒 Groceries: $155.00" })).toBeVisible()
-    await userEvent.click(canvas.getByRole("button", { name: "Available in 🍽️ Dining Out: $0.00" }))
-    await userEvent.click(
-      within(await canvas.findByRole("dialog", { name: "Move money for 🍽️ Dining Out" })).getByRole("button", {
-        name: "Cancel"
-      })
-    )
-    await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull())
-    await userEvent.click(canvas.getByRole("button", { name: "Available in 🛒 Groceries: $155.00" }))
+    await userEvent.click(canvas.getByRole("button", { name: "Available in 🛒 Groceries: $180.00" }))
     await expect(await canvas.findByRole("dialog", { name: "Move money for 🛒 Groceries" })).toHaveTextContent(
-      "Move $155.00 to another category"
+      "Move $180.00 to another category"
     )
   }
 }
@@ -679,15 +664,73 @@ export const PhoneEdges: StoryObj = {
   render: (_args, { globals }: Context) => Programs.phoneBudget(appearanceOf(globals), "edges"),
   play: async ({ canvas, userEvent }) => {
     await canvas.findByRole("table", { name: "Budget" })
-    await userEvent.click(canvas.getByRole("button", { name: /^Available in 🎄 Gifts/ }))
-    const moving = await canvas.findByRole("dialog", { name: "Move money for 🎄 Gifts" })
+    await userEvent.click(canvas.getByRole("button", { name: /^Available in 🛒 Groceries/ }))
+    const moving = await canvas.findByRole("dialog", { name: "Move money for 🛒 Groceries" })
     await waitFor(() => expect(insideWindow(moving)).toBe(true))
+    await userEvent.selectOptions(within(moving).getByRole("combobox", { name: "To" }), "☕ Coffee  $2.00")
+    await expect(within(moving).getByRole("combobox", { name: "To" })).toHaveDisplayValue("☕ Coffee  $2.00")
     await userEvent.keyboard("{Escape}")
     await waitFor(() => expect(canvas.queryByRole("dialog", { name: /^Move money/ })).toBeNull())
 
     await userEvent.click(canvas.getByRole("button", { name: "$1,823.00 Ready to Assign" }))
     const breakdown = await canvas.findByRole("dialog", { name: "Ready to Assign Breakdown" })
     await waitFor(() => expect(insideWindow(breakdown)).toBe(true))
+  }
+}
+
+export const CoveringAll: StoryObj = {
+  name: "Budget screen, covering all the overspending from one source then another",
+  render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "covering"),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Cover all overspending" }))
+    const panel = within(await canvas.findByRole("dialog", { name: "Cover overspending" }))
+    await expect(panel.getByRole("list", { name: "Overspent categories" })).toHaveTextContent("⚡ Electricity-$15.00")
+    await expect(panel.getByRole("status")).toHaveTextContent("$80.00")
+    await userEvent.selectOptions(panel.getByRole("combobox", { name: "Cover from" }), "☕ Coffee ($2.00)")
+    await userEvent.click(await panel.findByRole("button", { name: "Cover $2.00" }))
+    await waitFor(() => expect(panel.getByRole("status")).toHaveTextContent("$78.00"))
+    await userEvent.click(await panel.findByRole("button", { name: "Cover $78.00" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: "Cover overspending" })).toBeNull())
+    await expect(canvas.queryByRole("button", { name: "Cover all overspending" })).toBeNull()
+  }
+}
+
+export const CoveringFromInspector: StoryObj = {
+  name: "Budget screen, an overspent category's inspector warns and covers it",
+  render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "covering-inspector"),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("checkbox", { name: "Select ⚡ Electricity" }))
+    const inspector = await inspectorOf(canvasElement)
+    await expect(await inspector.findByRole("alert")).toHaveTextContent("Overspent by $15.00")
+    await userEvent.click(inspector.getByRole("button", { name: "Cover" }))
+    const panel = within(await canvas.findByRole("dialog", { name: "Cover overspending" }))
+    await expect(panel.getByRole("list", { name: "Overspent categories" })).toHaveTextContent("⚡ Electricity-$15.00")
+    await userEvent.click(panel.getByRole("button", { name: "Done" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: "Cover overspending" })).toBeNull())
+  }
+}
+
+export const CoveringFromNothing: StoryObj = {
+  name: "Budget screen, nothing has money to cover overspending with",
+  render: (_args, { globals }: Context) =>
+    Programs.budgetScreen(
+      appearanceOf(globals),
+      "covering-nothing",
+      SampleBudget.groups,
+      {
+        ...SampleBudget.february,
+        leftover: dollars(0),
+        inflows: dollars(0),
+        categories: SampleBudget.february.categories.map((entry) =>
+          entry.available > 0 ? { ...entry, available: dollars(0) } : entry
+        )
+      },
+      { ...Programs.budgetUi, opened: { _tag: "Covering", scope: null, from: "" } }
+    ),
+  play: async ({ canvas }) => {
+    const panel = within(await canvas.findByRole("dialog", { name: "Cover overspending" }))
+    await expect(panel.getByText(/No category has money to cover with/)).toBeVisible()
+    await expect(panel.queryByRole("button", { name: /^Cover \$/ })).toBeNull()
   }
 }
 
@@ -699,9 +742,9 @@ export const EscapeClears: StoryObj = {
     await userEvent.click(gifts)
     await waitFor(() => expect(gifts).toBeChecked())
     await userEvent.click(canvas.getByRole("button", { name: /^Available in 🎄 Gifts/ }))
-    await canvas.findByRole("dialog", { name: "Move money for 🎄 Gifts" })
+    await canvas.findByRole("dialog", { name: "Cover overspending" })
     await userEvent.keyboard("{Escape}")
-    await waitFor(() => expect(canvas.queryByRole("dialog", { name: "Move money for 🎄 Gifts" })).toBeNull())
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: "Cover overspending" })).toBeNull())
     await expect(gifts).toBeChecked()
     await userEvent.click(gifts.closest("tr") ?? gifts)
     await expect(canvas.getByRole("checkbox", { name: "Select 🎄 Gifts" })).toBeChecked()

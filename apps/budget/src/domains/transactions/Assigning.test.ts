@@ -2,7 +2,18 @@ import { assert, describe, it } from "@effect/vitest"
 import { Option, Schema } from "effect"
 import { CategoryId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
-import { MovedAmount, MoveToItself, assignedFrom, endKey, endOf, moveEnds, sameEnd, typedAmount } from "./Assigning.ts"
+import {
+  MovedAmount,
+  MoveToItself,
+  assignedFrom,
+  coverMoves,
+  endKey,
+  endOf,
+  moveEnds,
+  sameEnd,
+  shortTotal,
+  typedAmount
+} from "./Assigning.ts"
 
 const current = dollars(200)
 
@@ -66,5 +77,34 @@ describe("which way money moves", () => {
       [endOf(endKey(ready)), endOf(endKey({ _tag: "Category", categoryId: there }))],
       [ready, { _tag: "Category", categoryId: there }]
     )
+  })
+})
+
+describe("covering overspending", () => {
+  const groceries = CategoryId.make("01900000-0000-7000-8000-c00000000001")
+  const gas = CategoryId.make("01900000-0000-7000-8000-c00000000002")
+  const fun = { _tag: "Category" as const, categoryId: CategoryId.make("01900000-0000-7000-8000-c00000000003") }
+  const shortfalls = [
+    { categoryId: groceries, short: dollars(30) },
+    { categoryId: gas, short: dollars(20) }
+  ]
+  const amounts = (has: number) => coverMoves(shortfalls, fun, dollars(has)).map((move) => move.amount)
+
+  it("a source gives what it has, filling each overspent category in order, and no more than is short", () => {
+    assert.deepStrictEqual(amounts(100), [dollars(30), dollars(20)])
+    assert.deepStrictEqual(amounts(40), [dollars(30), dollars(10)])
+    assert.deepStrictEqual(amounts(20), [dollars(20)])
+    assert.deepStrictEqual(amounts(0), [])
+    assert.deepStrictEqual(amounts(-5), [])
+    assert.deepStrictEqual(coverMoves(shortfalls, fun, dollars(40))[1], {
+      from: fun,
+      to: { _tag: "Category", categoryId: gas },
+      amount: dollars(10)
+    })
+  })
+
+  it("what is short adds up across the categories", () => {
+    assert.strictEqual(shortTotal(shortfalls), dollars(50))
+    assert.strictEqual(shortTotal([]), dollars(0))
   })
 })

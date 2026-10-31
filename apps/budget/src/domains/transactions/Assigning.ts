@@ -80,3 +80,33 @@ export const moveEnds = (available: Milliunits, here: CategoryId, other: Budgete
 
   return available < 0 ? { from: other, to: category } : { from: category, to: other }
 }
+
+export type Shortfall = { readonly categoryId: CategoryId; readonly short: Milliunits }
+
+export type CoverMove = { readonly from: Budgeted; readonly to: Budgeted; readonly amount: Milliunits }
+
+type Covering = { readonly left: number; readonly moves: ReadonlyArray<CoverMove> }
+
+export const coverMoves = (
+  shortfalls: ReadonlyArray<Shortfall>,
+  from: Budgeted,
+  has: Milliunits
+): ReadonlyArray<CoverMove> =>
+  shortfalls.reduce<Covering>(
+    (covering, shortfall) => {
+      const amount = Math.min(covering.left, shortfall.short)
+      if (amount <= 0) return covering
+
+      return {
+        left: covering.left - amount,
+        moves: [
+          ...covering.moves,
+          { from, to: { _tag: "Category", categoryId: shortfall.categoryId }, amount: milliunits(amount) }
+        ]
+      }
+    },
+    { left: Math.max(0, has), moves: [] }
+  ).moves
+
+export const shortTotal = (shortfalls: ReadonlyArray<Shortfall>): Milliunits =>
+  milliunits(shortfalls.reduce((total, shortfall) => total + shortfall.short, 0))

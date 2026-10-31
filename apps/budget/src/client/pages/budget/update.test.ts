@@ -5,7 +5,16 @@ import { MovedAmount } from "../../../domains/transactions/Assigning.ts"
 import { dollars } from "../../../kernel/Money.ts"
 import { CategoryName } from "../../../domains/configuration/Category.ts"
 import { Option } from "effect"
-import { editorChoices, escapeClears, headerFrom, inspectorFrom, overspentOf, addingGroup, tableFrom } from "./props.ts"
+import {
+  coverFrom,
+  editorChoices,
+  escapeClears,
+  headerFrom,
+  inspectorFrom,
+  overspentOf,
+  addingGroup,
+  tableFrom
+} from "./props.ts"
 import { TargetMessage, draftOf, submitted, typedAmount } from "./target.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { GroupName } from "../../../domains/configuration/Category.ts"
@@ -162,13 +171,10 @@ describe("budget page", () => {
 
     const moving = run([Message.ShowedMoveMoney({ categoryId: Sample.categoryId(1) })]).model
     expect(lineOf(moving, 0).opened).toMatchObject({ _tag: "Moving", text: "No money to move", amount: "0.00" })
-    expect(lineOf(run([Message.ShowedMoveMoney({ categoryId: electricity })]).model, 1).opened).toMatchObject({
-      _tag: "Moving",
-      title: "Cover Overspending",
-      text: "Cover $15.00 from another category",
-      amount: "15.00",
-      direction: "From",
-      other: "ReadyToAssign"
+    expect(run([Message.ShowedMoveMoney({ categoryId: electricity })]).model.opened).toEqual({
+      _tag: "Covering",
+      scope: electricity,
+      from: ""
     })
     expect(lineOf(run([Message.ShowedMoveMoney({ categoryId: groceries })]).model, 4).opened).toMatchObject({
       _tag: "Moving",
@@ -543,23 +549,7 @@ describe("target editor", () => {
 })
 
 describe("moving money from the available badge", () => {
-  it("covers an overspent category from the chosen one, moves spare money to it, and sends nothing that can't move", () => {
-    const covered = run([
-      Message.ShowedMoveMoney({ categoryId: electricity }),
-      Message.ChoseMoveOther({ key: groceries }),
-      Message.Typed({ text: "10" }),
-      Message.Saved()
-    ])
-    expect(covered.outMessage).toEqual(
-      OutMessage.MoveMoney({
-        move: {
-          from: { _tag: "Category", categoryId: groceries },
-          to: { _tag: "Category", categoryId: electricity },
-          amount: MovedAmount.make(dollars(10))
-        }
-      })
-    )
-    expect(covered.model.opened._tag).toBe("Closed")
+  it("moves spare money from a category, and sends nothing that can't move", () => {
     const spare = run([Message.ShowedMoveMoney({ categoryId: groceries }), Message.Saved()])
     expect(spare.outMessage).toEqual(
       OutMessage.MoveMoney({
@@ -578,8 +568,88 @@ describe("moving money from the available badge", () => {
     ])
     expect([nothing.outMessage, itself.outMessage]).toEqual([undefined, undefined])
     expect(run([Message.ChoseMoveOther({ key: groceries })]).model).toEqual(initial)
-    expect(lineOf(run([Message.ShowedMoveMoney({ categoryId: electricity })]).model, 1).opened).toMatchObject({
+    expect(lineOf(run([Message.ShowedMoveMoney({ categoryId: groceries })]).model, 4).opened).toMatchObject({
       choices: expect.arrayContaining([{ group: "", items: [{ value: "ReadyToAssign", label: "Ready to Assign" }] }])
     })
+  })
+})
+
+const opened = (state: Return) => state.model.opened
+const moves = (state: Return) =>
+  state.outMessage?._tag === "Cover" ? state.outMessage.moves.map((move) => [move.from, move.to, move.amount]) : []
+
+describe("covering overspending", () => {
+  const dining = Sample.categoryId(6)
+  const gifts = Sample.categoryId(13)
+  it("Cover lists every overspent category in table order with the total, and takes it all from Ready to Assign", () => {
+    const panel = run([Message.PressedCoverAll()])
+    expect(coverFrom(data, panel.model)).toEqual(
+      Option.some({
+        lines: [
+          { name: "⚡ Electricity", short: "-$15.00" },
+          { name: "🍽️ Dining Out", short: "-$25.00" },
+          { name: "🎄 Gifts", short: "-$40.00" }
+        ],
+        left: "$80.00",
+        sources: expect.arrayContaining([{ value: "ReadyToAssign", label: "Ready to Assign ($1,823.00)" }]),
+        chosen: "ReadyToAssign",
+        giving: "$80.00"
+      })
+    )
+    const all = run([Message.Covered()], panel.model)
+    const ready = { _tag: "ReadyToAssign" }
+    expect(moves(all)).toEqual([
+      [ready, { _tag: "Category", categoryId: electricity }, dollars(15)],
+      [ready, { _tag: "Category", categoryId: dining }, dollars(25)],
+      [ready, { _tag: "Category", categoryId: gifts }, dollars(40)]
+    ])
+    expect(opened(all)).toEqual({ _tag: "Closed" })
+  })
+
+  it("a source with too little gives what it has and the panel stays open for the next one", () => {
+    const short = run([Message.PressedCoverAll(), Message.ChoseCoverSource({ key: coffee }), Message.Covered()])
+    expect(moves(short)).toEqual([
+      [{ _tag: "Category", categoryId: coffee }, { _tag: "Category", categoryId: electricity }, dollars(2)]
+    ])
+    expect(opened(short)).toEqual({ _tag: "Covering", scope: null, from: "" })
+    expect(
+      coverFrom(data, run([Message.ChoseCoverSource({ key: coffee })], run([Message.PressedCoverAll()]).model).model)
+    ).toMatchObject(Option.some({ chosen: coffee, giving: "$2.00" }))
+  })
+
+  it("covering one category from its inspector closes the selection and lists only that category", () => {
+    const selected = run([Message.ClickedRow({ categoryId: electricity })]).model
+    const shown = inspectorFrom(data, selected)
+    expect(shown._tag === "Selection" ? shown.overspent : Option.none()).toEqual(
+      Option.some({ categoryId: electricity, by: "$15.00" })
+    )
+    const notOver = inspectorFrom(data, run([Message.ClickedRow({ categoryId: groceries })]).model)
+    expect(notOver._tag === "Selection" ? notOver.overspent : Option.some("x")).toEqual(Option.none())
+    const one = run([Message.PressedCover({ categoryId: electricity })], selected)
+    expect(one.model.selected).toEqual([])
+    expect(Option.map(coverFrom(data, one.model), (panel) => [panel.lines, panel.left])).toEqual(
+      Option.some([[{ name: "⚡ Electricity", short: "-$15.00" }], "$15.00"])
+    )
+  })
+
+  it("with nothing to cover from it sends nothing, and messages outside the panel change nothing", () => {
+    const broke = {
+      groups: data.groups,
+      month: {
+        ...data.month,
+        leftover: dollars(0),
+        inflows: dollars(0),
+        categories: data.month.categories.map((entry) =>
+          entry.available > 0 ? { ...entry, available: dollars(0) } : entry
+        )
+      }
+    }
+    const panel = update(initial, Message.PressedCoverAll(), broke)
+    const pressed = update(panel.model, Message.Covered(), broke)
+    expect([pressed.outMessage, pressed.model.opened._tag]).toEqual([undefined, "Covering"])
+    expect(coverFrom(broke, panel.model)).toMatchObject(Option.some({ sources: [], chosen: "", giving: "$0.00" }))
+    expect(coverFrom(data, initial)).toEqual(Option.none())
+    expect(run([Message.Covered()]).model).toEqual(initial)
+    expect(run([Message.ChoseCoverSource({ key: coffee })]).model).toEqual(initial)
   })
 })

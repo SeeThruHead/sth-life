@@ -182,6 +182,11 @@ const applied = (story: BudgetStory, out: BudgetUi.OutMessage): BudgetStory =>
       changed(story, { ...snapshot(story), month: assign(story.month, categoryId, amount) }),
     MoveMoney: ({ move }) =>
       changed(story, { ...snapshot(story), month: movedMoney(story.month, move.from, move.to, move.amount) }),
+    Cover: ({ moves }) =>
+      changed(story, {
+        ...snapshot(story),
+        month: moves.reduce((month, move) => movedMoney(month, move.from, move.to, move.amount), story.month)
+      }),
     Rename: ({ categoryId, name }) =>
       changed(story, { ...snapshot(story), groups: renamed(story.groups, categoryId, name) }),
     SetHidden: ({ categoryId, hidden }) =>
@@ -296,6 +301,8 @@ export const budgetHeader = (
     month,
     ui
   )
+
+export const budgetUi = BudgetUi.initial
 
 export const budgetScreen = (
   appearance: Appearance,

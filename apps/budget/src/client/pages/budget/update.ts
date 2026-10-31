@@ -28,6 +28,7 @@ import { Milliunits, milliunits } from "../../../kernel/Money.ts"
 import { moneyText } from "../../../kernel/MoneyInput.ts"
 import { Target } from "../../../domains/configuration/Category.ts"
 import { TargetDraft, TargetMessage, draftOf, edited, submitted } from "./target.ts"
+import { covered } from "./covering.ts"
 
 const nameForm = Form.make({ name: CategoryNameInput })
 
@@ -45,6 +46,7 @@ export const Opened = Schema.Union([
   Schema.TaggedStruct("Assigning", { categoryId: CategoryId, text: Schema.String }),
   Schema.TaggedStruct("Activity", { categoryId: CategoryId }),
   Schema.TaggedStruct("Moving", { categoryId: CategoryId, text: Schema.String, other: Schema.String }),
+  Schema.TaggedStruct("Covering", { scope: Schema.NullOr(CategoryId), from: Schema.String }),
   Schema.TaggedStruct("Adding", { groupId: CategoryGroupId, name: Form.Text }),
   Schema.TaggedStruct("AddingGroup", { name: Form.Text }),
   Schema.TaggedStruct("Breakdown", {}),
@@ -119,6 +121,10 @@ export const Message = defineMessageUnion({
   ShowedActivity: { categoryId: CategoryId },
   ShowedMoveMoney: { categoryId: CategoryId },
   ChoseMoveOther: { key: Schema.String },
+  PressedCoverAll: {},
+  PressedCover: { categoryId: CategoryId },
+  ChoseCoverSource: { key: Schema.String },
+  Covered: {},
   Typed: { text: Schema.String },
   Saved: {},
   Cancelled: {},
@@ -161,6 +167,7 @@ export type Move = typeof Move.Type
 export const OutMessage = defineMessageUnion({
   Assign: { categoryId: CategoryId, amount: Milliunits },
   MoveMoney: { move: Move },
+  Cover: { moves: Schema.Array(Move) },
   Rename: { categoryId: CategoryId, name: CategoryName },
   SetHidden: { categoryId: CategoryId, hidden: Schema.Boolean },
   AddCategory: { groupId: CategoryGroupId, name: CategoryName },
@@ -306,10 +313,29 @@ const sameToggle = (model: Model, categoryId: CategoryId): Model => {
   return opening(model, { _tag: "Activity", categoryId })
 }
 
+const choseSource = (model: Model, key: string): Model =>
+  model.opened._tag === "Covering" ? { ...model, opened: { ...model.opened, from: key } } : model
+
+const coveredOut = (model: Model, data: Data): Return => {
+  const opened = model.opened
+  if (opened._tag !== "Covering") return { model }
+  const cover = covered(data, opened.scope, opened.from)
+  const next = cover.done ? opening(model, closed) : { ...model, opened: { ...opened, from: "" } }
+  if (cover.moves.length === 0) return { model: next }
+
+  return {
+    model: next,
+    outMessage: OutMessage.Cover({
+      moves: cover.moves.map((move) => ({ ...move, amount: MovedAmount.make(move.amount) }))
+    })
+  }
+}
+
 const movingOpen = (model: Model, data: Data, categoryId: CategoryId): Model => {
   const opened = model.opened
   if (opened._tag === "Moving" && opened.categoryId === categoryId) return opening(model, closed)
   const available = monthOf(data.month, categoryId).available
+  if (available < 0) return opening(model, { _tag: "Covering", scope: categoryId, from: "" })
 
   return opening(model, {
     _tag: "Moving",
@@ -448,6 +474,12 @@ const respond = (model: Model, message: Message, data: Data): Return =>
     StartedAssigning: ({ categoryId }) => ({ model: opening(model, { _tag: "Assigning", categoryId, text: "" }) }),
     ShowedActivity: ({ categoryId }) => ({ model: sameToggle(model, categoryId) }),
     ShowedMoveMoney: ({ categoryId }) => ({ model: movingOpen(model, data, categoryId) }),
+    PressedCoverAll: () => ({ model: opening(model, { _tag: "Covering", scope: null, from: "" }) }),
+    PressedCover: ({ categoryId }) => ({
+      model: { ...opening(model, { _tag: "Covering", scope: categoryId, from: "" }), selected: [] }
+    }),
+    ChoseCoverSource: ({ key }) => ({ model: choseSource(model, key) }),
+    Covered: () => coveredOut(model, data),
     ChoseMoveOther: ({ key }) => ({ model: choseOther(model, key) }),
     Typed: ({ text }) => ({ model: typed(model, text) }),
     Saved: () => saved(model, data),

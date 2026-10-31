@@ -25,6 +25,17 @@ const styles = stylex.create({
     backgroundColor: colors.bg
   },
   titles: { flex: 1, minWidth: 0 },
+  warningSpace: { paddingInline: "16px", paddingBlockEnd: "14px" },
+  warning: {
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+    paddingBlock: "10px",
+    paddingInline: "12px",
+    borderRadius: "10px",
+    backgroundColor: `color-mix(in srgb, ${colors.clay} 12%, transparent)`
+  },
+  warningText: { flex: 1, margin: 0, fontSize: "13px", color: colors.ink },
   title: { margin: 0, fontFamily: shape.fontDisplay, fontSize: "19px", fontWeight: shape.displayWeight },
   subtitle: {
     margin: 0,
@@ -158,6 +169,7 @@ export type InspectorProps<M> =
       readonly subtitle: string
       readonly onClose: M
       readonly totals: Totals
+      readonly overspent: Option.Option<{ readonly text: string; readonly onCover: M }>
       readonly target: Option.Option<{
         readonly section: Section<M>
         readonly action: Option.Option<{ readonly label: string; readonly onPress: M }>
@@ -278,6 +290,20 @@ const selection = <M>(h: HtmlBuilder<M>, props: Extract<InspectorProps<M>, { rea
       )
     ]),
     totals(h, props.totals),
+    ...Option.match(props.overspent, {
+      onNone: () => [],
+      onSome: (over) => [
+        h.div(sx(h, styles.warningSpace), [
+          h.div(
+            [...sx(h, styles.warning), h.Role("alert")],
+            [
+              h.p(sx(h, styles.warningText), [over.text]),
+              SmallButton(h, { label: "Cover", tone: "primary", onPress: over.onCover })
+            ]
+          )
+        ])
+      ]
+    }),
     divider(h),
     ...Option.match(props.target, {
       onNone: () => [],

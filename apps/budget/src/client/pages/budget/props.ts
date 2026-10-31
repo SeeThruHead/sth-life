@@ -1,4 +1,6 @@
 import { Option } from "effect"
+import { chosenSource, shortIn, sourcesOf } from "./covering.ts"
+import type { CoverLine, CoverSource } from "../../components/budget/CoverPanel.ts"
 import * as Form from "@sth-life/framework/Form.ts"
 import { categoriesOf, targetDate } from "../../../domains/configuration/Category.ts"
 import type { Category, CategoryGroup, Target } from "../../../domains/configuration/Category.ts"
@@ -55,12 +57,8 @@ const toneOf = (status: Status): Tone => {
 
 const amount = (value: number) => ({ text: money(value), muted: value === 0 })
 
-const moveText = (available: number): string => {
-  if (available > 0) return `Move ${money(available)} to another category`
-  if (available < 0) return `Cover ${money(-available)} from another category`
-
-  return "No money to move"
-}
+const moveText = (available: number): string =>
+  available > 0 ? `Move ${money(available)} to another category` : "No money to move"
 
 const moveChoices = (
   groups: ReadonlyArray<CategoryGroup>,
@@ -107,10 +105,10 @@ const openedFor = (
     case "Moving":
       return {
         _tag: "Moving",
-        title: entry.available < 0 ? "Cover Overspending" : "Move Money",
+        title: "Move Money",
         text: moveText(entry.available),
         amount: opened.text,
-        direction: entry.available < 0 ? "From" : "To",
+        direction: "To",
         other: opened.other,
         choices: moveChoices(groups, month, category.id)
       }
@@ -347,6 +345,7 @@ export type InspectorShown =
       readonly spentLastMonth: string
       readonly anyAssigned: boolean
       readonly anyAvailable: boolean
+      readonly overspent: Option.Option<{ readonly categoryId: CategoryId; readonly by: string }>
     }
 
 const kindLabels: { readonly [kind in Target["_tag"]]: string } = {
@@ -433,8 +432,15 @@ export const inspectorFrom = (data: Data, ui: Model): InspectorShown => {
     assignedLastMonth: shownAmount(assignedLastMonth(data.month, ids)),
     spentLastMonth: shownAmount(spentLastMonth(data.month, ids)),
     anyAssigned: totals.assigned !== 0,
-    anyAvailable: totals.available !== 0
+    anyAvailable: totals.available !== 0,
+    overspent: single ? overspentBy(data, first.category.id) : Option.none()
   }
+}
+
+const overspentBy = (data: Data, categoryId: CategoryId): Option.Option<{ categoryId: CategoryId; by: string }> => {
+  const available = monthOf(data.month, categoryId).available
+
+  return available < 0 ? Option.some({ categoryId, by: money(0 - available) }) : Option.none()
 }
 
 const per = (kind: TargetDraft["kind"]): string => (kind === "Weekly" ? "/week" : "")
@@ -462,4 +468,31 @@ export const escapeClears = (ui: Model): boolean => {
   if (Option.isSome(ui.inspector.editing)) return false
 
   return Option.isNone(ui.inspector.note)
+}
+
+export type CoverShown = {
+  readonly lines: ReadonlyArray<CoverLine>
+  readonly left: string
+  readonly sources: ReadonlyArray<CoverSource>
+  readonly chosen: string
+  readonly giving: string
+}
+
+export const coverFrom = (data: Data, ui: Model): Option.Option<CoverShown> => {
+  const opened = ui.opened
+  if (opened._tag !== "Covering") return Option.none()
+  const shorts = shortIn(data, opened.scope)
+  const left = shorts.reduce((total, short) => total + short.shortfall.short, 0)
+  const chosen = chosenSource(data, opened.from)
+
+  return Option.some({
+    lines: shorts.map((short) => ({ name: short.category.name, short: money(0 - short.shortfall.short) })),
+    left: money(left),
+    sources: sourcesOf(data).map((source) => ({
+      value: source.key,
+      label: `${source.category?.name ?? "Ready to Assign"} (${money(source.has)})`
+    })),
+    chosen: chosen?.key ?? "",
+    giving: money(Math.min(left, chosen?.has ?? 0))
+  })
 }

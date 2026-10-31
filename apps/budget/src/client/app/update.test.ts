@@ -414,6 +414,12 @@ describe("the live budget", () => {
       Message.GotBudget({ message: BudgetUi.Message.Saved() })
     ])
     assert.deepStrictEqual(names(movedOut), ["MoveMoney"])
+    const coveredAll = run(started, [
+      Message.GotBudget({ message: BudgetUi.Message.PressedCoverAll() }),
+      Message.GotBudget({ message: BudgetUi.Message.Covered() })
+    ])
+    assert.isTrue(names(coveredAll).length > 1)
+    assert.isTrue(names(coveredAll).every((name) => name === "MoveMoney"))
     const targeted = run(started, [
       Message.GotBudget({ message: BudgetUi.Message.ClickedRow({ categoryId }) }),
       Message.GotBudget({ message: BudgetUi.Message.DeletedTarget() })

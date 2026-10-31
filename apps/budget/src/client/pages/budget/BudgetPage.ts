@@ -13,10 +13,20 @@ import { BudgetSkeleton } from "../../components/budget/Skeleton.ts"
 import { money } from "../../lib/format.ts"
 import type { TableMessages } from "../../components/budget/BudgetTable.ts"
 import { CategoryGroupId, CategoryId } from "../../../kernel/Ids.ts"
-import { FocusInput, KeepOnScreen } from "./mounts.ts"
-import { addingGroup, editorChoices, escapeClears, headerFrom, inspectorFrom, overspentOf, tableFrom } from "./props.ts"
+import { FocusFirstControl, FocusInput, KeepOnScreen } from "./mounts.ts"
+import {
+  addingGroup,
+  coverFrom,
+  editorChoices,
+  escapeClears,
+  headerFrom,
+  inspectorFrom,
+  overspentOf,
+  tableFrom
+} from "./props.ts"
 import type { Header, InspectorShown, TargetShown } from "./props.ts"
 import { Inspector } from "../../components/budget/Inspector.ts"
+import { CoverPanel } from "../../components/budget/CoverPanel.ts"
 import type { ActionRow, InspectorProps, TargetBody } from "../../components/budget/Inspector.ts"
 import { TargetEditor } from "../../components/budget/TargetEditor.ts"
 import { TargetMessage } from "./target.ts"
@@ -142,7 +152,8 @@ const filters = (props: ScreenProps, h: HtmlBuilder<Message>): Html =>
   QuickFilters(h, {
     filter: props.ui.filter,
     overspent: overspentOf(props.data),
-    onChoose: (filter) => Message.ChoseFilter({ filter })
+    onChoose: (filter) => Message.ChoseFilter({ filter }),
+    onCover: Message.PressedCoverAll()
   })
 
 const categoryBar = (props: ScreenProps, h: HtmlBuilder<Message>): Html =>
@@ -164,6 +175,20 @@ const categoryBar = (props: ScreenProps, h: HtmlBuilder<Message>): Html =>
     }))
   })
 
+const coverPanel = (props: ScreenProps, h: HtmlBuilder<Message>): ReadonlyArray<Html> =>
+  Option.match(coverFrom(props.data, props.ui), {
+    onNone: () => [],
+    onSome: (shown) => [
+      CoverPanel(h, {
+        ...shown,
+        onChoose: (key) => Message.ChoseCoverSource({ key }),
+        onCover: Message.Covered(),
+        onClose: Message.Cancelled(),
+        focus: FocusFirstControl()
+      })
+    ]
+  })
+
 export const screen = (everything: ScreenProps, h: HtmlBuilder<Message>): Html => {
   const props = { ...everything, data: shownData(everything.data) }
 
@@ -173,6 +198,7 @@ export const screen = (everything: ScreenProps, h: HtmlBuilder<Message>): Html =
     bar: categoryBar(props, h),
     table: props.loading === true ? BudgetSkeleton(h) : table(props, h),
     below: props.loading === true ? [] : hidden(everything, h),
+    overlays: coverPanel(props, h),
     inspector: inspector(props, h),
     phone: props.phone === true,
     selecting: inspectorFrom(props.data, props.ui)._tag === "Selection",
@@ -247,6 +273,10 @@ const fromShown = (look: Look, shown: InspectorShown, h: HtmlBuilder<Message>): 
     subtitle: shown.subtitle,
     onClose: Message.ClosedInspector(),
     totals: shown.totals,
+    overspent: Option.map(shown.overspent, (over) => ({
+      text: `Overspent by ${over.by}. Cover it so your other balances can be trusted.`,
+      onCover: Message.PressedCover({ categoryId: over.categoryId })
+    })),
     target: Option.map(shown.single, (single) => ({
       section: section(single.targetOpen, "target"),
       action:
