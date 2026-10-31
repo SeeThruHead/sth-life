@@ -66,6 +66,7 @@ const styles = stylex.create({
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
+    marginInlineEnd: "-9px",
     fontSize: "14px",
     fontWeight: 700
   },
