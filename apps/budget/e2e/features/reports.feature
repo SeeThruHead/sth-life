@@ -32,3 +32,9 @@ Feature: Reports
     When I open "Bills" in the spending report
     Then the spending report says "Bills" spent "$200.00"
     And the spending report lists "Groceries" at "$200.00" and "100%"
+
+  Scenario: Net worth adds what the accounts hold and takes away what is owed
+    Given I add the "Credit card" account "Visa" with a balance of "-300.00"
+    And I open the "Net worth" report
+    Then the net worth for "October 2026" is "$1,200.00"
+    And the net worth report shows assets of "$1,500.00" and debts of "$300.00"

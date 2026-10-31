@@ -1,6 +1,11 @@
 import { Array, Option } from "effect"
 import type { NetWorthHeader, NetWorthProps } from "../../components/reports/NetWorthReport.ts"
+import { netWorth } from "../../../domains/transactions/NetWorth.ts"
 import type { NetWorthMonth } from "../../../domains/transactions/NetWorth.ts"
+import type { BudgetView } from "../../../features/transactions/View.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
+import { monthOf, monthsBetween } from "../../../kernel/Month.ts"
+import type { Month } from "../../../kernel/Month.ts"
 import { chart } from "../../lib/barChart.ts"
 import { money, monthTitle } from "../../lib/format.ts"
 import { chosenIndex, monthChoices, signed, stepsAround } from "../months.ts"
@@ -48,3 +53,12 @@ export const netWorthProps = (
     flipped: ui.flipped
   }
 }
+
+export type NetWorthSource = {
+  readonly firstMonth: Month
+  readonly today: Day
+  readonly balances: BudgetView["balances"]
+}
+
+export const netWorthFrom = (source: NetWorthSource): ReadonlyArray<NetWorthMonth> =>
+  netWorth(source.balances, monthsBetween(source.firstMonth, monthOf(source.today)))

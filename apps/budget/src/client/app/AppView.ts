@@ -15,6 +15,8 @@ import * as BalancesPage from "../pages/balances/BalancesPage.ts"
 import { reportSeries } from "../pages/balances/props.ts"
 import * as SpendingPage from "../pages/spending/SpendingPage.ts"
 import { spendingFrom } from "../pages/spending/props.ts"
+import * as NetWorthPage from "../pages/networth/NetWorthPage.ts"
+import { netWorthFrom } from "../pages/networth/props.ts"
 import { ReportShelf } from "../components/reports/ReportShelf.ts"
 import * as ShellPage from "../pages/shell/ShellPage.ts"
 import * as StartPage from "../pages/start/StartPage.ts"
@@ -79,20 +81,31 @@ const register = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData, p
     toParentMessage: (message) => Message.GotAccount({ message })
   })
 
-const chosenReport = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData): Html =>
-  session.ui.report === "spending"
-    ? h.submodel({
+const chosenReport = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData): Html => {
+  switch (session.ui.report) {
+    case "spending":
+      return h.submodel({
         slotId: "spending",
         view: SpendingPage.view,
         model: { report: spendingFrom(budget), ui: session.ui.spending },
         toParentMessage: (message) => Message.GotSpending({ message })
       })
-    : h.submodel({
+    case "netWorth":
+      return h.submodel({
+        slotId: "net-worth",
+        view: NetWorthPage.view,
+        model: { months: netWorthFrom(budget), ui: session.ui.netWorth },
+        toParentMessage: (message) => Message.GotNetWorth({ message })
+      })
+    case "balances":
+      return h.submodel({
         slotId: "balances",
         view: BalancesPage.view,
         model: { ...reportSeries(budget), ui: session.ui.balances },
         toParentMessage: (message) => Message.GotBalances({ message })
       })
+  }
+}
 
 const reports = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData): Html =>
   ReportShelf(h, {

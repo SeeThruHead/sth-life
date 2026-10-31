@@ -7,9 +7,18 @@ const { When, Then } = createBdd(test)
 
 const report = (page: Page, name: string) => page.getByRole("region", { name })
 
+const shortNames: Readonly<Record<string, string>> = {
+  "Balance over time": "Balances",
+  "Net worth": "Net worth",
+  "Spending by category": "Spending"
+}
+
 When("I open the {string} report", async ({ page }, name: string) => {
   await page.getByRole("button", { name: "Reports", exact: true }).first().click()
-  await page.getByRole("group", { name: "Report" }).getByRole("button", { name }).click()
+  await page
+    .getByRole("group", { name: "Report" })
+    .getByRole("button", { name: shortNames[name] ?? name, exact: true })
+    .click()
   await expect(report(page, name)).toBeVisible()
 })
 
@@ -52,3 +61,15 @@ Then(
 When("I open {string} in the spending report", async ({ page }, name: string) => {
   await spending(page).getByRole("listitem").filter({ hasText: name }).getByRole("button").first().click()
 })
+
+Then("the net worth for {string} is {string}", async ({ page }, month: string, net: string) => {
+  await expect(report(page, "Net worth")).toContainText(`Net worth, ${month}${net}`)
+})
+
+Then(
+  "the net worth report shows assets of {string} and debts of {string}",
+  async ({ page }, assets: string, debts: string) => {
+    await expect(report(page, "Net worth")).toContainText(`Assets${assets}`)
+    await expect(report(page, "Net worth")).toContainText(`Debts${debts}`)
+  }
+)

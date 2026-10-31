@@ -17,6 +17,7 @@ import * as Editor from "../pages/account/editor.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
 import * as BalancesUi from "../pages/balances/update.ts"
 import * as SpendingUi from "../pages/spending/update.ts"
+import * as NetWorthUi from "../pages/networth/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
 import * as Start from "../pages/start/update.ts"
 import * as Sample from "../sample/sample.ts"
@@ -376,6 +377,8 @@ describe("the live budget", () => {
       [sessionOf(spending.model).ui.report, sessionOf(spending.model).ui.spending.view],
       ["spending", "bars"]
     )
+    const netWorth = update(started, Message.GotNetWorth({ message: NetWorthUi.Message.Flipped() }))
+    assert.notDeepEqual(sessionOf(netWorth.model).ui.netWorth, sessionOf(started).ui.netWorth)
   })
 
   it("the shell moves between places and opens an account", () => {

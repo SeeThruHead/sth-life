@@ -3,7 +3,8 @@ import { AccountId } from "../../../kernel/Ids.ts"
 import { dollars } from "../../../kernel/Money.ts"
 import { Month } from "../../../kernel/Month.ts"
 import { netWorth } from "../../../domains/transactions/NetWorth.ts"
-import { netWorthProps } from "./props.ts"
+import { netWorthFrom, netWorthProps } from "./props.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { Message, initial, update } from "./update.ts"
 
 const chequing = AccountId.make("01900000-0000-7000-8000-a00000000001")
@@ -48,5 +49,25 @@ describe("net worth page", () => {
     expect(netWorthProps(empty, initial).header.ratio).toBe("–")
     expect(netWorthProps(empty, initial).header.change).toEqual({ text: "$0.00", negative: false })
     expect(netWorthProps([], initial).header.month).toBe("")
+  })
+})
+
+describe("net worth from the budget", () => {
+  it("runs from the first month to today's, adding assets and taking away debts", () => {
+    const cash = AccountId.make("01900000-0000-7000-8000-a00000000011")
+    const visa = AccountId.make("01900000-0000-7000-8000-a00000000012")
+    const fromBudget = netWorthFrom({
+      firstMonth: Month.make("2026-09"),
+      today: Day.make("2026-10-24"),
+      balances: [
+        { accountId: cash, month: Month.make("2026-09"), cleared: dollars(1000), working: dollars(1000) },
+        { accountId: visa, month: Month.make("2026-10"), cleared: dollars(-300), working: dollars(-300) }
+      ]
+    })
+
+    expect(fromBudget.map((month) => [month.month, month.assets, month.debts, month.net])).toEqual([
+      ["2026-09", dollars(1000), dollars(0), dollars(1000)],
+      ["2026-10", dollars(1000), dollars(300), dollars(700)]
+    ])
   })
 })
