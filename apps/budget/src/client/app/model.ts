@@ -7,6 +7,7 @@ import { BudgetView } from "../../features/transactions/View.ts"
 import * as AccountUi from "../pages/account/update.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
 import * as BalancesUi from "../pages/balances/update.ts"
+import * as SpendingUi from "../pages/spending/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
 import * as Start from "../pages/start/update.ts"
@@ -28,7 +29,9 @@ export const Ui = Schema.Struct({
   shell: ShellUi.Model,
   budget: BudgetUi.Model,
   account: AccountUi.Model,
-  balances: BalancesUi.Model
+  balances: BalancesUi.Model,
+  spending: SpendingUi.Model,
+  report: Schema.Literals(["balances", "spending"])
 })
 export type Ui = typeof Ui.Type
 
@@ -38,7 +41,9 @@ export const initialUi: Ui = {
   shell: ShellUi.initial,
   budget: BudgetUi.initial,
   account: AccountUi.initial,
-  balances: BalancesUi.initial
+  balances: BalancesUi.initial,
+  spending: SpendingUi.initial,
+  report: "balances"
 }
 
 export const Session = Schema.Union([

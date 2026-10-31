@@ -1,6 +1,13 @@
 import { Array, Option } from "effect"
 import type { SpendingProps, SpendingSlice } from "../../components/reports/SpendingReport.ts"
+import { spendingReport } from "../../../domains/transactions/Spending.ts"
 import type { Part, SpendingReport } from "../../../domains/transactions/Spending.ts"
+import { incomeExpense } from "../../../domains/transactions/IncomeExpense.ts"
+import type { Amount, GroupShape } from "../../../domains/transactions/IncomeExpense.ts"
+import type { CategoryId } from "../../../kernel/Ids.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
+import { monthOf, monthsBetween } from "../../../kernel/Month.ts"
+import type { Month } from "../../../kernel/Month.ts"
 import { slices } from "../../lib/donut.ts"
 import { money } from "../../lib/format.ts"
 import { Message } from "./update.ts"
@@ -55,3 +62,15 @@ export const spendingProps = (report: SpendingReport<string>, ui: Model): Spendi
     }
   )
 }
+
+export type SpendingSource = {
+  readonly firstMonth: Month
+  readonly today: Day
+  readonly groups: ReadonlyArray<GroupShape<string>>
+  readonly activity: ReadonlyArray<Amount<CategoryId>>
+}
+
+export const spendingFrom = (source: SpendingSource): SpendingReport<string> =>
+  spendingReport(
+    incomeExpense(monthsBetween(source.firstMonth, monthOf(source.today)), [], source.activity, source.groups, String)
+  )

@@ -16,6 +16,7 @@ import * as AccountUi from "../pages/account/update.ts"
 import * as Editor from "../pages/account/editor.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
 import * as BalancesUi from "../pages/balances/update.ts"
+import * as SpendingUi from "../pages/spending/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
 import * as Start from "../pages/start/update.ts"
 import * as Sample from "../sample/sample.ts"
@@ -367,6 +368,14 @@ describe("the live budget", () => {
     )
 
     assert.deepStrictEqual(sessionOf(hidden.model).ui.balances.hidden, ["savings"])
+    const spending = run(started, [
+      Message.ChoseReport({ report: "spending" }),
+      Message.GotSpending({ message: SpendingUi.Message.Showed({ view: "bars" }) })
+    ])
+    assert.deepStrictEqual(
+      [sessionOf(spending.model).ui.report, sessionOf(spending.model).ui.spending.view],
+      ["spending", "bars"]
+    )
   })
 
   it("the shell moves between places and opens an account", () => {

@@ -9,6 +9,7 @@ const report = (page: Page, name: string) => page.getByRole("region", { name })
 
 When("I open the {string} report", async ({ page }, name: string) => {
   await page.getByRole("button", { name: "Reports", exact: true }).first().click()
+  await page.getByRole("group", { name: "Report" }).getByRole("button", { name }).click()
   await expect(report(page, name)).toBeVisible()
 })
 
@@ -30,4 +31,24 @@ When("I hide {string} in the balance report", async ({ page }, account: string) 
     .getByRole("group", { name: "Accounts" })
     .getByRole("button", { name: account })
     .click()
+})
+
+const spending = (page: Page) => report(page, "Spending by category")
+
+Then("the spending report says {string} spent {string}", async ({ page }, title: string, total: string) => {
+  await expect(spending(page).getByRole("heading", { name: title })).toBeVisible()
+  await expect(spending(page)).toContainText(`Total spent${total}`)
+})
+
+Then(
+  "the spending report lists {string} at {string} and {string}",
+  async ({ page }, name: string, amount: string, share: string) => {
+    const row = spending(page).getByRole("listitem").filter({ hasText: name })
+    await expect(row).toContainText(amount)
+    await expect(row).toContainText(share)
+  }
+)
+
+When("I open {string} in the spending report", async ({ page }, name: string) => {
+  await spending(page).getByRole("listitem").filter({ hasText: name }).getByRole("button").first().click()
 })

@@ -1,3 +1,5 @@
+import { CategoryGroupId, CategoryId } from "../../../kernel/Ids.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { Option } from "effect"
 import { describe, expect, it } from "vitest"
 import { dollars } from "../../../kernel/Money.ts"
@@ -5,7 +7,7 @@ import { categoryId, groupId } from "../../sample/budget.ts"
 import { Month } from "../../../kernel/Month.ts"
 import { incomeExpense } from "../../../domains/transactions/IncomeExpense.ts"
 import { spendingReport } from "../../../domains/transactions/Spending.ts"
-import { spendingProps } from "./props.ts"
+import { spendingFrom, spendingProps } from "./props.ts"
 import { Message, initial, update } from "./update.ts"
 
 const january = Month.make("2026-01")
@@ -51,5 +53,39 @@ describe("spending page", () => {
     expect(update(opened, Message.WentBack()).model.group).toBeNull()
     expect(update(initial, Message.Showed({ view: "bars" })).model.view).toBe("bars")
     expect(spendingProps(report, { group: "gone", view: "donut" }).title).toBe("All groups")
+  })
+})
+
+describe("spending from the budget", () => {
+  it("adds up each category's spending from the first month to today's, by group", () => {
+    const food = CategoryId.make("01900000-0000-7000-8000-c00000000001")
+    const games = CategoryId.make("01900000-0000-7000-8000-c00000000002")
+    const fromBudget = spendingFrom({
+      firstMonth: Month.make("2026-09"),
+      today: Day.make("2026-10-24"),
+      groups: [
+        {
+          id: CategoryGroupId.make("01900000-0000-7000-8000-b00000000001"),
+          name: "Bills",
+          categories: [{ id: food, name: "Groceries" }]
+        },
+        {
+          id: CategoryGroupId.make("01900000-0000-7000-8000-b00000000002"),
+          name: "Fun",
+          categories: [{ id: games, name: "Games" }]
+        }
+      ],
+      activity: [
+        { month: Month.make("2026-09"), key: food, amount: dollars(-100) },
+        { month: Month.make("2026-10"), key: food, amount: dollars(-200) },
+        { month: Month.make("2026-10"), key: games, amount: dollars(-100) }
+      ]
+    })
+
+    expect([fromBudget.total, fromBudget.perMonth]).toEqual([dollars(400), dollars(200)])
+    expect(fromBudget.groups.map((group) => [group.name, group.amount])).toEqual([
+      ["Bills", dollars(300)],
+      ["Fun", dollars(100)]
+    ])
   })
 })

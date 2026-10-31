@@ -13,6 +13,9 @@ import * as AccountProps from "../pages/account/props.ts"
 import * as BudgetPage from "../pages/budget/BudgetPage.ts"
 import * as BalancesPage from "../pages/balances/BalancesPage.ts"
 import { reportSeries } from "../pages/balances/props.ts"
+import * as SpendingPage from "../pages/spending/SpendingPage.ts"
+import { spendingFrom } from "../pages/spending/props.ts"
+import { ReportShelf } from "../components/reports/ReportShelf.ts"
 import * as ShellPage from "../pages/shell/ShellPage.ts"
 import * as StartPage from "../pages/start/StartPage.ts"
 import * as SettingsPage from "../pages/settings/SettingsPage.ts"
@@ -76,12 +79,27 @@ const register = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData, p
     toParentMessage: (message) => Message.GotAccount({ message })
   })
 
+const chosenReport = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData): Html =>
+  session.ui.report === "spending"
+    ? h.submodel({
+        slotId: "spending",
+        view: SpendingPage.view,
+        model: { report: spendingFrom(budget), ui: session.ui.spending },
+        toParentMessage: (message) => Message.GotSpending({ message })
+      })
+    : h.submodel({
+        slotId: "balances",
+        view: BalancesPage.view,
+        model: { ...reportSeries(budget), ui: session.ui.balances },
+        toParentMessage: (message) => Message.GotBalances({ message })
+      })
+
 const reports = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData): Html =>
-  h.submodel({
-    slotId: "reports",
-    view: BalancesPage.view,
-    model: { ...reportSeries(budget), ui: session.ui.balances },
-    toParentMessage: (message) => Message.GotBalances({ message })
+  ReportShelf(h, {
+    look: session.data.profile.profile.preferences.appearance.look,
+    chosen: session.ui.report,
+    onChoose: (report) => Message.ChoseReport({ report }),
+    report: chosenReport(h, session, budget)
   })
 
 const main = (h: HtmlBuilder<Message>, model: Model, session: Ready, budget: BudgetData, phone: boolean): Html => {

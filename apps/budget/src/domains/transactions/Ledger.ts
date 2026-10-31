@@ -151,6 +151,9 @@ export type AccountLine = {
 
 export type Balance = { readonly cleared: Milliunits; readonly working: Milliunits }
 
+export const CategoryActivity = Schema.Struct({ month: Month, key: CategoryId, amount: Milliunits })
+export type CategoryActivity = typeof CategoryActivity.Type
+
 export const AccountMonth = Schema.Struct({
   accountId: AccountId,
   month: Month,

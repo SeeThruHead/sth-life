@@ -19,3 +19,16 @@ Feature: Reports
     When I reload the page
     And I open the "Balance over time" report
     Then the balance for "October 2026" is "$1,300.00"
+
+  Scenario: Spending by category totals each group and category from the purchases
+    Given I add the category group "Fun"
+    And I add the category "Games" to "Fun"
+    When I record "Corner Store" spending "200.00" in "Groceries" with the memo "" on "Chequing"
+    And I record "Arcade" spending "50.00" in "Games" with the memo "" on "Chequing"
+    And I open the "Spending by category" report
+    Then the spending report says "All groups" spent "$250.00"
+    And the spending report lists "Bills" at "$200.00" and "80%"
+    And the spending report lists "Fun" at "$50.00" and "20%"
+    When I open "Bills" in the spending report
+    Then the spending report says "Bills" spent "$200.00"
+    And the spending report lists "Groceries" at "$200.00" and "100%"

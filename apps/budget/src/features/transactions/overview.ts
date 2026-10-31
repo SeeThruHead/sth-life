@@ -24,6 +24,7 @@ export const budgetView = Effect.fnUntraced(function* (month: Option.Option<Mont
     month: yield* transactions.month(actor.userId, shown),
     transactions: yield* transactions.register(actor.userId),
     scheduled: yield* transactions.upcoming(actor.userId),
-    balances: yield* transactions.balances(actor.userId)
+    balances: yield* transactions.balances(actor.userId),
+    activity: yield* transactions.activity(actor.userId)
   })
 })
