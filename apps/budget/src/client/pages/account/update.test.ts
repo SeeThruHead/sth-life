@@ -8,7 +8,7 @@ import { dollars } from "../../../kernel/Money.ts"
 import { TransactionId } from "../../../kernel/Ids.ts"
 import * as SampleAccounts from "../../sample/accounts.ts"
 import * as SampleBudget from "../../sample/budget.ts"
-import { EditorMessage, categoryKey, draftOf, edited, newDraft, submitted } from "./editor.ts"
+import { EditorMessage, categoryKey, draftOf, edited, flagFrom, newDraft, submitted } from "./editor.ts"
 import { accountName, editorView, moveTargets, pageFrom, rowsOf, shownFrom } from "./props.ts"
 import { Message, OutMessage, initial, update } from "./update.ts"
 import type { Model, Return } from "./update.ts"
@@ -151,7 +151,8 @@ describe("account page", () => {
         payee: "Indigo",
         assignment: { _tag: "Category", categoryId: SampleBudget.categoryId(7) },
         memo: "Book",
-        amount: dollars(-24.99)
+        amount: dollars(-24.99),
+        flag: "none"
       })
     )
     expect(good.model.editing).toEqual(Option.some(newDraft(today)))
@@ -323,5 +324,14 @@ describe("deleting from the editor", () => {
     expect(deleted.outMessage).toEqual(OutMessage.Delete({ transactionIds: [transactionId] }))
     expect(Option.isNone(deleted.model.editing)).toBe(true)
     expect(adding.outMessage).toBeUndefined()
+  })
+})
+
+describe("flagging in the editor", () => {
+  it("keeps the chosen flag, and reads an unknown choice as no flag", () => {
+    const draft = newDraft(today)
+
+    expect(edited(draft, EditorMessage.ChoseFlag({ flag: "red" })).flag).toBe("red")
+    expect([flagFrom("purple"), flagFrom("tartan")]).toEqual(["purple", "none"])
   })
 })

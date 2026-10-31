@@ -13,6 +13,7 @@ import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import type { Today } from "@sth-life/kernel/Today.ts"
 import { addMonths } from "../../kernel/Month.ts"
 import { milliunits } from "../../kernel/Money.ts"
+import type { TransactionId } from "../../kernel/Ids.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import type { Configuration } from "../../domains/configuration/Configuration.ts"
 import type { Transactions } from "../../domains/transactions/Transactions.ts"
@@ -199,6 +200,7 @@ const saved = (save: Save, budget: BudgetData, at: Destination): Update.Commands
     placement: assignment,
     memo: save.memo,
     amount: milliunits(save.amount),
+    flag: save.flag,
     month
   }
   if (Option.isSome(save.transactionId))
@@ -210,18 +212,34 @@ const saved = (save: Save, budget: BudgetData, at: Destination): Update.Commands
   })
 }
 
+type Command = Update.Commands<Message, Phone>[number]
+
+const forEach = (
+  ids: ReadonlyArray<TransactionId>,
+  command: (ids: Array.NonEmptyReadonlyArray<TransactionId>) => Command
+): Update.Commands<Message, Phone> => Array.match(ids, { onEmpty: () => [], onNonEmpty: (some) => [command(some)] })
+
 const registerCommands = (
   out: AccountUi.OutMessage,
   budget: BudgetData,
   at: Destination
 ): Update.Commands<Message, Phone> => {
   if (out._tag === "Save") return saved(out, budget, at)
-  if (out._tag !== "Delete") return notYet
-
-  return Array.match(out.transactionIds, {
-    onEmpty: () => [],
-    onNonEmpty: (transactionIds) => [Commands.DeleteEntries({ transactionIds, month: Option.some(budget.month.month) })]
-  })
+  const month = Option.some(budget.month.month)
+  switch (out._tag) {
+    case "Delete":
+      return forEach(out.transactionIds, (transactionIds) => Commands.DeleteEntries({ transactionIds, month }))
+    case "SetCleared":
+      return forEach(out.transactionIds, (transactionIds) =>
+        Commands.SetCleared({ transactionIds, cleared: out.cleared, month })
+      )
+    case "Flag":
+      return forEach(out.transactionIds, (transactionIds) =>
+        Commands.FlagEntries({ transactionIds, flag: out.flag, month })
+      )
+    default:
+      return notYet
+  }
 }
 
 const register = (session: Ready, message: AccountUi.Message): Step =>

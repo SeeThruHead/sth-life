@@ -16,7 +16,15 @@ import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Month } from "../../kernel/Month.ts"
-import { AccountName, BudgetName, CategoryName, GroupName, Placement } from "../../features/transactions/View.ts"
+import {
+  AccountName,
+  BudgetName,
+  CategoryName,
+  Cleared,
+  Flag,
+  GroupName,
+  Placement
+} from "../../features/transactions/View.ts"
 import * as TransactionsSteps from "../../features/transactions/steps.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { AccountId, CategoryGroupId, CategoryId, TransactionId } from "../../kernel/Ids.ts"
@@ -118,6 +126,7 @@ export const RecordEntry = Command.define("RecordEntry", {
     placement: Placement,
     memo: Schema.String,
     amount: Milliunits,
+    flag: Flag,
     month: Schema.Option(Month)
   },
   messages: [Message.BudgetRead, Message.Failed],
@@ -132,6 +141,7 @@ export const EditEntry = Command.define("EditEntry", {
     placement: Placement,
     memo: Schema.String,
     amount: Milliunits,
+    flag: Flag,
     month: Schema.Option(Month)
   },
   messages: [Message.BudgetRead, Message.Failed],
@@ -142,6 +152,20 @@ export const DeleteEntries = Command.define("DeleteEntries", {
   args: { transactionIds: Schema.NonEmptyArray(TransactionId), month: Schema.Option(Month) },
   messages: [Message.BudgetRead, Message.Failed],
   execute: ({ transactionIds, month }) => changed(TransactionsSteps.deleteTransactions({ transactionIds }), month)
+})
+
+export const SetCleared = Command.define("SetCleared", {
+  args: { transactionIds: Schema.NonEmptyArray(TransactionId), cleared: Cleared, month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ transactionIds, cleared, month }) =>
+    changed(TransactionsSteps.clearTransactions({ transactionIds, cleared: cleared !== "uncleared" }), month)
+})
+
+export const FlagEntries = Command.define("FlagEntries", {
+  args: { transactionIds: Schema.NonEmptyArray(TransactionId), flag: Flag, month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ transactionIds, flag, month }) =>
+    changed(TransactionsSteps.flagTransactions({ transactionIds, flag }), month)
 })
 
 export const CreateBudget = Command.define("CreateBudget", {

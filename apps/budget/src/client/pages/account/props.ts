@@ -130,7 +130,8 @@ export const editorView = (page: Page, draft: Draft): EditorView => ({
   inflow: draft.inflow,
   outflowPlaceholder: placeholder(draft.outflowWas, "Outflow"),
   inflowPlaceholder: placeholder(draft.inflowWas, "Inflow"),
-  adding: Option.isNone(draft.transactionId)
+  adding: Option.isNone(draft.transactionId),
+  flag: draft.flag
 })
 
 const lineOf = (page: Page, ui: Model, transaction: Transaction): Line =>

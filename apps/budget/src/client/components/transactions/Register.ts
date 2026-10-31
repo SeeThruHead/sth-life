@@ -104,6 +104,7 @@ const styles = stylex.create({
   uncleared: { color: colors.inkFaint },
   reconciled: { color: colors.sage },
   editing: { backgroundColor: `color-mix(in srgb, ${colors.accent} 8%, ${colors.surface})`, paddingBlock: "4px" },
+  flagPicker: { width: "auto", marginInlineEnd: "auto" },
   actions: {
     display: "flex",
     justifyContent: "flex-end",
@@ -198,6 +199,7 @@ export type EditorView = {
   readonly outflowPlaceholder: string
   readonly inflowPlaceholder: string
   readonly adding: boolean
+  readonly flag: string
 }
 
 export type Line =
@@ -223,6 +225,7 @@ export type RegisterMessages<M> = {
     readonly save: M
     readonly saveAnother: M
     readonly remove: M
+    readonly flag: (value: string) => M
     readonly cancel: M
     readonly focus: MountAction<M>
   }
@@ -451,8 +454,25 @@ const editorFields = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: Edi
   }
 }
 
+const flags: ReadonlyArray<readonly [string, string]> = [
+  ["none", "No flag"],
+  ["red", "Red flag"],
+  ["orange", "Orange flag"],
+  ["yellow", "Yellow flag"],
+  ["green", "Green flag"],
+  ["blue", "Blue flag"],
+  ["purple", "Purple flag"]
+]
+
+const flagPicker = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): Html =>
+  h.select(
+    [...sx(h, styles.input, styles.flagPicker), h.AriaLabel("Flag"), h.OnChange(props.messages.editor.flag)],
+    flags.map(([value, label]) => h.option([h.Value(value), h.Selected(value === editor.flag)], [label]))
+  )
+
 const editorActions = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): Html =>
   h.div(sx(h, styles.actions), [
+    flagPicker(h, props, editor),
     ...(editor.adding
       ? []
       : [SmallButton(h, { label: "Delete", tone: "danger", onPress: props.messages.editor.remove })]),

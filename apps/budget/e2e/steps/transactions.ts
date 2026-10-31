@@ -102,3 +102,45 @@ When("I delete {string}", async ({ page }, payee: string) => {
 Then("the register has no {string}", async ({ page }, payee: string) => {
   await expect(page.getByRole("row", { name: new RegExp(payee) })).toHaveCount(0)
 })
+
+const rowOf = (page: Page, payee: string) => page.getByRole("row", { name: new RegExp(payee) })
+
+When("I mark {string} cleared", async ({ page }, payee: string) => {
+  await rowOf(page, payee).getByRole("button", { name: "Uncleared" }).click()
+})
+
+When("I mark {string} uncleared", async ({ page }, payee: string) => {
+  await rowOf(page, payee).getByRole("button", { name: "Cleared" }).click()
+})
+
+Then("{string} is {string}", async ({ page }, payee: string, state: string) => {
+  await expect(rowOf(page, payee).getByRole("button", { name: state, exact: true })).toBeVisible()
+})
+
+Then(
+  "the account shows {string} cleared and {string} uncleared",
+  async ({ page }, cleared: string, uncleared: string) => {
+    await expect(
+      page
+        .getByText(`${cleared}Cleared`)
+        .or(page.getByText(cleared, { exact: true }))
+        .first()
+    ).toBeVisible()
+    await expect(page.getByText(uncleared, { exact: true }).first()).toBeVisible()
+  }
+)
+
+When("I flag {string} {string}", async ({ page }, payee: string, flag: string) => {
+  await openEditor(page, payee)
+  await page.getByRole("combobox", { name: "Flag" }).selectOption({ label: flag })
+  await page.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(page.getByLabel("Transaction being edited")).toHaveCount(0)
+})
+
+Then("{string} has a {string} flag", async ({ page }, payee: string, flag: string) => {
+  await expect(rowOf(page, payee).getByRole("img", { name: `${flag} flag` })).toBeVisible()
+})
+
+Then("{string} has no flag", async ({ page }, payee: string) => {
+  await expect(rowOf(page, payee).getByRole("img", { name: /flag$/ })).toHaveCount(0)
+})

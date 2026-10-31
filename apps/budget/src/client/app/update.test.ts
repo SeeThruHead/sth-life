@@ -406,7 +406,7 @@ describe("the live budget", () => {
     )
   })
 
-  it("the register keeps its own state, and its actions aren't connected yet", () => {
+  it("the register keeps its own state, clears, flags and deletes, and says what isn't connected yet", () => {
     const transactionId = required(Sample.budget.transactions[0]).id
     const opened = update(
       started,
@@ -423,7 +423,16 @@ describe("the live budget", () => {
 
     assert.deepStrictEqual(names(clicked), [])
     assert.deepStrictEqual(sessionOf(clicked.model).ui.account.selected, [transactionId])
-    assert.deepStrictEqual(names(cleared), ["NotYet"])
+    assert.deepStrictEqual(names(cleared), ["SetCleared"])
+    const flagged = update(
+      clicked.model,
+      Message.GotAccount({ message: AccountUi.Message.PressedMenu({ action: { _tag: "Flag", flag: "red" } }) })
+    )
+    const duplicated = update(
+      clicked.model,
+      Message.GotAccount({ message: AccountUi.Message.PressedMenu({ action: { _tag: "Duplicate" } }) })
+    )
+    assert.deepStrictEqual([names(flagged), names(duplicated)], [["FlagEntries"], ["NotYet"]])
     const removed = update(
       clicked.model,
       Message.GotAccount({ message: AccountUi.Message.PressedMenu({ action: { _tag: "Delete" } }) })

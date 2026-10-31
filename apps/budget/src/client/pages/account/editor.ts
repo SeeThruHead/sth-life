@@ -5,7 +5,7 @@ import type { Day } from "@sth-life/kernel/Day.ts"
 import { TargetDateInput } from "../../../domains/configuration/Category.ts"
 import type { Account } from "../../../domains/configuration/Account.ts"
 import { assignedFrom, typedAmount } from "../../../domains/transactions/Assigning.ts"
-import { Memo, Payee } from "../../../domains/transactions/Transaction.ts"
+import { Flag, Memo, Payee } from "../../../domains/transactions/Transaction.ts"
 import type { Assignment, Transaction } from "../../../domains/transactions/Transaction.ts"
 import { CategoryId, TransactionId } from "../../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../../kernel/Money.ts"
@@ -24,7 +24,8 @@ export const Draft = Schema.Struct({
   outflow: Schema.String,
   inflow: Schema.String,
   outflowWas: Milliunits,
-  inflowWas: Milliunits
+  inflowWas: Milliunits,
+  flag: Flag
 })
 export type Draft = typeof Draft.Type
 
@@ -56,7 +57,8 @@ export const newDraft = (today: Day): Draft => ({
   outflow: "",
   inflow: "",
   outflowWas: milliunits(0),
-  inflowWas: milliunits(0)
+  inflowWas: milliunits(0),
+  flag: "none"
 })
 
 export const draftOf = (transaction: Transaction, accounts: ReadonlyArray<Account>): Draft => {
@@ -72,9 +74,12 @@ export const draftOf = (transaction: Transaction, accounts: ReadonlyArray<Accoun
     outflow: outflow === 0 ? "" : moneyText(outflow),
     inflow: inflow === 0 ? "" : moneyText(inflow),
     outflowWas: outflow,
-    inflowWas: inflow
+    inflowWas: inflow,
+    flag: transaction.flag
   }
 }
+
+export const flagFrom = (value: string): Flag => (Schema.is(Flag)(value) ? value : "none")
 
 export const EditorMessage = defineMessageUnion({
   TypedDate: { text: Schema.String },
@@ -82,7 +87,8 @@ export const EditorMessage = defineMessageUnion({
   ChoseCategory: { key: Schema.String },
   TypedMemo: { text: Schema.String },
   TypedOutflow: { text: Schema.String },
-  TypedInflow: { text: Schema.String }
+  TypedInflow: { text: Schema.String },
+  ChoseFlag: { flag: Flag }
 })
 export type EditorMessage = typeof EditorMessage.Type
 
@@ -93,7 +99,8 @@ export const edited = (draft: Draft, message: EditorMessage): Draft =>
     ChoseCategory: ({ key }) => ({ ...draft, category: key }),
     TypedMemo: ({ text }) => ({ ...draft, memo: text }),
     TypedOutflow: ({ text }) => ({ ...draft, outflow: typedAmount(text), inflow: "" }),
-    TypedInflow: ({ text }) => ({ ...draft, inflow: typedAmount(text), outflow: "" })
+    TypedInflow: ({ text }) => ({ ...draft, inflow: typedAmount(text), outflow: "" }),
+    ChoseFlag: ({ flag }) => ({ ...draft, flag })
   })
 
 export type Saving = {
@@ -102,6 +109,7 @@ export type Saving = {
   readonly assignment: Assignment
   readonly memo: Memo
   readonly amount: Milliunits
+  readonly flag: Flag
 }
 
 const assignmentOf = (draft: Draft, accounts: ReadonlyArray<Account>): Assignment => {
@@ -129,7 +137,8 @@ export const submitted = (
       payee: Payee.make(draft.payee.trim().slice(0, 100)),
       assignment: assignmentOf(draft, accounts),
       memo: Memo.make(draft.memo.trim().slice(0, 500)),
-      amount: milliunits(amountOf(draft.inflow, draft.inflowWas) - amountOf(draft.outflow, draft.outflowWas))
+      amount: milliunits(amountOf(draft.inflow, draft.inflowWas) - amountOf(draft.outflow, draft.outflowWas)),
+      flag: draft.flag
     }))
   }
 }

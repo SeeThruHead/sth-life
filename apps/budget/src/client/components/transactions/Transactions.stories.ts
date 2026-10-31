@@ -125,6 +125,8 @@ export const Editing: StoryObj = {
     const outflow = await register.findByRole("textbox", { name: "Outflow" })
     await expect(outflow).toHaveValue("15.99")
     await expect(register.getByRole("button", { name: "Delete" })).toBeVisible()
+    await userEvent.selectOptions(register.getByRole("combobox", { name: "Flag" }), "Red flag")
+    await expect(register.getByRole("combobox", { name: "Flag" })).toHaveValue("red")
     await userEvent.clear(outflow)
     await userEvent.type(outflow, "+2")
     await userEvent.keyboard("{Enter}")

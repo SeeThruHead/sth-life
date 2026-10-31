@@ -88,7 +88,8 @@ export const OutMessage = defineMessageUnion({
     payee: Schema.String,
     assignment: Assignment,
     memo: Schema.String,
-    amount: Schema.Finite
+    amount: Schema.Finite,
+    flag: Flag
   },
   SetCleared: { transactionIds: Schema.Array(TransactionId), cleared: Cleared },
   Duplicate: { transactionIds: Schema.Array(TransactionId) },

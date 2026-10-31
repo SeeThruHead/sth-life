@@ -7,10 +7,11 @@ import type { Milliunits } from "../../kernel/Money.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
 import { categoriesOf, edited, transferPlacements } from "../../domains/transactions/Ledger.ts"
-import type { Placement } from "../../domains/transactions/Ledger.ts"
+import type { Placement, Recorded } from "../../domains/transactions/Ledger.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { searched } from "../../domains/transactions/PayeeMatching.ts"
 import { Memo, Payee, clearedOf } from "../../domains/transactions/Transaction.ts"
+import type { Flag } from "../../domains/transactions/Transaction.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
 import type {
   AddPayee,
@@ -174,7 +175,15 @@ export type Entry = {
   readonly placement: Placement
   readonly memo: string
   readonly amount: Milliunits
+  readonly flag: Flag
 }
+
+const flagged = Effect.fnUntraced(function* (recorded: Recorded, flag: Flag) {
+  if (recorded.flag === flag) return recorded
+  yield* flagTransactions({ transactionIds: [recorded.id], flag })
+
+  return { ...recorded, flag }
+})
 
 const payeeNamed = Effect.fnUntraced(function* (text: string) {
   const name = text.trim()
@@ -184,8 +193,7 @@ const payeeNamed = Effect.fnUntraced(function* (text: string) {
 
 export const recordEntry = Effect.fnUntraced(function* (entry: Entry) {
   const payee = yield* payeeNamed(entry.payee)
-
-  return yield* recordTransaction({
+  const recorded = yield* recordTransaction({
     accountId: entry.accountId,
     date: entry.date,
     amount: entry.amount,
@@ -193,12 +201,13 @@ export const recordEntry = Effect.fnUntraced(function* (entry: Entry) {
     memo: Memo.make(entry.memo.trim()),
     ...Option.match(payee, { onNone: () => ({}), onSome: (payeeId) => ({ payeeId }) })
   })
+
+  return yield* flagged(recorded, entry.flag)
 })
 
 export const editEntry = Effect.fnUntraced(function* (transactionId: TransactionId, entry: Omit<Entry, "accountId">) {
   const payee = yield* payeeNamed(entry.payee)
-
-  return yield* editTransaction({
+  const changed = yield* editTransaction({
     transactionId,
     date: entry.date,
     amount: entry.amount,
@@ -206,4 +215,6 @@ export const editEntry = Effect.fnUntraced(function* (transactionId: Transaction
     memo: Memo.make(entry.memo.trim()),
     payeeId: Option.getOrNull(payee)
   })
+
+  return yield* flagged(changed, entry.flag)
 })

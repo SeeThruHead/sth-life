@@ -442,7 +442,8 @@ describe("recording from the register", () => {
         payee: " costco ",
         placement: { _tag: "Category", categoryId: groceries.id },
         memo: " weekly ",
-        amount: dollars(-45)
+        amount: dollars(-45),
+        flag: "red"
       }).pipe(run)
       const blank = yield* recordEntry({
         accountId: chequing.id,
@@ -450,20 +451,22 @@ describe("recording from the register", () => {
         payee: "  ",
         placement: { _tag: "ReadyToAssign" },
         memo: "",
-        amount: dollars(100)
+        amount: dollars(100),
+        flag: "none"
       }).pipe(run)
 
-      assert.deepStrictEqual([named.payeeId, named.memo, blank.payeeId], [costco.id, "weekly", null])
+      assert.deepStrictEqual([named.payeeId, named.memo, named.flag, blank.payeeId], [costco.id, "weekly", "red", null])
       const edited = yield* editEntry(named.id, {
         date: day("2026-10-22"),
         payee: "",
         placement: { _tag: "ReadyToAssign" },
         memo: " refund ",
-        amount: dollars(45)
+        amount: dollars(45),
+        flag: "none"
       }).pipe(run)
       assert.deepStrictEqual(
-        [edited.payeeId, edited.memo, edited.date, edited.amount],
-        [null, Memo.make("refund"), day("2026-10-22"), dollars(45)]
+        [edited.payeeId, edited.memo, edited.date, edited.amount, edited.flag],
+        [null, Memo.make("refund"), day("2026-10-22"), dollars(45), "none"]
       )
     }).pipe(Effect.provide(TestServices))
   )

@@ -8,7 +8,7 @@ import { AccountShell } from "../../components/transactions/AccountShell.ts"
 import { ContextMenu } from "../../components/transactions/ContextMenu.ts"
 import { Register } from "../../components/transactions/Register.ts"
 import { Toolbar } from "../../components/transactions/Toolbar.ts"
-import { EditorMessage } from "./editor.ts"
+import { EditorMessage, flagFrom } from "./editor.ts"
 import { FocusEditor, KeepOnScreen } from "./mounts.ts"
 import { categoryOptions, moveTargets, shownFrom } from "./props.ts"
 import type { Page } from "./props.ts"
@@ -106,6 +106,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
           save: Message.SavedEdit({ andAnother: false }),
           saveAnother: Message.SavedEdit({ andAnother: true }),
           remove: Message.DeletedEdit(),
+          flag: (value) => editor(EditorMessage.ChoseFlag({ flag: flagFrom(value) })),
           cancel: Message.CancelledEdit(),
           focus: FocusEditor()
         }
