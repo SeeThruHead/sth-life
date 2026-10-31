@@ -5,7 +5,6 @@ import LiveStoreWorker from "./livestore.worker.ts?worker"
 
 export const layer = BrowserStore.layer({
   schema,
-  tables: [],
   worker: LiveStoreWorker,
   sharedWorker: LiveStoreSharedWorker
 })

@@ -9,7 +9,6 @@ import { LocalStore, NotSignedIn } from "./LocalStore.ts"
 
 export type Browser = {
   readonly schema: LiveStoreSchema
-  readonly tables: ReadonlyArray<string>
   readonly worker: WebAdapterOptions["worker"]
   readonly sharedWorker: WebAdapterOptions["sharedWorker"]
 }
@@ -31,7 +30,9 @@ export const layer = (browser: Browser): Layer.Layer<LocalStore> =>
     Effect.gen(function* () {
       const scope = yield* Effect.scope
       const current = yield* Ref.make(Option.none<UserId>())
-      const everything = queries(browser.tables)
+      const everything = queries(
+        [...browser.schema.state.sqlite.tables.keys()].filter((name) => !name.startsWith("__"))
+      )
 
       const startOver = (shutdown: ShutdownDeferred) =>
         Deferred.await(shutdown).pipe(

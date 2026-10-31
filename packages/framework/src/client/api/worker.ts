@@ -7,6 +7,6 @@ export const startWorker = (schema: LiveStoreSchema) =>
     schema,
     sync: {
       backend: rpcSync(`${globalThis.location.origin}/sync`),
-      initialSyncOptions: { _tag: "Blocking", timeout: 3000 }
+      initialSyncOptions: { _tag: "Blocking", timeout: 10000 }
     }
   })
