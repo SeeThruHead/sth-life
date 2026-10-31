@@ -108,3 +108,35 @@ Then(
     await expect(shares.nth(1)).toContainText(second)
   }
 )
+
+const toggleSplit = async (page: Page, payee: string) => {
+  if (onPhone(page)) return
+  await payeeRow(page, payee)
+    .getByRole("button", { name: /^(Hide|Show) the split lines$/ })
+    .click()
+}
+
+When("I hide the lines of the {string} split", async ({ page }, payee: string) => {
+  await toggleSplit(page, payee)
+})
+
+When("I show the lines of the {string} split", async ({ page }, payee: string) => {
+  await toggleSplit(page, payee)
+})
+
+Then("the {string} split's lines are hidden", async ({ page }, payee: string) => {
+  if (onPhone(page)) return
+  await expect(page.getByRole("row", { name: /^Split: / })).toHaveCount(0)
+  await expect(payeeRow(page, payee).getByRole("button", { name: "Show the split lines" })).toBeVisible()
+})
+
+Then(
+  "the {string} split's lines read {string} and {string}",
+  async ({ page }, _payee: string, first: string, second: string) => {
+    const shares = onPhone(page)
+      ? page.locator("[data-transaction]").getByLabel(/^Split: /)
+      : page.getByRole("row", { name: /^Split: / })
+    await expect(shares.nth(0)).toContainText(onPhone(page) ? (first.split(": ")[1] ?? first) : first)
+    await expect(shares.nth(1)).toContainText(onPhone(page) ? (second.split(": ")[1] ?? second) : second)
+  }
+)

@@ -383,7 +383,7 @@ describe("repeating and entering schedules", () => {
         id: scheduleId,
         date: "03/01/2026",
         payee: "Landlord",
-        category: "🏠 Rent",
+        category: "🏠 Fixed Bills: 🏠 Rent",
         memo: "March rent",
         outflow: "$1,800.00",
         inflow: "",
@@ -615,5 +615,18 @@ describe("closing an account", () => {
     expect(shownFrom({ ...page, accountId: Option.some(SampleAccounts.accountId(99)) }, initial).closing).toEqual(
       Option.none()
     )
+  })
+})
+
+describe("split rows in the register", () => {
+  it("a split's lines can be hidden and shown again, and a scheduled entry to Ready to Assign has no group", () => {
+    const hidden = run([Message.ToggledSplit({ transactionId: netflix.id })]).model
+    expect(hidden.closedSplits).toEqual([netflix.id])
+    expect(run([Message.ToggledSplit({ transactionId: netflix.id })], hidden).model.closedSplits).toEqual([])
+    const inflow = {
+      ...page,
+      scheduled: page.scheduled.map((upcoming) => ({ ...upcoming, assignment: { _tag: "ReadyToAssign" as const } }))
+    }
+    expect(shownFrom(inflow, initial).scheduled.map((view) => view.category)).toContain("Inflow: Ready to Assign")
   })
 })

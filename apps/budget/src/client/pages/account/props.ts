@@ -63,17 +63,24 @@ const nameOf = (page: Page, transaction: { readonly assignment: Assignment }): C
     case "None":
       return { _tag: "Needs" }
     case "Split":
-      return { _tag: "Name", text: "Split" }
+      return { _tag: "Name", text: `Split (${String(assignment.lines.length)} categories)`, group: null }
     case "Transfer":
       return { _tag: "Transfer" }
     case "ReadyToAssign":
-      return { _tag: "Name", text: "Inflow: Ready to Assign" }
+      return { _tag: "Name", text: "Inflow: Ready to Assign", group: null }
     case "Category":
-      return { _tag: "Name", text: shareName(page, assignment.categoryId) }
+      return {
+        _tag: "Name",
+        text: shareName(page, assignment.categoryId),
+        group: groupName(page, assignment.categoryId)
+      }
   }
 }
 
 const textOf = (cell: CategoryCell): string => (cell._tag === "Name" ? cell.text : "")
+
+const groupedText = (cell: CategoryCell): string =>
+  cell._tag === "Name" && cell.group !== null ? `${cell.group}: ${cell.text}` : textOf(cell)
 
 const matches = (page: Page, query: string, transaction: Transaction): boolean =>
   [transaction.payee, transaction.memo, textOf(nameOf(page, transaction))].some((text) =>
@@ -138,16 +145,21 @@ const rowView = (page: Page, ui: Model, transaction: Transaction): RowView => ({
   outflow: transaction.amount < 0 ? unsignedMoney(transaction.amount) : "",
   inflow: transaction.amount >= 0 ? unsignedMoney(transaction.amount) : "",
   cleared: transaction.cleared,
+  splitOpen: !ui.closedSplits.includes(transaction.id),
   splits:
     transaction.assignment._tag === "Split"
       ? transaction.assignment.lines.map((share) => ({
           category: shareName(page, share.categoryId),
+          group: share.categoryId === null ? null : groupName(page, share.categoryId),
           memo: share.memo,
           outflow: share.amount < 0 ? unsignedMoney(share.amount) : "",
           inflow: share.amount >= 0 ? unsignedMoney(share.amount) : ""
         }))
       : []
 })
+
+const groupName = (page: Page, categoryId: CategoryId): string | null =>
+  page.groups.find((group) => group.categories.some((category) => category.id === categoryId))?.name ?? null
 
 const shareName = (page: Page, categoryId: CategoryId | null): string =>
   categoryId === null
@@ -193,6 +205,7 @@ export const editorView = (page: Page, draft: Draft): EditorView => ({
   inflowSplit: draftAmount(draft) > 0,
   shares: draftLines(draft).map((line) => ({
     category: line.to === null ? "Category" : shareName(page, line.to._tag === "Category" ? line.to.categoryId : null),
+    group: null,
     memo: line.memo,
     outflow: line.amount < 0 ? unsignedMoney(line.amount) : "",
     inflow: line.amount >= 0 ? unsignedMoney(line.amount) : ""
@@ -233,7 +246,7 @@ const scheduledView = (page: Page, upcoming: Upcoming): ScheduledView => ({
   id: upcoming.id,
   date: slashDate(upcoming.next),
   payee: shownPayee(upcoming.payee),
-  category: textOf(nameOf(page, upcoming)),
+  category: groupedText(nameOf(page, upcoming)),
   memo: upcoming.memo,
   outflow: upcoming.amount < 0 ? unsignedMoney(upcoming.amount) : "",
   inflow: upcoming.amount >= 0 ? unsignedMoney(upcoming.amount) : "",

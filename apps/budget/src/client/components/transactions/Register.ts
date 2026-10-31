@@ -116,6 +116,22 @@ const styles = stylex.create({
   },
   splitLine: { minHeight: "36px" },
   shareRow: { minHeight: "30px", fontSize: "13px", color: colors.inkSoft, boxShadow: `inset 0 -1px 0 ${colors.line}` },
+  groupName: { color: colors.inkFaint },
+  categoryLine: { display: "flex", alignItems: "center", gap: "4px" },
+  splitToggle: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    width: "20px",
+    height: "20px",
+    padding: 0,
+    borderWidth: 0,
+    borderRadius: "6px",
+    backgroundColor: { default: "transparent", ":hover": colors.empty },
+    color: colors.inkSoft,
+    cursor: "pointer"
+  },
   shareName: { color: colors.inkSoft, paddingInlineStart: "14px" },
   chips: { gridColumn: "1 / -1", display: "flex", flexWrap: "wrap", gap: "6px", paddingInline: "6px" },
   chip: {
@@ -313,7 +329,7 @@ const styles = stylex.create({
 })
 
 export type CategoryCell =
-  | { readonly _tag: "Name"; readonly text: string }
+  | { readonly _tag: "Name"; readonly text: string; readonly group: string | null }
   | { readonly _tag: "Needs" }
   | { readonly _tag: "Transfer" }
 
@@ -330,10 +346,12 @@ export type RowView = {
   readonly inflow: string
   readonly cleared: "uncleared" | "cleared" | "reconciled"
   readonly splits: ReadonlyArray<SplitShareView>
+  readonly splitOpen: boolean
 }
 
 export type SplitShareView = {
   readonly category: string
+  readonly group: string | null
   readonly memo: string
   readonly outflow: string
   readonly inflow: string
@@ -393,6 +411,7 @@ export type Line =
 
 export type RegisterMessages<M> = {
   readonly clickRow: (id: string) => M
+  readonly toggleSplit: (id: string) => M
   readonly checkRow: (id: string) => M
   readonly checkAll: M
   readonly holdKey: (key: "shift" | "toggle", held: boolean) => M
@@ -478,6 +497,27 @@ const categoryCell = <M>(h: HtmlBuilder<M>, category: CategoryCell): Html => {
   }
 }
 
+const groupedCell = <M>(h: HtmlBuilder<M>, category: CategoryCell): Html =>
+  category._tag === "Name" && category.group !== null
+    ? h.span(sx(h, styles.muted), [h.span(sx(h, styles.groupName), [`${category.group}: `]), category.text])
+    : categoryCell(h, category)
+
+const splitToggle = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: RowView): ReadonlyArray<Html> =>
+  view.splits.length === 0
+    ? []
+    : [
+        h.button(
+          [
+            ...sx(h, styles.splitToggle),
+            h.Type("button"),
+            h.AriaLabel(view.splitOpen ? "Hide the split lines" : "Show the split lines"),
+            h.AriaExpanded(view.splitOpen),
+            h.OnClick(props.messages.toggleSplit(view.id), { propagation: "Stop" })
+          ],
+          [Icon(h, { name: view.splitOpen ? "chevronDown" : "chevronRight", size: 14 })]
+        )
+      ]
+
 const clearedLooks = {
   uncleared: { label: "Uncleared", icon: "circle" },
   cleared: { label: "Cleared", icon: "circleCheck" },
@@ -558,7 +598,10 @@ const row = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: RowView): Html
       ),
       h.div([...sx(h, styles.cell), h.Role("cell")], [view.date]),
       h.div([...sx(h, styles.cell), h.Role("cell")], [view.payee]),
-      h.div([...sx(h, styles.cell), h.Role("cell")], [categoryCell(h, view.category)]),
+      h.div(
+        [...sx(h, styles.cell, styles.categoryLine), h.Role("cell")],
+        [...splitToggle(h, props, view), groupedCell(h, view.category)]
+      ),
       h.div([...sx(h, styles.cell, styles.memo), h.Role("cell")], [view.memo]),
       h.div([...sx(h, styles.cell, styles.right, styles.outflow), h.Role("cell")], [view.outflow]),
       h.div([...sx(h, styles.cell, styles.right, styles.inflow), h.Role("cell")], [view.inflow]),
@@ -757,7 +800,10 @@ const shareRow = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, share: SplitSha
     [...gridOf(h, props.warnings, styles.shareRow), h.Role("row"), h.AriaLabel(`Split: ${share.category}`)],
     [
       ...leadingBlanks(h, props),
-      h.div([...sx(h, styles.cell, styles.shareName), h.Role("cell")], [share.category]),
+      h.div(
+        [...sx(h, styles.cell, styles.shareName), h.Role("cell")],
+        [groupedCell(h, { _tag: "Name", text: share.category, group: share.group })]
+      ),
       h.div([...sx(h, styles.cell, styles.muted), h.Role("cell")], [share.memo]),
       h.div([...sx(h, styles.cell, styles.right), h.Role("cell")], [share.outflow]),
       h.div([...sx(h, styles.cell, styles.right), h.Role("cell")], [share.inflow]),
@@ -1013,7 +1059,10 @@ const compactRow = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: RowView
 
 const wideLine = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, entry: Line): ReadonlyArray<Html> =>
   entry._tag === "Row"
-    ? [row(h, props, entry.row), ...entry.row.splits.map((share) => shareRow(h, props, share))]
+    ? [
+        row(h, props, entry.row),
+        ...(entry.row.splitOpen ? entry.row.splits.map((share) => shareRow(h, props, share)) : [])
+      ]
     : editorRows(h, props, entry.editor, [
         Checkbox(h, {
           label: "Select the transaction being edited",

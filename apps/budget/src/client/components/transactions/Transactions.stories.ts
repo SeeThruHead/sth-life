@@ -277,6 +277,12 @@ export const Splitting: StoryObj = {
     await userEvent.click(register.getByRole("button", { name: "Save" }))
     await expect(await register.findByRole("row", { name: "Split: 🛒 Groceries" })).toHaveTextContent("$100.00")
     await expect(register.getByRole("row", { name: "Split: ⛽ Gas" })).toHaveTextContent("$50.00")
+    await userEvent.click(register.getByRole("button", { name: "Hide the split lines" }))
+    await waitFor(() => expect(register.queryByRole("row", { name: "Split: ⛽ Gas" })).toBeNull())
+    await userEvent.click(await register.findByRole("button", { name: "Show the split lines" }))
+    await expect(await register.findByRole("row", { name: "Split: ⛽ Gas" })).toHaveTextContent(
+      "Flexible Spending: ⛽ Gas"
+    )
   }
 }
 

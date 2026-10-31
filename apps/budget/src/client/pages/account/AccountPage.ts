@@ -111,6 +111,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
       compact: props.phone === true,
       messages: {
         clickRow: (id) => Message.ClickedRow({ transactionId: transaction(id) }),
+        toggleSplit: (id) => Message.ToggledSplit({ transactionId: transaction(id) }),
         checkRow: (id) => Message.CheckedRow({ transactionId: transaction(id) }),
         checkAll: Message.CheckedAll(),
         holdKey: (key, held) => Message.HeldKey({ key, held }),

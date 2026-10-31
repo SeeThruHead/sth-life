@@ -40,7 +40,8 @@ export const Model = Schema.Struct({
   menu: Schema.Option(Menu),
   search: Schema.String,
   reconciling: Schema.Option(Reconciling),
-  closeRefused: Schema.NullOr(Milliunits)
+  closeRefused: Schema.NullOr(Milliunits),
+  closedSplits: Schema.Array(TransactionId)
 })
 export type Model = typeof Model.Type
 
@@ -53,7 +54,8 @@ export const initial: Model = {
   menu: Option.none(),
   search: "",
   reconciling: Option.none(),
-  closeRefused: null
+  closeRefused: null,
+  closedSplits: []
 }
 
 const balanceForm = Form.make({ balance: SignedMoneyInput })
@@ -90,6 +92,7 @@ export const Message = defineMessageUnion({
   PressedEscape: {},
   PressedReconcile: {},
   PressedCloseAccount: {},
+  ToggledSplit: { transactionId: TransactionId },
   PressedReopenAccount: {},
   PressedUndo: {},
   PressedRedo: {},
@@ -334,6 +337,9 @@ export const update = (model: Model, message: Message, data: Data): Return =>
       model: { ...model, selected: [], anchor: Option.none(), editing: Option.none(), menu: Option.none() }
     }),
     PressedCloseAccount: () => closing(model, data),
+    ToggledSplit: ({ transactionId }) => ({
+      model: { ...model, closedSplits: toggled(model.closedSplits, transactionId) }
+    }),
     PressedReopenAccount: () =>
       Option.match(data.accountId, {
         onNone: () => ({ model }),

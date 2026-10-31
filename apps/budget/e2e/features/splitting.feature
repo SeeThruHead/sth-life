@@ -31,3 +31,13 @@ Feature: Splitting a transaction
     Then the "Costco" row on "Chequing" shows "$90.00" for "Groceries" and "$60.00" for "Household"
     And "Groceries" in "Bills" has "$300.00" assigned, "-$90.00" activity and "$210.00" available
     And "Household" in "Bills" has "$100.00" assigned, "-$60.00" activity and "$40.00" available
+
+  Scenario: A split row says how many categories it holds, and its lines can be hidden and shown
+    When I start a "Costco" purchase of "150.00" on "Chequing" split as "100.00" for "Groceries" and "50.00" for "Household"
+    And I try to save it
+    Then the register has an uncleared "Costco" of "$150.00" in "Split (2 categories)" with the memo ""
+    When I hide the lines of the "Costco" split
+    Then the "Costco" split's lines are hidden
+    When I show the lines of the "Costco" split
+    Then the "Costco" row on "Chequing" shows "$100.00" for "Groceries" and "$50.00" for "Household"
+    And the "Costco" split's lines read "Bills: Groceries" and "Bills: Household"
