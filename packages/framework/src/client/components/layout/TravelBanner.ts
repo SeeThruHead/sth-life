@@ -6,9 +6,8 @@ import { colors } from "../../theme/tokens.stylex.ts"
 const styles = stylex.create({
   banner: {
     position: "fixed",
-    top: "8px",
-    left: "50%",
-    transform: "translateX(-50%)",
+    left: "16px",
+    bottom: { default: "16px", "@media (max-width: 959px)": "96px" },
     zIndex: 20,
     paddingBlock: "6px",
     paddingInline: "14px",

@@ -5,6 +5,7 @@
   "scripts": {
     "start": "bun src/app/server.ts",
     "sandbox": "tools/sandbox.sh",
+    "sandbox:fake": "tools/sandbox.sh --fake",
     "sandbox:reset": "rm -rf \"${SANDBOX_DIR:-$HOME/.local/share/sth-life/sandbox}\"",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint -c ../../packages/lint/oxlintrc.json src",

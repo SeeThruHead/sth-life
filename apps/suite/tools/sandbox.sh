@@ -21,6 +21,10 @@ export TIME_TRAVEL=true
 export DATA_DIR="$data"
 export CLIENTS_DIR=..
 export YNAB_WRITE_ANSWERS=../../packages/ynab/fixtures
+if [ "${1:-}" = "--fake" ]; then
+  export YNAB_FIXTURES=../../packages/ynab/fixtures
+  echo "sandbox: YNAB answers from the fake plan in packages/ynab/fixtures; connect with any token"
+fi
 export YNAB_TOKEN_KEY="$key"
 export WISH_FARM_BUDGET_TOKEN_KEY="$key"
 
