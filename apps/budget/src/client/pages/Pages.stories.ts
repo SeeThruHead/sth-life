@@ -271,9 +271,10 @@ export const DeskApp: StoryObj = {
 const travelPlay: StoryObj["play"] = async ({ canvas, userEvent }) => {
   const bar = await canvas.findByRole("region", { name: `Time travel: it's ${longDay(Sample.budget.today)}` })
   await userEvent.click(within(bar).getByRole("button", { name: /Change date/ }))
-  await expect(within(bar).getByRole("button", { name: "A week" })).toBeVisible()
-  await expect(within(bar).getByLabelText("Travel to a date")).toBeVisible()
-  await userEvent.click(within(bar).getByRole("button", { name: "A week" }))
+  const week = await within(bar).findByRole("button", { name: "A week" })
+  await expect(week).toBeVisible()
+  await expect(await within(bar).findByLabelText("Travel to a date")).toBeVisible()
+  await userEvent.click(week)
 }
 
 export const PhoneTravelling: StoryObj = {
