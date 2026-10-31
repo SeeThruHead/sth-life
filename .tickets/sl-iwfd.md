@@ -1,6 +1,6 @@
 ---
 id: sl-iwfd
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-31T16:02:03Z
@@ -14,3 +14,9 @@ Shane (2026-10-31): a debugging feature that sets the date for all of sth-life. 
 
 Decided with Shane: the sandbox is a separate copy (own data folder, YNAB read-only), never his real data, since YNAB can't travel and a sync would fight or leak entered transactions. Time only moves forward (events are dated; going back means a fresh sandbox). A jump runs what would have happened in between (each app's scheduled jobs run right after it). The browser shows the travelled date too.
 
+
+## Notes
+
+**2026-10-31T17:05:58Z**
+
+Done: suite clock (sl-750h), sandbox (sl-ebl0), budget panel and banner (bud-tnsv), wish farm banner (sl-wgav); CI green on the last commit. Follow-up: sl-gahm (server-entered events reach the phone late).
