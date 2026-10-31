@@ -57,7 +57,13 @@ const styles = stylex.create({
   },
   block: { display: "flex", flexDirection: "column", gap: "4px", paddingBlock: "12px", paddingInline: "16px" },
   divider: { height: "1px", backgroundColor: colors.line },
-  info: { display: "flex", justifyContent: "space-between", gap: "12px", fontVariantNumeric: "tabular-nums" },
+  info: {
+    display: "flex",
+    justifyContent: "space-between",
+    gap: "12px",
+    paddingInlineEnd: "9px",
+    fontVariantNumeric: "tabular-nums"
+  },
   infoLabel: { color: colors.inkFaint, fontSize: "12px" },
   infoValue: { fontSize: "12px", fontWeight: 600 },
   negative: { color: colors.clay },
@@ -66,7 +72,6 @@ const styles = stylex.create({
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
-    marginInlineEnd: "-9px",
     fontSize: "14px",
     fontWeight: 700
   },
