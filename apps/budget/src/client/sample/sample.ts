@@ -69,7 +69,8 @@ export const budget: BudgetData = {
   groups: SampleBudget.groups,
   month: SampleBudget.february,
   transactions: SampleAccounts.transactions,
-  scheduled: SampleAccounts.scheduled
+  scheduled: SampleAccounts.scheduled,
+  balances: []
 }
 
 export const data = (

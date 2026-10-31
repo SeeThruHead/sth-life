@@ -1,6 +1,10 @@
 import { Array, Option as Maybe } from "effect"
 import type { BalanceLine, BalanceProps } from "../../components/reports/BalanceReport.ts"
-import { changeAt, combined, owed, trend, valueAt } from "../../../domains/transactions/Balances.ts"
+import { balanceSeries, changeAt, combined, owed, trend, valueAt } from "../../../domains/transactions/Balances.ts"
+import type { BudgetView } from "../../../features/transactions/View.ts"
+import type { AccountId } from "../../../kernel/Ids.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
+import { monthOf, monthsBetween } from "../../../kernel/Month.ts"
 import type { Line, Series } from "../../../domains/transactions/Balances.ts"
 import { money, monthTitle } from "../../lib/format.ts"
 import { lines } from "../../lib/lineChart.ts"
@@ -97,5 +101,27 @@ export const balanceProps = (
     months: monthChoices(months, index),
     steps: stepsAround(months.length, index),
     select: (at) => Message.Selected({ index: at })
+  }
+}
+
+export type ReportSource = {
+  readonly firstMonth: Month
+  readonly today: Day
+  readonly accounts: ReadonlyArray<{ readonly id: AccountId; readonly name: string; readonly closed: boolean }>
+  readonly balances: BudgetView["balances"]
+}
+
+export const reportSeries = (
+  source: ReportSource
+): { readonly series: ReadonlyArray<Series<string>>; readonly months: ReadonlyArray<Month> } => {
+  const months = monthsBetween(source.firstMonth, monthOf(source.today))
+
+  return {
+    months,
+    series: balanceSeries(
+      source.balances,
+      months,
+      source.accounts.filter((account) => !account.closed)
+    )
   }
 }

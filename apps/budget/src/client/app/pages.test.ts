@@ -8,15 +8,16 @@ describe("the phone's tabs", () => {
   it("each tab opens its place, and every account page belongs to the Accounts tab", () => {
     assert.deepStrictEqual(
       phoneTabs.map((tab) => destinationOf(tab.value)),
-      [{ _tag: "Budget" }, { _tag: "AccountList" }, { _tag: "Settings" }]
+      [{ _tag: "Budget" }, { _tag: "AccountList" }, { _tag: "Reports" }, { _tag: "Settings" }]
     )
     assert.deepStrictEqual(
       [
         { _tag: "Budget" as const },
         { _tag: "Account" as const, accountId: chequing },
-        { _tag: "Settings" as const }
+        { _tag: "Settings" as const },
+        { _tag: "Reports" as const }
       ].map(tabOf),
-      ["budget", "accounts", "settings"]
+      ["budget", "accounts", "settings", "reports"]
     )
   })
 })

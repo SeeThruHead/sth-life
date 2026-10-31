@@ -2,8 +2,7 @@ import { Option, Result, Schema } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { AccountId, CategoryId, PayeeId, TransactionId } from "../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../kernel/Money.ts"
-import { monthOf, monthsBetween } from "../../kernel/Month.ts"
-import type { Month } from "../../kernel/Month.ts"
+import { Month, monthOf, monthsBetween } from "../../kernel/Month.ts"
 import { rollFrom } from "./Rollup.ts"
 import type { CategoryEntry, MonthEntry, MonthRollup } from "./Rollup.ts"
 import { Cleared, Flag, Memo } from "./Transaction.ts"
@@ -152,7 +151,13 @@ export type AccountLine = {
 
 export type Balance = { readonly cleared: Milliunits; readonly working: Milliunits }
 
-export type AccountMonth = Balance & { readonly accountId: AccountId; readonly month: Month }
+export const AccountMonth = Schema.Struct({
+  accountId: AccountId,
+  month: Month,
+  cleared: Milliunits,
+  working: Milliunits
+})
+export type AccountMonth = typeof AccountMonth.Type
 
 export type AccountRecalculation = {
   readonly from: Month

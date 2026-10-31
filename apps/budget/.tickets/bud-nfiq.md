@@ -1,6 +1,6 @@
 ---
 id: bud-nfiq
-status: open
+status: closed
 deps: [bud-2gqz]
 links: []
 created: 2026-10-31T00:17:27Z
@@ -17,3 +17,9 @@ The report screen already exists in Storybook with sample data; read it from the
 
 Scenario: opening it with known transactions shows numbers where each account's line reads the known end-of-month balances, with the month header totals. The scenario passes on desktop and iphone in bun run moon run budget:e2e; budget:check passes with 100% coverage in every suite; screenshots of each state the action touches are read and saved under ~/tmp/ralph/<epic>/<ticket>/.
 
+
+## Notes
+
+**2026-10-31T06:28:06Z**
+
+Proof. (1) budget:check green, 100% in every suite. Reports are reachable now: a Reports link in the desktop sidebar (under Budget) and a Reports tab on the phone, a new Reports destination. The budget read carries each account's month-end balances (Transactions.balances over transactions_account_months, in BudgetView.balances), and the Balance over time report draws one line per open account from the budget's first month to this month, carrying each balance forward (reportSeries); the account and option toggles are kept in the session. A single month draws as a flat line (lineChart). (2) e2e 88 passed on desktop and iphone, including 'Balance over time reads each account's balance at the end of the month' (Chequing $800.00 and Savings $500.00 after a $200 purchase, $1,300.00 total, $800.00 with Savings hidden, the same after a reload). (3) Screenshots read: ~/tmp/ralph/bud-27dj/bud-nfiq/{desktop,phone}-1-report.png.

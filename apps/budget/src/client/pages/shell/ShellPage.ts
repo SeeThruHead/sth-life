@@ -101,6 +101,16 @@ export const sidebar = (props: ShellProps, h: HtmlBuilder<Message>): Html => {
               onPress: go({ _tag: "Budget" })
             }
           ]),
+      ...(props.phone === true
+        ? []
+        : [
+            {
+              label: "Reports",
+              icon: "chartLine" as const,
+              active: isAt(props.at, { _tag: "Reports" }),
+              onPress: go({ _tag: "Reports" })
+            }
+          ]),
       {
         label: "All Accounts",
         icon: "list",

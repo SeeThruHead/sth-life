@@ -1,4 +1,5 @@
 import type { Html, HtmlBuilder } from "foldkit/html"
+import { defineView } from "foldkit/submodel"
 import { BalanceReport } from "../../components/reports/BalanceReport.ts"
 import type { Series } from "../../../domains/transactions/Balances.ts"
 import type { Month } from "../../../kernel/Month.ts"
@@ -13,3 +14,5 @@ export type Props = {
 
 export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
   BalanceReport(h, balanceProps(props.series, props.months, props.ui))
+
+export const view = defineView<Props, Message>((props, h) => page(props, h))

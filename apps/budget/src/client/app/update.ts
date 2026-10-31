@@ -25,6 +25,7 @@ import * as AccountUi from "../pages/account/update.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
+import * as BalancesUi from "../pages/balances/update.ts"
 import * as Start from "../pages/start/update.ts"
 import * as Commands from "./commands.ts"
 import { Message } from "./messages.ts"
@@ -355,6 +356,10 @@ export const update = (model: Model, message: Message): Return =>
       })),
     GotStart: ({ message: child }) => onReady(model, (session) => start(session, child)),
     GotShell: ({ message: child }) => onReady(model, (session) => shell(session, child)),
+    GotBalances: ({ message: child }) =>
+      onReady(model, (session) => ({
+        session: withUi(session, (ui) => ({ ...ui, balances: BalancesUi.update(ui.balances, child).model }))
+      })),
     GotBudget: ({ message: child }) => onReady(model, (session) => budgetScreen(session, child)),
     GotAccount: ({ message: child }) => onReady(model, (session) => register(session, child)),
     GotAuth: ({ message: child }) => auth(model, child),

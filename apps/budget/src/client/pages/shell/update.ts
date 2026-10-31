@@ -14,7 +14,8 @@ export const Destination = Schema.Union([
   Schema.TaggedStruct("Accounts", {}),
   Schema.TaggedStruct("AccountList", {}),
   Schema.TaggedStruct("Account", { accountId: AccountId }),
-  Schema.TaggedStruct("Settings", {})
+  Schema.TaggedStruct("Settings", {}),
+  Schema.TaggedStruct("Reports", {})
 ])
 export type Destination = typeof Destination.Type
 

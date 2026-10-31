@@ -4,7 +4,8 @@ import { AccountId } from "../../../kernel/Ids.ts"
 import { dollars } from "../../../kernel/Money.ts"
 import { Month } from "../../../kernel/Month.ts"
 import { balanceSeries } from "../../../domains/transactions/Balances.ts"
-import { balanceProps } from "./props.ts"
+import { balanceProps, reportSeries } from "./props.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { Message, initial, update } from "./update.ts"
 
 const chequing = AccountId.make("01900000-0000-7000-8000-a00000000001")
@@ -123,6 +124,30 @@ describe("balance colours", () => {
       ["Chequing", "#6f9a6b"],
       ["Visa", "#c46a4f"],
       ["Savings", "#5b86b5"]
+    ])
+  })
+})
+
+describe("balances from the budget", () => {
+  it("runs from the first month to today's, one line per open account, carrying each balance forward", () => {
+    const everyday = AccountId.make("01900000-0000-7000-8000-a00000000001")
+    const old = AccountId.make("01900000-0000-7000-8000-a00000000002")
+    const report = reportSeries({
+      firstMonth: Month.make("2026-08"),
+      today: Day.make("2026-10-24"),
+      accounts: [
+        { id: everyday, name: "Chequing", closed: false },
+        { id: old, name: "Old", closed: true }
+      ],
+      balances: [
+        { accountId: everyday, month: Month.make("2026-08"), cleared: dollars(100), working: dollars(100) },
+        { accountId: everyday, month: Month.make("2026-10"), cleared: dollars(40), working: dollars(60) }
+      ]
+    })
+
+    expect(report.months).toEqual(["2026-08", "2026-09", "2026-10"])
+    expect(report.series).toEqual([
+      { key: everyday, name: "Chequing", values: [dollars(100), dollars(100), dollars(60)] }
     ])
   })
 })

@@ -11,6 +11,8 @@ import * as SignInPage from "@sth-life/framework/client/signin/SignInPage.ts"
 import * as AccountPage from "../pages/account/AccountPage.ts"
 import * as AccountProps from "../pages/account/props.ts"
 import * as BudgetPage from "../pages/budget/BudgetPage.ts"
+import * as BalancesPage from "../pages/balances/BalancesPage.ts"
+import { reportSeries } from "../pages/balances/props.ts"
 import * as ShellPage from "../pages/shell/ShellPage.ts"
 import * as StartPage from "../pages/start/StartPage.ts"
 import * as SettingsPage from "../pages/settings/SettingsPage.ts"
@@ -74,6 +76,14 @@ const register = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData, p
     toParentMessage: (message) => Message.GotAccount({ message })
   })
 
+const reports = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData): Html =>
+  h.submodel({
+    slotId: "reports",
+    view: BalancesPage.view,
+    model: { ...reportSeries(budget), ui: session.ui.balances },
+    toParentMessage: (message) => Message.GotBalances({ message })
+  })
+
 const main = (h: HtmlBuilder<Message>, model: Model, session: Ready, budget: BudgetData, phone: boolean): Html => {
   switch (session.at._tag) {
     case "Budget":
@@ -84,6 +94,8 @@ const main = (h: HtmlBuilder<Message>, model: Model, session: Ready, budget: Bud
         : Screen(h, { roomy: true, children: [settings(h, model, session, true)] })
     case "AccountList":
       return shell(h, session, budget, phone)
+    case "Reports":
+      return phone ? reports(h, session, budget) : Screen(h, { roomy: true, children: [reports(h, session, budget)] })
     default:
       return register(h, session, budget, phone)
   }

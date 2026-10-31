@@ -23,7 +23,7 @@ describe("line chart", () => {
   })
 
   it("a single month sits in the middle, and a flat line of zeros stays on the axis", () => {
-    expect(lines([[0]], size, false)).toEqual({ paths: ["M 50 0"], zero: 0, across: [50] })
+    expect(lines([[0]], size, false)).toEqual({ paths: ["M 0 0 H 100"], zero: 0, across: [50] })
     expect(lines([], size, false)).toEqual({ paths: [], zero: 0, across: [50] })
   })
 })

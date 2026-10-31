@@ -15,6 +15,7 @@ import * as Settings from "../pages/settings/update.ts"
 import * as AccountUi from "../pages/account/update.ts"
 import * as Editor from "../pages/account/editor.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
+import * as BalancesUi from "../pages/balances/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
 import * as Start from "../pages/start/update.ts"
 import * as Sample from "../sample/sample.ts"
@@ -357,6 +358,15 @@ describe("the live budget", () => {
   it("reads the shown month again whenever the store changes", () => {
     assert.deepStrictEqual(names(update(started, Message.StoreChanged())), ["ReadBudget"])
     assert.deepStrictEqual(names(update(phone, Message.StoreChanged())), [])
+  })
+
+  it("the reports keep the account choices made on them", () => {
+    const hidden = update(
+      started,
+      Message.GotBalances({ message: BalancesUi.Message.ToggledAccount({ key: "savings" }) })
+    )
+
+    assert.deepStrictEqual(sessionOf(hidden.model).ui.balances.hidden, ["savings"])
   })
 
   it("the shell moves between places and opens an account", () => {

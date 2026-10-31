@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/html-vite"
 import { Option } from "effect"
-import { expect, waitFor } from "storybook/test"
+import { expect, within, waitFor } from "storybook/test"
 import * as Settings from "./settings/update.ts"
 import * as Sample from "../sample/sample.ts"
 import * as SampleAccounts from "../sample/accounts.ts"
@@ -235,6 +235,9 @@ export const PhoneApp: StoryObj = {
     await expect(await canvas.findByRole("button", { name: /Ready to Assign$/ })).toBeVisible()
     await expect(canvas.getByRole("button", { name: "Budget" })).toHaveAttribute("aria-current", "page")
 
+    await userEvent.click(canvas.getByRole("button", { name: "Reports" }))
+    await expect(await canvas.findByRole("region", { name: "Balance over time" })).toBeVisible()
+    await expect(canvas.getByRole("button", { name: "Reports" })).toHaveAttribute("aria-current", "page")
     await userEvent.click(canvas.getByRole("button", { name: "Settings" }))
     await expect(await canvas.findByRole("heading", { name: "Settings" })).toBeVisible()
     await expect(canvas.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-current", "page")
@@ -248,6 +251,10 @@ export const DeskApp: StoryObj = {
   play: async ({ canvas, userEvent }) => {
     await expect(await canvas.findByRole("button", { name: /Ready to Assign$/ })).toBeVisible()
     await expect(canvas.getByText("My Budget")).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Reports" }))
+    const report = within(await canvas.findByRole("region", { name: "Balance over time" }))
+    await userEvent.click(report.getByRole("button", { name: "Combine" }))
+    await waitFor(() => expect(report.getByRole("button", { name: "Combine" })).toHaveAttribute("aria-pressed", "true"))
 
     await userEvent.click(canvas.getByRole("button", { name: "Settings" }))
     await expect(await canvas.findByRole("group", { name: "Palette" })).toBeVisible()

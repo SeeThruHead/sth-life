@@ -8,7 +8,7 @@ import type { UserId } from "../../kernel/Ids.ts"
 import { Milliunits } from "../../kernel/Money.ts"
 import { Month } from "../../kernel/Month.ts"
 import { ExternalId, Placement } from "./Ledger.ts"
-import type { Recorded } from "./Ledger.ts"
+import type { AccountMonth, Recorded } from "./Ledger.ts"
 import { Cleared, Flag, Memo, Payee } from "./Transaction.ts"
 import type { PayeeEntry, Transaction } from "./Transaction.ts"
 import type { MonthRollup } from "./Rollup.ts"
@@ -61,6 +61,10 @@ const recordedOf = (row: (typeof EntryRows.Type)[number]): Recorded => ({
   externalId: row.external_id,
   placement: row.placement
 })
+
+const AccountMonthRows = Schema.Array(
+  Schema.Struct({ account_id: AccountId, month: Month, cleared: Milliunits, working: Milliunits })
+)
 
 const AccountStandingRows = Schema.Array(
   Schema.Struct({ account_id: AccountId, cleared: Milliunits, working: Milliunits })
@@ -158,6 +162,7 @@ export class TransactionsRepo extends Context.Service<
     rollup(userId: UserId, month: Month): Effect.Effect<Option.Option<MonthRollup>, TransactionsRepoError>
     spending(userId: UserId, month: Month): Effect.Effect<ReadonlyArray<Spending>, TransactionsRepoError>
     register(userId: UserId): Effect.Effect<ReadonlyArray<Transaction>, TransactionsRepoError>
+    balances(userId: UserId): Effect.Effect<ReadonlyArray<AccountMonth>, TransactionsRepoError>
     schedules(userId: UserId): Effect.Effect<ReadonlyArray<StoredSchedule>, TransactionsRepoError>
   }
 >()("budget/domains/transactions/TransactionsRepo") {
@@ -333,6 +338,27 @@ export class TransactionsRepo extends Context.Service<
         Effect.provideContext(context)
       )
 
+      const balances = Effect.fn("TransactionsRepo.balances")(
+        function* (userId: UserId) {
+          const store = yield* storeOf(userId)
+          const rows = yield* read(
+            store,
+            "SELECT account_id, month, cleared, working FROM transactions_account_months ORDER BY account_id, month",
+            {},
+            AccountMonthRows
+          )
+
+          return rows.map((row) => ({
+            accountId: row.account_id,
+            month: row.month,
+            cleared: row.cleared,
+            working: row.working
+          }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
       const register = Effect.fn("TransactionsRepo.register")(
         function* (userId: UserId) {
           const store = yield* storeOf(userId)
@@ -385,6 +411,7 @@ export class TransactionsRepo extends Context.Service<
         rollup,
         spending,
         register,
+        balances,
         schedules
       })
     })

@@ -6,6 +6,7 @@ import { YnabCopy } from "../../features/ynab/contract.ts"
 import { BudgetView } from "../../features/transactions/View.ts"
 import * as AccountUi from "../pages/account/update.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
+import * as BalancesUi from "../pages/balances/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
 import * as Start from "../pages/start/update.ts"
@@ -26,7 +27,8 @@ export const Ui = Schema.Struct({
   start: Start.Model,
   shell: ShellUi.Model,
   budget: BudgetUi.Model,
-  account: AccountUi.Model
+  account: AccountUi.Model,
+  balances: BalancesUi.Model
 })
 export type Ui = typeof Ui.Type
 
@@ -35,7 +37,8 @@ export const initialUi: Ui = {
   start: Start.initial,
   shell: ShellUi.initial,
   budget: BudgetUi.initial,
-  account: AccountUi.initial
+  account: AccountUi.initial,
+  balances: BalancesUi.initial
 }
 
 export const Session = Schema.Union([

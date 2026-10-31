@@ -8,6 +8,7 @@ import { YnabCopy } from "../../features/ynab/contract.ts"
 import * as AccountUi from "../pages/account/update.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
+import * as BalancesUi from "../pages/balances/update.ts"
 import * as Start from "../pages/start/update.ts"
 import { BudgetData, Data, Destination } from "./model.ts"
 
@@ -36,6 +37,7 @@ export const Message = defineMessageUnion({
   StoreChanged: {},
   GotStart: { message: Start.Message },
   GotShell: { message: ShellUi.Message },
+  GotBalances: { message: BalancesUi.Message },
   GotBudget: { message: BudgetUi.Message },
   GotAccount: { message: AccountUi.Message }
 })

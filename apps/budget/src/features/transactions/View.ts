@@ -17,6 +17,7 @@ import {
   scheduleStartProblem
 } from "../../domains/transactions/Schedule.ts"
 import {
+  AccountMonth,
   Placement,
   shareOf,
   splitLeft,
@@ -34,7 +35,8 @@ export const BudgetView = Schema.Struct({
   groups: Schema.Array(CategoryGroup),
   month: BudgetMonth,
   transactions: Schema.Array(Transaction),
-  scheduled: Schema.Array(Upcoming)
+  scheduled: Schema.Array(Upcoming),
+  balances: Schema.Array(AccountMonth)
 })
 export type BudgetView = typeof BudgetView.Type
 

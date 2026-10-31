@@ -1,21 +1,32 @@
 import type { Destination } from "./model.ts"
 
-export type Tab = "budget" | "accounts" | "settings"
+export type Tab = "budget" | "accounts" | "reports" | "settings"
 
 export const phoneTabs: ReadonlyArray<{ readonly value: Tab; readonly label: string }> = [
   { value: "budget", label: "Budget" },
   { value: "accounts", label: "Accounts" },
+  { value: "reports", label: "Reports" },
   { value: "settings", label: "Settings" }
 ]
 
 export const tabOf = (at: Destination): Tab => {
-  if (at._tag === "Budget") return "budget"
-
-  return at._tag === "Settings" ? "settings" : "accounts"
+  switch (at._tag) {
+    case "Budget":
+      return "budget"
+    case "Settings":
+      return "settings"
+    case "Reports":
+      return "reports"
+    default:
+      return "accounts"
+  }
 }
 
-export const destinationOf = (tab: Tab): Destination => {
-  if (tab === "budget") return { _tag: "Budget" }
-
-  return tab === "settings" ? { _tag: "Settings" } : { _tag: "AccountList" }
+const destinations: { readonly [tab in Tab]: Destination } = {
+  budget: { _tag: "Budget" },
+  accounts: { _tag: "AccountList" },
+  reports: { _tag: "Reports" },
+  settings: { _tag: "Settings" }
 }
+
+export const destinationOf = (tab: Tab): Destination => destinations[tab]

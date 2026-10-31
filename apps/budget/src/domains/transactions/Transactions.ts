@@ -27,6 +27,7 @@ import { MoveToItself, sameEnd } from "./Assigning.ts"
 import type { MovedAmount } from "./Assigning.ts"
 import { events } from "./Events.ts"
 import { edited, offBudget, transferEditRefused, unbalanced } from "./Ledger.ts"
+import type { AccountMonth } from "./Ledger.ts"
 import type {
   Budgeted,
   Edit,
@@ -131,6 +132,7 @@ export class Transactions extends Context.Service<
     month(userId: UserId, month: Month): Effect.Effect<BudgetMonth>
     register(userId: UserId): Effect.Effect<ReadonlyArray<Transaction>>
     working(userId: UserId, accountId: AccountId): Effect.Effect<Milliunits>
+    balances(userId: UserId): Effect.Effect<ReadonlyArray<AccountMonth>>
     reconcile(
       userId: UserId,
       reconciling: Reconciling,
@@ -363,6 +365,10 @@ export class Transactions extends Context.Service<
         return yield* repo.register(userId).pipe(Effect.orDie)
       })
 
+      const balances = Effect.fn("Transactions.balances")(function* (userId: UserId) {
+        return yield* repo.balances(userId).pipe(Effect.orDie)
+      })
+
       const working = Effect.fn("Transactions.working")(function* (userId: UserId, accountId: AccountId) {
         return balancesOf(yield* register(userId), accountId).working
       })
@@ -491,7 +497,8 @@ export class Transactions extends Context.Service<
         startingBalance,
         month,
         register,
-        working
+        working,
+        balances
       })
     })
   )
