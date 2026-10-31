@@ -121,10 +121,10 @@ export const app = (
   demo = false,
   budget: Option.Option<AppModel.BudgetData> = Option.some(Sample.budget),
   travelling = false,
-  keyPending: ReadonlyArray<string> = []
+  extra: Partial<AppModel.Model> = {}
 ) => {
   const loaded = AppUpdate.update(
-    { ...AppModel.initial(width, "https://budget.example", false, demo, true), travelling, keyPending },
+    { ...AppModel.initial(width, "https://budget.example", false, demo, true), travelling, ...extra },
     AppMessages.Message.Loaded({ data: Sample.data(appearance, Sample.copying, budget) })
   ).model
 
@@ -137,7 +137,10 @@ export const app = (
     },
     appearance,
     width >= AppModel.wideAt ? "wide" : "phone",
-    id(appearance, `app-${width}${demo ? "-demo" : ""}${travelling ? "-travelling" : ""}${keyPending.join("-")}`)
+    id(
+      appearance,
+      `app-${width}${demo ? "-demo" : ""}${travelling ? "-travelling" : ""}${Object.keys(extra).join("-")}`
+    )
   )
 }
 

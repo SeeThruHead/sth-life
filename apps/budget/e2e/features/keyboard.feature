@@ -26,3 +26,11 @@ Feature: Keyboard
     Then I see "All Accounts"
     When I press the keys "Control+l Enter"
     Then a transaction is open for editing
+
+  Scenario: The command palette goes anywhere by name
+    When I press the keys "ControlOrMeta+Shift+p"
+    And I type "net worth" and press Enter
+    Then I see "Net worth"
+    When I press the keys "ControlOrMeta+Shift+p"
+    And I type "chequing" and press Enter
+    Then I see "Chequing"

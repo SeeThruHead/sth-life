@@ -64,16 +64,22 @@ const keyed = (bindings: ReadonlyArray<Keymap.Bound>, pending: ReadonlyArray<str
 const keyState = (model: AppModel) => ({
   ...signedIn(model),
   pending: model.keyPending,
+  paused: model.palette !== null,
   keys: model.session._tag === "Ready" ? model.session.data.profile.profile.preferences.keys : {}
 })
 
 const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => ({
   keys: entry(
-    { userId: Schema.NullOr(UserId), pending: Schema.Array(Schema.String), keys: Keymap.Keys },
+    {
+      userId: Schema.NullOr(UserId),
+      pending: Schema.Array(Schema.String),
+      paused: Schema.Boolean,
+      keys: Keymap.Keys
+    },
     {
       modelToDependencies: keyState,
-      dependenciesToStream: ({ userId, pending, keys }) =>
-        whenSignedIn(userId, () => keyed(Keymap.bound(commands, keys), pending))
+      dependenciesToStream: ({ userId, pending, paused, keys }) =>
+        paused ? Stream.empty : whenSignedIn(userId, () => keyed(Keymap.bound(commands, keys), pending))
     }
   ),
   connection: entry(

@@ -27,3 +27,9 @@ Then("a new transaction is being entered", async ({ page }) => {
 Then("a transaction is open for editing", async ({ page }) => {
   await expect(page.getByRole("row", { name: "Transaction being edited" })).toBeVisible()
 })
+
+When("I type {string} and press Enter", async ({ page }, text: string) => {
+  await page.getByRole("combobox", { name: "Search commands and places" }).fill(text)
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("dialog", { name: "Command palette" })).toHaveCount(0)
+})

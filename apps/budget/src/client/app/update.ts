@@ -18,7 +18,9 @@ import { addMonths } from "../../kernel/Month.ts"
 import { milliunits } from "../../kernel/Money.ts"
 import { repeatOf, splitLineOf } from "../../features/transactions/View.ts"
 import type { Placement } from "../../features/transactions/View.ts"
-import type { AccountId, TransactionId } from "../../kernel/Ids.ts"
+import { AccountId } from "../../kernel/Ids.ts"
+import type { TransactionId } from "../../kernel/Ids.ts"
+import { shownEntries } from "./palette.ts"
 import type { Month } from "../../kernel/Month.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import type { Configuration } from "../../domains/configuration/Configuration.ts"
@@ -409,6 +411,33 @@ const keyCommand = (session: Ready, command: string): Step => {
   }
 }
 
+const withPalette = (
+  model: Model,
+  change: (palette: NonNullable<Model["palette"]>) => NonNullable<Model["palette"]>
+): Model => (model.palette === null ? model : { ...model, palette: change(model.palette) })
+
+const movedPalette = (model: Model, step: number): Model => {
+  const last = Math.max(0, shownEntries(model).length - 1)
+
+  return withPalette(model, (palette) => ({ ...palette, at: Math.min(last, Math.max(0, palette.at + step)) }))
+}
+
+const ranEntry = (model: Model, id: string): Return => {
+  if (id.startsWith("account:"))
+    return onReady(model, (session) => ({
+      session: navigated(session, { _tag: "Account", accountId: AccountId.make(id.slice("account:".length)) })
+    }))
+
+  return onReady(model, (session) => keyCommand(session, id.slice("command:".length)))
+}
+
+const chosePalette = (model: Model, index: number): Return => {
+  const entry = shownEntries(model)[index]
+  const closed = { ...model, palette: null }
+
+  return entry === undefined ? { model: closed } : ranEntry(closed, entry.id)
+}
+
 export const update = (model: Model, message: Message): Return =>
   Message.match<Return>(message, {
     Resized: ({ width }) => ({ model: { ...model, width } }),
@@ -444,9 +473,14 @@ export const update = (model: Model, message: Message): Return =>
       return { ...read, model: { ...read.model, history } }
     },
     Focused: () => ({ model }),
+    TypedPalette: ({ text }) => ({ model: withPalette(model, () => ({ query: text, at: 0 })) }),
+    MovedPalette: ({ step }) => ({ model: movedPalette(model, step) }),
+    ChosePalette: ({ index }) => chosePalette(model, index),
+    ClosedPalette: () => ({ model: { ...model, palette: null } }),
     Keyed: ({ pending, command }) => {
       const next = { ...model, keyPending: pending }
       if (command === null) return { model: next }
+      if (command === "palette") return { model: { ...next, palette: { query: "", at: 0 } } }
 
       return onReady(next, (session) => keyCommand(session, command))
     },

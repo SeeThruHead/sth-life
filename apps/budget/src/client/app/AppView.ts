@@ -4,6 +4,11 @@ import * as Keymap from "@sth-life/framework/Keymap.ts"
 import { WithKeyHint } from "@sth-life/framework/client/components/layout/KeyHint.ts"
 import type { KeyHintProps } from "@sth-life/framework/client/components/layout/KeyHint.ts"
 import { commands } from "../lib/keymap.ts"
+import { paletteKey } from "../lib/palette.ts"
+import type { PaletteKey } from "../lib/palette.ts"
+import { CommandPalette } from "@sth-life/framework/client/components/layout/CommandPalette.ts"
+import { shownEntries } from "./palette.ts"
+import { FocusPalette } from "./mounts.ts"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { Centered } from "@sth-life/framework/client/components/layout/Centered.ts"
 import { Screen } from "@sth-life/framework/client/components/layout/Screen.ts"
@@ -212,9 +217,35 @@ const keyHint = (model: Model, session: Ready): KeyHintProps | null => {
   }
 }
 
+const paletteMessage = (key: PaletteKey, at: number): Message => {
+  if (key._tag === "Move") return Message.MovedPalette({ step: key.step })
+  if (key._tag === "Choose") return Message.ChosePalette({ index: at })
+
+  return Message.ClosedPalette()
+}
+
+const palette = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> => {
+  if (model.palette === null) return []
+  const at = model.palette.at
+
+  return [
+    CommandPalette(h, {
+      query: model.palette.query,
+      items: shownEntries(model),
+      at,
+      onType: (text) => Message.TypedPalette({ text }),
+      onKey: (key, modifiers) => Option.map(paletteKey(key, modifiers.ctrlKey), (found) => paletteMessage(found, at)),
+      onChoose: (index) => Message.ChosePalette({ index }),
+      onClose: Message.ClosedPalette(),
+      focus: FocusPalette()
+    })
+  ]
+}
+
 const ready = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
   WithKeyHint(h, {
     hint: keyHint(model, session),
+    overlays: palette(h, model),
     child: Option.match(session.data.budget, {
       onNone: () => startPage(h, session),
       onSome: (budget) => started(h, model, session, budget)

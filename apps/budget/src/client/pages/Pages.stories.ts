@@ -341,7 +341,7 @@ export const DesktopLeader: StoryObj = {
   name: "App on a desktop, after the leader key",
   parameters: { layout: "fullscreen" },
   render: (_args, { globals }: Context) =>
-    Programs.app(appearanceOf(globals), 1400, false, Option.some(Sample.budget), false, ["Ctrl+a"]),
+    Programs.app(appearanceOf(globals), 1400, false, Option.some(Sample.budget), false, { keyPending: ["Ctrl+a"] }),
   play: async ({ canvas }) => {
     const hint = await canvas.findByRole("status", { name: "Keys pressed: ⌃A" })
     await expect(within(hint).getByText("New transaction")).toBeVisible()
@@ -352,10 +352,45 @@ export const DesktopLeader: StoryObj = {
 export const PhoneLeaderGo: StoryObj = {
   name: "App on a phone, after the leader key and G",
   render: (_args, { globals }: Context) =>
-    Programs.app(appearanceOf(globals), 390, false, Option.some(Sample.budget), false, ["Ctrl+a", "g"]),
+    Programs.app(appearanceOf(globals), 390, false, Option.some(Sample.budget), false, { keyPending: ["Ctrl+a", "g"] }),
   play: async ({ canvas }) => {
     const hint = await canvas.findByRole("status", { name: "Keys pressed: ⌃A G" })
     await expect(within(hint).getByText("Go to net worth")).toBeVisible()
+  }
+}
+
+export const DesktopPalette: StoryObj = {
+  name: "App on a desktop, the command palette",
+  parameters: { layout: "fullscreen" },
+  render: (_args, { globals }: Context) =>
+    Programs.app(appearanceOf(globals), 1400, false, Option.some(Sample.budget), false, {
+      palette: { query: "", at: 0 }
+    }),
+  play: async ({ canvas, userEvent }) => {
+    const palette = within(await canvas.findByRole("dialog", { name: "Command palette" }))
+    const field = palette.getByRole("combobox", { name: "Search commands and places" })
+    await waitFor(() => expect(field).toHaveFocus())
+    await userEvent.type(field, "net")
+    await expect(await palette.findByRole("option", { name: /Go to net worth/, selected: true })).toBeVisible()
+    await userEvent.keyboard("{ArrowDown}")
+    await expect(await palette.findByRole("option", { name: /New transaction/, selected: true })).toBeVisible()
+    await userEvent.keyboard("{Control>}k{/Control}")
+    await expect(await palette.findByRole("option", { name: /Go to net worth/, selected: true })).toBeVisible()
+  }
+}
+
+export const PhonePalette: StoryObj = {
+  name: "App on a phone, the command palette",
+  render: (_args, { globals }: Context) =>
+    Programs.app(appearanceOf(globals), 390, false, Option.some(Sample.budget), false, {
+      palette: { query: "", at: 0 }
+    }),
+  play: async ({ canvas, userEvent }) => {
+    const palette = within(await canvas.findByRole("dialog", { name: "Command palette" }))
+    await userEvent.type(palette.getByRole("combobox", { name: "Search commands and places" }), "zzz")
+    await expect(await palette.findByText("Nothing matches.")).toBeVisible()
+    await userEvent.clear(palette.getByRole("combobox", { name: "Search commands and places" }))
+    await expect(await palette.findByRole("option", { name: /Go to reports/ })).toBeVisible()
   }
 }
 

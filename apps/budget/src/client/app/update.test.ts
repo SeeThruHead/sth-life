@@ -425,6 +425,32 @@ describe("the live budget", () => {
     assert.deepStrictEqual(names(added), ["OpenAccount"])
   })
 
+  it("the command palette opens, narrows as it's typed into, moves within its matches and runs one or closes", () => {
+    const opened = update(started, keyed("palette")).model
+    const typed = update(opened, Message.TypedPalette({ text: "net" })).model
+    const down = update(typed, Message.MovedPalette({ step: 1 })).model
+    const past = update(down, Message.MovedPalette({ step: 50 })).model
+    const ran = update(typed, Message.ChosePalette({ index: 0 }))
+    const account = required(Sample.budget.accounts.find((entry) => !entry.closed))
+    const toAccount = update(
+      update(opened, Message.TypedPalette({ text: `open ${account.name}` })).model,
+      Message.ChosePalette({ index: 0 })
+    )
+
+    assert.deepStrictEqual(opened.palette, { query: "", at: 0 })
+    assert.deepStrictEqual(typed.palette, { query: "net", at: 0 })
+    assert.strictEqual(down.palette?.at, 1)
+    assert.isAtLeast(past.palette?.at ?? 0, 1)
+    assert.strictEqual(update(past, Message.MovedPalette({ step: -50 })).model.palette?.at, 0)
+    assert.isNull(ran.model.palette)
+    assert.strictEqual(sessionOf(ran.model).ui.report, "netWorth")
+    assert.deepStrictEqual(sessionOf(toAccount.model).at, { _tag: "Account", accountId: account.id })
+    assert.isNull(update(opened, Message.ChosePalette({ index: 999 })).model.palette)
+    assert.isNull(update(opened, Message.ClosedPalette()).model.palette)
+    assert.deepStrictEqual(update(started, Message.TypedPalette({ text: "x" })).model, started)
+    assert.deepStrictEqual(update(phone, keyed("palette")).model.palette, { query: "", at: 0 })
+  })
+
   it("a leader waits with what was pressed, and each command goes where it says or starts a transaction", () => {
     const waiting = update(started, Message.Keyed({ pending: ["Ctrl+a"], command: null }))
     const at = (command: string) => sessionOf(update(waiting.model, keyed(command)).model)
