@@ -3,6 +3,7 @@ import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import type { MountAction } from "foldkit/mount"
 import * as Form from "@sth-life/framework/Form.ts"
+import { selectLook } from "@sth-life/framework/client/components/controls/Select.ts"
 import { sx, sxv } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 import { Checkbox } from "../controls/Checkbox.ts"
@@ -435,7 +436,7 @@ const editorFields = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: Edi
       )
     ],
     category: h.select(
-      [...sx(h, styles.input), h.AriaLabel("Category"), h.OnChange(messages.category)],
+      [...sx(h, styles.input, selectLook.chevron), h.AriaLabel("Category"), h.OnChange(messages.category)],
       [
         h.option([h.Value(""), h.Selected(editor.category === "")], ["Category"]),
         ...editor.categories.map((group) =>
@@ -466,7 +467,11 @@ const flags: ReadonlyArray<readonly [string, string]> = [
 
 const flagPicker = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): Html =>
   h.select(
-    [...sx(h, styles.input, styles.flagPicker), h.AriaLabel("Flag"), h.OnChange(props.messages.editor.flag)],
+    [
+      ...sx(h, styles.input, selectLook.chevron, styles.flagPicker),
+      h.AriaLabel("Flag"),
+      h.OnChange(props.messages.editor.flag)
+    ],
     flags.map(([value, label]) => h.option([h.Value(value), h.Selected(value === editor.flag)], [label]))
   )
 

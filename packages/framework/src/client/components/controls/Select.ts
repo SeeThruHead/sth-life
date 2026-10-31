@@ -3,6 +3,20 @@ import type { Html, HtmlBuilder } from "foldkit/html"
 import { sx } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
+const chevron =
+  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23857c70' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>\")"
+
+export const selectLook = stylex.create({
+  chevron: {
+    appearance: "none",
+    backgroundImage: chevron,
+    backgroundRepeat: "no-repeat",
+    backgroundPosition: "right 12px center",
+    backgroundSize: "12px",
+    paddingInlineEnd: "34px"
+  }
+})
+
 const styles = stylex.create({
   select: {
     width: "100%",
@@ -41,7 +55,7 @@ const chosen =
 
 export const Select = <M, A>(h: HtmlBuilder<M>, props: SelectProps<M, A>): Html =>
   h.select(
-    [...sx(h, styles.select), h.AriaLabel(props.label), h.OnChange(chosen(props))],
+    [...sx(h, styles.select, selectLook.chevron), h.AriaLabel(props.label), h.OnChange(chosen(props))],
     props.options.map((option, index) =>
       h.option([h.Value(String(index)), h.Selected(option.value === props.selected)], [option.label])
     )
