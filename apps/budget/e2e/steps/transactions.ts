@@ -2,6 +2,7 @@ import { expect } from "@playwright/test"
 import type { Page } from "@playwright/test"
 import { createBdd } from "playwright-bdd"
 import { test } from "../support/fixtures.ts"
+import { pickCategory } from "../support/picker.ts"
 
 const { When, Then } = createBdd(test)
 
@@ -19,7 +20,7 @@ When(
     await page.getByRole("button", { name: "Add Transaction" }).click()
     const editor = page.getByLabel("Transaction being edited")
     await editor.getByRole("combobox", { name: "Payee" }).fill(payee)
-    await editor.getByRole("combobox", { name: "Category" }).selectOption({ label: category })
+    await pickCategory(editor, category)
     await editor.getByRole("textbox", { name: "Memo" }).fill(memo)
     await editor.getByRole("textbox", { name: "Outflow" }).fill(amount)
     await page.getByRole("button", { name: "Save", exact: true }).click()
@@ -62,7 +63,7 @@ When(
     await openEditor(page, from)
     const editor = page.getByLabel("Transaction being edited")
     await editor.getByRole("combobox", { name: "Payee" }).fill(payee)
-    await editor.getByRole("combobox", { name: "Category" }).selectOption({ label: category })
+    await pickCategory(editor, category)
     await editor.getByRole("textbox", { name: "Memo" }).fill(memo)
     await editor.getByRole("textbox", { name: "Outflow" }).fill(amount)
     await page.getByRole("button", { name: "Save", exact: true }).click()
@@ -91,7 +92,7 @@ When(
     await page.getByRole("button", { name: "Add Transaction" }).click()
     const editor = page.getByLabel("Transaction being edited")
     await editor.getByRole("combobox", { name: "Payee" }).fill(payee)
-    await editor.getByRole("combobox", { name: "Category" }).selectOption({ label: category })
+    await pickCategory(editor, category)
     await editor.getByRole("textbox", { name: "Inflow" }).fill(amount)
     await page.getByRole("button", { name: "Save", exact: true }).click()
     await expect(page.getByRole("row", { name: new RegExp(payee) })).toBeVisible()
@@ -154,7 +155,7 @@ const transfer = async (page: Page, amount: string, from: string, to: string, ca
   await page.getByRole("button", { name: "Add Transaction" }).click()
   const editor = page.getByLabel("Transaction being edited").first()
   await editor.getByRole("combobox", { name: "Payee" }).fill(`Transfer: ${to}`)
-  if (category !== null) await editor.getByRole("combobox", { name: "Category" }).selectOption({ label: category })
+  if (category !== null) await pickCategory(editor, category)
   await editor.getByRole("textbox", { name: "Outflow" }).fill(amount)
   await page.getByRole("button", { name: "Save", exact: true }).click()
   await expect(page.getByRole("row", { name: new RegExp(`Transfer: ${to}`) })).toBeVisible()

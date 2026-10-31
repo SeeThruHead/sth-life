@@ -4,7 +4,7 @@ import { Month } from "../../kernel/Month.ts"
 import { Account, AccountName, AccountType, openedAs } from "../../domains/configuration/Account.ts"
 import { BudgetName } from "../../domains/configuration/Budget.ts"
 import { CategoryGroup, CategoryName, GroupName, Target } from "../../domains/configuration/Category.ts"
-import { BudgetMonth } from "../../domains/transactions/BudgetMonth.ts"
+import { BudgetMonth, monthOf, readyToAssign } from "../../domains/transactions/BudgetMonth.ts"
 import { Cleared, Flag, Transaction } from "../../domains/transactions/Transaction.ts"
 import {
   Repeat,
@@ -43,7 +43,9 @@ export const BudgetView = Schema.Struct({
 export type BudgetView = typeof BudgetView.Type
 
 export {
+  monthOf,
   openedAs,
+  readyToAssign,
   repeatChoiceFrom,
   repeatChoices,
   repeatOf,

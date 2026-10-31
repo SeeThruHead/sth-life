@@ -27,10 +27,11 @@ import type {
   ScheduledView
 } from "../../components/transactions/Register.ts"
 import { repeatChoices, repeatText, splitLeft } from "../../../features/transactions/View.ts"
-import type { Upcoming } from "../../../features/transactions/View.ts"
+import type { BudgetView, Upcoming } from "../../../features/transactions/View.ts"
 import { money, slashDate, unsignedMoney } from "../../lib/format.ts"
 import { draftAmount, draftLines, payeeText, splitKey, transferPrefix } from "./editor.ts"
 import type { Draft } from "./editor.ts"
+import { pickerActions, pickerGroups, shownCategory } from "./picker.ts"
 import type { Model } from "./update.ts"
 
 export type Page = {
@@ -39,6 +40,7 @@ export type Page = {
   readonly groups: ReadonlyArray<CategoryGroup>
   readonly transactions: ReadonlyArray<Transaction>
   readonly scheduled: ReadonlyArray<Upcoming>
+  readonly month: BudgetView["month"]
   readonly today: Day
 }
 
@@ -54,6 +56,7 @@ export const pageFrom = (source: Source, at: At): Page => ({
   groups: source.groups,
   transactions: source.transactions,
   scheduled: source.scheduled,
+  month: source.month,
   today: source.today
 })
 
@@ -174,13 +177,16 @@ export const categoryOptions = (groups: ReadonlyArray<CategoryGroup>): CategoryO
   }))
 ]
 
+const otherAccounts = (page: Page): ReadonlyArray<Account> =>
+  page.accounts.filter((account) =>
+    Option.match(page.accountId, { onNone: () => true, onSome: (id) => id !== account.id })
+  )
+
 const payeesOf = (page: Page): ReadonlyArray<string> => [
   ...new Set(
     page.transactions.map((transaction) => transaction.payee).filter((payee) => !payee.startsWith(transferPrefix))
   ),
-  ...page.accounts
-    .filter((account) => Option.match(page.accountId, { onNone: () => true, onSome: (id) => id !== account.id }))
-    .map((account) => `${transferPrefix}${account.name}`)
+  ...otherAccounts(page).map((account) => `${transferPrefix}${account.name}`)
 ]
 
 const placeholder = (was: number, label: string): string => (was > 0 ? money(was) : label)
@@ -190,7 +196,10 @@ export const editorView = (page: Page, draft: Draft): EditorView => ({
   payee: draft.payee,
   payees: payeesOf(page),
   category: draft.category,
-  categories: categoryOptions(page.groups),
+  categoryShown: shownCategory(page, draft.category),
+  picking: draft.picking,
+  pickerGroups: pickerGroups(page, draft.picking?.query ?? ""),
+  pickerActions: pickerActions(otherAccounts(page).filter((account) => !account.closed)),
   memo: draft.memo,
   outflow: draft.outflow,
   inflow: draft.inflow,
@@ -211,7 +220,7 @@ export const editorView = (page: Page, draft: Draft): EditorView => ({
     inflow: line.amount >= 0 ? unsignedMoney(line.amount) : ""
   })),
   total: money(draftAmount(draft)),
-  lines: draft.lines,
+  lines: draft.lines.map((entry) => ({ ...entry, shown: shownCategory(page, entry.category) })),
   left: money(splitLeft(draftLines(draft), draftAmount(draft))),
   splitError: draft.splitError
 })

@@ -114,7 +114,7 @@ export const Editing: StoryObj = {
     await waitFor(() => expect(register.getByLabelText("Date")).toHaveAttribute("aria-invalid", "true"))
     await userEvent.type(register.getByLabelText("Date"), "2026-02-16")
     await userEvent.type(register.getByRole("combobox", { name: "Payee" }), "Indigo")
-    await userEvent.selectOptions(register.getByRole("combobox", { name: "Category" }), "☕ Coffee")
+    await pickCategory(register, userEvent, "☕ Coffee")
     await userEvent.type(register.getByRole("textbox", { name: "Memo" }), "Book")
     await userEvent.type(register.getByRole("textbox", { name: "Inflow" }), "5")
     await userEvent.type(register.getByRole("textbox", { name: "Outflow" }), "24.99")
@@ -238,13 +238,35 @@ export const ScheduledPhone: StoryObj = {
 type Canvas = ReturnType<typeof within>
 type Typist = Parameters<NonNullable<StoryObj["play"]>>[0]["userEvent"]
 
+const categoryField = /^Category(:|$)/
+
+const pickerOf = async (scope: Canvas, userEvent: Typist) => {
+  await userEvent.click(await scope.findByRole("button", { name: categoryField }))
+
+  return within(await scope.findByRole("dialog", { name: "Choose category" }))
+}
+
+const pickCategory = async (scope: Canvas, userEvent: Typist, name: string) => {
+  const picker = await pickerOf(scope, userEvent)
+  await userEvent.click(picker.getByRole("option", { name: new RegExp(`^${name} `) }))
+}
+
+const pickSplit = async (scope: Canvas, userEvent: Typist) => {
+  const picker = await pickerOf(scope, userEvent)
+  await userEvent.click(picker.getByRole("button", { name: "Split" }))
+}
+
 const fillLines = async (scope: Canvas, userEvent: Typist, second: string) => {
   const first = within(await scope.findByLabelText("Split line 1"))
   const other = within(await scope.findByLabelText("Split line 2"))
-  await userEvent.selectOptions(first.getByRole("combobox", { name: "Category" }), "🛒 Groceries")
+  await pickCategory(first, userEvent, "🛒 Groceries")
   await userEvent.clear(first.getByRole("textbox", { name: "Outflow" }))
   await userEvent.type(first.getByRole("textbox", { name: "Outflow" }), "100")
-  await userEvent.selectOptions(other.getByRole("combobox", { name: "Category" }), "⛽ Gas")
+  const picker = await pickerOf(other, userEvent)
+  await userEvent.type(picker.getByRole("searchbox", { name: "Search categories" }), "gas")
+  await waitFor(() => expect(picker.queryByRole("option", { name: /^Inflow/ })).toBeNull())
+  await userEvent.keyboard("{Enter}")
+  await waitFor(() => expect(other.getByRole("button", { name: categoryField })).toHaveTextContent("⛽ Gas"))
   await userEvent.clear(other.getByRole("textbox", { name: "Outflow" }))
   await userEvent.type(other.getByRole("textbox", { name: "Outflow" }), second)
 }
@@ -253,7 +275,7 @@ const startSplit = async (canvas: Canvas, scope: Canvas, userEvent: Typist) => {
   await userEvent.click(await canvas.findByRole("button", { name: "Add Transaction" }))
   await userEvent.type(await scope.findByRole("combobox", { name: "Payee" }), "Costco")
   await userEvent.type(scope.getByRole("textbox", { name: "Outflow" }), "150")
-  await userEvent.selectOptions(scope.getByRole("combobox", { name: "Category" }), "Split")
+  await pickSplit(scope, userEvent)
 }
 
 export const Splitting: StoryObj = {
@@ -313,7 +335,7 @@ export const SplitStopped: StoryObj = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Add Transaction" }))
     await userEvent.type(await canvas.findByRole("textbox", { name: "Inflow" }), "80")
-    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Category" }), "Split")
+    await pickSplit(canvas, userEvent)
     const page = within(await canvas.findByRole("dialog", { name: "Split Transaction" }))
     const first = within(await page.findByLabelText("Split line 1"))
     await expect(first.getByRole("textbox", { name: "Inflow" })).toHaveValue("80")
@@ -323,7 +345,7 @@ export const SplitStopped: StoryObj = {
     await expect(first.getByRole("textbox", { name: "Memo" })).toHaveValue("refund")
     await userEvent.clear(first.getByRole("textbox", { name: "Inflow" }))
     await userEvent.type(first.getByRole("textbox", { name: "Inflow" }), "80")
-    await userEvent.selectOptions(first.getByRole("combobox", { name: "Category" }), "🛒 Groceries")
+    await pickCategory(first, userEvent, "🛒 Groceries")
     await userEvent.click(page.getByRole("button", { name: "Remove split line 2" }))
     await userEvent.click(page.getByRole("button", { name: "Done" }))
     await expect(await canvas.findByLabelText("Split: 🛒 Groceries")).toHaveTextContent("$80.00")
@@ -331,7 +353,7 @@ export const SplitStopped: StoryObj = {
     const again = within(await canvas.findByRole("dialog", { name: "Split Transaction" }))
     await userEvent.click(again.getByRole("button", { name: "Cancel" }))
     await waitFor(() => expect(canvas.queryByRole("dialog", { name: "Split Transaction" })).toBeNull())
-    await expect(canvas.getByRole("combobox", { name: "Category" })).toHaveValue("")
+    await expect(canvas.getByRole("button", { name: categoryField })).toHaveTextContent("Category")
   }
 }
 
@@ -469,5 +491,54 @@ export const Search: StoryObj = {
     await expect(await register.findByText("Air Canada")).toBeVisible()
     await userEvent.click(canvas.getByRole("button", { name: "RRSP $0.00" }))
     await expect(await canvas.findByText("No transactions yet.")).toBeVisible()
+  }
+}
+
+export const ChoosingCategory: StoryObj = {
+  name: "Choosing a category",
+  render: (_args, { globals }: Context) =>
+    Programs.appLayout(appearanceOf(globals), "choosing", SampleAccounts.accounts, checking),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const register = await registerOf(canvasElement)
+    await userEvent.click(canvas.getByRole("button", { name: "Add Transaction" }))
+    await waitFor(() => expect(register.getByLabelText("Date")).toHaveFocus())
+    const picker = await pickerOf(register, userEvent)
+    const search = picker.getByRole("searchbox", { name: "Search categories" })
+    await waitFor(() => expect(search).toHaveFocus())
+    await expect(picker.getByRole("option", { name: /^🛒 Groceries \$/ })).toBeVisible()
+    await userEvent.type(search, "gro")
+    await waitFor(() => expect(picker.queryByRole("option", { name: /^⛽ Gas/ })).toBeNull())
+    await userEvent.keyboard("{Enter}")
+    await waitFor(() => expect(register.queryByRole("dialog", { name: "Choose category" })).toBeNull())
+    await expect(register.getByRole("button", { name: categoryField })).toHaveTextContent("🛒 Groceries")
+    const again = await pickerOf(register, userEvent)
+    await expect(again.getByRole("option", { name: /^🛒 Groceries/ })).toHaveAttribute("aria-selected", "true")
+    await userEvent.type(again.getByRole("searchbox", { name: "Search categories" }), "zzz")
+    await expect(await again.findByText("No category matches.")).toBeVisible()
+    await userEvent.keyboard("{Enter}")
+    await expect(again.getByRole("searchbox", { name: "Search categories" })).toHaveValue("zzz")
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(register.queryByRole("dialog", { name: "Choose category" })).toBeNull())
+    await expect(register.getByRole("row", { name: "Transaction being edited" })).toBeVisible()
+    const transfer = await pickerOf(register, userEvent)
+    await userEvent.click(transfer.getByRole("button", { name: "Transfer: Visa" }))
+    await waitFor(() => expect(register.getByRole("combobox", { name: "Payee" })).toHaveValue("Transfer: Visa"))
+    await userEvent.click(register.getByRole("button", { name: categoryField }))
+    await expect(await register.findByRole("dialog", { name: "Choose category" })).toBeVisible()
+  }
+}
+
+export const ChoosingCategoryPhone: StoryObj = {
+  name: "Choosing a category on the phone",
+  render: (_args, { globals }: Context) => Programs.phoneLayout(appearanceOf(globals), "choosing", checking),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Add Transaction" }))
+    const picker = await pickerOf(canvas, userEvent)
+    await userEvent.click(picker.getByRole("button", { name: "Close categories" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: "Choose category" })).toBeNull())
+    await pickCategory(canvas, userEvent, "☕ Coffee")
+    await waitFor(() => expect(canvas.getByRole("button", { name: categoryField })).toHaveTextContent("☕ Coffee"))
+    await userEvent.click(canvas.getByRole("button", { name: categoryField }))
+    await expect(await canvas.findByRole("dialog", { name: "Choose category" })).toBeVisible()
   }
 }

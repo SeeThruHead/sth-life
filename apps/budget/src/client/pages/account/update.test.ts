@@ -9,7 +9,16 @@ import { TransactionId } from "../../../kernel/Ids.ts"
 import * as SampleAccounts from "../../sample/accounts.ts"
 import * as SampleBudget from "../../sample/budget.ts"
 import { EditorMessage, categoryKey, draftOf, edited, flagFrom, newDraft, submitted } from "./editor.ts"
-import { accountName, reconcileView, editorView, moveTargets, pageFrom, rowsOf, shownFrom } from "./props.ts"
+import {
+  accountName,
+  categoryOptions,
+  reconcileView,
+  editorView,
+  moveTargets,
+  pageFrom,
+  rowsOf,
+  shownFrom
+} from "./props.ts"
 import { Message, OutMessage, initial, update } from "./update.ts"
 import type { Model, Return } from "./update.ts"
 
@@ -22,6 +31,7 @@ const page = {
   groups: SampleBudget.groups,
   transactions: SampleAccounts.transactions,
   scheduled: SampleAccounts.scheduled,
+  month: SampleBudget.february,
   today
 }
 
@@ -324,6 +334,41 @@ describe("transaction editor", () => {
   })
 })
 
+describe("choosing a category in the editor", () => {
+  it("opens the picker for a field, searches, closes, and a transfer choice sets the payee", () => {
+    const draft = newDraft(today)
+    expect(edited(draft, EditorMessage.SearchedCategories({ text: "gro" }))).toEqual(draft)
+    const opened = edited(draft, EditorMessage.OpenedPicker({ line: null }))
+    expect(opened.picking).toEqual({ line: null, query: "" })
+    const searching = edited(opened, EditorMessage.SearchedCategories({ text: "gro" }))
+    expect(searching.picking).toEqual({ line: null, query: "gro" })
+    expect(edited(searching, EditorMessage.ClosedPicker()).picking).toBeNull()
+    const transfer = edited(searching, EditorMessage.ChoseCategory({ key: "transfer:Visa" }))
+    expect(transfer).toMatchObject({ payee: "Transfer: Visa", category: "", picking: null })
+  })
+
+  it("lists every category with what it has this month, narrowed by the search, with Split and transfers", () => {
+    const view = editorView(page, { ...newDraft(today), picking: { line: null, query: "COFF" } })
+    expect(view.pickerGroups).toEqual([
+      { group: "🍽️ Flexible Spending", items: [expect.objectContaining({ label: "☕ Coffee", overspent: false })] }
+    ])
+    expect(view.pickerActions.map((action) => action.label)).toEqual([
+      "Split",
+      "Transfer: Savings",
+      "Transfer: Visa",
+      "Transfer: RRSP"
+    ])
+    const grouped = editorView(page, { ...newDraft(today), picking: { line: 0, query: "fixed" } })
+    expect(grouped.pickerGroups.map((group) => group.items.length)).toEqual([4])
+    expect(editorView(page, { ...newDraft(today), category: "split" }).categoryShown).toBe("Split")
+    expect(editorView(page, { ...newDraft(today), category: "gone" }).categoryShown).toBe("")
+    expect(categoryOptions(SampleBudget.groups)[1]?.items[0]).toEqual({
+      value: `category:${SampleBudget.categoryId(1)}`,
+      label: "🏠 Rent"
+    })
+  })
+})
+
 describe("the register's page from the budget", () => {
   it("shows one account when an account is open, and every account otherwise", () => {
     const source = {
@@ -331,6 +376,7 @@ describe("the register's page from the budget", () => {
       groups: [],
       transactions: [],
       scheduled: [],
+      month: SampleBudget.february,
       today: Day.make("2026-02-15")
     }
     const accountId = SampleAccounts.accountId(1)

@@ -2,6 +2,7 @@ import { expect } from "@playwright/test"
 import type { Page } from "@playwright/test"
 import { createBdd } from "playwright-bdd"
 import { test } from "../support/fixtures.ts"
+import { pickCategory } from "../support/picker.ts"
 
 const { When, Then } = createBdd(test)
 
@@ -31,10 +32,10 @@ When(
     const editor = page.getByLabel("Transaction being edited").first()
     await editor.getByRole("combobox", { name: "Payee" }).fill(payee)
     await editor.getByRole("textbox", { name: "Outflow" }).fill(total)
-    await editor.getByRole("combobox", { name: "Category" }).selectOption({ label: "Split" })
-    await splitLine(page, 1).getByRole("combobox", { name: "Category" }).selectOption({ label: firstCategory })
+    await pickCategory(editor, "Split")
+    await pickCategory(splitLine(page, 1), firstCategory)
     await splitLine(page, 1).getByRole("textbox", { name: "Outflow" }).fill(first)
-    await splitLine(page, 2).getByRole("combobox", { name: "Category" }).selectOption({ label: secondCategory })
+    await pickCategory(splitLine(page, 2), secondCategory)
     await splitLine(page, 2).getByRole("textbox", { name: "Outflow" }).fill(second)
   }
 )
@@ -42,7 +43,7 @@ When(
 When("I change the split line for {string} to {string}", async ({ page }, category: string, amount: string) => {
   const line = page
     .getByLabel(/^Split line \d+$/)
-    .filter({ has: page.locator("option:checked", { hasText: category }) })
+    .filter({ has: page.getByRole("button", { name: `Category: ${category}`, exact: true }) })
   await line.getByRole("textbox", { name: "Outflow" }).fill(amount)
 })
 
@@ -66,7 +67,7 @@ const payeeRow = (page: Page, payee: string) =>
   page.getByRole("row", { name: new RegExp(payee) }).and(page.locator("[data-transaction]"))
 
 const lineFor = (page: Page, category: string) =>
-  page.getByLabel(/^Split line \d+$/).filter({ has: page.locator("option:checked", { hasText: category }) })
+  page.getByLabel(/^Split line \d+$/).filter({ has: page.getByRole("button", { name: `Category: ${category}`, exact: true }) })
 
 When(
   "I change the {string} split to {string} for {string} and {string} for {string}",

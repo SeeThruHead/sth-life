@@ -410,6 +410,7 @@ const pageOf = (story: AppStory) => ({
   groups: story.budget.groups,
   transactions: story.transactions,
   scheduled: story.scheduled,
+  month: story.budget.month,
   today
 })
 

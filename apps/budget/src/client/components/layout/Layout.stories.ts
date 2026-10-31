@@ -144,7 +144,7 @@ export const Phone: StoryObj = {
     await userEvent.click(canvas.getByRole("button", { name: "Add Transaction" }))
     const editing = within(await canvas.findByRole("row", { name: "Transaction being edited" }))
     await expect(editing.getByRole("combobox", { name: "Payee" })).toBeVisible()
-    await expect(editing.getByRole("combobox", { name: "Category" })).toBeVisible()
+    await expect(editing.getByRole("button", { name: /^Category(:|$)/ })).toBeVisible()
     await expect(editing.getByRole("textbox", { name: "Outflow" })).toBeVisible()
     await expect(editing.getByRole("textbox", { name: "Inflow" })).toBeVisible()
     await expect(fitsAcross(canvasElement.querySelector('[role="table"]'))).toBe(true)

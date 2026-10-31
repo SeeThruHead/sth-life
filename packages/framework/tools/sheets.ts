@@ -51,6 +51,26 @@ const shoot = async (browser: Browser, story: Entry, view: (typeof views)[number
   await page.goto(`${base}/iframe.html?id=${story.id}&viewMode=story`)
   const sheet = page.locator("#storybook-root > *").first()
   await sheet.waitFor({ state: "attached", timeout: 60_000 })
+  await page
+    .waitForFunction(
+      () => {
+        const preview: unknown = Reflect.get(window, "__STORYBOOK_PREVIEW__")
+        const renders: unknown =
+          typeof preview === "object" && preview !== null ? Reflect.get(preview, "storyRenders") : []
+        const phases = Array.isArray(renders)
+          ? renders.map((render: unknown) =>
+              typeof render === "object" && render !== null ? Reflect.get(render, "phase") : ""
+            )
+          : []
+        return (
+          phases.length > 0 &&
+          phases.every((phase) => ["completed", "finished", "errored", "aborted"].includes(String(phase)))
+        )
+      },
+      undefined,
+      { timeout: 60_000 }
+    )
+    .catch(() => undefined)
   await page.waitForLoadState("networkidle")
   await page.addStyleTag({
     content:

@@ -2,6 +2,7 @@ import { expect } from "@playwright/test"
 import type { Page } from "@playwright/test"
 import { createBdd } from "playwright-bdd"
 import { test } from "../support/fixtures.ts"
+import { pickCategory } from "../support/picker.ts"
 
 const { When, Then } = createBdd(test)
 
@@ -63,7 +64,7 @@ When(
     const editor = page.getByLabel("Transaction being edited").first()
     await editor.getByLabel("Date").fill(tomorrow)
     await editor.getByRole("combobox", { name: "Payee" }).fill(payee)
-    await editor.getByRole("combobox", { name: "Category" }).selectOption({ label: category })
+    await pickCategory(editor, category)
     await editor.getByRole("textbox", { name: "Outflow" }).fill(amount)
     await page.getByRole("combobox", { name: "Repeat" }).selectOption({ label: repeat })
     await page.getByRole("button", { name: "Save", exact: true }).click()
@@ -96,7 +97,7 @@ When(
     await page.getByRole("button", { name: "Add Transaction" }).click()
     const editor = page.getByLabel("Transaction being edited").first()
     await editor.getByRole("combobox", { name: "Payee" }).fill(payee)
-    await editor.getByRole("combobox", { name: "Category" }).selectOption({ label: category })
+    await pickCategory(editor, category)
     await editor.getByRole("textbox", { name: "Outflow" }).fill(amount)
     await page.getByRole("combobox", { name: "Repeat" }).selectOption({ label: repeat })
     await page.getByRole("button", { name: "Save", exact: true }).click()

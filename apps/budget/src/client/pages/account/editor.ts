@@ -31,6 +31,9 @@ export const SplitDraft = Schema.Struct({
 })
 export type SplitDraft = typeof SplitDraft.Type
 
+export const Picking = Schema.Struct({ line: Schema.NullOr(Schema.Int), query: Schema.String })
+export type Picking = typeof Picking.Type
+
 export const Draft = Schema.Struct({
   transactionId: Schema.Option(TransactionId),
   date: Form.Text,
@@ -45,11 +48,14 @@ export const Draft = Schema.Struct({
   repeat: RepeatChoice,
   lines: Schema.Array(SplitDraft),
   splitError: Schema.NullOr(Schema.String),
-  splitOpen: Schema.Boolean
+  splitOpen: Schema.Boolean,
+  picking: Schema.NullOr(Picking)
 })
 export type Draft = typeof Draft.Type
 
 export const splitKey = "split"
+
+export const transferKey = "transfer:"
 
 export const categoryKey = (assignment: Assignment): string => {
   switch (assignment._tag) {
@@ -86,7 +92,8 @@ export const newDraft = (today: Day): Draft => ({
   repeat: "never",
   lines: [],
   splitError: null,
-  splitOpen: false
+  splitOpen: false,
+  picking: null
 })
 
 export const draftOf = (transaction: Transaction, accounts: ReadonlyArray<Account>): Draft => {
@@ -107,7 +114,8 @@ export const draftOf = (transaction: Transaction, accounts: ReadonlyArray<Accoun
     repeat: "never",
     lines: transaction.assignment._tag === "Split" ? transaction.assignment.lines.map(shareDraft) : [],
     splitError: null,
-    splitOpen: false
+    splitOpen: false,
+    picking: null
   }
 }
 
@@ -151,7 +159,10 @@ export const EditorMessage = defineMessageUnion({
   AddedLine: {},
   OpenedSplit: {},
   ClosedSplit: {},
-  RemovedLine: { index: Schema.Int }
+  RemovedLine: { index: Schema.Int },
+  OpenedPicker: { line: Schema.NullOr(Schema.Int) },
+  SearchedCategories: { text: Schema.String },
+  ClosedPicker: {}
 })
 export type EditorMessage = typeof EditorMessage.Type
 
@@ -159,13 +170,11 @@ export const edited = (draft: Draft, message: EditorMessage): Draft =>
   EditorMessage.match(message, {
     TypedDate: ({ text }) => dateForm.edit(draft, "date", text),
     TypedPayee: ({ text }) => ({ ...draft, payee: text }),
-    ChoseCategory: ({ key }) => ({
-      ...draft,
-      category: key,
-      lines: linesFor(draft, key),
-      splitError: null,
-      splitOpen: key === splitKey
-    }),
+    ChoseCategory: ({ key }) => chosen(draft, key),
+    OpenedPicker: ({ line: at }) => ({ ...draft, picking: { line: at, query: "" } }),
+    SearchedCategories: ({ text }) =>
+      draft.picking === null ? draft : { ...draft, picking: { ...draft.picking, query: text } },
+    ClosedPicker: () => ({ ...draft, picking: null }),
     OpenedSplit: () => ({ ...draft, splitOpen: true }),
     ClosedSplit: () =>
       Option.match(splitCheck(draft), {
@@ -177,7 +186,10 @@ export const edited = (draft: Draft, message: EditorMessage): Draft =>
     TypedInflow: ({ text }) => ({ ...draft, inflow: typedAmount(text), outflow: "" }),
     ChoseFlag: ({ flag }) => ({ ...draft, flag }),
     ChoseRepeat: ({ repeat }) => ({ ...draft, repeat }),
-    ChoseLineCategory: ({ index, key }) => line(draft, index, (entry) => ({ ...entry, category: key })),
+    ChoseLineCategory: ({ index, key }) => ({
+      ...line(draft, index, (entry) => ({ ...entry, category: key })),
+      picking: null
+    }),
     TypedLineMemo: ({ index, text }) => line(draft, index, (entry) => ({ ...entry, memo: text })),
     TypedLineOutflow: ({ index, text }) =>
       line(draft, index, (entry) => ({ ...entry, outflow: typedAmount(text), inflow: "" })),
@@ -186,6 +198,18 @@ export const edited = (draft: Draft, message: EditorMessage): Draft =>
     AddedLine: () => ({ ...draft, lines: [...draft.lines, blankLine] }),
     RemovedLine: ({ index }) => ({ ...draft, lines: draft.lines.filter((_, at) => at !== index), splitError: null })
   })
+
+const chosen = (draft: Draft, key: string): Draft =>
+  key.startsWith(transferKey)
+    ? { ...draft, payee: `${transferPrefix}${key.slice(transferKey.length)}`, category: "", lines: [], picking: null }
+    : {
+        ...draft,
+        category: key,
+        lines: linesFor(draft, key),
+        splitError: null,
+        splitOpen: key === splitKey,
+        picking: null
+      }
 
 export type Saving = {
   readonly date: Day

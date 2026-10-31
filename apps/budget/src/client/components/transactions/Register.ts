@@ -10,6 +10,8 @@ import { Checkbox } from "../controls/Checkbox.ts"
 import type { Checked } from "../controls/Checkbox.ts"
 import { SmallButton } from "../controls/SmallButton.ts"
 import { Icon } from "../icons/Icon.ts"
+import { CategoryPicker } from "./CategoryPicker.ts"
+import type { PickerAction, PickerGroup } from "./CategoryPicker.ts"
 
 const columns = "40px 26px 132px minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.5fr) 112px 112px 40px"
 const warningColumns = "40px 26px 26px 132px minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.5fr) 112px 112px 40px"
@@ -295,6 +297,7 @@ const styles = stylex.create({
     ":focus-visible": { outline: "none", borderColor: colors.accent }
   },
   invalid: { borderColor: colors.clay },
+  openCell: { overflow: "visible" },
   money: { textAlign: "right", fontVariantNumeric: "tabular-nums" },
   hidden: {
     position: "absolute",
@@ -367,7 +370,10 @@ export type EditorView = {
   readonly payee: string
   readonly payees: ReadonlyArray<string>
   readonly category: string
-  readonly categories: CategoryOptions
+  readonly categoryShown: string
+  readonly picking: { readonly line: number | null; readonly query: string } | null
+  readonly pickerGroups: ReadonlyArray<PickerGroup>
+  readonly pickerActions: ReadonlyArray<PickerAction>
   readonly memo: string
   readonly outflow: string
   readonly inflow: string
@@ -389,6 +395,7 @@ export type EditorView = {
 
 export type SplitLineView = {
   readonly category: string
+  readonly shown: string
   readonly memo: string
   readonly outflow: string
   readonly inflow: string
@@ -440,6 +447,9 @@ export type RegisterMessages<M> = {
     readonly openSplit: M
     readonly closeSplit: M
     readonly removeLine: (index: number) => M
+    readonly openPicker: (line: number | null) => M
+    readonly closePicker: M
+    readonly search: (text: string) => M
     readonly cancel: M
     readonly focus: MountAction<M>
   }
@@ -611,11 +621,20 @@ const row = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: RowView): Html
 
 const toggleKeys = new Set(["Meta", "Control"])
 
+const editorsOf = <M>(props: RegisterProps<M>): ReadonlyArray<EditorView> => [
+  ...Option.toArray(props.adding),
+  ...props.lines.flatMap((line) => (line._tag === "Editing" ? [line.editor] : []))
+]
+
+const picking = <M>(props: RegisterProps<M>): boolean => editorsOf(props).some((editor) => editor.picking !== null)
+
 const keys =
-  <M>(messages: RegisterMessages<M>, held: boolean) =>
+  <M>(props: RegisterProps<M>, held: boolean) =>
   (key: string): Option.Option<M> => {
+    const messages = props.messages
     if (key === "Shift") return Option.some(messages.holdKey("shift", held))
     if (toggleKeys.has(key)) return Option.some(messages.holdKey("toggle", held))
+    if (picking(props)) return Option.none()
 
     return key === "Escape" && held ? Option.some(messages.escape) : Option.none()
   }
@@ -637,8 +656,9 @@ const input = <M>(
   ])
 
 const editorKeys =
-  <M>(messages: RegisterMessages<M>) =>
+  <M>(messages: RegisterMessages<M>, editor: EditorView) =>
   (key: string, modifiers: { readonly shiftKey: boolean }): Option.Option<M> => {
+    if (editor.picking !== null) return Option.none()
     if (key === "Escape") return Option.some(messages.editor.cancel)
     if (key !== "Enter") return Option.none()
 
@@ -654,28 +674,36 @@ type EditorFields = {
   readonly inflow: Html
 }
 
-const splitValue = "split"
+const pickingLine = (editor: EditorView, line: number | null): boolean =>
+  editor.picking !== null && editor.picking.line === line
 
-const categorySelect = <M>(
+const categoryPicker = <M>(
   h: HtmlBuilder<M>,
-  categories: CategoryOptions,
-  chosen: string,
-  onChange: (key: string) => M,
-  extra: ReadonlyArray<Html>
-): Html =>
-  h.select(
-    [...sx(h, styles.input, selectLook.chevron), h.AriaLabel("Category"), h.OnChange(onChange)],
-    [
-      h.option([h.Value(""), h.Selected(chosen === "")], ["Category"]),
-      ...extra,
-      ...categories.map((group) =>
-        h.optgroup(
-          [h.LabelAttr(group.group)],
-          group.items.map((item) => h.option([h.Value(item.value), h.Selected(item.value === chosen)], [item.label]))
-        )
-      )
-    ]
-  )
+  props: RegisterProps<M>,
+  editor: EditorView,
+  line: number | null,
+  chosen: { readonly key: string; readonly shown: string },
+  onChoose: (key: string) => M
+): Html => {
+  const messages = props.messages.editor
+
+  return CategoryPicker(h, {
+    label: "Category",
+    shown: chosen.shown,
+    chosen: chosen.key,
+    open: pickingLine(editor, line),
+    full: props.compact,
+    query: editor.picking?.query ?? "",
+    groups: editor.pickerGroups,
+    actions: line === null ? editor.pickerActions : [],
+    onOpen: messages.openPicker(line),
+    onClose: messages.closePicker,
+    onSearch: messages.search,
+    onChoose,
+    stay: props.messages.stay,
+    focus: messages.focus
+  })
+}
 
 const removeLine = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, index: number): Html =>
   h.button(
@@ -701,7 +729,11 @@ const splitLine = <M>(
     [...gridOf(h, props.warnings, styles.splitLine), h.Role("row"), h.AriaLabel(`Split line ${String(index + 1)}`)],
     [
       ...leadingBlanks(h, props),
-      cell(h, [categorySelect(h, editor.categories, entry.category, (key) => messages.lineCategory(index, key), [])]),
+      pickerCell(h, [
+        categoryPicker(h, props, editor, index, { key: entry.category, shown: entry.shown }, (key) =>
+          messages.lineCategory(index, key)
+        )
+      ]),
       cell(h, [input(h, "Memo", entry.memo, "Memo", (text) => messages.lineMemo(index, text))]),
       cell(h, [
         input(h, "Outflow", entry.outflow, "Outflow", (text) => messages.lineOutflow(index, text), styles.money)
@@ -725,7 +757,9 @@ const phoneLine = <M>(
     [...sx(h, styles.phoneLine), h.Role("group"), h.AriaLabel(`Split line ${String(index + 1)}`)],
     [
       h.div(sx(h, styles.wide), [
-        categorySelect(h, editor.categories, entry.category, (key) => messages.lineCategory(index, key), [])
+        categoryPicker(h, props, editor, index, { key: entry.category, shown: entry.shown }, (key) =>
+          messages.lineCategory(index, key)
+        )
       ]),
       editor.inflowSplit
         ? input(h, "Inflow", entry.inflow, "Inflow", (text) => messages.lineInflow(index, text), styles.money)
@@ -874,9 +908,14 @@ const editorFields = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: Edi
         editor.payees.map((payee) => h.option([h.Value(payee)], []))
       )
     ],
-    category: categorySelect(h, editor.categories, editor.category, messages.category, [
-      h.option([h.Value(splitValue), h.Selected(editor.category === splitValue)], ["Split"])
-    ]),
+    category: categoryPicker(
+      h,
+      props,
+      editor,
+      null,
+      { key: editor.category, shown: editor.categoryShown },
+      messages.category
+    ),
     memo: input(h, "Memo", editor.memo, "Memo", messages.memo),
     outflow: input(h, "Outflow", editor.outflow, editor.outflowPlaceholder, messages.outflow, styles.money),
     inflow: input(h, "Inflow", editor.inflow, editor.inflowPlaceholder, messages.inflow, styles.money)
@@ -949,6 +988,9 @@ const editorActions = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: Ed
     ]
   )
 
+const pickerCell = <M>(h: HtmlBuilder<M>, children: ReadonlyArray<Html>): Html =>
+  h.div([...sx(h, styles.cell, styles.openCell), h.Role("cell")], children)
+
 const cell = <M>(h: HtmlBuilder<M>, children: ReadonlyArray<Html>): Html =>
   h.div([...sx(h, styles.cell), h.Role("cell")], children)
 
@@ -966,7 +1008,7 @@ const editorRows = <M>(
         ...gridOf(h, props.warnings, styles.editing),
         h.Role("row"),
         h.AriaLabel("Transaction being edited"),
-        h.OnKeyDownPreventDefault(editorKeys(props.messages))
+        h.OnKeyDownPreventDefault(editorKeys(props.messages, editor))
       ],
       [
         h.div([...sx(h, styles.center), h.Role("cell")], checkbox),
@@ -974,7 +1016,7 @@ const editorRows = <M>(
         h.div([h.Role("cell")], []),
         cell(h, [fields.date]),
         cell(h, fields.payee),
-        cell(h, [fields.category]),
+        pickerCell(h, [fields.category]),
         cell(h, [fields.memo]),
         cell(h, [fields.outflow]),
         cell(h, [fields.inflow]),
@@ -995,7 +1037,7 @@ const compactEditor = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: Ed
         ...sx(h, styles.compactEditor),
         h.Role("row"),
         h.AriaLabel("Transaction being edited"),
-        h.OnKeyDownPreventDefault(editorKeys(props.messages))
+        h.OnKeyDownPreventDefault(editorKeys(props.messages, editor))
       ],
       [
         h.div([...sx(h, styles.wide), h.Role("cell")], [fields.date]),
@@ -1154,8 +1196,8 @@ export const Register = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>): Html =>
       h.Role("table"),
       h.AriaLabel("Transactions"),
       h.Tabindex(-1),
-      h.OnKeyDownPreventDefault(keys(props.messages, true)),
-      h.OnKeyUpPreventDefault(keys(props.messages, false))
+      h.OnKeyDownPreventDefault(keys(props, true)),
+      h.OnKeyUpPreventDefault(keys(props, false))
     ],
     [
       ...(props.compact ? [] : [header(h, props)]),
