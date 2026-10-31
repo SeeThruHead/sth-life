@@ -63,23 +63,25 @@ const recorded = (store: Store, events: ReadonlyArray<Event>, recorder: Recorder
   )
 
 const commitNow = (store: Store, events: ReadonlyArray<Event>): Effect.Effect<void, LiveError> =>
+  Effect.try({
+    try: () => store.commit(...events),
+    catch: (cause) => new LiveError({ cause })
+  }).pipe(Effect.withSpan("LiveStore.commit"))
+
+const committed = (store: Store, events: ReadonlyArray<Event>): Effect.Effect<void, LiveError> =>
   Effect.flatMap(
     Recording,
     Option.match({
-      onNone: () =>
-        Effect.try({
-          try: () => store.commit(...events),
-          catch: (cause) => new LiveError({ cause })
-        }),
-      onSome: (recorder) => recorded(store, events, recorder)
+      onNone: () => commitNow(store, events),
+      onSome: (recorder) => recorded(store, events, recorder).pipe(Effect.withSpan("LiveStore.commit"))
     })
-  ).pipe(Effect.withSpan("LiveStore.commit"))
+  )
 
 export const commit = (store: Store, ...events: ReadonlyArray<Event>): Effect.Effect<void, LiveError> =>
   Effect.flatMap(
     Pending,
     Option.match({
-      onNone: () => commitNow(store, events),
+      onNone: () => committed(store, events),
       onSome: (pending) => Ref.update(pending, (all) => [...all, { store, events }])
     })
   )
