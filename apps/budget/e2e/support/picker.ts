@@ -3,25 +3,27 @@ import type { Locator } from "@playwright/test"
 
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 
+const fieldOf = (scope: Locator): Locator => scope.getByLabel(/^Category(:|$)/).first()
+
 export const openPicker = async (scope: Locator): Promise<Locator> => {
-  await scope.getByRole("button", { name: /^Category(:|$)/ }).click()
+  await fieldOf(scope).click()
   const picker = scope.getByRole("dialog", { name: "Choose category" })
   await expect(picker).toBeVisible()
 
   return picker
 }
 
-const pickAction = async (picker: Locator, name: string) => {
-  await picker.getByRole("button", { name, exact: true }).click()
-}
+const searchOf = (scope: Locator, picker: Locator): Locator =>
+  picker
+    .getByRole("searchbox", { name: "Search categories" })
+    .or(scope.getByRole("combobox", { name: /^Category(:|$)/ }))
 
 export const pickCategory = async (scope: Locator, name: string) => {
   const picker = await openPicker(scope)
-  if (name === "Split") return pickAction(picker, name)
-  await picker.getByRole("searchbox", { name: "Search categories" }).fill(name)
+  await searchOf(scope, picker).first().fill(name)
   await picker
     .getByRole("option", { name: new RegExp(`^${escaped(name)}( |$)`) })
-    .first()
+    .last()
     .click()
   await expect(picker).toHaveCount(0)
 }

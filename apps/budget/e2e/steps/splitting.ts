@@ -43,7 +43,7 @@ When(
 When("I change the split line for {string} to {string}", async ({ page }, category: string, amount: string) => {
   const line = page
     .getByLabel(/^Split line \d+$/)
-    .filter({ has: page.getByRole("button", { name: `Category: ${category}`, exact: true }) })
+    .filter({ has: page.getByLabel(`Category: ${category}`, { exact: true }) })
   await line.getByRole("textbox", { name: "Outflow" }).fill(amount)
 })
 
@@ -67,9 +67,7 @@ const payeeRow = (page: Page, payee: string) =>
   page.getByRole("row", { name: new RegExp(payee) }).and(page.locator("[data-transaction]"))
 
 const lineFor = (page: Page, category: string) =>
-  page
-    .getByLabel(/^Split line \d+$/)
-    .filter({ has: page.getByRole("button", { name: `Category: ${category}`, exact: true }) })
+  page.getByLabel(/^Split line \d+$/).filter({ has: page.getByLabel(`Category: ${category}`, { exact: true }) })
 
 When(
   "I change the {string} split to {string} for {string} and {string} for {string}",

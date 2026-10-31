@@ -11,7 +11,7 @@ import type { Checked } from "../controls/Checkbox.ts"
 import { SmallButton } from "../controls/SmallButton.ts"
 import { Icon } from "../icons/Icon.ts"
 import { CategoryPicker } from "./CategoryPicker.ts"
-import type { PickerAction, PickerGroup } from "./CategoryPicker.ts"
+import type { PickerGroup } from "./CategoryPicker.ts"
 
 const columns = "40px 26px 132px minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.5fr) 112px 112px 40px"
 const warningColumns = "40px 26px 26px 132px minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.5fr) 112px 112px 40px"
@@ -373,7 +373,7 @@ export type EditorView = {
   readonly categoryShown: string
   readonly picking: { readonly line: number | null; readonly query: string } | null
   readonly pickerGroups: ReadonlyArray<PickerGroup>
-  readonly pickerActions: ReadonlyArray<PickerAction>
+  readonly linePickerGroups: ReadonlyArray<PickerGroup>
   readonly memo: string
   readonly outflow: string
   readonly inflow: string
@@ -688,14 +688,15 @@ const categoryPicker = <M>(
   const messages = props.messages.editor
 
   return CategoryPicker(h, {
+    listId: `categories-${line === null ? "main" : String(line)}`,
     label: "Category",
     shown: chosen.shown,
     chosen: chosen.key,
     open: pickingLine(editor, line),
     full: props.compact,
     query: editor.picking?.query ?? "",
-    groups: editor.pickerGroups,
-    actions: line === null ? editor.pickerActions : [],
+    groups: line === null ? editor.pickerGroups : editor.linePickerGroups,
+    actions: [],
     onOpen: messages.openPicker(line),
     onClose: messages.closePicker,
     onSearch: messages.search,

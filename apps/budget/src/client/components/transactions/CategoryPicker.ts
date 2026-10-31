@@ -29,6 +29,11 @@ const styles = stylex.create({
     textAlign: "left",
     cursor: "pointer"
   },
+  typed: {
+    cursor: "text",
+    outline: { default: "none", ":focus": `2px solid ${colors.accent}` },
+    outlineOffset: "-1px"
+  },
   fieldText: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   placeholder: { color: colors.inkFaint },
   backdrop: { position: "fixed", inset: 0, zIndex: 20, cursor: "default" },
@@ -191,6 +196,7 @@ export type PickerGroup = { readonly group: string; readonly items: ReadonlyArra
 export type PickerAction = { readonly value: string; readonly label: string; readonly icon: IconName }
 
 export type CategoryPickerProps<M> = {
+  readonly listId: string
   readonly label: string
   readonly shown: string
   readonly chosen: string
@@ -208,6 +214,21 @@ export type CategoryPickerProps<M> = {
 }
 
 const firstValue = (groups: ReadonlyArray<PickerGroup>): string | undefined => groups[0]?.items[0]?.value
+
+const chooseFirst = <M>(props: CategoryPickerProps<M>): Option.Option<M> =>
+  Option.map(Option.fromUndefinedOr(firstValue(props.groups)), props.onChoose)
+
+const typedKeys =
+  <M>(props: CategoryPickerProps<M>) =>
+  (key: string, modifiers: { readonly shiftKey: boolean }): M => {
+    if (!props.open) return props.stay
+    if (key === "Escape") return props.onClose
+    if (key === "Tab") return Option.getOrElse(chooseFirst(props), () => props.onClose)
+    if (key !== "Enter") return props.stay
+    if (modifiers.shiftKey) return props.stay
+
+    return Option.getOrElse(chooseFirst(props), () => props.stay)
+  }
 
 const option = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>, item: PickerItem, first: boolean): Html =>
   h.button(
@@ -228,7 +249,9 @@ const option = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>, item: Picke
     [
       h.span(sx(h, styles.check), item.value === props.chosen ? [Icon(h, { name: "check", size: 14 })] : []),
       h.span(sx(h, styles.name), [item.label]),
-      h.span(sx(h, styles.amount, item.overspent && styles.overspent), [item.available])
+      ...(item.available === ""
+        ? []
+        : [h.span(sx(h, styles.amount, item.overspent && styles.overspent), [item.available])])
     ]
   )
 
@@ -266,8 +289,58 @@ const pickerKeys =
     if (key === "Escape") return Option.some(props.onClose)
     if (key !== "Enter") return Option.none()
 
-    return Option.map(Option.fromUndefinedOr(firstValue(props.groups)), props.onChoose)
+    return chooseFirst(props)
   }
+
+const search = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>): Html =>
+  h.div(sx(h, styles.searchRow), [
+    Icon(h, { name: "search", size: 16 }),
+    h.input([
+      ...sx(h, styles.search),
+      h.Type("search"),
+      h.AriaLabel("Search categories"),
+      h.Placeholder("Search categories"),
+      h.Value(props.query),
+      h.OnInput(props.onSearch),
+      h.OnMount(props.focus)
+    ])
+  ])
+
+const typed = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>): Html =>
+  h.input([
+    ...sx(h, styles.field, styles.typed),
+    h.Type("text"),
+    h.Role("combobox"),
+    h.AriaLabel(props.shown === "" ? props.label : `${props.label}: ${props.shown}`),
+    h.AriaExpanded(props.open),
+    h.AriaControls(props.listId),
+    h.AriaAutocomplete("list"),
+    h.Autocomplete("off"),
+    h.Placeholder(props.label),
+    h.Value(props.open ? props.query : props.shown),
+    h.OnFocus(props.onOpen),
+    h.OnClick(props.onOpen),
+    h.OnInput(props.onSearch),
+    h.OnKeyDown(typedKeys(props))
+  ])
+
+const tapped = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>): Html =>
+  h.button(
+    [
+      ...sx(h, styles.field),
+      h.Type("button"),
+      h.AriaLabel(props.shown === "" ? props.label : `${props.label}: ${props.shown}`),
+      h.AriaHasPopup("listbox"),
+      h.AriaExpanded(props.open),
+      h.OnClick(props.onOpen)
+    ],
+    [
+      h.span(sx(h, styles.fieldText, props.shown === "" && styles.placeholder), [
+        props.shown === "" ? props.label : props.shown
+      ]),
+      Icon(h, { name: "chevronDown", size: 14 })
+    ]
+  )
 
 const panel = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>): ReadonlyArray<Html> => [
   h.div([...sx(h, styles.backdrop), h.OnClick(props.onClose, { propagation: "Stop" })], []),
@@ -277,23 +350,14 @@ const panel = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>): ReadonlyArr
       h.Role("dialog"),
       h.AriaLabel(`Choose ${props.label.toLowerCase()}`),
       h.OnClick(props.stay, { propagation: "Stop" }),
-      h.OnKeyDownPreventDefault(pickerKeys(props))
+      ...(props.full ? [h.OnKeyDownPreventDefault(pickerKeys(props))] : [])
     ],
     [
-      ...(props.full ? [head(h, props)] : []),
-      h.div(sx(h, styles.searchRow), [
-        Icon(h, { name: "search", size: 16 }),
-        h.input([
-          ...sx(h, styles.search),
-          h.Type("search"),
-          h.AriaLabel("Search categories"),
-          h.Placeholder("Search categories"),
-          h.Value(props.query),
-          h.OnInput(props.onSearch),
-          h.OnMount(props.focus)
-        ])
-      ]),
-      h.div([...sx(h, styles.list), h.Role("listbox"), h.AriaLabel("Categories")], listing(h, props)),
+      ...(props.full ? [head(h, props), search(h, props)] : []),
+      h.div(
+        [...sx(h, styles.list), h.Id(props.listId), h.Role("listbox"), h.AriaLabel("Categories")],
+        listing(h, props)
+      ),
       ...(props.actions.length === 0
         ? []
         : [
@@ -312,22 +376,4 @@ const panel = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>): ReadonlyArr
 ]
 
 export const CategoryPicker = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>): Html =>
-  h.div(sx(h, styles.anchor), [
-    h.button(
-      [
-        ...sx(h, styles.field),
-        h.Type("button"),
-        h.AriaLabel(props.shown === "" ? props.label : `${props.label}: ${props.shown}`),
-        h.AriaHasPopup("listbox"),
-        h.AriaExpanded(props.open),
-        h.OnClick(props.onOpen)
-      ],
-      [
-        h.span(sx(h, styles.fieldText, props.shown === "" && styles.placeholder), [
-          props.shown === "" ? props.label : props.shown
-        ]),
-        Icon(h, { name: "chevronDown", size: 14 })
-      ]
-    ),
-    ...(props.open ? panel(h, props) : [])
-  ])
+  h.div(sx(h, styles.anchor), [props.full ? tapped(h, props) : typed(h, props), ...(props.open ? panel(h, props) : [])])

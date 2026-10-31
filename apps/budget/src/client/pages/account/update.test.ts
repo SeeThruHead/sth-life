@@ -352,12 +352,19 @@ describe("choosing a category in the editor", () => {
     expect(view.pickerGroups).toEqual([
       { group: "🍽️ Flexible Spending", items: [expect.objectContaining({ label: "☕ Coffee", overspent: false })] }
     ])
-    expect(view.pickerActions.map((action) => action.label)).toEqual([
+    const others = editorView(page, { ...newDraft(today), picking: { line: null, query: "" } }).pickerGroups.at(-1)
+    expect(others?.items.map((item) => item.label)).toEqual([
       "Split",
       "Transfer: Savings",
       "Transfer: Visa",
       "Transfer: RRSP"
     ])
+    const chosen = editorView(page, { ...newDraft(today), category: "ready", picking: { line: null, query: "" } })
+    expect(chosen.pickerGroups[0]).toEqual({
+      group: "Selected",
+      items: [expect.objectContaining({ label: "Inflow: Ready to Assign" })]
+    })
+    expect(chosen.linePickerGroups.map((group) => group.group)).not.toContain("Split & transfers")
     const grouped = editorView(page, { ...newDraft(today), picking: { line: 0, query: "fixed" } })
     expect(grouped.pickerGroups.map((group) => group.items.length)).toEqual([4])
     expect(editorView(page, { ...newDraft(today), category: "split" }).categoryShown).toBe("Split")

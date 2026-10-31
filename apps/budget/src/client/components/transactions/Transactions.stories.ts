@@ -240,21 +240,25 @@ type Typist = Parameters<NonNullable<StoryObj["play"]>>[0]["userEvent"]
 
 const categoryField = /^Category(:|$)/
 
+const fieldOf = async (scope: Canvas) =>
+  (await scope.findAllByLabelText(categoryField))[0] ?? scope.getByText("Category")
+
 const pickerOf = async (scope: Canvas, userEvent: Typist) => {
-  await userEvent.click(await scope.findByRole("button", { name: categoryField }))
+  await userEvent.click(await fieldOf(scope))
 
   return within(await scope.findByRole("dialog", { name: "Choose category" }))
 }
 
+const searchOf = async (scope: Canvas, picker: Canvas) =>
+  picker.queryByRole("searchbox", { name: "Search categories" }) ?? (await fieldOf(scope))
+
 const pickCategory = async (scope: Canvas, userEvent: Typist, name: string) => {
   const picker = await pickerOf(scope, userEvent)
-  await userEvent.click(picker.getByRole("option", { name: new RegExp(`^${name} `) }))
+  const matches = picker.getAllByRole("option", { name: new RegExp(`^${name}( |$)`) })
+  await userEvent.click(matches.at(-1) ?? picker.getByText(name))
 }
 
-const pickSplit = async (scope: Canvas, userEvent: Typist) => {
-  const picker = await pickerOf(scope, userEvent)
-  await userEvent.click(picker.getByRole("button", { name: "Split" }))
-}
+const pickSplit = async (scope: Canvas, userEvent: Typist) => pickCategory(scope, userEvent, "Split")
 
 const fillLines = async (scope: Canvas, userEvent: Typist, second: string) => {
   const first = within(await scope.findByLabelText("Split line 1"))
@@ -263,10 +267,10 @@ const fillLines = async (scope: Canvas, userEvent: Typist, second: string) => {
   await userEvent.clear(first.getByRole("textbox", { name: "Outflow" }))
   await userEvent.type(first.getByRole("textbox", { name: "Outflow" }), "100")
   const picker = await pickerOf(other, userEvent)
-  await userEvent.type(picker.getByRole("searchbox", { name: "Search categories" }), "gas")
+  await userEvent.type(await searchOf(other, picker), "gas")
   await waitFor(() => expect(picker.queryByRole("option", { name: /^Inflow/ })).toBeNull())
   await userEvent.keyboard("{Enter}")
-  await waitFor(() => expect(other.getByRole("button", { name: categoryField })).toHaveTextContent("⛽ Gas"))
+  await waitFor(async () => expect((await fieldOf(other)).getAttribute("aria-label")).toBe("Category: ⛽ Gas"))
   await userEvent.clear(other.getByRole("textbox", { name: "Outflow" }))
   await userEvent.type(other.getByRole("textbox", { name: "Outflow" }), second)
 }
@@ -353,7 +357,7 @@ export const SplitStopped: StoryObj = {
     const again = within(await canvas.findByRole("dialog", { name: "Split Transaction" }))
     await userEvent.click(again.getByRole("button", { name: "Cancel" }))
     await waitFor(() => expect(canvas.queryByRole("dialog", { name: "Split Transaction" })).toBeNull())
-    await expect(canvas.getByRole("button", { name: categoryField })).toHaveTextContent("Category")
+    await expect(await fieldOf(canvas)).toHaveAttribute("aria-label", "Category")
   }
 }
 
@@ -503,27 +507,33 @@ export const ChoosingCategory: StoryObj = {
     await userEvent.click(canvas.getByRole("button", { name: "Add Transaction" }))
     await waitFor(() => expect(register.getByLabelText("Date")).toHaveFocus())
     const picker = await pickerOf(register, userEvent)
-    const search = picker.getByRole("searchbox", { name: "Search categories" })
-    await waitFor(() => expect(search).toHaveFocus())
+    const field = register.getByRole("combobox", { name: categoryField })
+    await waitFor(() => expect(field).toHaveFocus())
     await expect(picker.getByRole("option", { name: /^🛒 Groceries \$/ })).toBeVisible()
-    await userEvent.type(search, "gro")
+    await userEvent.type(field, "gro")
     await waitFor(() => expect(picker.queryByRole("option", { name: /^⛽ Gas/ })).toBeNull())
     await userEvent.keyboard("{Enter}")
     await waitFor(() => expect(register.queryByRole("dialog", { name: "Choose category" })).toBeNull())
-    await expect(register.getByRole("button", { name: categoryField })).toHaveTextContent("🛒 Groceries")
+    await expect(register.getByRole("combobox", { name: categoryField })).toHaveValue("🛒 Groceries")
     const again = await pickerOf(register, userEvent)
-    await expect(again.getByRole("option", { name: /^🛒 Groceries/ })).toHaveAttribute("aria-selected", "true")
-    await userEvent.type(again.getByRole("searchbox", { name: "Search categories" }), "zzz")
+    const selected = within(again.getByRole("group", { name: "Selected" }))
+    await expect(selected.getByRole("option", { name: /^🛒 Groceries/ })).toHaveAttribute("aria-selected", "true")
+    await userEvent.type(register.getByRole("combobox", { name: categoryField }), "zzz")
     await expect(await again.findByText("No category matches.")).toBeVisible()
     await userEvent.keyboard("{Enter}")
-    await expect(again.getByRole("searchbox", { name: "Search categories" })).toHaveValue("zzz")
+    await expect(register.getByRole("combobox", { name: categoryField })).toHaveValue("zzz")
     await userEvent.keyboard("{Escape}")
     await waitFor(() => expect(register.queryByRole("dialog", { name: "Choose category" })).toBeNull())
     await expect(register.getByRole("row", { name: "Transaction being edited" })).toBeVisible()
+    await userEvent.click(register.getByRole("combobox", { name: categoryField }))
+    await waitFor(() => expect(register.getByRole("combobox", { name: categoryField })).toHaveValue(""))
+    await userEvent.type(register.getByRole("combobox", { name: categoryField }), "coff")
+    await userEvent.keyboard("{Tab}")
+    await waitFor(() => expect(register.getByRole("combobox", { name: categoryField })).toHaveValue("☕ Coffee"))
     const transfer = await pickerOf(register, userEvent)
-    await userEvent.click(transfer.getByRole("button", { name: "Transfer: Visa" }))
+    await userEvent.click(transfer.getByRole("option", { name: /^Transfer: Visa/ }))
     await waitFor(() => expect(register.getByRole("combobox", { name: "Payee" })).toHaveValue("Transfer: Visa"))
-    await userEvent.click(register.getByRole("button", { name: categoryField }))
+    await userEvent.click(register.getByRole("combobox", { name: categoryField }))
     await expect(await register.findByRole("dialog", { name: "Choose category" })).toBeVisible()
   }
 }

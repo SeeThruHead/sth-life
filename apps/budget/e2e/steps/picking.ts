@@ -10,6 +10,11 @@ const editor = (page: Page) => page.getByLabel("Transaction being edited")
 
 const picker = (page: Page) => page.getByRole("dialog", { name: "Choose category" })
 
+const searchBox = (page: Page) =>
+  picker(page)
+    .getByRole("searchbox", { name: "Search categories" })
+    .or(editor(page).getByRole("combobox", { name: /^Category(:|$)/ }))
+
 When("I open the category picker for a new transaction on {string}", async ({ page }, account: string) => {
   if ((page.viewportSize()?.width ?? 0) < 960) await page.getByRole("button", { name: "Accounts", exact: true }).click()
   await page.getByRole("button", { name: new RegExp(`^${account} `) }).click()
@@ -22,7 +27,7 @@ Then("the picker shows {string} with {string} available", async ({ page }, name:
 })
 
 When("I search the categories for {string}", async ({ page }, text: string) => {
-  await picker(page).getByRole("searchbox", { name: "Search categories" }).fill(text)
+  await searchBox(page).first().fill(text)
 })
 
 Then("the picker doesn't show {string}", async ({ page }, name: string) => {
@@ -30,21 +35,25 @@ Then("the picker doesn't show {string}", async ({ page }, name: string) => {
 })
 
 When("I press Enter in the picker", async ({ page }) => {
-  await picker(page).getByRole("searchbox", { name: "Search categories" }).press("Enter")
+  await searchBox(page).press("Enter")
   await expect(picker(page)).toHaveCount(0)
 })
 
 Then("the transaction's category is {string}", async ({ page }, name: string) => {
-  await expect(editor(page).getByRole("button", { name: /^Category(:|$)/ })).toHaveText(name)
+  await expect(
+    editor(page)
+      .getByLabel(/^Category(:|$)/)
+      .first()
+  ).toHaveAttribute("aria-label", `Category: ${name}`)
 })
 
 Then("the picker offers {string} and {string}", async ({ page }, first: string, second: string) => {
-  await expect(picker(page).getByRole("button", { name: first, exact: true })).toBeVisible()
-  await expect(picker(page).getByRole("button", { name: second, exact: true })).toBeVisible()
+  await expect(picker(page).getByRole("option", { name: first, exact: true })).toBeVisible()
+  await expect(picker(page).getByRole("option", { name: second, exact: true })).toBeVisible()
 })
 
 When("I choose {string} in the picker", async ({ page }, name: string) => {
-  await picker(page).getByRole("button", { name, exact: true }).click()
+  await picker(page).getByRole("option", { name, exact: true }).click()
   await expect(picker(page)).toHaveCount(0)
 })
 

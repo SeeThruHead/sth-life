@@ -1,6 +1,6 @@
 Feature: Choosing a category
   The editor's category field opens a searchable list of every category under its group, each with what it
-  has available this month. Split and transfers to the other accounts are at the bottom of the same list.
+  has available this month. On a desktop the field itself is the search box; Split and transfers to the other accounts are rows at the bottom of the same list.
 
   Background:
     Given I have a budget

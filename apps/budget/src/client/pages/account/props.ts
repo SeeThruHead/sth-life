@@ -31,7 +31,7 @@ import type { BudgetView, Upcoming } from "../../../features/transactions/View.t
 import { money, slashDate, unsignedMoney } from "../../lib/format.ts"
 import { draftAmount, draftLines, payeeText, splitKey, transferPrefix } from "./editor.ts"
 import type { Draft } from "./editor.ts"
-import { pickerActions, pickerGroups, shownCategory } from "./picker.ts"
+import { pickerGroups, shownCategory } from "./picker.ts"
 import type { Model } from "./update.ts"
 
 export type Page = {
@@ -198,8 +198,16 @@ export const editorView = (page: Page, draft: Draft): EditorView => ({
   category: draft.category,
   categoryShown: shownCategory(page, draft.category),
   picking: draft.picking,
-  pickerGroups: pickerGroups(page, draft.picking?.query ?? ""),
-  pickerActions: pickerActions(otherAccounts(page).filter((account) => !account.closed)),
+  pickerGroups: pickerGroups(page, draft.picking?.query ?? "", {
+    chosen: draft.category,
+    split: true,
+    accounts: otherAccounts(page).filter((account) => !account.closed)
+  }),
+  linePickerGroups: pickerGroups(page, draft.picking?.query ?? "", {
+    chosen: draft.lines[draft.picking?.line ?? -1]?.category ?? "",
+    split: false,
+    accounts: []
+  }),
   memo: draft.memo,
   outflow: draft.outflow,
   inflow: draft.inflow,

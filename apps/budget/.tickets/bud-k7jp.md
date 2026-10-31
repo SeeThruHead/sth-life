@@ -16,3 +16,9 @@ Shane (2026-10-31): Command Z should undo, Command Shift Z should redo any actio
 
 Story and e2e: an assignment changed, Cmd+Z puts it back, Cmd+Shift+Z redoes it, on the budget and in a register; typing in a field keeps the browser's own undo.
 
+
+## Notes
+
+**2026-10-31T17:52:53Z**
+
+Shane (2026-10-31): unlimited undo and redo is a must; Cmd+Z and Cmd+Shift+Z. The Undo/Redo buttons on the budget and in the registers are drawn but do nothing yet; build the history itself (each action recorded with what reverses it), then the keys.
