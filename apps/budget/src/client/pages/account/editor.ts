@@ -42,7 +42,7 @@ export const categoryKey = (assignment: Assignment): string => {
   }
 }
 
-const payeeText = (transaction: Transaction, accounts: ReadonlyArray<Account>): string => {
+export const payeeText = (transaction: Transaction, accounts: ReadonlyArray<Account>): string => {
   const assignment = transaction.assignment
   if (assignment._tag !== "Transfer") return transaction.payee
   const other = accounts.find((account) => account.id === assignment.accountId)
@@ -117,6 +117,7 @@ export type Saving = {
   readonly amount: Milliunits
   readonly flag: Flag
   readonly repeat: RepeatChoice
+  readonly transferCategory: CategoryId | null
 }
 
 const assignmentOf = (draft: Draft, accounts: ReadonlyArray<Account>): Assignment => {
@@ -124,10 +125,13 @@ const assignmentOf = (draft: Draft, accounts: ReadonlyArray<Account>): Assignmen
   if (transfer !== undefined) return { _tag: "Transfer", accountId: transfer.id }
   if (draft.category === "ready") return { _tag: "ReadyToAssign" }
 
-  return draft.category.startsWith("category:")
-    ? { _tag: "Category", categoryId: CategoryId.make(draft.category.slice("category:".length)) }
-    : { _tag: "None" }
+  const category = categoryOf(draft)
+
+  return category === null ? { _tag: "None" } : { _tag: "Category", categoryId: category }
 }
+
+const categoryOf = (draft: Draft): CategoryId | null =>
+  draft.category.startsWith("category:") ? CategoryId.make(draft.category.slice("category:".length)) : null
 
 const amountOf = (text: string, was: Milliunits): number => Option.getOrElse(assignedFrom(text, was), () => was)
 
@@ -146,7 +150,8 @@ export const submitted = (
       memo: Memo.make(draft.memo.trim().slice(0, 500)),
       amount: milliunits(amountOf(draft.inflow, draft.inflowWas) - amountOf(draft.outflow, draft.outflowWas)),
       flag: draft.flag,
-      repeat: draft.repeat
+      repeat: draft.repeat,
+      transferCategory: categoryOf(draft)
     }))
   }
 }

@@ -1,7 +1,7 @@
 import { CategoryId } from "../../kernel/Ids.ts"
 import { milliunits } from "../../kernel/Money.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
-import { addMonths } from "../../kernel/Month.ts"
+import { addMonths, monthsBetween } from "../../kernel/Month.ts"
 import type { Month } from "../../kernel/Month.ts"
 
 export type CategoryEntry = {
@@ -106,13 +106,8 @@ export const monthAt = (month: Month, latest: MonthRollup | undefined): MonthRol
   )
 }
 
-const monthsFrom = (from: Month, to: Month): number =>
-  (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
-
 export const carriedTo = (latest: MonthRollup, month: Month): MonthRollup =>
-  Array.from({ length: Math.max(monthsFrom(latest.month, month), 0) }, (_, index) =>
-    addMonths(latest.month, index + 1)
-  ).reduce<MonthRollup>(
+  monthsBetween(addMonths(latest.month, 1), month).reduce<MonthRollup>(
     (done, next) => nextMonth(done, { month: next, inflows: milliunits(0), categories: [] }),
     latest
   )

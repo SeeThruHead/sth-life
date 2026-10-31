@@ -12,7 +12,7 @@ import { Memo, Payee, PayeeExists, ReconcileMismatch } from "../../domains/trans
 import { TransferAmount } from "../../domains/transactions/Ledger.ts"
 import * as Configuration from "../configuration/handlers.ts"
 import * as Transactions from "./handlers.ts"
-import { editEntry, recordEntry, scheduleEntry } from "./steps.ts"
+import { editEntry, recordEntry, scheduleEntry, transferEntry } from "./steps.ts"
 
 const day = Day.make
 const missingAccount = AccountId.make("01900000-0000-7000-8000-0000000000a1")
@@ -493,6 +493,44 @@ describe("recording from the register", () => {
         },
         { _tag: "Once" }
       ).pipe(run)
+      const saving = yield* Configuration.openAccount
+        .run({ name: AccountName.make("Savings"), kind: "savings", onBudget: true })
+        .pipe(run)
+      const loan = yield* Configuration.openAccount
+        .run({ name: AccountName.make("Loan"), kind: "other", onBudget: false })
+        .pipe(run)
+      const out = yield* transferEntry({
+        accountId: chequing.id,
+        other: saving.id,
+        date: day("2026-10-20"),
+        memo: " top up ",
+        amount: dollars(-200),
+        categoryId: groceries.id
+      }).pipe(run)
+      const paid = yield* transferEntry({
+        accountId: loan.id,
+        other: chequing.id,
+        date: day("2026-10-21"),
+        memo: "",
+        amount: dollars(250),
+        categoryId: groceries.id
+      }).pipe(run)
+      const legs = yield* Transactions.listTransactions
+        .run({ from: day("2026-10-20"), through: day("2026-10-21") })
+        .pipe(run)
+      assert.deepStrictEqual(
+        legs
+          .filter(
+            (entry) => entry.id === out.out || entry.id === out.in || entry.id === paid.out || entry.id === paid.in
+          )
+          .map((entry) => [entry.accountId, entry.amount, entry.memo, entry.placement._tag]),
+        [
+          [chequing.id, dollars(-200), "top up", "None"],
+          [saving.id, dollars(200), "top up", "None"],
+          [chequing.id, dollars(-250), "", "Category"],
+          [loan.id, dollars(250), "", "None"]
+        ]
+      )
       assert.deepStrictEqual(
         [weekly.payeeId, weekly.memo, weekly.flag, weekly.start, unnamed.payeeId],
         [costco.id, Memo.make("groceries"), "green", day("2026-11-02"), null]

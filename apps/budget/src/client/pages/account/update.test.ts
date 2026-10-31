@@ -154,7 +154,8 @@ describe("account page", () => {
         memo: "Book",
         amount: dollars(-24.99),
         flag: "none",
-        repeat: "never"
+        repeat: "never",
+        transferCategory: SampleBudget.categoryId(7)
       })
     )
     expect(good.model.editing).toEqual(Option.some(newDraft(today)))

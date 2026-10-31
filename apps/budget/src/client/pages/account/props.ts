@@ -29,7 +29,7 @@ import type {
 import { repeatChoices, repeatText } from "../../../features/transactions/View.ts"
 import type { Upcoming } from "../../../features/transactions/View.ts"
 import { money, slashDate, unsignedMoney } from "../../lib/format.ts"
-import { transferPrefix } from "./editor.ts"
+import { payeeText, transferPrefix } from "./editor.ts"
 import type { Draft } from "./editor.ts"
 import type { Model } from "./update.ts"
 
@@ -125,13 +125,15 @@ export const accountName = (page: Page): string =>
 
 const flagOf = (transaction: Transaction): RowView["flag"] => (transaction.flag === "none" ? null : transaction.flag)
 
+const shownPayee = (payee: string): string => (payee === "" ? "—" : payee)
+
 const rowView = (page: Page, ui: Model, transaction: Transaction): RowView => ({
   id: transaction.id,
   selected: ui.selected.includes(transaction.id),
   flag: flagOf(transaction),
   needsCategory: needsCategory(transaction),
   date: slashDate(transaction.date),
-  payee: transaction.payee === "" ? "—" : transaction.payee,
+  payee: shownPayee(payeeText(transaction, page.accounts)),
   category: nameOf(page, transaction),
   memo: transaction.memo,
   outflow: transaction.amount < 0 ? unsignedMoney(transaction.amount) : "",
@@ -204,7 +206,7 @@ const scheduledOf = (page: Page): ReadonlyArray<Upcoming> =>
 const scheduledView = (page: Page, upcoming: Upcoming): ScheduledView => ({
   id: upcoming.id,
   date: slashDate(upcoming.next),
-  payee: upcoming.payee === "" ? "—" : upcoming.payee,
+  payee: shownPayee(upcoming.payee),
   category: textOf(nameOf(page, upcoming)),
   memo: upcoming.memo,
   outflow: upcoming.amount < 0 ? unsignedMoney(upcoming.amount) : "",

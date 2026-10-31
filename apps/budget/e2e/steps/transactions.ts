@@ -144,3 +144,25 @@ Then("{string} has a {string} flag", async ({ page }, payee: string, flag: strin
 Then("{string} has no flag", async ({ page }, payee: string) => {
   await expect(rowOf(page, payee).getByRole("img", { name: /flag$/ })).toHaveCount(0)
 })
+
+const transfer = async (page: Page, amount: string, from: string, to: string, category: string | null) => {
+  await openAccount(page, from)
+  await page.getByRole("button", { name: "Add Transaction" }).click()
+  const editor = page.getByLabel("Transaction being edited").first()
+  await editor.getByRole("combobox", { name: "Payee" }).fill(`Transfer: ${to}`)
+  if (category !== null) await editor.getByRole("combobox", { name: "Category" }).selectOption({ label: category })
+  await editor.getByRole("textbox", { name: "Outflow" }).fill(amount)
+  await page.getByRole("button", { name: "Save", exact: true }).click()
+  await expect(page.getByRole("row", { name: new RegExp(`Transfer: ${to}`) })).toBeVisible()
+}
+
+When("I transfer {string} from {string} to {string}", async ({ page }, amount: string, from: string, to: string) => {
+  await transfer(page, amount, from, to, null)
+})
+
+When(
+  "I transfer {string} from {string} to {string} for {string}",
+  async ({ page }, amount: string, from: string, to: string, category: string) => {
+    await transfer(page, amount, from, to, category)
+  }
+)

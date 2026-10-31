@@ -4,11 +4,18 @@ import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Today } from "@sth-life/kernel/Today.ts"
 import type { Repeat } from "../../domains/transactions/Schedule.ts"
 import { monthOf } from "../../kernel/Month.ts"
-import type { AccountId, TransactionId } from "../../kernel/Ids.ts"
+import type { AccountId, CategoryId, TransactionId } from "../../kernel/Ids.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
-import { categoriesOf, edited, transferPlacements } from "../../domains/transactions/Ledger.ts"
+import {
+  TransferAmount,
+  categoriesOf,
+  edited,
+  transferDirection,
+  transferPlacementFor,
+  transferPlacements
+} from "../../domains/transactions/Ledger.ts"
 import type { Placement, Recorded } from "../../domains/transactions/Ledger.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { searched } from "../../domains/transactions/PayeeMatching.ts"
@@ -282,6 +289,37 @@ export const scheduleEntry = Effect.fnUntraced(function* (entry: Entry, repeat: 
     memo: Memo.make(entry.memo.trim()),
     flag: entry.flag,
     ...Option.match(payee, { onNone: () => ({}), onSome: (payeeId) => ({ payeeId }) })
+  })
+})
+
+export type TransferEntry = {
+  readonly accountId: AccountId
+  readonly other: AccountId
+  readonly date: Day
+  readonly memo: string
+  readonly amount: Milliunits
+  readonly categoryId: CategoryId | null
+}
+
+export const transferEntry = Effect.fnUntraced(function* (entry: TransferEntry) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+  const direction = transferDirection(entry.accountId, entry.other, entry.amount)
+  const from = yield* configuration.requireOpenAccount(actor.userId, direction.from)
+  const to = yield* configuration.requireOpenAccount(actor.userId, direction.to)
+  const placement = transferPlacementFor(
+    { accountId: from.id, onBudget: from.onBudget },
+    { accountId: to.id, onBudget: to.onBudget },
+    entry.categoryId
+  )
+
+  return yield* recordTransfer({
+    from: direction.from,
+    to: direction.to,
+    date: entry.date,
+    amount: TransferAmount.make(direction.amount),
+    memo: Memo.make(entry.memo.trim()),
+    ...(placement === null ? {} : { placement })
   })
 })
 

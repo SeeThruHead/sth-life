@@ -18,7 +18,9 @@ import {
   TransferToItself,
   TransferWithinBudget,
   edited,
+  transferDirection,
   transferEditRefused,
+  transferPlacementFor,
   transferPlacements,
   unbalanced
 } from "./Ledger.ts"
@@ -296,6 +298,36 @@ describe("editing a transfer side", () => {
     assert.strictEqual(
       new TransferSideChanged().message,
       "A transfer keeps its direction and can't be zero; delete it and record a new transfer instead"
+    )
+  })
+})
+
+describe("a transfer from the register", () => {
+  const here = AccountId.make("01900000-0000-7000-8000-a00000000001")
+  const other = AccountId.make("01900000-0000-7000-8000-a00000000002")
+  const loan = CategoryId.make("01900000-0000-7000-8000-c00000000001")
+
+  it("money out of this account goes to the other one, money in comes from it", () => {
+    assert.deepStrictEqual(
+      [transferDirection(here, other, dollars(-200)), transferDirection(here, other, dollars(75))],
+      [
+        { from: here, to: other, amount: dollars(200) },
+        { from: other, to: here, amount: dollars(75) }
+      ]
+    )
+  })
+
+  it("only a transfer that leaves or enters the budget takes the chosen category", () => {
+    const budgetEnd = { accountId: here, onBudget: true }
+    const trackedEnd = { accountId: other, onBudget: false }
+
+    assert.deepStrictEqual(
+      [
+        transferPlacementFor(budgetEnd, { ...budgetEnd, accountId: other }, loan),
+        transferPlacementFor(budgetEnd, trackedEnd, null),
+        transferPlacementFor(budgetEnd, trackedEnd, loan)
+      ],
+      [null, null, { _tag: "Category", categoryId: loan }]
     )
   })
 })

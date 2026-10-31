@@ -297,6 +297,17 @@ export const transferPlacements = (
   return Result.succeed(from.onBudget ? { out: budgeted, in: none } : { out: none, in: budgeted })
 }
 
+export type TransferDirection = { readonly from: AccountId; readonly to: AccountId; readonly amount: Milliunits }
+
+export const transferDirection = (here: AccountId, other: AccountId, signed: Milliunits): TransferDirection =>
+  signed < 0 ? { from: here, to: other, amount: milliunits(0 - signed) } : { from: other, to: here, amount: signed }
+
+export const transferPlacementFor = (
+  from: TransferEnd,
+  to: TransferEnd,
+  categoryId: CategoryId | null
+): Placement | null => (from.onBudget === to.onBudget || categoryId === null ? null : { _tag: "Category", categoryId })
+
 export const TransferAmount = Milliunits.check(Schema.isGreaterThan(0, { message: "Transfer more than zero" }))
 export type TransferAmount = typeof TransferAmount.Type
 

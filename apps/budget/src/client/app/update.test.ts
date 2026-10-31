@@ -505,7 +505,7 @@ describe("saving in the register", () => {
     )
   })
 
-  it("an edit is saved, while a transfer or a budget with no open account isn't connected yet", () => {
+  it("an edit and a new transfer are saved, while editing a transfer or a budget with no open account isn't connected yet", () => {
     const inAccount = update(
       started,
       Message.Navigated({ destination: { _tag: "Account", accountId: first.id } })
@@ -534,7 +534,23 @@ describe("saving in the register", () => {
       Message.GotAccount({ message: AccountUi.Message.SavedEdit({ andAnother: false }) })
     ])
 
-    assert.deepStrictEqual([names(transfer), names(nowhere), names(edited)], [["NotYet"], ["NotYet"], ["EditEntry"]])
+    const transferId = required(
+      Sample.budget.transactions.find((entry) => entry.accountId === first.id && entry.assignment._tag === "Transfer")
+    ).id
+    const editedTransfer = run(inAccount, [
+      Message.GotAccount({ message: AccountUi.Message.ClickedRow({ transactionId: transferId }) }),
+      Message.GotAccount({ message: AccountUi.Message.ClickedRow({ transactionId: transferId }) }),
+      Message.GotAccount({ message: AccountUi.Message.SavedEdit({ andAnother: false }) })
+    ])
+    const transferNowhere = editing(closedOnly, [
+      Editor.EditorMessage.TypedPayee({ text: `Transfer: ${other.name}` }),
+      Editor.EditorMessage.TypedOutflow({ text: "10" })
+    ])
+
+    assert.deepStrictEqual(
+      [names(transfer), names(nowhere), names(edited), names(editedTransfer), names(transferNowhere)],
+      [["TransferEntry"], ["NotYet"], ["EditEntry"], ["NotYet"], ["NotYet"]]
+    )
   })
 })
 

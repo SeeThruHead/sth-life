@@ -169,6 +169,20 @@ export const ReconcileAccount = Command.define("ReconcileAccount", {
   execute: ({ month, ...reconciling }) => changed(TransactionsSteps.reconcileAccount(reconciling), month)
 })
 
+export const TransferEntry = Command.define("TransferEntry", {
+  args: {
+    accountId: AccountId,
+    other: AccountId,
+    date: Day,
+    memo: Schema.String,
+    amount: Milliunits,
+    categoryId: Schema.NullOr(CategoryId),
+    month: Schema.Option(Month)
+  },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ month, ...entry }) => changed(TransactionsSteps.transferEntry(entry), month)
+})
+
 export const RecordEntry = Command.define("RecordEntry", {
   args: {
     accountId: AccountId,

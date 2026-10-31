@@ -10,7 +10,7 @@ import { Assignment, Cleared, Flag, Memo } from "../../../domains/transactions/T
 import { RepeatChoice } from "../../../features/transactions/View.ts"
 import type { Transaction } from "../../../domains/transactions/Transaction.ts"
 import { toggledCleared } from "../../../domains/transactions/Register.ts"
-import { AccountId, ScheduledTransactionId, TransactionId } from "../../../kernel/Ids.ts"
+import { AccountId, CategoryId, ScheduledTransactionId, TransactionId } from "../../../kernel/Ids.ts"
 import { Draft, EditorMessage, draftOf, edited, newDraft, submitted } from "./editor.ts"
 import type { Saving } from "./editor.ts"
 
@@ -110,7 +110,8 @@ export const OutMessage = defineMessageUnion({
     memo: Schema.String,
     amount: Schema.Finite,
     flag: Flag,
-    repeat: RepeatChoice
+    repeat: RepeatChoice,
+    transferCategory: Schema.NullOr(CategoryId)
   },
   EnterScheduled: { scheduleId: ScheduledTransactionId },
   SetCleared: { transactionIds: Schema.Array(TransactionId), cleared: Cleared },

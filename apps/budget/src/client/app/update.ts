@@ -14,7 +14,8 @@ import type { Today } from "@sth-life/kernel/Today.ts"
 import { addMonths } from "../../kernel/Month.ts"
 import { milliunits } from "../../kernel/Money.ts"
 import { repeatOf } from "../../features/transactions/View.ts"
-import type { TransactionId } from "../../kernel/Ids.ts"
+import type { AccountId, TransactionId } from "../../kernel/Ids.ts"
+import type { Month } from "../../kernel/Month.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import type { Configuration } from "../../domains/configuration/Configuration.ts"
 import type { Transactions } from "../../domains/transactions/Transactions.ts"
@@ -197,10 +198,35 @@ const entryAccount = (budget: BudgetData, at: Destination) => {
 
 type Save = Extract<AccountUi.OutMessage, { readonly _tag: "Save" }>
 
+const transferred = (
+  save: Save,
+  other: AccountId,
+  budget: BudgetData,
+  at: Destination,
+  month: Option.Option<Month>
+): Update.Commands<Message, Phone> => {
+  if (Option.isSome(save.transactionId)) return notYet
+
+  return Option.match(entryAccount(budget, at), {
+    onNone: () => notYet,
+    onSome: (accountId) => [
+      Commands.TransferEntry({
+        accountId,
+        other,
+        date: Day.make(save.date),
+        memo: save.memo,
+        amount: milliunits(save.amount),
+        categoryId: save.transferCategory,
+        month
+      })
+    ]
+  })
+}
+
 const saved = (save: Save, budget: BudgetData, at: Destination): Update.Commands<Message, Phone> => {
   const assignment = save.assignment
-  if (assignment._tag === "Transfer") return notYet
   const month = Option.some(budget.month.month)
+  if (assignment._tag === "Transfer") return transferred(save, assignment.accountId, budget, at, month)
   const entry = {
     date: Day.make(save.date),
     payee: save.payee,
