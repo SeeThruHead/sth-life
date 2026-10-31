@@ -5,7 +5,7 @@ import { Message } from "./update.ts"
 
 const focus = (element: Element): void => {
   if (!(element instanceof HTMLInputElement)) return
-  element.focus()
+  element.focus({ preventScroll: true })
   element.select()
 }
 

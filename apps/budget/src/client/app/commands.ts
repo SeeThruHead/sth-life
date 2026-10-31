@@ -16,7 +16,8 @@ import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Month } from "../../kernel/Month.ts"
-import { AccountName, BudgetName } from "../../features/transactions/View.ts"
+import { AccountName, BudgetName, CategoryName, GroupName } from "../../features/transactions/View.ts"
+import { CategoryGroupId } from "../../kernel/Ids.ts"
 import { Milliunits } from "../../kernel/Money.ts"
 import * as ConfigurationSteps from "../../features/configuration/steps.ts"
 import * as Overview from "../../features/transactions/overview.ts"
@@ -78,6 +79,25 @@ export const OpenAccount = Command.define("OpenAccount", {
       Effect.map((budget) => Message.BudgetRead({ budget })),
       Effect.catch(failed)
     )
+})
+
+const changed = <A, E, R>(change: Effect.Effect<A, E, R>, month: Option.Option<Month>) =>
+  asUser(change).pipe(
+    Effect.andThen(budgetRead(month)),
+    Effect.map((budget) => Message.BudgetRead({ budget })),
+    Effect.catch(failed)
+  )
+
+export const AddGroup = Command.define("AddGroup", {
+  args: { name: GroupName, month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ name, month }) => changed(ConfigurationSteps.addGroup({ name }), month)
+})
+
+export const AddCategory = Command.define("AddCategory", {
+  args: { groupId: CategoryGroupId, name: CategoryName, month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ groupId, name, month }) => changed(ConfigurationSteps.addCategory({ groupId, name }), month)
 })
 
 export const CreateBudget = Command.define("CreateBudget", {

@@ -154,15 +154,27 @@ const shell = (session: Ready, message: ShellUi.Message): Step => {
 const onBudget = (session: Ready, step: (budget: BudgetData) => Step): Step =>
   Option.match(session.data.budget, { onNone: () => ({ session }), onSome: step })
 
+const budgetCommands = (out: BudgetUi.OutMessage, budget: BudgetData): Update.Commands<Message, Phone> => {
+  const month = Option.some(budget.month.month)
+  switch (out._tag) {
+    case "StepMonth":
+      return [Commands.ReadBudget({ month: Option.some(addMonths(budget.month.month, out.step)) })]
+    case "AddGroup":
+      return [Commands.AddGroup({ name: out.name, month })]
+    case "AddCategory":
+      return [Commands.AddCategory({ groupId: out.groupId, name: out.name, month })]
+    default:
+      return notYet
+  }
+}
+
 const budgetScreen = (session: Ready, message: BudgetUi.Message): Step =>
   onBudget(session, (budget) => {
     const next = BudgetUi.update(session.ui.budget, message, budget)
     const base = withUi(session, (ui) => ({ ...ui, budget: next.model }))
     if (next.outMessage === undefined) return { session: base }
-    if (next.outMessage._tag !== "StepMonth") return { session: base, commands: notYet }
-    const month = addMonths(budget.month.month, next.outMessage.step)
 
-    return { session: base, commands: [Commands.ReadBudget({ month: Option.some(month) })] }
+    return { session: base, commands: budgetCommands(next.outMessage, budget) }
   })
 
 const register = (session: Ready, message: AccountUi.Message): Step =>

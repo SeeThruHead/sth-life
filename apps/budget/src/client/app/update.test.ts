@@ -371,13 +371,25 @@ describe("the live budget", () => {
     assert.deepStrictEqual(names(added), ["OpenAccount"])
   })
 
-  it("stepping the month reads the next one, and the budget screen's other actions aren't connected yet", () => {
+  it("stepping the month reads the next one, groups and categories are added, and the other actions aren't connected yet", () => {
     const stepped = update(started, Message.GotBudget({ message: BudgetUi.Message.SteppedMonth({ step: 1 }) }))
     const undone = update(started, Message.GotBudget({ message: BudgetUi.Message.PressedUndo() }))
     const looked = update(started, Message.GotBudget({ message: BudgetUi.Message.ToggledBreakdown() }))
 
     assert.deepStrictEqual(names(stepped), ["ReadBudget"])
     assert.deepStrictEqual(names(undone), ["NotYet"])
+    const groupId = required(Sample.budget.groups[0]).id
+    const grouped = run(started, [
+      Message.GotBudget({ message: BudgetUi.Message.StartedAddingGroup() }),
+      Message.GotBudget({ message: BudgetUi.Message.Typed({ text: "Pets" }) }),
+      Message.GotBudget({ message: BudgetUi.Message.Saved() })
+    ])
+    const categorized = run(started, [
+      Message.GotBudget({ message: BudgetUi.Message.StartedAdding({ groupId }) }),
+      Message.GotBudget({ message: BudgetUi.Message.Typed({ text: "Vet" }) }),
+      Message.GotBudget({ message: BudgetUi.Message.Saved() })
+    ])
+    assert.deepStrictEqual([names(grouped), names(categorized)], [["AddGroup"], ["AddCategory"]])
     assert.deepStrictEqual(names(looked), [])
     assert.strictEqual(budgetOf(looked.model).month.month, Sample.budget.month.month)
     assert.deepStrictEqual(
