@@ -25,3 +25,11 @@ Feature: Targets
     Then "Trip" has a target
     When I set a "Custom" target of "1000.00" on "Cushion"
     Then "Cushion" has a target
+
+  Scenario: Removing a target takes it and its progress away for good
+    When I set a "Monthly" target of "1200.00" on "Rent"
+    And I remove the target on "Rent"
+    Then "Rent" has no target
+    And the server stores the phone's "v1.TargetRemoved"
+    When I reload the page
+    Then "Rent" has no target

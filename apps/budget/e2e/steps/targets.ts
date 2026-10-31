@@ -55,3 +55,19 @@ Then("{string} has a target", async ({ page }, name: string) => {
   await expect(inspector(page)).toContainText("Still Needed")
   await closeSheet(page)
 })
+
+When("I remove the target on {string}", async ({ page }, name: string) => {
+  await select(page, name)
+  await inspector(page).getByRole("button", { name: "Edit" }).click()
+  await inspector(page).getByRole("button", { name: "Delete" }).click()
+  await expect(inspector(page)).toContainText("No target set.")
+  await closeSheet(page)
+})
+
+Then("{string} has no target", async ({ page }, name: string) => {
+  await select(page, name)
+  await expect(inspector(page)).toContainText("No target set.")
+  await expect(inspector(page)).not.toContainText("Still Needed")
+  await expect(page.getByRole("table", { name: "Budget" }).getByRole("img", { name: /^Target: / })).toHaveCount(0)
+  await closeSheet(page)
+})
