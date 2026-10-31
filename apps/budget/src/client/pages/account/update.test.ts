@@ -9,7 +9,7 @@ import { TransactionId } from "../../../kernel/Ids.ts"
 import * as SampleAccounts from "../../sample/accounts.ts"
 import * as SampleBudget from "../../sample/budget.ts"
 import { EditorMessage, categoryKey, draftOf, edited, newDraft, submitted } from "./editor.ts"
-import { accountName, editorView, moveTargets, rowsOf, shownFrom } from "./props.ts"
+import { accountName, editorView, moveTargets, pageFrom, rowsOf, shownFrom } from "./props.ts"
 import { Message, OutMessage, initial, update } from "./update.ts"
 import type { Model, Return } from "./update.ts"
 
@@ -296,5 +296,15 @@ describe("transaction editor", () => {
     const ready = submitted({ ...draft, category: "ready" }, SampleAccounts.accounts)
     expect(Option.map(ready.saving, (saving) => saving.assignment)).toEqual(Option.some({ _tag: "ReadyToAssign" }))
     expect(submitted({ ...draft, date: Form.filled("") }, SampleAccounts.accounts).saving).toEqual(Option.none())
+  })
+})
+
+describe("the register's page from the budget", () => {
+  it("shows one account when an account is open, and every account otherwise", () => {
+    const source = { accounts: SampleAccounts.accounts, groups: [], transactions: [], today: Day.make("2026-02-15") }
+    const accountId = SampleAccounts.accountId(1)
+
+    expect(pageFrom(source, { _tag: "Account", accountId }).accountId).toEqual(Option.some(accountId))
+    expect(pageFrom(source, { _tag: "Accounts" }).accountId).toEqual(Option.none())
   })
 })

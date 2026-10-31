@@ -1,10 +1,14 @@
-import { DateTime } from "effect"
+import { DateTime, Option } from "effect"
 import { defaultPreferences } from "@sth-life/framework/identity/Preferences.ts"
 import { DisplayName, Username } from "@sth-life/framework/identity/Account.ts"
 import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
 import { ApiTokenId, UserId } from "../../kernel/Ids.ts"
 import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
-import type { Data } from "../app/model.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { BudgetName } from "../../domains/configuration/Budget.ts"
+import type { BudgetData, Data } from "../app/model.ts"
+import * as SampleAccounts from "./accounts.ts"
+import * as SampleBudget from "./budget.ts"
 import type { YnabCopy } from "../../features/ynab/contract.ts"
 import { Month } from "../../kernel/Month.ts"
 
@@ -57,8 +61,23 @@ export const drifting: YnabCopy = {
   }
 }
 
-export const data = (appearance: Appearance = defaultPreferences.appearance, ynab: YnabCopy = copying): Data => ({
+export const budget: BudgetData = {
+  name: BudgetName.make("My Budget"),
+  firstMonth: Month.make("2026-01"),
+  today: Day.make("2026-02-15"),
+  accounts: SampleAccounts.accounts,
+  groups: SampleBudget.groups,
+  month: SampleBudget.february,
+  transactions: SampleAccounts.transactions
+}
+
+export const data = (
+  appearance: Appearance = defaultPreferences.appearance,
+  ynab: YnabCopy = copying,
+  started: Option.Option<BudgetData> = Option.some(budget)
+): Data => ({
   ynab,
+  budget: started,
   profile: {
     profile: {
       userId: UserId.make("01900000-0000-7000-8000-e00000000001"),

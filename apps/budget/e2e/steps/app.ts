@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test"
 import { createBdd } from "playwright-bdd"
 import { test } from "../support/fixtures.ts"
 import type { User } from "../support/fixtures.ts"
+import type { Trace } from "../support/traces.ts"
 
 const { Given, When, Then } = createBdd(test)
 
@@ -19,9 +20,39 @@ const signUp = async (page: Page, user: User) => {
   await page.getByRole("button", { name: "Continue" }).click()
 }
 
+const startBudget = async (page: Page, name: string) => {
+  await page.getByLabel("Budget name").fill(name)
+  await page.getByRole("button", { name: "Create budget" }).click()
+}
+
 Given("I sign up", async ({ page, user }) => {
   await signUp(page, user)
-  await expect(page.getByRole("button", { name: "Budget", exact: true }).first()).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Start your budget" })).toBeVisible()
+})
+
+Given("I have a budget", async ({ page, user }) => {
+  await signUp(page, user)
+  await startBudget(page, "Household")
+  await expect(page.getByRole("button", { name: /Ready to Assign$/ })).toBeVisible()
+})
+
+When("I start the budget {string}", async ({ page }, name: string) => {
+  await startBudget(page, name)
+})
+
+Then("Ready to Assign is {string}", async ({ page }, amount: string) => {
+  await expect(page.getByRole("button", { name: `${amount} Ready to Assign` })).toBeVisible()
+})
+
+const pushed = (trace: Trace, event: string): boolean =>
+  trace.spans.some((span) => span.name === "Sync.Push" && String(span.attributes["events"]).includes(event))
+
+const stored = (trace: Trace): boolean =>
+  ["EventLog.append", "EventLogRepo.append", "sqlite"].every((name) => trace.spans.some((span) => span.name === name))
+
+Then("the server stores the phone's {string}", async ({ traces }, event: string) => {
+  const found = async () => (await traces.all()).some((trace) => pushed(trace, event) && stored(trace))
+  await expect.poll(found, { message: `a sync push of ${event} stored in the database`, timeout: 30_000 }).toBe(true)
 })
 
 When("I go to {string}", async ({ page }, destination: string) => {

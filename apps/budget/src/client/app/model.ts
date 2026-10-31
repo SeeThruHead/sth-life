@@ -1,26 +1,47 @@
 import { Option, Schema } from "effect"
 import { ProfileView } from "@sth-life/framework/account/contract.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
-import * as Settings from "../pages/settings/update.ts"
+import { Month } from "../../kernel/Month.ts"
 import { YnabCopy } from "../../features/ynab/contract.ts"
+import { BudgetView } from "../../features/transactions/View.ts"
+import * as AccountUi from "../pages/account/update.ts"
+import * as BudgetUi from "../pages/budget/update.ts"
+import * as Settings from "../pages/settings/update.ts"
+import * as ShellUi from "../pages/shell/update.ts"
+import * as Start from "../pages/start/update.ts"
 
 export const wideAt = 960
 
-export const Page = Schema.Literals(["budget", "settings"])
-export type Page = typeof Page.Type
+export const Destination = ShellUi.Destination
+export type Destination = ShellUi.Destination
 
-export const Data = Schema.Struct({ profile: ProfileView, ynab: YnabCopy })
+export const BudgetData = BudgetView
+export type BudgetData = BudgetView
+
+export const Data = Schema.Struct({ profile: ProfileView, ynab: YnabCopy, budget: Schema.Option(BudgetData) })
 export type Data = typeof Data.Type
 
-export const Ui = Schema.Struct({ settings: Settings.Model })
+export const Ui = Schema.Struct({
+  settings: Settings.Model,
+  start: Start.Model,
+  shell: ShellUi.Model,
+  budget: BudgetUi.Model,
+  account: AccountUi.Model
+})
 export type Ui = typeof Ui.Type
 
-export const initialUi: Ui = { settings: Settings.initial }
+export const initialUi: Ui = {
+  settings: Settings.initial,
+  start: Start.initial,
+  shell: ShellUi.initial,
+  budget: BudgetUi.initial,
+  account: AccountUi.initial
+}
 
 export const Session = Schema.Union([
   Schema.TaggedStruct("Loading", {}),
   Schema.TaggedStruct("SignedOut", { auth: Auth.Model }),
-  Schema.TaggedStruct("Ready", { data: Data, page: Page, ui: Ui })
+  Schema.TaggedStruct("Ready", { data: Data, at: Destination, ui: Ui })
 ])
 export type Session = typeof Session.Type
 
@@ -49,4 +70,7 @@ export const initial = (width: number, origin: string, pocketId: boolean, demo =
   offline: false
 })
 
-export const ready = (data: Data): Ready => ({ _tag: "Ready", data, page: "budget", ui: initialUi })
+export const ready = (data: Data): Ready => ({ _tag: "Ready", data, at: { _tag: "Budget" }, ui: initialUi })
+
+export const shownMonth = (session: Ready): Option.Option<Month> =>
+  Option.map(session.data.budget, (budget) => budget.month.month)

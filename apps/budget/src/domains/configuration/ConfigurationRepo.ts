@@ -8,7 +8,7 @@ import { Month } from "../../kernel/Month.ts"
 import { AccountKind, AccountName } from "./Account.ts"
 import type { Account } from "./Account.ts"
 import { BudgetName, Currency, Position } from "./Budget.ts"
-import { CategoryName, GroupName } from "./Category.ts"
+import { CategoryName, GroupName, Target } from "./Category.ts"
 
 export class ConfigurationRepoError extends Schema.TaggedError<
   ConfigurationRepoError,
@@ -38,6 +38,8 @@ const CategoryRow = Schema.Struct({
   group_id: CategoryGroupId,
   name: CategoryName,
   hidden: flag,
+  note: Schema.String,
+  target: Schema.NullOr(Schema.fromJsonString(Target)),
   position: Position
 })
 
@@ -57,6 +59,8 @@ export type StoredCategory = {
   readonly groupId: CategoryGroupId
   readonly name: CategoryName
   readonly hidden: boolean
+  readonly note: string
+  readonly target: Target | null
   readonly position: Position
 }
 
@@ -102,7 +106,7 @@ export class ConfigurationRepo extends Context.Service<
           )
           const categories = yield* read(
             store,
-            "SELECT id, group_id, name, hidden, position FROM configuration_categories WHERE deleted = 0 ORDER BY position",
+            "SELECT id, group_id, name, hidden, note, target, position FROM configuration_categories WHERE deleted = 0 ORDER BY position",
             {},
             Schema.Array(CategoryRow)
           )
@@ -133,6 +137,8 @@ export class ConfigurationRepo extends Context.Service<
               groupId: row.group_id,
               name: row.name,
               hidden: row.hidden === 1,
+              note: row.note,
+              target: row.target,
               position: row.position
             }))
           }

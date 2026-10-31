@@ -1,4 +1,5 @@
 import type { AccountId, TransactionId } from "../../kernel/Ids.ts"
+import type { Placement } from "./Ledger.ts"
 import type { Assignment, Cleared, Flag, Memo, Transaction } from "./Transaction.ts"
 
 const changing = (
@@ -63,3 +64,10 @@ export const saved = (
   transactions.some((existing) => existing.id === transaction.id)
     ? transactions.map((existing) => (existing.id === transaction.id ? transaction : existing))
     : [...transactions, transaction]
+
+export const assignmentOf = (placement: Placement, transferAccount: AccountId | null): Assignment => {
+  if (transferAccount !== null) return { _tag: "Transfer", accountId: transferAccount }
+  if (placement._tag === "Split") return { _tag: "None" }
+
+  return placement
+}

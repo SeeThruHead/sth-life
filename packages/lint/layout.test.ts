@@ -22,6 +22,8 @@ describe("layout", () => {
   it("services of the shared domains other than their migrations may be used across features", () => {
     assert.isTrue(isSharedService("domains/catalogue/Catalogue.ts"))
     assert.isTrue(isSharedService("domains/tracking/TrackingRepo.ts"))
+    assert.isTrue(isSharedService("domains/configuration/Configuration.ts"))
+    assert.isTrue(isSharedService("domains/transactions/TransactionsRepo.ts"))
     assert.isFalse(isSharedService("domains/catalogue/migrations.ts"))
     assert.isFalse(isSharedService("domains/settings/Settings.ts"))
     assert.isFalse(isSharedService("features/log/handlers.ts"))

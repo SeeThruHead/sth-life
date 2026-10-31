@@ -29,7 +29,7 @@ export const isServerOnlyDomainFile = (path: string): boolean => {
 
 export const isPureDomainModule = (path: string): boolean => domainFile.test(path) && !isServerOnlyDomainFile(path)
 
-const sharedDomains = new Set(["catalogue", "tracking", "dashboards"])
+const sharedDomains = new Set(["catalogue", "tracking", "dashboards", "configuration", "transactions"])
 
 export const isSharedService = (path: string): boolean => {
   const file = domainFileOf(path)

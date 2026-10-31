@@ -2,19 +2,25 @@ import { maskAmounts } from "@sth-life/framework/client/Demo.ts"
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { Centered } from "@sth-life/framework/client/components/layout/Centered.ts"
-import { DeskShell } from "../components/layout/DeskShell.ts"
+import { Screen } from "@sth-life/framework/client/components/layout/Screen.ts"
+import { BudgetLayout } from "../components/layout/BudgetLayout.ts"
 import { Notice } from "@sth-life/framework/client/components/layout/Notice.ts"
 import { PhoneShell } from "../components/layout/PhoneShell.ts"
 import { Themed } from "@sth-life/framework/client/components/layout/Themed.ts"
 import * as SignInPage from "@sth-life/framework/client/signin/SignInPage.ts"
+import * as AccountPage from "../pages/account/AccountPage.ts"
+import * as AccountProps from "../pages/account/props.ts"
 import * as BudgetPage from "../pages/budget/BudgetPage.ts"
+import * as ShellPage from "../pages/shell/ShellPage.ts"
+import * as StartPage from "../pages/start/StartPage.ts"
 import * as SettingsPage from "../pages/settings/SettingsPage.ts"
 import * as SettingsProps from "../pages/settings/props.ts"
 import { defaultAppearance } from "@sth-life/framework/client/theme/themes.ts"
 import { Message } from "./messages.ts"
 import { isWide } from "./model.ts"
-import { deskGroups, phoneTabs } from "./pages.ts"
-import type { Model, Page, Ready } from "./model.ts"
+import { destinationOf, phoneTabs, tabOf } from "./pages.ts"
+import type { Tab } from "./pages.ts"
+import type { BudgetData, Model, Ready } from "./model.ts"
 
 export const title = "Budget"
 
@@ -26,26 +32,85 @@ const settings = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: b
     toParentMessage: (message) => Message.GotSettings({ message })
   })
 
-const current = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: boolean): Html =>
-  session.page === "settings"
-    ? settings(h, model, session, wide)
-    : BudgetPage.page({ look: session.data.profile.profile.preferences.appearance.look }, h)
-
-const phone = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
-  PhoneShell(h, {
-    tabs: phoneTabs,
-    active: session.page,
-    onChoose: (page: Page) => Message.Navigated({ page }),
-    children: [current(h, model, session, false)]
+const shell = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData, phone: boolean): Html =>
+  h.submodel({
+    slotId: phone ? "shell-phone" : "shell",
+    view: ShellPage.view,
+    model: {
+      budgetName: budget.name,
+      accounts: budget.accounts,
+      transactions: budget.transactions,
+      at: session.at,
+      ui: session.ui.shell,
+      phone
+    },
+    toParentMessage: (message) => Message.GotShell({ message })
   })
 
-const desk = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
-  DeskShell(h, {
-    brand: title,
-    groups: deskGroups,
-    active: session.page,
-    onChoose: (page: Page) => Message.Navigated({ page }),
-    children: [current(h, model, session, true)]
+const budgetScreen = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData, phone: boolean): Html =>
+  h.submodel({
+    slotId: phone ? "budget-phone" : "budget",
+    view: BudgetPage.screenView,
+    model: {
+      look: session.data.profile.profile.preferences.appearance.look,
+      data: budget,
+      ui: session.ui.budget,
+      history: Option.none(),
+      phone
+    },
+    toParentMessage: (message) => Message.GotBudget({ message })
+  })
+
+const register = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData, phone: boolean): Html =>
+  h.submodel({
+    slotId: phone ? "account-phone" : "account",
+    view: AccountPage.view,
+    model: {
+      page: AccountProps.pageFrom(budget, session.at),
+      ui: session.ui.account,
+      history: { canUndo: false, canRedo: false },
+      phone
+    },
+    toParentMessage: (message) => Message.GotAccount({ message })
+  })
+
+const main = (h: HtmlBuilder<Message>, model: Model, session: Ready, budget: BudgetData, phone: boolean): Html => {
+  switch (session.at._tag) {
+    case "Budget":
+      return budgetScreen(h, session, budget, phone)
+    case "Settings":
+      return phone
+        ? settings(h, model, session, false)
+        : Screen(h, { roomy: true, children: [settings(h, model, session, true)] })
+    case "AccountList":
+      return shell(h, session, budget, phone)
+    default:
+      return register(h, session, budget, phone)
+  }
+}
+
+const started = (h: HtmlBuilder<Message>, model: Model, session: Ready, budget: BudgetData): Html =>
+  isWide(model)
+    ? BudgetLayout(h, { sidebar: shell(h, session, budget, false), main: main(h, model, session, budget, false) })
+    : PhoneShell(h, {
+        tabs: phoneTabs,
+        active: tabOf(session.at),
+        onChoose: (tab: Tab) => Message.Navigated({ destination: destinationOf(tab) }),
+        children: [main(h, model, session, budget, true)]
+      })
+
+const startPage = (h: HtmlBuilder<Message>, session: Ready): Html =>
+  h.submodel({
+    slotId: "start",
+    view: StartPage.view,
+    model: { ui: session.ui.start },
+    toParentMessage: (message) => Message.GotStart({ message })
+  })
+
+const ready = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
+  Option.match(session.data.budget, {
+    onNone: () => startPage(h, session),
+    onSome: (budget) => started(h, model, session, budget)
   })
 
 const offlineNote = "You're offline. Changes are kept on this device and sent when you're back online."
@@ -69,7 +134,7 @@ export const body = (model: Model, h: HtmlBuilder<Message>): Html => {
       toParentMessage: (message) => Message.GotAuth({ message })
     })
 
-  return isWide(model) ? desk(h, model, session) : phone(h, model, session)
+  return ready(h, model, session)
 }
 
 const appearanceOf = (model: Model) =>

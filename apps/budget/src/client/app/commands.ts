@@ -14,6 +14,11 @@ import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
+import { Actor } from "@sth-life/kernel/Actor.ts"
+import { Month } from "../../kernel/Month.ts"
+import { BudgetName } from "../../features/transactions/View.ts"
+import * as ConfigurationSteps from "../../features/configuration/steps.ts"
+import * as Overview from "../../features/transactions/overview.ts"
 import { Message } from "./messages.ts"
 
 const reason = (error: unknown): string => {
@@ -31,6 +36,13 @@ const isUnauthenticated = Schema.is(Schema.TaggedStruct("Unauthenticated", {}))
 const fromServer = (error: unknown) =>
   isUnauthenticated(error) ? Message.SignedOut() : Message.Failed({ error: reason(error) })
 
+const asUser = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(LocalStore, (local) =>
+    Effect.flatMap(local.user, (userId) => Effect.provideService(effect, Actor, Actor.of({ userId })))
+  )
+
+const budgetRead = (month: Option.Option<Month>) => asUser(Overview.budgetView(month))
+
 export const LoadAll = Command.define("LoadAll", {
   messages: [Message.Loaded, Message.SignedOut, Message.Failed],
   execute: Effect.gen(function* () {
@@ -40,9 +52,31 @@ export const LoadAll = Command.define("LoadAll", {
       concurrency: 2
     })
     yield* local.use(profile.profile.userId)
+    const budget = yield* budgetRead(Option.none())
 
-    return Message.Loaded({ data: { profile, ynab } })
+    return Message.Loaded({ data: { profile, ynab, budget } })
   }).pipe(Effect.catch((error) => Effect.succeed(fromServer(error))))
+})
+
+export const ReadBudget = Command.define("ReadBudget", {
+  args: { month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ month }) =>
+    budgetRead(month).pipe(
+      Effect.map((budget) => Message.BudgetRead({ budget })),
+      Effect.catch(failed)
+    )
+})
+
+export const CreateBudget = Command.define("CreateBudget", {
+  args: { name: BudgetName },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ name }) =>
+    asUser(ConfigurationSteps.createBudget({ name })).pipe(
+      Effect.andThen(budgetRead(Option.none())),
+      Effect.map((budget) => Message.BudgetRead({ budget })),
+      Effect.catch(failed)
+    )
 })
 
 export const Authenticate = Command.define("Authenticate", {
@@ -190,4 +224,9 @@ export const StartYnabCopy = Command.define("StartYnabCopy", {
 export const SyncFromYnab = Command.define("SyncFromYnab", {
   messages: [Message.YnabLoaded, Message.Failed],
   execute: ynabAfter((api) => api.SyncFromYnab({}))
+})
+
+export const NotYet = Command.define("NotYet", {
+  messages: [Message.Failed],
+  execute: Effect.succeed(Message.Failed({ error: "That isn't connected yet." }))
 })

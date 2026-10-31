@@ -10,6 +10,10 @@ import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import { Phone } from "../../../test/phone.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
+import * as AccountUi from "../pages/account/update.ts"
+import * as BudgetUi from "../pages/budget/update.ts"
+import * as ShellUi from "../pages/shell/update.ts"
+import * as Start from "../pages/start/update.ts"
 import * as Sample from "../sample/sample.ts"
 import { Message } from "./messages.ts"
 import { initial } from "./model.ts"
@@ -56,18 +60,18 @@ describe("loading", () => {
   })
 
   it("opens the budget on a phone and on a desktop", () => {
-    assert.strictEqual(sessionOf(loadedOn(phone)).page, "budget")
-    assert.strictEqual(sessionOf(loadedOn(desk)).page, "budget")
+    assert.deepStrictEqual(sessionOf(loadedOn(phone)).at, { _tag: "Budget" })
+    assert.deepStrictEqual(sessionOf(loadedOn(desk)).at, { _tag: "Budget" })
   })
 
   it("a reload keeps the page you were on and clears any error", () => {
-    const onSettings = update(loadedOn(phone), Message.Navigated({ page: "settings" })).model
+    const onSettings = update(loadedOn(phone), Message.Navigated({ destination: { _tag: "Settings" } })).model
     const failed = update(onSettings, Message.Failed({ error: "boom" }))
     assert.deepStrictEqual(names(failed), ["LoadAll"])
     assert.deepStrictEqual(failed.model.notice, Option.some("boom"))
 
     const reloaded = update(failed.model, Message.Loaded({ data })).model
-    assert.strictEqual(sessionOf(reloaded).page, "settings")
+    assert.deepStrictEqual(sessionOf(reloaded).at, { _tag: "Settings" })
     assert.deepStrictEqual(reloaded.notice, Option.none())
   })
 
@@ -158,7 +162,7 @@ describe("settings", () => {
 
   it("messages for a page are ignored before anything is loaded", () => {
     assert.deepStrictEqual(update(phone, settingsMessage(Settings.Message.PressedLogOut())).model, phone)
-    assert.deepStrictEqual(update(phone, Message.Navigated({ page: "settings" })).model, phone)
+    assert.deepStrictEqual(update(phone, Message.Navigated({ destination: { _tag: "Settings" } })).model, phone)
     assert.deepStrictEqual(
       update(phone, Message.TokenCreated({ secret: "s", token: required(data.profile.tokens[0]) })).model,
       phone
@@ -256,7 +260,7 @@ describe("what each change sends", () => {
     const signedOut = update(phone, Message.SignedOut()).model
     const typed = update(signedOut, Message.GotAuth({ message: Auth.Message.ChangedUsername({ value: "shane" }) }))
 
-    assert.deepStrictEqual(sent(update(loadedOn(phone), Message.Navigated({ page: "settings" }))), [])
+    assert.deepStrictEqual(sent(update(loadedOn(phone), Message.Navigated({ destination: { _tag: "Settings" } }))), [])
     assert.deepStrictEqual(sent(typed), [])
     assert.strictEqual(typed.model.session._tag === "SignedOut" ? typed.model.session.auth.username.value : "", "shane")
   })
@@ -291,7 +295,7 @@ describe("what each change sends", () => {
 const settingsUi = (model: Model) => sessionOf(model).ui.settings
 
 describe("the YNAB copy in settings", () => {
-  const onSettings = run(loadedOn(phone), [Message.Navigated({ page: "settings" })]).model
+  const onSettings = run(loadedOn(phone), [Message.Navigated({ destination: { _tag: "Settings" } })]).model
 
   it("asks for a token before connecting, then connects and waits for YNAB's answer", () => {
     const empty = update(onSettings, settingsMessage(Settings.Message.PressedConnectYnab()))
@@ -325,5 +329,80 @@ describe("the YNAB copy in settings", () => {
     assert.isFalse(settingsUi(answered).ynabWorking)
     assert.isFalse(settingsUi(failed).ynabWorking)
     assert.deepStrictEqual(failed.notice, Option.some("YNAB is down"))
+  })
+})
+
+const budgetOf = (model: Model) => Option.getOrThrow(sessionOf(model).data.budget)
+
+describe("the live budget", () => {
+  const unstarted = update(phone, Message.Loaded({ data: Sample.data(undefined, Sample.copying, Option.none()) })).model
+  const started = loadedOn(phone)
+
+  it("a new account names its budget, and the read budget replaces the start page", () => {
+    const typed = update(unstarted, Message.GotStart({ message: Start.Message.ChangedName({ name: "Household" }) }))
+    const created = update(typed.model, Message.GotStart({ message: Start.Message.Submitted() }))
+    const read = update(created.model, Message.BudgetRead({ budget: Option.some(Sample.budget) }))
+
+    assert.deepStrictEqual(names(typed), [])
+    assert.deepStrictEqual(names(created), ["CreateBudget"])
+    assert.isTrue(sessionOf(created.model).ui.start.creating)
+    assert.deepStrictEqual(sessionOf(read.model).data.budget, Option.some(Sample.budget))
+    assert.isFalse(sessionOf(read.model).ui.start.creating)
+  })
+
+  it("reads the shown month again whenever the store changes", () => {
+    assert.deepStrictEqual(names(update(started, Message.StoreChanged())), ["ReadBudget"])
+    assert.deepStrictEqual(names(update(phone, Message.StoreChanged())), [])
+  })
+
+  it("the shell moves between places, and an action that isn't connected yet says so", () => {
+    const toAccount = update(
+      started,
+      Message.GotShell({ message: ShellUi.Message.Chose({ destination: { _tag: "AccountList" } }) })
+    )
+    const adding = run(started, [
+      Message.GotShell({ message: ShellUi.Message.OpenedAddAccount() }),
+      Message.GotShell({ message: ShellUi.Message.ChangedName({ text: "Chequing" }) })
+    ])
+    const added = update(adding.model, Message.GotShell({ message: ShellUi.Message.SubmittedAccount() }))
+
+    assert.deepStrictEqual(sessionOf(toAccount.model).at, { _tag: "AccountList" })
+    assert.deepStrictEqual(names(adding), [])
+    assert.deepStrictEqual(names(added), ["NotYet"])
+  })
+
+  it("stepping the month reads the next one, and the budget screen's other actions aren't connected yet", () => {
+    const stepped = update(started, Message.GotBudget({ message: BudgetUi.Message.SteppedMonth({ step: 1 }) }))
+    const undone = update(started, Message.GotBudget({ message: BudgetUi.Message.PressedUndo() }))
+    const looked = update(started, Message.GotBudget({ message: BudgetUi.Message.ToggledBreakdown() }))
+
+    assert.deepStrictEqual(names(stepped), ["ReadBudget"])
+    assert.deepStrictEqual(names(undone), ["NotYet"])
+    assert.deepStrictEqual(names(looked), [])
+    assert.strictEqual(budgetOf(looked.model).month.month, Sample.budget.month.month)
+    assert.deepStrictEqual(
+      update(unstarted, Message.GotBudget({ message: BudgetUi.Message.ToggledBreakdown() })).model,
+      unstarted
+    )
+  })
+
+  it("the register keeps its own state, and its actions aren't connected yet", () => {
+    const transactionId = required(Sample.budget.transactions[0]).id
+    const opened = update(
+      started,
+      Message.Navigated({ destination: { _tag: "Account", accountId: required(Sample.budget.accounts[0]).id } })
+    )
+    const clicked = update(
+      opened.model,
+      Message.GotAccount({ message: AccountUi.Message.ClickedRow({ transactionId }) })
+    )
+    const cleared = update(
+      clicked.model,
+      Message.GotAccount({ message: AccountUi.Message.PressedMenu({ action: { _tag: "Cleared" } }) })
+    )
+
+    assert.deepStrictEqual(names(clicked), [])
+    assert.deepStrictEqual(sessionOf(clicked.model).ui.account.selected, [transactionId])
+    assert.deepStrictEqual(names(cleared), ["NotYet"])
   })
 })

@@ -1,17 +1,21 @@
-import type { Page } from "./model.ts"
+import type { Destination } from "./model.ts"
 
-type DeskGroup = "Budget" | "Manage"
+export type Tab = "budget" | "accounts" | "settings"
 
-type Entry = { readonly page: Page; readonly label: string; readonly desk: DeskGroup }
-
-export const pages: ReadonlyArray<Entry> = [
-  { page: "budget", label: "Budget", desk: "Budget" },
-  { page: "settings", label: "Settings", desk: "Manage" }
+export const phoneTabs: ReadonlyArray<{ readonly value: Tab; readonly label: string }> = [
+  { value: "budget", label: "Budget" },
+  { value: "accounts", label: "Accounts" },
+  { value: "settings", label: "Settings" }
 ]
 
-export const phoneTabs = pages.map((entry) => ({ value: entry.page, label: entry.label }))
+export const tabOf = (at: Destination): Tab => {
+  if (at._tag === "Budget") return "budget"
 
-export const deskGroups = (["Budget", "Manage"] as const).map((title) => ({
-  title,
-  items: pages.filter((entry) => entry.desk === title).map((entry) => ({ value: entry.page, label: entry.label }))
-}))
+  return at._tag === "Settings" ? "settings" : "accounts"
+}
+
+export const destinationOf = (tab: Tab): Destination => {
+  if (tab === "budget") return { _tag: "Budget" }
+
+  return tab === "settings" ? { _tag: "Settings" } : { _tag: "AccountList" }
+}

@@ -10,7 +10,10 @@ import { Month } from "../../kernel/Month.ts"
 import { ExternalId, Placement } from "./Ledger.ts"
 import type { Recorded } from "./Ledger.ts"
 import { Cleared, Flag, Memo, Payee } from "./Transaction.ts"
-import type { PayeeEntry } from "./Transaction.ts"
+import type { PayeeEntry, Transaction } from "./Transaction.ts"
+import type { MonthRollup } from "./Rollup.ts"
+import type { Spending } from "./BudgetMonth.ts"
+import { assignmentOf } from "./Register.ts"
 
 export class TransactionsRepoError extends Schema.TaggedError<
   TransactionsRepoError,
@@ -73,6 +76,44 @@ const CategoryStandingRows = Schema.Array(
 
 const ReadyRows = Schema.Array(Schema.Struct({ month: Month, ready: Milliunits }))
 
+const MonthRows = Schema.Array(
+  Schema.Struct({
+    month: Month,
+    inflows: Milliunits,
+    assigned: Milliunits,
+    overspent: Milliunits,
+    ready_carried: Milliunits,
+    ready: Milliunits
+  })
+)
+
+const RollupRows = Schema.Array(
+  Schema.Struct({
+    category_id: CategoryId,
+    assigned: Milliunits,
+    activity: Milliunits,
+    carried: Milliunits,
+    available: Milliunits
+  })
+)
+
+const SpendingRows = Schema.Array(Schema.Struct({ category_id: CategoryId, payee: Schema.String, amount: Milliunits }))
+
+const RegisterRows = Schema.Array(
+  Schema.Struct({
+    id: TransactionId,
+    account_id: AccountId,
+    date: Day,
+    payee: Payee,
+    amount: Milliunits,
+    memo: Memo,
+    flag: Flag,
+    cleared: Cleared,
+    placement: Schema.fromJsonString(Placement),
+    transfer_account: Schema.NullOr(AccountId)
+  })
+)
+
 export type AccountStanding = {
   readonly accountId: AccountId
   readonly cleared: Milliunits
@@ -108,6 +149,9 @@ export class TransactionsRepo extends Context.Service<
     entry(userId: UserId, id: TransactionId): Effect.Effect<Option.Option<Recorded>, TransactionsRepoError>
     partner(userId: UserId, id: TransactionId): Effect.Effect<Option.Option<Partner>, TransactionsRepoError>
     standing(userId: UserId, month: Month): Effect.Effect<Standing, TransactionsRepoError>
+    rollup(userId: UserId, month: Month): Effect.Effect<Option.Option<MonthRollup>, TransactionsRepoError>
+    spending(userId: UserId, month: Month): Effect.Effect<ReadonlyArray<Spending>, TransactionsRepoError>
+    register(userId: UserId): Effect.Effect<ReadonlyArray<Transaction>, TransactionsRepoError>
   }
 >()("budget/domains/transactions/TransactionsRepo") {
   static readonly layer: Layer.Layer<TransactionsRepo, never, Stores> = Layer.effect(
@@ -230,7 +274,85 @@ export class TransactionsRepo extends Context.Service<
         Effect.provideContext(context)
       )
 
-      return TransactionsRepo.of({ record, payees, entries, entry, partner, standing })
+      const rollup = Effect.fn("TransactionsRepo.rollup")(
+        function* (userId: UserId, month: Month) {
+          const store = yield* storeOf(userId)
+          const months = yield* read(
+            store,
+            "SELECT month, inflows, assigned, overspent, ready_carried, ready FROM transactions_months WHERE month = $month",
+            { month },
+            MonthRows
+          )
+          const categories = yield* read(
+            store,
+            "SELECT category_id, assigned, activity, carried, available FROM transactions_category_months WHERE month = $month",
+            { month },
+            RollupRows
+          )
+
+          return Option.map(Array.head(months), (row) => ({
+            month: row.month,
+            inflows: row.inflows,
+            assigned: row.assigned,
+            overspent: row.overspent,
+            readyCarried: row.ready_carried,
+            readyToAssign: row.ready,
+            categories: categories.map((line) => ({
+              categoryId: line.category_id,
+              assigned: line.assigned,
+              activity: line.activity,
+              carried: line.carried,
+              available: line.available
+            }))
+          }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const spending = Effect.fn("TransactionsRepo.spending")(
+        function* (userId: UserId, month: Month) {
+          const store = yield* storeOf(userId)
+          const rows = yield* read(
+            store,
+            "SELECT l.category_id, coalesce(p.name, '') AS payee, l.amount FROM transactions_lines l JOIN transactions_entries e ON e.id = l.transaction_id LEFT JOIN transactions_payees p ON p.id = e.payee_id WHERE l.month = $month AND l.category_id IS NOT NULL ORDER BY e.date, e.rowid",
+            { month },
+            SpendingRows
+          )
+
+          return rows.map((row) => ({ categoryId: row.category_id, payee: row.payee, amount: row.amount }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const register = Effect.fn("TransactionsRepo.register")(
+        function* (userId: UserId) {
+          const store = yield* storeOf(userId)
+          const rows = yield* read(
+            store,
+            "SELECT e.id, e.account_id, e.date, coalesce(p.name, '') AS payee, e.amount, e.memo, e.flag, e.cleared, e.placement, partner.account_id AS transfer_account FROM transactions_entries e LEFT JOIN transactions_payees p ON p.id = e.payee_id LEFT JOIN transactions_entries partner ON partner.id = e.transfer_id ORDER BY e.date, e.rowid",
+            {},
+            RegisterRows
+          )
+
+          return rows.map((row) => ({
+            id: row.id,
+            accountId: row.account_id,
+            date: row.date,
+            payee: row.payee,
+            assignment: assignmentOf(row.placement, row.transfer_account),
+            memo: row.memo,
+            amount: row.amount,
+            cleared: row.cleared,
+            flag: row.flag
+          }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      return TransactionsRepo.of({ record, payees, entries, entry, partner, standing, rollup, spending, register })
     })
   )
 }

@@ -28,6 +28,20 @@ export type Page = {
   readonly today: Day
 }
 
+type Source = Omit<Page, "accountId">
+
+type At = { readonly _tag: string } | { readonly _tag: "Account"; readonly accountId: AccountId }
+
+const accountOf = (at: At): Option.Option<AccountId> => ("accountId" in at ? Option.some(at.accountId) : Option.none())
+
+export const pageFrom = (source: Source, at: At): Page => ({
+  accountId: accountOf(at),
+  accounts: source.accounts,
+  groups: source.groups,
+  transactions: source.transactions,
+  today: source.today
+})
+
 const nameOf = (page: Page, transaction: Transaction): CategoryCell => {
   const assignment = transaction.assignment
   switch (assignment._tag) {

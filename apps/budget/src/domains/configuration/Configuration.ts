@@ -9,7 +9,7 @@ import type { Account, AccountKind, AccountName } from "./Account.ts"
 import { BeforeBudget, BudgetExists, NoBudget, budgets, nextPosition } from "./Budget.ts"
 import type { BudgetName, BudgetSetup, Currency } from "./Budget.ts"
 import { CategoryNotFound, GroupNotFound } from "./Category.ts"
-import type { CategoryEntry, CategoryName, GroupEntry, GroupName } from "./Category.ts"
+import type { CategoryEntry, CategoryGroup, CategoryName, GroupEntry, GroupName } from "./Category.ts"
 import { ConfigurationRepo } from "./ConfigurationRepo.ts"
 import type { Stored, StoredBudget } from "./ConfigurationRepo.ts"
 import { events } from "./Events.ts"
@@ -33,6 +33,22 @@ const accountOf = (account: Stored["accounts"][number]): Account => ({
   note: account.note
 })
 
+const groupsOf = (stored: Stored): ReadonlyArray<CategoryGroup> =>
+  stored.groups.map((group) => ({
+    id: group.id,
+    name: group.name,
+    hidden: group.hidden,
+    categories: stored.categories
+      .filter((category) => category.groupId === group.id)
+      .map((category) => ({
+        id: category.id,
+        name: category.name,
+        hidden: category.hidden,
+        note: category.note,
+        target: category.target
+      }))
+  }))
+
 const setupOf = (budget: StoredBudget, stored: Stored): BudgetSetup => ({
   ...budget,
   accounts: stored.accounts.map(accountOf),
@@ -48,6 +64,7 @@ export class Configuration extends Context.Service<
   Configuration,
   {
     setup(userId: UserId): Effect.Effect<BudgetSetup, NoBudget>
+    groups(userId: UserId): Effect.Effect<ReadonlyArray<CategoryGroup>>
     createBudget(userId: UserId, budget: NewBudget): Effect.Effect<BudgetSetup, BudgetExists>
     openAccount(userId: UserId, account: NewAccount): Effect.Effect<Account, NoBudget>
     addGroup(userId: UserId, name: GroupName): Effect.Effect<GroupEntry, NoBudget>
@@ -87,6 +104,10 @@ export class Configuration extends Context.Service<
         const { budget, current } = yield* withBudget(userId)
 
         return setupOf(budget, current)
+      })
+
+      const groups = Effect.fn("Configuration.groups")(function* (userId: UserId) {
+        return groupsOf(yield* stored(userId))
       })
 
       const createBudget = Effect.fn("Configuration.createBudget")(function* (userId: UserId, budget: NewBudget) {
@@ -178,6 +199,7 @@ export class Configuration extends Context.Service<
 
       return Configuration.of({
         setup,
+        groups,
         createBudget,
         openAccount,
         addGroup,

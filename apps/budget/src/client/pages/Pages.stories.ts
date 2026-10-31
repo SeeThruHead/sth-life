@@ -232,9 +232,8 @@ export const PhoneApp: StoryObj = {
   name: "App on a phone",
   render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390),
   play: async ({ canvas, userEvent }) => {
-    await expect(await canvas.findByRole("heading", { name: "Budget" })).toBeVisible()
+    await expect(await canvas.findByRole("button", { name: /Ready to Assign$/ })).toBeVisible()
     await expect(canvas.getByRole("button", { name: "Budget" })).toHaveAttribute("aria-current", "page")
-    await expect(canvas.getByText("Nothing budgeted yet")).toBeVisible()
 
     await userEvent.click(canvas.getByRole("button", { name: "Settings" }))
     await expect(await canvas.findByRole("heading", { name: "Settings" })).toBeVisible()
@@ -247,12 +246,24 @@ export const DeskApp: StoryObj = {
   parameters: { layout: "fullscreen" },
   render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 1400),
   play: async ({ canvas, userEvent }) => {
-    await expect(await canvas.findByRole("heading", { name: "Budget" })).toBeVisible()
+    await expect(await canvas.findByRole("button", { name: /Ready to Assign$/ })).toBeVisible()
+    await expect(canvas.getByText("My Budget")).toBeVisible()
 
     await userEvent.click(canvas.getByRole("button", { name: "Settings" }))
     await expect(await canvas.findByRole("group", { name: "Palette" })).toBeVisible()
-    await expect(canvas.getByRole("button", { name: "Settings" })).toHaveAttribute("aria-current", "page")
-    await expect(canvas.getByRole("button", { name: "Budget" })).toHaveAttribute("aria-current", "false")
+  }
+}
+
+export const StartApp: StoryObj = {
+  name: "App, a new account starting its budget",
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390, false, Option.none()),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByRole("heading", { name: "Start your budget" })).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Create budget" }))
+    await expect(await canvas.findByText("Name the budget")).toBeVisible()
+    await userEvent.type(canvas.getByRole("textbox", { name: "Budget name" }), "Household")
+    await userEvent.click(canvas.getByRole("button", { name: "Create budget" }))
+    await expect(await canvas.findByRole("button", { name: "Creating…" })).toBeVisible()
   }
 }
 

@@ -3,6 +3,7 @@ import { Day } from "@sth-life/kernel/Day.ts"
 import { AccountId, CategoryId, TransactionId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
 import {
+  assignmentOf,
   categorized,
   duplicated,
   flagged,
@@ -75,5 +76,22 @@ describe("Register", () => {
     assert.deepStrictEqual(copies.at(-1), { ...transaction(2), id: id(7), cleared: "uncleared" })
     assert.strictEqual(saved(all, { ...transaction(2), memo: Memo.make("edited") })[1]?.memo, "edited")
     assert.strictEqual(saved(all, transaction(4)).length, 4)
+  })
+})
+
+describe("how a stored entry reads in the register", () => {
+  const groceries = CategoryId.make("01900000-0000-7000-8000-0000000000c1")
+
+  it("a transfer names the other account, and a placement reads as what it is", () => {
+    assert.deepStrictEqual(assignmentOf({ _tag: "None" }, savings), { _tag: "Transfer", accountId: savings })
+    assert.deepStrictEqual(assignmentOf({ _tag: "Category", categoryId: groceries }, null), {
+      _tag: "Category",
+      categoryId: groceries
+    })
+    assert.deepStrictEqual(assignmentOf({ _tag: "ReadyToAssign" }, null), { _tag: "ReadyToAssign" })
+  })
+
+  it("a split reads as needing a category until the register shows splits", () => {
+    assert.deepStrictEqual(assignmentOf({ _tag: "Split", lines: [] }, null), { _tag: "None" })
   })
 })

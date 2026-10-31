@@ -5,7 +5,11 @@ import { defineMessageUnion } from "foldkit/message"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { YnabCopy } from "../../features/ynab/contract.ts"
-import { Data, Page } from "./model.ts"
+import * as AccountUi from "../pages/account/update.ts"
+import * as BudgetUi from "../pages/budget/update.ts"
+import * as ShellUi from "../pages/shell/update.ts"
+import * as Start from "../pages/start/update.ts"
+import { BudgetData, Data, Destination } from "./model.ts"
 
 export const Message = defineMessageUnion({
   Resized: { width: Schema.Finite },
@@ -19,7 +23,7 @@ export const Message = defineMessageUnion({
   DemoModeChanged: { on: Schema.Boolean },
   TelemetryFlushed: {},
   DismissedNotice: {},
-  Navigated: { page: Page },
+  Navigated: { destination: Destination },
   GotAuth: { message: Auth.Message },
   GotSettings: { message: Settings.Message },
   ConnectionChanged: { online: Schema.Boolean },
@@ -27,6 +31,12 @@ export const Message = defineMessageUnion({
   PreferencesSaved: { preferences: Preferences },
   TokenCreated: { secret: Schema.String, token: ApiTokenSummary },
   TokenRevoked: { tokenId: Schema.String },
-  YnabLoaded: { ynab: YnabCopy }
+  YnabLoaded: { ynab: YnabCopy },
+  BudgetRead: { budget: Schema.Option(BudgetData) },
+  StoreChanged: {},
+  GotStart: { message: Start.Message },
+  GotShell: { message: ShellUi.Message },
+  GotBudget: { message: BudgetUi.Message },
+  GotAccount: { message: AccountUi.Message }
 })
 export type Message = typeof Message.Type

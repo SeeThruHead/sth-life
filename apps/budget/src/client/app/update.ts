@@ -10,13 +10,31 @@ import type { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import type { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
 import type { Crypto } from "effect"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
+import type { Today } from "@sth-life/kernel/Today.ts"
+import { addMonths } from "../../kernel/Month.ts"
+import type { Configuration } from "../../domains/configuration/Configuration.ts"
+import type { Transactions } from "../../domains/transactions/Transactions.ts"
+import * as AccountProps from "../pages/account/props.ts"
+import * as AccountUi from "../pages/account/update.ts"
+import * as BudgetUi from "../pages/budget/update.ts"
 import * as Settings from "../pages/settings/update.ts"
+import * as ShellUi from "../pages/shell/update.ts"
+import * as Start from "../pages/start/update.ts"
 import * as Commands from "./commands.ts"
 import { Message } from "./messages.ts"
-import { ready } from "./model.ts"
-import type { Data, Model, Ready } from "./model.ts"
+import { ready, shownMonth } from "./model.ts"
+import type { BudgetData, Data, Destination, Model, Ready } from "./model.ts"
 
-export type Phone = ApiClient | AuthClient | AppVersion | LocalStore | Crypto.Crypto | OtlpExporter.Flusher
+export type Phone =
+  | ApiClient
+  | AuthClient
+  | AppVersion
+  | LocalStore
+  | Crypto.Crypto
+  | OtlpExporter.Flusher
+  | Configuration
+  | Transactions
+  | Today
 
 export type Return = Update.Return<Model, Message, Phone>
 
@@ -99,6 +117,71 @@ const settings = (session: Ready, message: Settings.Message): Step => {
   })
 }
 
+const withUi = (session: Ready, change: (ui: Ready["ui"]) => Ready["ui"]): Ready => ({
+  ...session,
+  ui: change(session.ui)
+})
+
+const notYet: Update.Commands<Message, Phone> = [Commands.NotYet()]
+
+const navigated = (session: Ready, destination: Destination): Ready => ({
+  ...withUi(session, (ui) => ({ ...ui, account: AccountUi.initial })),
+  at: destination
+})
+
+const start = (session: Ready, message: Start.Message): Step => {
+  const next = Start.update(session.ui.start, message)
+  const base = withUi(session, (ui) => ({ ...ui, start: next.model }))
+  if (next.outMessage === undefined) return { session: base }
+
+  return { session: base, commands: [Commands.CreateBudget({ name: next.outMessage.name })] }
+}
+
+const shell = (session: Ready, message: ShellUi.Message): Step => {
+  const next = ShellUi.update(session.ui.shell, message)
+  const base = withUi(session, (ui) => ({ ...ui, shell: next.model }))
+  if (next.outMessage === undefined) return { session: base }
+
+  return ShellUi.OutMessage.match<Step>(next.outMessage, {
+    Navigate: ({ destination }) => ({ session: navigated(base, destination) }),
+    AddAccount: () => ({ session: base, commands: notYet })
+  })
+}
+
+const onBudget = (session: Ready, step: (budget: BudgetData) => Step): Step =>
+  Option.match(session.data.budget, { onNone: () => ({ session }), onSome: step })
+
+const budgetScreen = (session: Ready, message: BudgetUi.Message): Step =>
+  onBudget(session, (budget) => {
+    const next = BudgetUi.update(session.ui.budget, message, budget)
+    const base = withUi(session, (ui) => ({ ...ui, budget: next.model }))
+    if (next.outMessage === undefined) return { session: base }
+    if (next.outMessage._tag !== "StepMonth") return { session: base, commands: notYet }
+    const month = addMonths(budget.month.month, next.outMessage.step)
+
+    return { session: base, commands: [Commands.ReadBudget({ month: Option.some(month) })] }
+  })
+
+const register = (session: Ready, message: AccountUi.Message): Step =>
+  onBudget(session, (budget) => {
+    const page = AccountProps.pageFrom(budget, session.at)
+    const next = AccountUi.update(session.ui.account, message, {
+      rows: AccountProps.rowsOf(page, session.ui.account),
+      accounts: budget.accounts,
+      today: budget.today
+    })
+    const base = withUi(session, (ui) => ({ ...ui, account: next.model }))
+
+    return next.outMessage === undefined ? { session: base } : { session: base, commands: notYet }
+  })
+
+const budgetRead = (session: Ready, budget: Ready["data"]["budget"]): Step => ({
+  session: withUi(
+    withData(session, (data) => ({ ...data, budget })),
+    (ui) => ({ ...ui, start: Start.update(ui.start, Start.Message.Settled()).model })
+  )
+})
+
 export const update = (model: Model, message: Message): Return =>
   Message.match<Return>(message, {
     Resized: ({ width }) => ({ model: { ...model, width } }),
@@ -122,7 +205,17 @@ export const update = (model: Model, message: Message): Return =>
       }
     },
     DismissedNotice: () => ({ model: { ...model, notice: Option.none() } }),
-    Navigated: ({ page }) => onReady(model, (session) => ({ session: { ...session, page } })),
+    Navigated: ({ destination }) => onReady(model, (session) => ({ session: navigated(session, destination) })),
+    BudgetRead: ({ budget }) => onReady(model, (session) => budgetRead(session, budget)),
+    StoreChanged: () =>
+      onReady(model, (session) => ({
+        session,
+        commands: [Commands.ReadBudget({ month: shownMonth(session) })]
+      })),
+    GotStart: ({ message: child }) => onReady(model, (session) => start(session, child)),
+    GotShell: ({ message: child }) => onReady(model, (session) => shell(session, child)),
+    GotBudget: ({ message: child }) => onReady(model, (session) => budgetScreen(session, child)),
+    GotAccount: ({ message: child }) => onReady(model, (session) => register(session, child)),
     GotAuth: ({ message: child }) => auth(model, child),
     GotSettings: ({ message: child }) => onReady(model, (session) => settings(session, child)),
     ConnectionChanged: ({ online }) => ({ model: { ...model, offline: !online } }),

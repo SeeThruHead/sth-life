@@ -111,10 +111,15 @@ export const auth = (appearance: Appearance, mode: AuthUpdate.Mode, error: strin
     id(appearance, `auth-${mode}-${pocketId}`)
   )
 
-export const app = (appearance: Appearance, width: number, demo = false) => {
+export const app = (
+  appearance: Appearance,
+  width: number,
+  demo = false,
+  budget: Option.Option<AppModel.BudgetData> = Option.some(Sample.budget)
+) => {
   const loaded = AppUpdate.update(
     AppModel.initial(width, "https://budget.example", false, demo),
-    AppMessages.Message.Loaded({ data: Sample.data(appearance) })
+    AppMessages.Message.Loaded({ data: Sample.data(appearance, Sample.copying, budget) })
   ).model
 
   return mount<AppModel.Model, AppMessages.Message>(

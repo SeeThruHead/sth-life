@@ -6,7 +6,10 @@ import { newId } from "@sth-life/kernel/NewId.ts"
 import { PayeeId, TransactionId } from "../../kernel/Ids.ts"
 import type { AccountId, CategoryId, UserId } from "../../kernel/Ids.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
+import { addMonths } from "../../kernel/Month.ts"
 import type { Month } from "../../kernel/Month.ts"
+import { budgetMonthFrom } from "./BudgetMonth.ts"
+import type { BudgetMonth } from "./BudgetMonth.ts"
 import { MoveToItself, sameEnd } from "./Assigning.ts"
 import type { MovedAmount } from "./Assigning.ts"
 import { events } from "./Events.ts"
@@ -25,7 +28,7 @@ import type {
 } from "./Ledger.ts"
 import { existingPayee } from "./PayeeMatching.ts"
 import { PayeeExists, PayeeNotFound, TransactionNotFound } from "./Transaction.ts"
-import type { Cleared, Flag, Memo, Payee, PayeeEntry } from "./Transaction.ts"
+import type { Cleared, Flag, Memo, Payee, PayeeEntry, Transaction } from "./Transaction.ts"
 import { TransactionsRepo } from "./TransactionsRepo.ts"
 import type { EntryFilter, Partner, Standing } from "./TransactionsRepo.ts"
 
@@ -88,6 +91,8 @@ export class Transactions extends Context.Service<
     flag(userId: UserId, ids: ReadonlyArray<TransactionId>, flag: Flag): Effect.Effect<void, TransactionNotFound>
     transfer(userId: UserId, transfer: Transfer): Effect.Effect<Transferred>
     standing(userId: UserId, month: Month): Effect.Effect<Standing>
+    month(userId: UserId, month: Month): Effect.Effect<BudgetMonth>
+    register(userId: UserId): Effect.Effect<ReadonlyArray<Transaction>>
   }
 >()("budget/domains/transactions/Transactions") {
   static readonly layerNoDeps: Layer.Layer<Transactions, never, TransactionsRepo | Crypto.Crypto> = Layer.effect(
@@ -257,6 +262,18 @@ export class Transactions extends Context.Service<
         return yield* repo.standing(userId, month).pipe(Effect.orDie)
       })
 
+      const month = Effect.fn("Transactions.month")(function* (userId: UserId, at: Month) {
+        const current = yield* repo.rollup(userId, at)
+        const previous = yield* repo.rollup(userId, addMonths(at, -1))
+        const spent = yield* repo.spending(userId, at)
+
+        return budgetMonthFrom(at, Option.getOrUndefined(current), Option.getOrUndefined(previous), spent)
+      }, Effect.orDie)
+
+      const register = Effect.fn("Transactions.register")(function* (userId: UserId) {
+        return yield* repo.register(userId).pipe(Effect.orDie)
+      })
+
       return Transactions.of({
         assign,
         move,
@@ -273,7 +290,9 @@ export class Transactions extends Context.Service<
         approve,
         flag,
         transfer,
-        standing
+        standing,
+        month,
+        register
       })
     })
   )

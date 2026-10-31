@@ -17,13 +17,20 @@ import * as Telemetry from "@sth-life/framework/client/api/Telemetry.ts"
 import { title, view } from "./app/AppView.ts"
 import { Message } from "./app/messages.ts"
 import { Model, initial } from "./app/model.ts"
+import * as LocalDays from "./api/LocalDays.ts"
+import { Configuration } from "../domains/configuration/Configuration.ts"
+import { Transactions } from "../domains/transactions/Transactions.ts"
 import type { Model as AppModel } from "./app/model.ts"
 import { init, update } from "./app/update.ts"
 import type { Phone } from "./app/update.ts"
 
 const origin = globalThis.location.origin
 
-const Phone = Layer.mergeAll(LocalStore.stores.pipe(Layer.provide(BrowserStore.layer)), BrowserStore.layer)
+const Phone = Layer.mergeAll(Configuration.layer, Transactions.layer, LocalDays.layer).pipe(
+  Layer.provide(LocalStore.stores),
+  Layer.provideMerge(BrowserStore.layer),
+  Layer.provideMerge(BrowserCrypto.layer)
+)
 
 const signedIn = (model: AppModel): { readonly userId: UserId | null } => ({
   userId: model.session._tag === "Ready" ? model.session.data.profile.profile.userId : null
@@ -42,6 +49,18 @@ const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => (
           Stream.unwrap(Effect.map(LocalStore, (local) => local.online(user))).pipe(
             Stream.changes,
             Stream.map((online) => Message.ConnectionChanged({ online }))
+          )
+        )
+    }
+  ),
+  stored: entry(
+    { userId: Schema.NullOr(UserId) },
+    {
+      modelToDependencies: signedIn,
+      dependenciesToStream: ({ userId }) =>
+        whenSignedIn(userId, (user) =>
+          Stream.unwrap(Effect.map(LocalStore, (local) => local.changes(user))).pipe(
+            Stream.map(() => Message.StoreChanged())
           )
         )
     }
@@ -105,7 +124,6 @@ Runtime.run(
       AuthClient.layer(origin),
       AppVersion.layer(origin),
       Phone,
-      BrowserCrypto.layer,
       Telemetry.layer(origin, "budget-web")
     )
   })

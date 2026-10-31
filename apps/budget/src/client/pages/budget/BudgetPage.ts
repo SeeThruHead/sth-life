@@ -1,8 +1,5 @@
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineView } from "foldkit/submodel"
-import { EmptyState } from "@sth-life/framework/client/components/layout/EmptyState.ts"
-import { PageHeader } from "@sth-life/framework/client/components/layout/PageHeader.ts"
-import { Screen } from "@sth-life/framework/client/components/layout/Screen.ts"
 import type { Look } from "@sth-life/framework/client/theme/themes.ts"
 import { Option } from "effect"
 import { BudgetTable } from "../../components/budget/BudgetTable.ts"
@@ -26,16 +23,6 @@ import type { AutoAssign } from "../../../domains/transactions/BudgetMonth.ts"
 import type { Scope } from "./update.ts"
 import { Message } from "./update.ts"
 import type { Data, Model } from "./update.ts"
-
-export type Props = { readonly look: Look }
-
-export const page = <M>(props: Props, h: HtmlBuilder<M>): Html =>
-  Screen(h, {
-    children: [
-      PageHeader(h, { look: props.look, title: "Budget" }),
-      EmptyState(h, { title: "Nothing budgeted yet", text: "Categories and accounts come next." })
-    ]
-  })
 
 const category = (id: string) => CategoryId.make(id)
 
