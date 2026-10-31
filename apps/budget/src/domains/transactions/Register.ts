@@ -1,4 +1,5 @@
 import type { AccountId, TransactionId } from "../../kernel/Ids.ts"
+import { shareOf } from "./Ledger.ts"
 import type { Placement } from "./Ledger.ts"
 import type { Assignment, Cleared, Flag, Memo, Transaction } from "./Transaction.ts"
 
@@ -67,7 +68,7 @@ export const saved = (
 
 export const assignmentOf = (placement: Placement, transferAccount: AccountId | null): Assignment => {
   if (transferAccount !== null) return { _tag: "Transfer", accountId: transferAccount }
-  if (placement._tag === "Split") return { _tag: "None" }
+  if (placement._tag === "Split") return { _tag: "Split", lines: placement.lines.map(shareOf) }
 
   return placement
 }

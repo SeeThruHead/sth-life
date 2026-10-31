@@ -22,7 +22,12 @@ import {
   transferEditRefused,
   transferPlacementFor,
   transferPlacements,
-  unbalanced
+  unbalanced,
+  shareOf,
+  splitLeft,
+  splitLineOf,
+  splitLinesOf,
+  splitProblem
 } from "./Ledger.ts"
 import { Result } from "effect"
 import { PayeeId, TransactionId } from "../../kernel/Ids.ts"
@@ -329,5 +334,45 @@ describe("a transfer from the register", () => {
       ],
       [null, null, { _tag: "Category", categoryId: loan }]
     )
+  })
+})
+
+describe("drafting a split", () => {
+  const food = { _tag: "Category" as const, categoryId: CategoryId.make("01900000-0000-7000-8000-c00000000001") }
+  const line = (to: typeof food | null, amount: number) => ({ to, amount: dollars(amount), memo: Memo.make("") })
+
+  it("what's left to split is the amount less every line", () => {
+    assert.strictEqual(splitLeft([line(food, -100), line(null, -40)], dollars(-150)), dollars(-10))
+  })
+
+  it("every line needs a category, then the lines must add up to the amount", () => {
+    assert.deepStrictEqual(
+      splitProblem([line(food, -150), line(null, 0)], dollars(-150)),
+      Option.some("Choose a category for every split line")
+    )
+    assert.deepStrictEqual(
+      splitProblem([line(food, -100), line(food, -40)], dollars(-150)),
+      Option.some("The split lines must add up to the transaction's amount")
+    )
+    assert.deepStrictEqual(splitProblem([line(food, -100), line(food, -50)], dollars(-150)), Option.none())
+  })
+
+  it("a split line and the share a register row shows turn into each other, Ready to Assign having no category", () => {
+    const lines = [
+      { to: food, amount: dollars(-100), memo: Memo.make("food") },
+      { to: { _tag: "ReadyToAssign" as const }, amount: dollars(-5), memo: Memo.make("") }
+    ]
+
+    assert.deepStrictEqual(
+      lines.map(shareOf).map((share) => share.categoryId),
+      [food.categoryId, null]
+    )
+    assert.deepStrictEqual(lines.map(shareOf).map(splitLineOf), lines)
+  })
+
+  it("only lines with a category become the split", () => {
+    assert.deepStrictEqual(splitLinesOf([line(food, -100), line(null, -50)]), [
+      { to: food, amount: dollars(-100), memo: Memo.make("") }
+    ])
   })
 })

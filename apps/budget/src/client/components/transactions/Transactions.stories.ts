@@ -235,6 +235,100 @@ export const ScheduledPhone: StoryObj = {
   }
 }
 
+type Canvas = ReturnType<typeof within>
+type Typist = Parameters<NonNullable<StoryObj["play"]>>[0]["userEvent"]
+
+const fillLines = async (scope: Canvas, userEvent: Typist, second: string) => {
+  const first = within(await scope.findByLabelText("Split line 1"))
+  const other = within(await scope.findByLabelText("Split line 2"))
+  await userEvent.selectOptions(first.getByRole("combobox", { name: "Category" }), "🛒 Groceries")
+  await userEvent.clear(first.getByRole("textbox", { name: "Outflow" }))
+  await userEvent.type(first.getByRole("textbox", { name: "Outflow" }), "100")
+  await userEvent.selectOptions(other.getByRole("combobox", { name: "Category" }), "⛽ Gas")
+  await userEvent.clear(other.getByRole("textbox", { name: "Outflow" }))
+  await userEvent.type(other.getByRole("textbox", { name: "Outflow" }), second)
+}
+
+const startSplit = async (canvas: Canvas, scope: Canvas, userEvent: Typist) => {
+  await userEvent.click(await canvas.findByRole("button", { name: "Add Transaction" }))
+  await userEvent.type(await scope.findByRole("combobox", { name: "Payee" }), "Costco")
+  await userEvent.type(scope.getByRole("textbox", { name: "Outflow" }), "150")
+  await userEvent.selectOptions(scope.getByRole("combobox", { name: "Category" }), "Split")
+}
+
+export const Splitting: StoryObj = {
+  name: "Splitting a transaction",
+  render: (_args, { globals }: Context) =>
+    Programs.appLayout(appearanceOf(globals), "scheduled", SampleAccounts.accounts, checking),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const register = await registerOf(canvasElement)
+    await startSplit(canvas, register, userEvent)
+    await fillLines(register, userEvent, "40")
+    await expect(await register.findByText("Remaining -$10.00")).toBeVisible()
+    await userEvent.click(register.getByRole("button", { name: "Save" }))
+    await expect(await register.findByRole("alert")).toHaveTextContent("must add up")
+    await userEvent.click(register.getByRole("button", { name: "Add line" }))
+    const third = within(await register.findByLabelText("Split line 3"))
+    await userEvent.type(third.getByRole("textbox", { name: "Inflow" }), "5")
+    await userEvent.type(third.getByRole("textbox", { name: "Memo" }), "refund")
+    await expect(await register.findByText("Remaining -$15.00")).toBeVisible()
+    await userEvent.click(register.getByRole("button", { name: "Remove split line 3" }))
+    await fillLines(register, userEvent, "50")
+    await userEvent.click(register.getByRole("button", { name: "Save" }))
+    await expect(await register.findByRole("row", { name: "Split: 🛒 Groceries" })).toHaveTextContent("$100.00")
+    await expect(register.getByRole("row", { name: "Split: ⛽ Gas" })).toHaveTextContent("$50.00")
+  }
+}
+
+export const SplittingPhone: StoryObj = {
+  name: "Splitting a transaction on the phone",
+  render: (_args, { globals }: Context) => Programs.phoneLayout(appearanceOf(globals), "scheduled", checking),
+  play: async ({ canvas, userEvent }) => {
+    await startSplit(canvas, canvas, userEvent)
+    const page = within(await canvas.findByRole("dialog", { name: "Split Transaction" }))
+    await fillLines(page, userEvent, "40")
+    await userEvent.click(page.getByRole("button", { name: "Done" }))
+    await expect(await page.findByRole("alert")).toHaveTextContent("must add up")
+    await fillLines(page, userEvent, "50")
+    await userEvent.click(page.getByRole("button", { name: "Done" }))
+    await userEvent.click(await canvas.findByRole("button", { name: "Edit split" }))
+    const reopened = within(await canvas.findByRole("dialog", { name: "Split Transaction" }))
+    await userEvent.click(reopened.getByRole("button", { name: "Done" }))
+    await expect(await canvas.findByLabelText("Split: ⛽ Gas")).toHaveTextContent("-$50.00")
+    await userEvent.click(canvas.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(canvas.queryByRole("button", { name: "Edit split" })).toBeNull())
+    await expect(await canvas.findByLabelText("Split: 🛒 Groceries")).toHaveTextContent("-$100.00")
+  }
+}
+
+export const SplitStopped: StoryObj = {
+  name: "Splitting money in, then stopping, on the phone",
+  render: (_args, { globals }: Context) => Programs.phoneLayout(appearanceOf(globals), "scheduled", checking),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Add Transaction" }))
+    await userEvent.type(await canvas.findByRole("textbox", { name: "Inflow" }), "80")
+    await userEvent.selectOptions(canvas.getByRole("combobox", { name: "Category" }), "Split")
+    const page = within(await canvas.findByRole("dialog", { name: "Split Transaction" }))
+    const first = within(await page.findByLabelText("Split line 1"))
+    await expect(first.getByRole("textbox", { name: "Inflow" })).toHaveValue("80")
+    await userEvent.type(first.getByRole("textbox", { name: "Inflow" }), "0")
+    await expect(await page.findByText("Remaining -$720.00")).toBeVisible()
+    await userEvent.type(first.getByRole("textbox", { name: "Memo" }), "refund")
+    await expect(first.getByRole("textbox", { name: "Memo" })).toHaveValue("refund")
+    await userEvent.clear(first.getByRole("textbox", { name: "Inflow" }))
+    await userEvent.type(first.getByRole("textbox", { name: "Inflow" }), "80")
+    await userEvent.selectOptions(first.getByRole("combobox", { name: "Category" }), "🛒 Groceries")
+    await userEvent.click(page.getByRole("button", { name: "Remove split line 2" }))
+    await userEvent.click(page.getByRole("button", { name: "Done" }))
+    await expect(await canvas.findByLabelText("Split: 🛒 Groceries")).toHaveTextContent("$80.00")
+    await userEvent.click(canvas.getByRole("button", { name: "Edit split" }))
+    const again = within(await canvas.findByRole("dialog", { name: "Split Transaction" }))
+    await userEvent.click(again.getByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: "Split Transaction" })).toBeNull())
+    await expect(canvas.getByRole("combobox", { name: "Category" })).toHaveValue("")
+  }
+}
+
 export const Menu: StoryObj = {
   name: "Right-click menu",
   render: (_args, { globals }: Context) =>

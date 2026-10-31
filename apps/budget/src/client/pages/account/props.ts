@@ -14,7 +14,7 @@ import {
   newestFirst
 } from "../../../domains/transactions/Transaction.ts"
 import type { Assignment, Transaction } from "../../../domains/transactions/Transaction.ts"
-import type { AccountId } from "../../../kernel/Ids.ts"
+import type { AccountId, CategoryId } from "../../../kernel/Ids.ts"
 import { milliunits } from "../../../kernel/Money.ts"
 import type { Milliunits } from "../../../kernel/Money.ts"
 import type { Checked } from "../../components/controls/Checkbox.ts"
@@ -26,10 +26,10 @@ import type {
   RowView,
   ScheduledView
 } from "../../components/transactions/Register.ts"
-import { repeatChoices, repeatText } from "../../../features/transactions/View.ts"
+import { repeatChoices, repeatText, splitLeft } from "../../../features/transactions/View.ts"
 import type { Upcoming } from "../../../features/transactions/View.ts"
 import { money, slashDate, unsignedMoney } from "../../lib/format.ts"
-import { payeeText, transferPrefix } from "./editor.ts"
+import { draftAmount, draftLines, payeeText, splitKey, transferPrefix } from "./editor.ts"
 import type { Draft } from "./editor.ts"
 import type { Model } from "./update.ts"
 
@@ -62,17 +62,14 @@ const nameOf = (page: Page, transaction: { readonly assignment: Assignment }): C
   switch (assignment._tag) {
     case "None":
       return { _tag: "Needs" }
+    case "Split":
+      return { _tag: "Name", text: "Split" }
     case "Transfer":
       return { _tag: "Transfer" }
     case "ReadyToAssign":
       return { _tag: "Name", text: "Inflow: Ready to Assign" }
     case "Category":
-      return {
-        _tag: "Name",
-        text:
-          categoriesOf(page.groups).find((category) => category.id === assignment.categoryId)?.name ??
-          "Unknown Category"
-      }
+      return { _tag: "Name", text: shareName(page, assignment.categoryId) }
   }
 }
 
@@ -138,8 +135,22 @@ const rowView = (page: Page, ui: Model, transaction: Transaction): RowView => ({
   memo: transaction.memo,
   outflow: transaction.amount < 0 ? unsignedMoney(transaction.amount) : "",
   inflow: transaction.amount >= 0 ? unsignedMoney(transaction.amount) : "",
-  cleared: transaction.cleared
+  cleared: transaction.cleared,
+  splits:
+    transaction.assignment._tag === "Split"
+      ? transaction.assignment.lines.map((share) => ({
+          category: shareName(page, share.categoryId),
+          memo: share.memo,
+          outflow: share.amount < 0 ? unsignedMoney(share.amount) : "",
+          inflow: share.amount >= 0 ? unsignedMoney(share.amount) : ""
+        }))
+      : []
 })
+
+const shareName = (page: Page, categoryId: CategoryId | null): string =>
+  categoryId === null
+    ? "Inflow: Ready to Assign"
+    : (categoriesOf(page.groups).find((category) => category.id === categoryId)?.name ?? "Unknown Category")
 
 export const categoryOptions = (groups: ReadonlyArray<CategoryGroup>): CategoryOptions => [
   { group: "Inflow", items: [{ value: "ready", label: "Inflow: Ready to Assign" }] },
@@ -174,7 +185,20 @@ export const editorView = (page: Page, draft: Draft): EditorView => ({
   adding: Option.isNone(draft.transactionId),
   flag: draft.flag,
   repeat: draft.repeat,
-  repeats: repeatChoices
+  repeats: repeatChoices,
+  splitting: draft.category === splitKey,
+  splitOpen: draft.splitOpen,
+  inflowSplit: draftAmount(draft) > 0,
+  shares: draftLines(draft).map((line) => ({
+    category: line.to === null ? "Category" : shareName(page, line.to._tag === "Category" ? line.to.categoryId : null),
+    memo: line.memo,
+    outflow: line.amount < 0 ? unsignedMoney(line.amount) : "",
+    inflow: line.amount >= 0 ? unsignedMoney(line.amount) : ""
+  })),
+  total: money(draftAmount(draft)),
+  lines: draft.lines,
+  left: money(splitLeft(draftLines(draft), draftAmount(draft))),
+  splitError: draft.splitError
 })
 
 const lineOf = (page: Page, ui: Model, transaction: Transaction): Line =>

@@ -22,10 +22,18 @@ export const Memo = Schema.String.check(Schema.isMaxLength(500, { message: "Use 
 )
 export type Memo = typeof Memo.Type
 
+export const SplitShare = Schema.Struct({
+  categoryId: Schema.NullOr(CategoryId),
+  memo: Memo,
+  amount: Milliunits
+})
+export type SplitShare = typeof SplitShare.Type
+
 export const Assignment = Schema.Union([
   Schema.TaggedStruct("Category", { categoryId: CategoryId }),
   Schema.TaggedStruct("ReadyToAssign", {}),
   Schema.TaggedStruct("Transfer", { accountId: AccountId }),
+  Schema.TaggedStruct("Split", { lines: Schema.Array(SplitShare) }),
   Schema.TaggedStruct("None", {})
 ])
 export type Assignment = typeof Assignment.Type

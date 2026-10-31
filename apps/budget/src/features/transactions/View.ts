@@ -16,7 +16,15 @@ import {
   repeatText,
   scheduleStartProblem
 } from "../../domains/transactions/Schedule.ts"
-import { Placement } from "../../domains/transactions/Ledger.ts"
+import {
+  Placement,
+  shareOf,
+  splitLeft,
+  splitLineOf,
+  splitLinesOf,
+  splitProblem
+} from "../../domains/transactions/Ledger.ts"
+import type { Budgeted, DraftSplitLine, SplitLine } from "../../domains/transactions/Ledger.ts"
 
 export const BudgetView = Schema.Struct({
   name: BudgetName,
@@ -30,7 +38,20 @@ export const BudgetView = Schema.Struct({
 })
 export type BudgetView = typeof BudgetView.Type
 
-export { openedAs, repeatChoiceFrom, repeatChoices, repeatOf, repeatText, scheduleStartProblem }
+export {
+  openedAs,
+  repeatChoiceFrom,
+  repeatChoices,
+  repeatOf,
+  repeatText,
+  scheduleStartProblem,
+  shareOf,
+  splitLeft,
+  splitLineOf,
+  splitLinesOf,
+  splitProblem
+}
+export type { Budgeted, DraftSplitLine, SplitLine }
 export {
   AccountName,
   AccountType,

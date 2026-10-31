@@ -433,3 +433,145 @@ describe("reconciling the account", () => {
     expect(run([Message.ToggledCleared({ transactionId: locked })]).outMessage).toBeUndefined()
   })
 })
+
+const editor = (message: Parameters<typeof edited>[1]) => Message.GotEditor({ message })
+const draft = (state: Return) => Option.getOrThrow(state.model.editing)
+
+describe("splitting in the editor", () => {
+  const groceries = SampleBudget.categoryId(7)
+  const fuel = SampleBudget.categoryId(8)
+  const splitting = [
+    Message.StartedAdding(),
+    editor(EditorMessage.TypedDate({ text: "2026-02-15" })),
+    editor(EditorMessage.TypedPayee({ text: "Costco" })),
+    editor(EditorMessage.TypedOutflow({ text: "150.00" })),
+    editor(EditorMessage.ChoseCategory({ key: "split" })),
+    editor(EditorMessage.ChoseLineCategory({ index: 0, key: `category:${groceries}` })),
+    editor(EditorMessage.TypedLineOutflow({ index: 0, text: "100.00" })),
+    editor(EditorMessage.ChoseLineCategory({ index: 1, key: `category:${fuel}` })),
+    editor(EditorMessage.TypedLineOutflow({ index: 1, text: "40.00" }))
+  ]
+
+  it("choosing Split starts two lines, the first holding the whole amount, and opens the split", () => {
+    const chosen = draft(run(splitting.slice(0, 5)))
+    expect([chosen.lines, chosen.splitOpen]).toEqual([
+      [
+        { category: "", memo: "", outflow: "150.00", inflow: "" },
+        { category: "", memo: "", outflow: "", inflow: "" }
+      ],
+      true
+    ])
+    const again = draft(
+      run(
+        [editor(EditorMessage.ChoseCategory({ key: "ready" })), editor(EditorMessage.ChoseCategory({ key: "split" }))],
+        run(splitting).model
+      )
+    )
+    expect(again.lines.map((line) => line.outflow)).toEqual(["150.00", ""])
+  })
+
+  it("lines that don't add up are refused on Done and on Save, then a balanced split is sent with each line", () => {
+    const short = run([...splitting, editor(EditorMessage.ClosedSplit())])
+    expect([draft(short).splitOpen, draft(short).splitError]).toEqual([
+      true,
+      "The split lines must add up to the transaction's amount"
+    ])
+    expect(run([Message.SavedEdit({ andAnother: false })], short.model).outMessage).toBeUndefined()
+    const balanced = run(
+      [
+        editor(EditorMessage.TypedLineOutflow({ index: 1, text: "50.00" })),
+        editor(EditorMessage.TypedLineMemo({ index: 1, text: " gas " })),
+        editor(EditorMessage.ClosedSplit())
+      ],
+      short.model
+    )
+    expect([draft(balanced).splitOpen, draft(balanced).splitError]).toEqual([false, null])
+    expect(run([Message.SavedEdit({ andAnother: false })], balanced.model).outMessage).toMatchObject({
+      assignment: {
+        _tag: "Split",
+        lines: [
+          { categoryId: groceries, amount: dollars(-100), memo: "" },
+          { categoryId: fuel, amount: dollars(-50), memo: "gas" }
+        ]
+      },
+      amount: dollars(-150)
+    })
+  })
+
+  it("lines can be added, removed, reopened and given inflows, and a line with no category is refused", () => {
+    const changed = draft(
+      run([
+        ...splitting,
+        editor(EditorMessage.AddedLine()),
+        editor(EditorMessage.TypedLineInflow({ index: 2, text: "5" })),
+        editor(EditorMessage.ChoseLineCategory({ index: 2, key: "ready" })),
+        editor(EditorMessage.RemovedLine({ index: 1 })),
+        editor(EditorMessage.OpenedSplit())
+      ])
+    )
+    expect(changed.lines.map((line) => [line.category, line.outflow, line.inflow])).toEqual([
+      [`category:${groceries}`, "100.00", ""],
+      ["ready", "", "5"]
+    ])
+    expect(changed.splitOpen).toBe(true)
+    const blank = run([...splitting, editor(EditorMessage.AddedLine()), Message.SavedEdit({ andAnother: false })])
+    expect(draft(blank).splitError).toBe("Choose a category for every split line")
+  })
+
+  it("the view shows what's left to split, the lines' shares, and a saved split opens with its lines", () => {
+    const open = draft(run(splitting))
+    const view = editorView(page, open)
+    expect([view.splitting, view.splitOpen, view.inflowSplit, view.left, view.total]).toEqual([
+      true,
+      true,
+      false,
+      "-$10.00",
+      "-$150.00"
+    ])
+    expect(view.shares.map((share) => [share.category, share.outflow])).toEqual([
+      [
+        SampleBudget.groups.flatMap((group) => group.categories).find((category) => category.id === groceries)?.name,
+        "$100.00"
+      ],
+      [
+        SampleBudget.groups.flatMap((group) => group.categories).find((category) => category.id === fuel)?.name,
+        "$40.00"
+      ]
+    ])
+    expect(
+      editorView(page, {
+        ...open,
+        lines: [
+          { category: "", memo: "", outflow: "", inflow: "1" },
+          { category: "ready", memo: "", outflow: "1", inflow: "" }
+        ]
+      }).shares
+    ).toMatchObject([
+      { category: "Category", inflow: "$1.00" },
+      { category: "Inflow: Ready to Assign", outflow: "$1.00" }
+    ])
+    const split: Transaction = {
+      ...netflix,
+      assignment: {
+        _tag: "Split",
+        lines: [
+          { categoryId: groceries, memo: Memo.make("food"), amount: dollars(-10) },
+          { categoryId: null, memo: Memo.make(""), amount: dollars(-5.99) },
+          { categoryId: SampleBudget.categoryId(999), memo: Memo.make(""), amount: dollars(0) }
+        ]
+      }
+    }
+    const shown = shownFrom({ ...page, transactions: [split] }, initial).lines
+    expect(shown.flatMap((line) => (line._tag === "Row" ? line.row.splits : []))).toMatchObject([
+      { memo: "food", outflow: "$10.00", inflow: "" },
+      { category: "Inflow: Ready to Assign", outflow: "$5.99" },
+      { category: "Unknown Category", inflow: "$0.00" }
+    ])
+    expect(categoryKey(split.assignment)).toBe("split")
+    expect(draftOf(split, SampleAccounts.accounts).lines).toEqual([
+      { category: `category:${groceries}`, memo: "food", outflow: "10.00", inflow: "" },
+      { category: "ready", memo: "", outflow: "5.99", inflow: "" },
+      { category: `category:${SampleBudget.categoryId(999)}`, memo: "", outflow: "", inflow: "" }
+    ])
+  })
+})

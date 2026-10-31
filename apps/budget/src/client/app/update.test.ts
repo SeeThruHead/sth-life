@@ -1,3 +1,5 @@
+import { dollars } from "../../kernel/Money.ts"
+import { Memo } from "../../domains/transactions/Transaction.ts"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"
@@ -511,6 +513,31 @@ describe("saving in the register", () => {
     assert.deepStrictEqual(
       [names(reconcile(inAccount)), names(reconcile(everywhere))],
       [["ReconcileAccount"], ["NotYet"]]
+    )
+  })
+
+  it("a split is recorded with each of its lines", () => {
+    const inAccount = update(
+      started,
+      Message.Navigated({ destination: { _tag: "Account", accountId: first.id } })
+    ).model
+    const category = required(Sample.budget.groups[0]?.categories[0]).id
+    const result = editing(inAccount, [
+      Editor.EditorMessage.TypedOutflow({ text: "20" }),
+      Editor.EditorMessage.ChoseCategory({ key: "split" }),
+      Editor.EditorMessage.ChoseLineCategory({ index: 0, key: `category:${category}` }),
+      Editor.EditorMessage.RemovedLine({ index: 1 })
+    ])
+
+    assert.deepStrictEqual(names(result), ["RecordEntry"])
+    assert.deepStrictEqual(
+      sent(result).map((command) => command.args?.["placement"]),
+      [
+        {
+          _tag: "Split",
+          lines: [{ to: { _tag: "Category", categoryId: category }, amount: dollars(-20), memo: Memo.make("") }]
+        }
+      ]
     )
   })
 

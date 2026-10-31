@@ -7,6 +7,7 @@ import type { Month } from "../../kernel/Month.ts"
 import { rollFrom } from "./Rollup.ts"
 import type { CategoryEntry, MonthEntry, MonthRollup } from "./Rollup.ts"
 import { Cleared, Flag, Memo } from "./Transaction.ts"
+import type { SplitShare } from "./Transaction.ts"
 
 export const Budgeted = Schema.Union([
   Schema.TaggedStruct("Category", { categoryId: CategoryId }),
@@ -232,6 +233,34 @@ export const unbalanced = (placement: Placement, amount: Milliunits): Option.Opt
 
   return total === amount ? Option.none() : Option.some(new SplitUnbalanced({ amount, total }))
 }
+
+export type DraftSplitLine = { readonly to: Budgeted | null; readonly amount: Milliunits; readonly memo: Memo }
+
+export const splitLeft = (lines: ReadonlyArray<DraftSplitLine>, amount: Milliunits): Milliunits =>
+  milliunits(amount - sumOf(lines.map((line) => line.amount)))
+
+export const splitProblem = (lines: ReadonlyArray<DraftSplitLine>, amount: Milliunits): Option.Option<string> => {
+  if (lines.some((line) => line.to === null)) return Option.some("Choose a category for every split line")
+
+  return splitLeft(lines, amount) === 0
+    ? Option.none()
+    : Option.some(new SplitUnbalanced({ amount, total: sumOf(lines.map((line) => line.amount)) }).message)
+}
+
+export const splitLinesOf = (lines: ReadonlyArray<DraftSplitLine>): ReadonlyArray<SplitLine> =>
+  lines.flatMap((line) => (line.to === null ? [] : [{ to: line.to, amount: line.amount, memo: line.memo }]))
+
+export const shareOf = (line: SplitLine): SplitShare => ({
+  categoryId: line.to._tag === "Category" ? line.to.categoryId : null,
+  memo: line.memo,
+  amount: line.amount
+})
+
+export const splitLineOf = (share: SplitShare): SplitLine => ({
+  to: share.categoryId === null ? { _tag: "ReadyToAssign" } : { _tag: "Category", categoryId: share.categoryId },
+  amount: share.amount,
+  memo: share.memo
+})
 
 export class TrackedNotBudgeted extends Schema.TaggedError<TrackedNotBudgeted, { readonly brand: unique symbol }>()(
   "TrackedNotBudgeted",

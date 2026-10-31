@@ -92,8 +92,19 @@ describe("how a stored entry reads in the register", () => {
     assert.deepStrictEqual(assignmentOf({ _tag: "ReadyToAssign" }, null), { _tag: "ReadyToAssign" })
   })
 
-  it("a split reads as needing a category until the register shows splits", () => {
-    assert.deepStrictEqual(assignmentOf({ _tag: "Split", lines: [] }, null), { _tag: "None" })
+  it("a split shows each line's category, memo and amount; a line to Ready to Assign has no category", () => {
+    const lines = [
+      { to: { _tag: "Category" as const, categoryId: groceries }, amount: dollars(-100), memo: Memo.make("food") },
+      { to: { _tag: "ReadyToAssign" as const }, amount: dollars(-50), memo: Memo.make("") }
+    ]
+
+    assert.deepStrictEqual(assignmentOf({ _tag: "Split", lines }, null), {
+      _tag: "Split",
+      lines: [
+        { categoryId: groceries, memo: Memo.make("food"), amount: dollars(-100) },
+        { categoryId: null, memo: Memo.make(""), amount: dollars(-50) }
+      ]
+    })
   })
 })
 

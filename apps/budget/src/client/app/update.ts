@@ -13,7 +13,8 @@ import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import type { Today } from "@sth-life/kernel/Today.ts"
 import { addMonths } from "../../kernel/Month.ts"
 import { milliunits } from "../../kernel/Money.ts"
-import { repeatOf } from "../../features/transactions/View.ts"
+import { repeatOf, splitLineOf } from "../../features/transactions/View.ts"
+import type { Placement } from "../../features/transactions/View.ts"
 import type { AccountId, TransactionId } from "../../kernel/Ids.ts"
 import type { Month } from "../../kernel/Month.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
@@ -225,6 +226,9 @@ const transferred = (
   })
 }
 
+const placementOf = (assignment: Exclude<Save["assignment"], { readonly _tag: "Transfer" }>): Placement =>
+  assignment._tag === "Split" ? { _tag: "Split", lines: assignment.lines.map(splitLineOf) } : assignment
+
 const saved = (save: Save, budget: BudgetData, at: Destination): Update.Commands<Message, Phone> => {
   const assignment = save.assignment
   const month = Option.some(budget.month.month)
@@ -232,7 +236,7 @@ const saved = (save: Save, budget: BudgetData, at: Destination): Update.Commands
   const entry = {
     date: Day.make(save.date),
     payee: save.payee,
-    placement: assignment,
+    placement: placementOf(assignment),
     memo: save.memo,
     amount: milliunits(save.amount),
     flag: save.flag,

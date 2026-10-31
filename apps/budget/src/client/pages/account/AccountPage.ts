@@ -122,6 +122,14 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
           remove: Message.DeletedEdit(),
           flag: (value) => editor(EditorMessage.ChoseFlag({ flag: flagFrom(value) })),
           repeat: (value) => editor(EditorMessage.ChoseRepeat({ repeat: repeatChoiceFrom(value) })),
+          lineCategory: (index, key) => editor(EditorMessage.ChoseLineCategory({ index, key })),
+          lineMemo: (index, text) => editor(EditorMessage.TypedLineMemo({ index, text })),
+          lineOutflow: (index, text) => editor(EditorMessage.TypedLineOutflow({ index, text })),
+          lineInflow: (index, text) => editor(EditorMessage.TypedLineInflow({ index, text })),
+          addLine: editor(EditorMessage.AddedLine()),
+          openSplit: editor(EditorMessage.OpenedSplit()),
+          closeSplit: editor(EditorMessage.ClosedSplit()),
+          removeLine: (index) => editor(EditorMessage.RemovedLine({ index })),
           cancel: Message.CancelledEdit(),
           focus: FocusEditor()
         }

@@ -105,7 +105,112 @@ const styles = stylex.create({
   uncleared: { color: colors.inkFaint },
   reconciled: { color: colors.sage },
   editing: { backgroundColor: `color-mix(in srgb, ${colors.accent} 8%, ${colors.surface})`, paddingBlock: "4px" },
+  actionsCell: { display: "contents" },
   pickers: { display: "flex", flexWrap: "wrap", gap: "8px", marginInlineEnd: "auto" },
+  split: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "4px",
+    paddingBlock: "4px 8px",
+    backgroundColor: `color-mix(in srgb, ${colors.accent} 8%, ${colors.surface})`
+  },
+  splitLine: { minHeight: "36px" },
+  shareRow: { minHeight: "30px", fontSize: "13px", color: colors.inkSoft, boxShadow: `inset 0 -1px 0 ${colors.line}` },
+  shareName: { color: colors.inkSoft, paddingInlineStart: "14px" },
+  chips: { gridColumn: "1 / -1", display: "flex", flexWrap: "wrap", gap: "6px", paddingInline: "6px" },
+  chip: {
+    display: "inline-flex",
+    alignItems: "baseline",
+    gap: "8px",
+    maxWidth: "100%",
+    paddingBlock: "3px",
+    paddingInline: "10px",
+    borderRadius: shape.radiusControl,
+    backgroundColor: colors.empty,
+    fontSize: "13px",
+    color: colors.ink
+  },
+  chipName: { minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  chipAmount: { color: colors.inkSoft, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" },
+
+  splitFootRow: { minHeight: "34px" },
+  spanTwo: { gridColumn: "span 2" },
+  splitPage: {
+    position: "fixed",
+    inset: 0,
+    zIndex: 40,
+    display: "flex",
+    flexDirection: "column",
+    backgroundColor: colors.bg,
+    color: colors.ink,
+    fontFamily: shape.fontBody
+  },
+  splitHead: {
+    display: "flex",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    gap: "12px",
+    paddingBlock: "16px 12px",
+    paddingInline: "16px",
+    boxShadow: `inset 0 -1px 0 ${colors.line}`
+  },
+  splitTitle: { margin: 0, fontFamily: shape.fontDisplay, fontSize: "20px", fontWeight: shape.displayWeight },
+  summaryTotal: {
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+    color: colors.inkSoft,
+    fontVariantNumeric: "tabular-nums"
+  },
+  splitBody: {
+    flex: 1,
+    display: "flex",
+    flexDirection: "column",
+    overflowY: "auto",
+    backgroundColor: `color-mix(in srgb, ${colors.accent} 8%, ${colors.surface})`
+  },
+  splitCaption: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "8px",
+    paddingBlock: "8px",
+    paddingInline: "10px"
+  },
+  phoneLine: {
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr 28px",
+    alignItems: "center",
+    gap: "8px",
+    paddingBlock: "10px",
+    paddingInline: "10px",
+    boxShadow: `inset 0 -1px 0 ${colors.line}`
+  },
+  splitError: { whiteSpace: "normal", paddingInline: "10px" },
+  splitSummaryRow: {
+    backgroundColor: `color-mix(in srgb, ${colors.accent} 8%, ${colors.surface})`,
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "8px",
+    paddingBlock: "6px",
+    paddingInline: "10px"
+  },
+  removeLine: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: "28px",
+    height: "28px",
+    borderWidth: 0,
+    borderRadius: shape.radiusControl,
+    backgroundColor: { default: "transparent", ":hover": colors.empty },
+    color: colors.inkSoft,
+    cursor: "pointer"
+  },
+  splitLeft: { fontSize: "13px", color: colors.inkSoft, fontVariantNumeric: "tabular-nums" },
   editorError: { flexBasis: "100%", margin: 0, fontSize: "13px", fontWeight: 600, color: colors.clay },
   buttons: { display: "flex", alignItems: "center", gap: "6px", marginInlineStart: "auto" },
   picker: { width: "auto" },
@@ -224,6 +329,14 @@ export type RowView = {
   readonly outflow: string
   readonly inflow: string
   readonly cleared: "uncleared" | "cleared" | "reconciled"
+  readonly splits: ReadonlyArray<SplitShareView>
+}
+
+export type SplitShareView = {
+  readonly category: string
+  readonly memo: string
+  readonly outflow: string
+  readonly inflow: string
 }
 
 export type CategoryOptions = ReadonlyArray<{
@@ -246,6 +359,21 @@ export type EditorView = {
   readonly flag: string
   readonly repeat: string
   readonly repeats: ReadonlyArray<readonly [string, string]>
+  readonly splitting: boolean
+  readonly splitOpen: boolean
+  readonly inflowSplit: boolean
+  readonly shares: ReadonlyArray<SplitShareView>
+  readonly total: string
+  readonly lines: ReadonlyArray<SplitLineView>
+  readonly left: string
+  readonly splitError: string | null
+}
+
+export type SplitLineView = {
+  readonly category: string
+  readonly memo: string
+  readonly outflow: string
+  readonly inflow: string
 }
 
 export type ScheduledView = {
@@ -285,6 +413,14 @@ export type RegisterMessages<M> = {
     readonly remove: M
     readonly flag: (value: string) => M
     readonly repeat: (value: string) => M
+    readonly lineCategory: (index: number, key: string) => M
+    readonly lineMemo: (index: number, text: string) => M
+    readonly lineOutflow: (index: number, text: string) => M
+    readonly lineInflow: (index: number, text: string) => M
+    readonly addLine: M
+    readonly openSplit: M
+    readonly closeSplit: M
+    readonly removeLine: (index: number) => M
     readonly cancel: M
     readonly focus: MountAction<M>
   }
@@ -475,6 +611,195 @@ type EditorFields = {
   readonly inflow: Html
 }
 
+const splitValue = "split"
+
+const categorySelect = <M>(
+  h: HtmlBuilder<M>,
+  categories: CategoryOptions,
+  chosen: string,
+  onChange: (key: string) => M,
+  extra: ReadonlyArray<Html>
+): Html =>
+  h.select(
+    [...sx(h, styles.input, selectLook.chevron), h.AriaLabel("Category"), h.OnChange(onChange)],
+    [
+      h.option([h.Value(""), h.Selected(chosen === "")], ["Category"]),
+      ...extra,
+      ...categories.map((group) =>
+        h.optgroup(
+          [h.LabelAttr(group.group)],
+          group.items.map((item) => h.option([h.Value(item.value), h.Selected(item.value === chosen)], [item.label]))
+        )
+      )
+    ]
+  )
+
+const removeLine = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, index: number): Html =>
+  h.button(
+    [
+      ...sx(h, styles.removeLine),
+      h.Type("button"),
+      h.AriaLabel(`Remove split line ${String(index + 1)}`),
+      h.OnClick(props.messages.editor.removeLine(index))
+    ],
+    [Icon(h, { name: "x", size: 14 })]
+  )
+
+const splitLine = <M>(
+  h: HtmlBuilder<M>,
+  props: RegisterProps<M>,
+  editor: EditorView,
+  entry: SplitLineView,
+  index: number
+): Html => {
+  const messages = props.messages.editor
+
+  return h.div(
+    [...gridOf(h, props.warnings, styles.splitLine), h.Role("row"), h.AriaLabel(`Split line ${String(index + 1)}`)],
+    [
+      ...leadingBlanks(h, props),
+      cell(h, [categorySelect(h, editor.categories, entry.category, (key) => messages.lineCategory(index, key), [])]),
+      cell(h, [input(h, "Memo", entry.memo, "Memo", (text) => messages.lineMemo(index, text))]),
+      cell(h, [
+        input(h, "Outflow", entry.outflow, "Outflow", (text) => messages.lineOutflow(index, text), styles.money)
+      ]),
+      cell(h, [input(h, "Inflow", entry.inflow, "Inflow", (text) => messages.lineInflow(index, text), styles.money)]),
+      h.div([...sx(h, styles.center), h.Role("cell")], [removeLine(h, props, index)])
+    ]
+  )
+}
+
+const phoneLine = <M>(
+  h: HtmlBuilder<M>,
+  props: RegisterProps<M>,
+  editor: EditorView,
+  entry: SplitLineView,
+  index: number
+): Html => {
+  const messages = props.messages.editor
+
+  return h.div(
+    [...sx(h, styles.phoneLine), h.Role("group"), h.AriaLabel(`Split line ${String(index + 1)}`)],
+    [
+      h.div(sx(h, styles.wide), [
+        categorySelect(h, editor.categories, entry.category, (key) => messages.lineCategory(index, key), [])
+      ]),
+      editor.inflowSplit
+        ? input(h, "Inflow", entry.inflow, "Inflow", (text) => messages.lineInflow(index, text), styles.money)
+        : input(h, "Outflow", entry.outflow, "Outflow", (text) => messages.lineOutflow(index, text), styles.money),
+      input(h, "Memo", entry.memo, "Memo", (text) => messages.lineMemo(index, text)),
+      removeLine(h, props, index)
+    ]
+  )
+}
+
+const splitAlert = <M>(h: HtmlBuilder<M>, editor: EditorView): ReadonlyArray<Html> =>
+  editor.splitError === null
+    ? []
+    : [h.p([...sx(h, styles.editorError, styles.splitError), h.Role("alert")], [editor.splitError])]
+
+const splitPage = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): Html =>
+  h.div(
+    [...sx(h, styles.splitPage), h.Role("dialog"), h.AriaModal(true), h.AriaLabel("Split Transaction")],
+    [
+      h.div(sx(h, styles.splitHead), [
+        h.h2(sx(h, styles.splitTitle), ["Split Transaction"]),
+        h.span(sx(h, styles.summaryTotal), [editor.payee === "" ? editor.total : `${editor.payee} ${editor.total}`])
+      ]),
+      h.div(sx(h, styles.splitBody), [
+        ...editor.lines.map((entry, index) => phoneLine(h, props, editor, entry, index)),
+        h.div(sx(h, styles.splitCaption), [
+          SmallButton(h, { label: "Add line", icon: "plus", tone: "link", onPress: props.messages.editor.addLine }),
+          h.span(sx(h, styles.splitLeft), [`Remaining ${editor.left}`])
+        ]),
+        ...splitAlert(h, editor)
+      ]),
+      h.div(sx(h, styles.actions), [
+        h.div(sx(h, styles.buttons), [
+          SmallButton(h, { label: "Cancel", tone: "quiet", onPress: props.messages.editor.category("") }),
+          SmallButton(h, { label: "Done", tone: "primary", onPress: props.messages.editor.closeSplit })
+        ])
+      ])
+    ]
+  )
+
+const splitChips = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): Html =>
+  h.div(sx(h, styles.splitSummaryRow), [
+    h.div(
+      sx(h, styles.chips),
+      editor.shares.map((share) => shareChip(h, share))
+    ),
+    SmallButton(h, { label: "Edit split", tone: "link", onPress: props.messages.editor.openSplit }),
+    ...splitAlert(h, editor)
+  ])
+
+const wholeRow = <M>(h: HtmlBuilder<M>, children: ReadonlyArray<Html>): Html =>
+  h.div([h.Role("row")], [h.div([h.Role("cell")], children)])
+
+const phoneSplit = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): ReadonlyArray<Html> => {
+  if (!editor.splitting) return []
+
+  return [wholeRow(h, [editor.splitOpen ? splitPage(h, props, editor) : splitChips(h, props, editor)])]
+}
+
+const blankCell = <M>(h: HtmlBuilder<M>): Html => h.div([h.Role("cell")], [])
+
+const leadingBlanks = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>): ReadonlyArray<Html> => [
+  blankCell(h),
+  ...blankWarning(h, props),
+  blankCell(h),
+  blankCell(h),
+  blankCell(h)
+]
+
+const shareRow = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, share: SplitShareView): Html =>
+  h.div(
+    [...gridOf(h, props.warnings, styles.shareRow), h.Role("row"), h.AriaLabel(`Split: ${share.category}`)],
+    [
+      ...leadingBlanks(h, props),
+      h.div([...sx(h, styles.cell, styles.shareName), h.Role("cell")], [share.category]),
+      h.div([...sx(h, styles.cell, styles.muted), h.Role("cell")], [share.memo]),
+      h.div([...sx(h, styles.cell, styles.right), h.Role("cell")], [share.outflow]),
+      h.div([...sx(h, styles.cell, styles.right), h.Role("cell")], [share.inflow]),
+      h.div([h.Role("cell")], [])
+    ]
+  )
+
+const shareChip = <M>(h: HtmlBuilder<M>, share: SplitShareView): Html =>
+  h.span(
+    [...sx(h, styles.chip), h.AriaLabel(`Split: ${share.category}`)],
+    [
+      h.span(sx(h, styles.chipName), [share.category]),
+      h.span(sx(h, styles.chipAmount), [share.outflow === "" ? share.inflow : `-${share.outflow}`])
+    ]
+  )
+
+const splitLines = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): ReadonlyArray<Html> => {
+  if (props.compact) return phoneSplit(h, props, editor)
+  if (!editor.splitting) return []
+
+  return [
+    h.div(sx(h, styles.split), [
+      ...editor.lines.map((entry, index) => splitLine(h, props, editor, entry, index)),
+      h.div(
+        [...gridOf(h, props.warnings, styles.splitFootRow), h.Role("row")],
+        [
+          ...leadingBlanks(h, props),
+          cell(h, [
+            SmallButton(h, { label: "Add line", icon: "plus", tone: "link", onPress: props.messages.editor.addLine })
+          ]),
+          h.div([h.Role("cell")], splitAlert(h, editor)),
+          h.div(
+            [...sx(h, styles.cell, styles.right, styles.splitLeft, styles.spanTwo), h.Role("cell")],
+            [`Remaining ${editor.left}`]
+          ),
+          h.div([h.Role("cell")], [])
+        ]
+      )
+    ])
+  ]
+}
+
 const editorFields = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): EditorFields => {
   const messages = props.messages.editor
   const listId = "register-payees"
@@ -503,20 +828,9 @@ const editorFields = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: Edi
         editor.payees.map((payee) => h.option([h.Value(payee)], []))
       )
     ],
-    category: h.select(
-      [...sx(h, styles.input, selectLook.chevron), h.AriaLabel("Category"), h.OnChange(messages.category)],
-      [
-        h.option([h.Value(""), h.Selected(editor.category === "")], ["Category"]),
-        ...editor.categories.map((group) =>
-          h.optgroup(
-            [h.LabelAttr(group.group)],
-            group.items.map((item) =>
-              h.option([h.Value(item.value), h.Selected(item.value === editor.category)], [item.label])
-            )
-          )
-        )
-      ]
-    ),
+    category: categorySelect(h, editor.categories, editor.category, messages.category, [
+      h.option([h.Value(splitValue), h.Selected(editor.category === splitValue)], ["Split"])
+    ]),
     memo: input(h, "Memo", editor.memo, "Memo", messages.memo),
     outflow: input(h, "Outflow", editor.outflow, editor.outflowPlaceholder, messages.outflow, styles.money),
     inflow: input(h, "Inflow", editor.inflow, editor.inflowPlaceholder, messages.inflow, styles.money)
@@ -560,20 +874,34 @@ const repeatPicker = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: Edi
     : []
 
 const editorActions = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): Html =>
-  h.div(sx(h, styles.actions), [
-    ...Form.errors(editor.date).map((text) => h.p([...sx(h, styles.editorError), h.Role("alert")], [text])),
-    h.div(sx(h, styles.pickers), [flagPicker(h, props, editor), ...repeatPicker(h, props, editor)]),
-    h.div(sx(h, styles.buttons), [
-      ...(editor.adding
-        ? []
-        : [SmallButton(h, { label: "Delete", tone: "danger", onPress: props.messages.editor.remove })]),
-      SmallButton(h, { label: "Cancel", tone: "quiet", onPress: props.messages.editor.cancel }),
-      SmallButton(h, { label: "Save", tone: "primary", onPress: props.messages.editor.save }),
-      ...(editor.adding
-        ? [SmallButton(h, { label: "Save and add another", tone: "link", onPress: props.messages.editor.saveAnother })]
-        : [])
-    ])
-  ])
+  h.div(
+    [...sx(h, styles.actions), h.Role("row")],
+    [
+      h.div(
+        [...sx(h, styles.actionsCell), h.Role("cell")],
+        [
+          ...Form.errors(editor.date).map((text) => h.p([...sx(h, styles.editorError), h.Role("alert")], [text])),
+          h.div(sx(h, styles.pickers), [flagPicker(h, props, editor), ...repeatPicker(h, props, editor)]),
+          h.div(sx(h, styles.buttons), [
+            ...(editor.adding
+              ? []
+              : [SmallButton(h, { label: "Delete", tone: "danger", onPress: props.messages.editor.remove })]),
+            SmallButton(h, { label: "Cancel", tone: "quiet", onPress: props.messages.editor.cancel }),
+            SmallButton(h, { label: "Save", tone: "primary", onPress: props.messages.editor.save }),
+            ...(editor.adding
+              ? [
+                  SmallButton(h, {
+                    label: "Save and add another",
+                    tone: "link",
+                    onPress: props.messages.editor.saveAnother
+                  })
+                ]
+              : [])
+          ])
+        ]
+      )
+    ]
+  )
 
 const cell = <M>(h: HtmlBuilder<M>, children: ReadonlyArray<Html>): Html =>
   h.div([...sx(h, styles.cell), h.Role("cell")], children)
@@ -607,6 +935,7 @@ const editorRows = <M>(
         h.div([h.Role("cell")], [])
       ]
     ),
+    ...splitLines(h, props, editor),
     editorActions(h, props, editor)
   ]
 }
@@ -631,6 +960,7 @@ const compactEditor = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: Ed
         h.div([h.Role("cell")], [fields.inflow])
       ]
     ),
+    ...splitLines(h, props, editor),
     editorActions(h, props, editor)
   ]
 }
@@ -669,13 +999,21 @@ const compactRow = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: RowView
         [...sx(h, styles.cell, styles.metaLine), h.Role("cell")],
         [h.span([], [view.date]), categoryCell(h, view.category)]
       ),
-      h.div([...sx(h, styles.right), h.Role("cell")], [clearedIcon(h, view, props.messages.toggleCleared(view.id))])
+      h.div([...sx(h, styles.right), h.Role("cell")], [clearedIcon(h, view, props.messages.toggleCleared(view.id))]),
+      ...(view.splits.length === 0
+        ? []
+        : [
+            h.div(
+              [...sx(h, styles.chips), h.Role("cell")],
+              view.splits.map((share) => shareChip(h, share))
+            )
+          ])
     ]
   )
 
 const wideLine = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, entry: Line): ReadonlyArray<Html> =>
   entry._tag === "Row"
-    ? [row(h, props, entry.row)]
+    ? [row(h, props, entry.row), ...entry.row.splits.map((share) => shareRow(h, props, share))]
     : editorRows(h, props, entry.editor, [
         Checkbox(h, {
           label: "Select the transaction being edited",
