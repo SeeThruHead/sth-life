@@ -390,6 +390,13 @@ describe("the live budget", () => {
       Message.GotBudget({ message: BudgetUi.Message.Saved() })
     ])
     assert.deepStrictEqual([names(grouped), names(categorized)], [["AddGroup"], ["AddCategory"]])
+    const categoryId = required(required(Sample.budget.groups[0]).categories[0]).id
+    const assigned = run(started, [
+      Message.GotBudget({ message: BudgetUi.Message.StartedAssigning({ categoryId }) }),
+      Message.GotBudget({ message: BudgetUi.Message.Typed({ text: "400" }) }),
+      Message.GotBudget({ message: BudgetUi.Message.Saved() })
+    ])
+    assert.deepStrictEqual(names(assigned), ["Assign"])
     assert.deepStrictEqual(names(looked), [])
     assert.strictEqual(budgetOf(looked.model).month.month, Sample.budget.month.month)
     assert.deepStrictEqual(

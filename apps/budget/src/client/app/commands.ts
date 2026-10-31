@@ -17,7 +17,8 @@ import * as Settings from "../pages/settings/update.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Month } from "../../kernel/Month.ts"
 import { AccountName, BudgetName, CategoryName, GroupName } from "../../features/transactions/View.ts"
-import { CategoryGroupId } from "../../kernel/Ids.ts"
+import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
+import * as MoneySteps from "../../features/money/steps.ts"
 import { Milliunits } from "../../kernel/Money.ts"
 import * as ConfigurationSteps from "../../features/configuration/steps.ts"
 import * as Overview from "../../features/transactions/overview.ts"
@@ -98,6 +99,13 @@ export const AddCategory = Command.define("AddCategory", {
   args: { groupId: CategoryGroupId, name: CategoryName, month: Schema.Option(Month) },
   messages: [Message.BudgetRead, Message.Failed],
   execute: ({ groupId, name, month }) => changed(ConfigurationSteps.addCategory({ groupId, name }), month)
+})
+
+export const Assign = Command.define("Assign", {
+  args: { categoryId: CategoryId, month: Month, amount: Milliunits },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ categoryId, month, amount }) =>
+    changed(MoneySteps.assignMoney({ categoryId, month, amount }), Option.some(month))
 })
 
 export const CreateBudget = Command.define("CreateBudget", {

@@ -1,10 +1,16 @@
 import { expect } from "@playwright/test"
+import type { Page } from "@playwright/test"
 import { createBdd } from "playwright-bdd"
 import { test } from "../support/fixtures.ts"
 
 const { When, Then } = createBdd(test)
 
+const onBudget = async (page: Page) => {
+  if ((page.viewportSize()?.width ?? 0) < 960) await page.getByRole("button", { name: "Budget", exact: true }).click()
+}
+
 When("I add the category group {string}", async ({ page }, name: string) => {
+  await onBudget(page)
   await page.getByRole("button", { name: "Category Group" }).click()
   await page.getByRole("textbox", { name: "New category group name" }).fill(name)
   await page.getByRole("button", { name: "Save" }).click()
@@ -17,9 +23,17 @@ When("I add the category group {string}", async ({ page }, name: string) => {
 })
 
 When("I add the category {string} to {string}", async ({ page }, name: string, group: string) => {
+  await onBudget(page)
   await page.getByRole("button", { name: `Add category to ${group}` }).click()
   await page.getByRole("textbox", { name: "New category name" }).fill(name)
   await page.getByRole("button", { name: "Save" }).click()
+})
+
+When("I assign {string} to {string}", async ({ page }, amount: string, name: string) => {
+  await onBudget(page)
+  await page.getByRole("button", { name: new RegExp(`^Assigned to ${name}: `) }).click()
+  await page.getByRole("textbox", { name: `Assigned to ${name}` }).fill(amount)
+  await page.getByRole("textbox", { name: `Assigned to ${name}` }).press("Enter")
 })
 
 Then(

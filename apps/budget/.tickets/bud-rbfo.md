@@ -1,6 +1,6 @@
 ---
 id: bud-rbfo
-status: open
+status: closed
 deps: [bud-ar64, bud-lfni]
 links: []
 created: 2026-10-31T00:17:26Z
@@ -17,3 +17,9 @@ Write the Playwright scenario first (playwright-bdd feature in apps/budget/e2e, 
 
 Scenario: Assigned and available rise, Ready to Assign falls by the same amount, and survive a reload. The scenario passes on desktop and iphone in bun run moon run budget:e2e; budget:check passes with 100% coverage in every suite; screenshots of each state the action touches are read and saved under ~/tmp/ralph/<epic>/<ticket>/.
 
+
+## Notes
+
+**2026-10-31T00:56:01Z**
+
+Proof. (1) Checks: bun run moon run budget:check passed, 100% coverage; app update test covers Assign being sent. (2) Real behaviour: bun run test:e2e, 20 scenarios passed on desktop and iphone, including 'Assigning money moves it from Ready to Assign into the category' ($400.00 assigned and available, Ready to Assign $600.00, server stores the phone's v1.MoneyAssigned, still right after reload) and 'Assigning again replaces what was assigned' ($250.00, Ready to Assign $750.00). Drove the stack with ~/tmp/ralph/bud-27dj/bud-rbfo/drive.ts. (3) Screenshots read: ~/tmp/ralph/bud-27dj/bud-rbfo/{desktop,phone}-{1-typing,2-assigned}.png.

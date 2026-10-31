@@ -163,6 +163,8 @@ const budgetCommands = (out: BudgetUi.OutMessage, budget: BudgetData): Update.Co
       return [Commands.AddGroup({ name: out.name, month })]
     case "AddCategory":
       return [Commands.AddCategory({ groupId: out.groupId, name: out.name, month })]
+    case "Assign":
+      return [Commands.Assign({ categoryId: out.categoryId, month: budget.month.month, amount: out.amount })]
     default:
       return notYet
   }
