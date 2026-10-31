@@ -54,6 +54,13 @@ const styles = stylex.create({
     overflow: "hidden",
     cursor: "auto"
   },
+  inline: {
+    position: "static",
+    width: "100%",
+    maxHeight: "300px",
+    marginTop: "6px",
+    boxShadow: `0 0 0 1px ${colors.line}`
+  },
   full: {
     position: "fixed",
     top: 0,
@@ -202,6 +209,7 @@ export type CategoryPickerProps<M> = {
   readonly chosen: string
   readonly open: boolean
   readonly full: boolean
+  readonly inline?: boolean
   readonly query: string
   readonly groups: ReadonlyArray<PickerGroup>
   readonly actions: ReadonlyArray<PickerAction>
@@ -346,7 +354,7 @@ const panel = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>): ReadonlyArr
   h.div([...sx(h, styles.backdrop), h.OnClick(props.onClose, { propagation: "Stop" })], []),
   h.div(
     [
-      ...sx(h, styles.panel, props.full && styles.full),
+      ...sx(h, styles.panel, props.inline === true && styles.inline, props.full && styles.full),
       h.Role("dialog"),
       h.AriaLabel(`Choose ${props.label.toLowerCase()}`),
       h.OnClick(props.stay, { propagation: "Stop" }),

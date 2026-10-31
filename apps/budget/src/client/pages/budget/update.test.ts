@@ -174,7 +174,9 @@ describe("budget page", () => {
     expect(run([Message.ShowedMoveMoney({ categoryId: electricity })]).model.opened).toEqual({
       _tag: "Covering",
       scope: electricity,
-      from: ""
+      from: "",
+      picking: false,
+      query: ""
     })
     expect(lineOf(run([Message.ShowedMoveMoney({ categoryId: groceries })]).model, 4).opened).toMatchObject({
       _tag: "Moving",
@@ -591,10 +593,26 @@ describe("covering overspending", () => {
           { name: "🎄 Gifts", short: "-$40.00" }
         ],
         left: "$80.00",
-        sources: expect.arrayContaining([{ value: "ReadyToAssign", label: "Ready to Assign ($1,823.00)" }]),
+        any: true,
+        groups: expect.arrayContaining([
+          { group: "Selected", items: [expect.objectContaining({ value: "ReadyToAssign", label: "Ready to Assign" })] }
+        ]),
         chosen: "ReadyToAssign",
+        shown: "Ready to Assign",
+        open: false,
+        query: "",
         giving: "$80.00"
       })
+    )
+    const picking = run([Message.OpenedCoverPicker(), Message.SearchedCover({ text: "coff" })], panel.model).model
+    expect(coverFrom(data, picking)).toMatchObject(Option.some({ open: true, query: "coff" }))
+    expect(
+      Option.map(coverFrom(data, picking), (shown) =>
+        shown.groups.flatMap((group) => group.items.map((entry) => entry.label))
+      )
+    ).toEqual(Option.some(["☕ Coffee"]))
+    expect(coverFrom(data, run([Message.ClosedCoverPicker()], picking).model)).toMatchObject(
+      Option.some({ open: false, query: "" })
     )
     const all = run([Message.Covered()], panel.model)
     const ready = { _tag: "ReadyToAssign" }
@@ -611,7 +629,7 @@ describe("covering overspending", () => {
     expect(moves(short)).toEqual([
       [{ _tag: "Category", categoryId: coffee }, { _tag: "Category", categoryId: electricity }, dollars(2)]
     ])
-    expect(opened(short)).toEqual({ _tag: "Covering", scope: null, from: "" })
+    expect(opened(short)).toEqual({ _tag: "Covering", scope: null, from: "", picking: false, query: "" })
     expect(
       coverFrom(data, run([Message.ChoseCoverSource({ key: coffee })], run([Message.PressedCoverAll()]).model).model)
     ).toMatchObject(Option.some({ chosen: coffee, giving: "$2.00" }))
@@ -647,8 +665,11 @@ describe("covering overspending", () => {
     const panel = update(initial, Message.PressedCoverAll(), broke)
     const pressed = update(panel.model, Message.Covered(), broke)
     expect([pressed.outMessage, pressed.model.opened._tag]).toEqual([undefined, "Covering"])
-    expect(coverFrom(broke, panel.model)).toMatchObject(Option.some({ sources: [], chosen: "", giving: "$0.00" }))
+    expect(coverFrom(broke, panel.model)).toMatchObject(
+      Option.some({ any: false, shown: "", chosen: "", giving: "$0.00" })
+    )
     expect(coverFrom(data, initial)).toEqual(Option.none())
+    expect(update(initial, Message.OpenedCoverPicker(), data).model.opened).toEqual({ _tag: "Closed" })
     expect(run([Message.Covered()]).model).toEqual(initial)
     expect(run([Message.ChoseCoverSource({ key: coffee })]).model).toEqual(initial)
   })

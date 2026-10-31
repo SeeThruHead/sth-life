@@ -11,11 +11,16 @@ const onBudget = async (page: Page) => {
 
 const panel = (page: Page) => page.getByRole("dialog", { name: "Cover overspending" })
 
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
 const chooseSource = async (page: Page, from: string) => {
-  const picker = panel(page).getByRole("combobox", { name: "Cover from" })
-  await expect(picker.locator("option").first()).toBeAttached()
-  const texts = await picker.locator("option").allTextContents()
-  await picker.selectOption({ index: texts.findIndex((text) => text === from || text.startsWith(`${from} `)) })
+  await panel(page)
+    .getByRole("combobox", { name: /^Cover from/ })
+    .click()
+  await panel(page)
+    .getByRole("option", { name: new RegExp(`^${escaped(from)} `) })
+    .last()
+    .click()
 }
 
 const coverFrom = async (page: Page, from: string) => {

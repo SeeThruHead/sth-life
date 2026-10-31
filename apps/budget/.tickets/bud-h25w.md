@@ -1,6 +1,6 @@
 ---
 id: bud-h25w
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-10-31T17:50:25Z
@@ -26,3 +26,7 @@ Widened with Shane's YNAB reference (2026-10-31): the category field in the row 
 **2026-10-31T18:01:27Z**
 
 Picker part done: on desktop the category field is the search box (focus or Tab in opens the list, typing filters, Tab or Enter takes the top match and Tab moves on, Escape closes); the current choice sits under Selected; Split and the transfers are searchable rows at the bottom, no buttons (Shane). Proof: 14 transaction stories pass (aria-controls links the combobox to its list), picking and splitting e2e 38 passed on desktop and iphone, the keyboard flow driven in the sandbox (Fortinos, Tab, gro, Tab: Groceries). Cover panel next.
+
+**2026-10-31T18:07:34Z**
+
+Cover from now uses the same picker, opening inside the panel (inline) so the list never runs off screen or covers the Cover button: search, Ready to Assign and each category with money under its group. Proof: budget logic 117 at 100%, budget stories 29 passed, covering e2e 8 passed on desktop and iphone, screenshot in the Hamilton sandbox read.

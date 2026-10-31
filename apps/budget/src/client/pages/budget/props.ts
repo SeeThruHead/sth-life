@@ -1,6 +1,9 @@
 import { Option } from "effect"
 import { chosenSource, shortIn, sourcesOf } from "./covering.ts"
-import type { CoverLine, CoverSource } from "../../components/budget/CoverPanel.ts"
+import type { Source } from "./covering.ts"
+import { searched } from "../../lib/picking.ts"
+import type { PickerGroup, PickerItem } from "../../components/transactions/CategoryPicker.ts"
+import type { CoverLine } from "../../components/budget/CoverPanel.ts"
 import * as Form from "@sth-life/framework/Form.ts"
 import { categoriesOf, targetDate } from "../../../domains/configuration/Category.ts"
 import type { Category, CategoryGroup, Target } from "../../../domains/configuration/Category.ts"
@@ -475,9 +478,37 @@ export const escapeClears = (ui: Model): boolean => {
 export type CoverShown = {
   readonly lines: ReadonlyArray<CoverLine>
   readonly left: string
-  readonly sources: ReadonlyArray<CoverSource>
+  readonly any: boolean
+  readonly groups: ReadonlyArray<PickerGroup>
   readonly chosen: string
+  readonly shown: string
+  readonly open: boolean
+  readonly query: string
   readonly giving: string
+}
+
+const sourceItem = (source: Source, label: string): PickerItem => ({
+  value: source.key,
+  label,
+  available: money(source.has),
+  overspent: false
+})
+
+const sourceGroups = (data: Data): ReadonlyArray<PickerGroup> => {
+  const sources = sourcesOf(data)
+  const ready = sources.filter((source) => source.category === null)
+
+  return [
+    { group: "Inflow", items: ready.map((source) => sourceItem(source, "Ready to Assign")) },
+    ...data.groups.map((group) => ({
+      group: group.name,
+      items: sources.flatMap((source) =>
+        source.category !== null && group.categories.some((category) => category.id === source.category?.id)
+          ? [sourceItem(source, source.category.name)]
+          : []
+      )
+    }))
+  ]
 }
 
 export const coverFrom = (data: Data, ui: Model): Option.Option<CoverShown> => {
@@ -490,11 +521,12 @@ export const coverFrom = (data: Data, ui: Model): Option.Option<CoverShown> => {
   return Option.some({
     lines: shorts.map((short) => ({ name: short.category.name, short: money(0 - short.shortfall.short) })),
     left: money(left),
-    sources: sourcesOf(data).map((source) => ({
-      value: source.key,
-      label: `${source.category?.name ?? "Ready to Assign"} (${money(source.has)})`
-    })),
+    any: sourcesOf(data).length > 0,
+    groups: searched(sourceGroups(data), opened.query, chosen?.key ?? ""),
     chosen: chosen?.key ?? "",
+    shown: chosen === undefined ? "" : (chosen.category?.name ?? "Ready to Assign"),
+    open: opened.picking,
+    query: opened.query,
     giving: money(Math.min(left, chosen?.has ?? 0))
   })
 }

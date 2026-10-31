@@ -692,7 +692,11 @@ export const CoveringAll: StoryObj = {
     const panel = within(await canvas.findByRole("dialog", { name: "Cover overspending" }))
     await expect(panel.getByRole("list", { name: "Overspent categories" })).toHaveTextContent("⚡ Electricity-$15.00")
     await expect(panel.getByRole("status")).toHaveTextContent("$80.00")
-    await userEvent.selectOptions(panel.getByRole("combobox", { name: "Cover from" }), "☕ Coffee ($2.00)")
+    await userEvent.click(panel.getByRole("combobox", { name: /^Cover from/ }))
+    await waitFor(() => expect(panel.getByRole("combobox", { name: /^Cover from/ })).toHaveValue(""))
+    await userEvent.type(panel.getByRole("combobox", { name: /^Cover from/ }), "coff")
+    await waitFor(() => expect(panel.queryByRole("option", { name: /^Ready to Assign/ })).toBeNull())
+    await userEvent.click(await panel.findByRole("option", { name: "☕ Coffee $2.00" }))
     await userEvent.click(await panel.findByRole("button", { name: "Cover $2.00" }))
     await waitFor(() => expect(panel.getByRole("status")).toHaveTextContent("$78.00"))
     await userEvent.click(await panel.findByRole("button", { name: "Cover $78.00" }))
@@ -731,7 +735,7 @@ export const CoveringFromNothing: StoryObj = {
           entry.available > 0 ? { ...entry, available: dollars(0) } : entry
         )
       },
-      { ...Programs.budgetUi, opened: { _tag: "Covering", scope: null, from: "" } }
+      { ...Programs.budgetUi, opened: { _tag: "Covering", scope: null, from: "", picking: false, query: "" } }
     ),
   play: async ({ canvas }) => {
     const panel = within(await canvas.findByRole("dialog", { name: "Cover overspending" }))

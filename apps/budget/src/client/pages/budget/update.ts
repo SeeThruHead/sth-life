@@ -46,7 +46,12 @@ export const Opened = Schema.Union([
   Schema.TaggedStruct("Assigning", { categoryId: CategoryId, text: Schema.String }),
   Schema.TaggedStruct("Activity", { categoryId: CategoryId }),
   Schema.TaggedStruct("Moving", { categoryId: CategoryId, text: Schema.String, other: Schema.String }),
-  Schema.TaggedStruct("Covering", { scope: Schema.NullOr(CategoryId), from: Schema.String }),
+  Schema.TaggedStruct("Covering", {
+    scope: Schema.NullOr(CategoryId),
+    from: Schema.String,
+    picking: Schema.Boolean,
+    query: Schema.String
+  }),
   Schema.TaggedStruct("Adding", { groupId: CategoryGroupId, name: Form.Text }),
   Schema.TaggedStruct("AddingGroup", { name: Form.Text }),
   Schema.TaggedStruct("Breakdown", {}),
@@ -124,6 +129,9 @@ export const Message = defineMessageUnion({
   PressedCoverAll: {},
   PressedCover: { categoryId: CategoryId },
   ChoseCoverSource: { key: Schema.String },
+  OpenedCoverPicker: {},
+  ClosedCoverPicker: {},
+  SearchedCover: { text: Schema.String },
   Covered: {},
   Typed: { text: Schema.String },
   Saved: {},
@@ -316,7 +324,12 @@ const sameToggle = (model: Model, categoryId: CategoryId): Model => {
 }
 
 const choseSource = (model: Model, key: string): Model =>
-  model.opened._tag === "Covering" ? { ...model, opened: { ...model.opened, from: key } } : model
+  model.opened._tag === "Covering"
+    ? { ...model, opened: { ...model.opened, from: key, picking: false, query: "" } }
+    : model
+
+const coverPicker = (model: Model, picking: boolean, query: string): Model =>
+  model.opened._tag === "Covering" ? { ...model, opened: { ...model.opened, picking, query } } : model
 
 const coveredOut = (model: Model, data: Data): Return => {
   const opened = model.opened
@@ -337,7 +350,7 @@ const movingOpen = (model: Model, data: Data, categoryId: CategoryId): Model => 
   const opened = model.opened
   if (opened._tag === "Moving" && opened.categoryId === categoryId) return opening(model, closed)
   const available = monthOf(data.month, categoryId).available
-  if (available < 0) return opening(model, { _tag: "Covering", scope: categoryId, from: "" })
+  if (available < 0) return opening(model, { _tag: "Covering", scope: categoryId, from: "", picking: false, query: "" })
 
   return opening(model, {
     _tag: "Moving",
@@ -476,11 +489,19 @@ const respond = (model: Model, message: Message, data: Data): Return =>
     StartedAssigning: ({ categoryId }) => ({ model: opening(model, { _tag: "Assigning", categoryId, text: "" }) }),
     ShowedActivity: ({ categoryId }) => ({ model: sameToggle(model, categoryId) }),
     ShowedMoveMoney: ({ categoryId }) => ({ model: movingOpen(model, data, categoryId) }),
-    PressedCoverAll: () => ({ model: opening(model, { _tag: "Covering", scope: null, from: "" }) }),
+    PressedCoverAll: () => ({
+      model: opening(model, { _tag: "Covering", scope: null, from: "", picking: false, query: "" })
+    }),
     PressedCover: ({ categoryId }) => ({
-      model: { ...opening(model, { _tag: "Covering", scope: categoryId, from: "" }), selected: [] }
+      model: {
+        ...opening(model, { _tag: "Covering", scope: categoryId, from: "", picking: false, query: "" }),
+        selected: []
+      }
     }),
     ChoseCoverSource: ({ key }) => ({ model: choseSource(model, key) }),
+    OpenedCoverPicker: () => ({ model: coverPicker(model, true, "") }),
+    ClosedCoverPicker: () => ({ model: coverPicker(model, false, "") }),
+    SearchedCover: ({ text }) => ({ model: coverPicker(model, true, text) }),
     Covered: () => coveredOut(model, data),
     ChoseMoveOther: ({ key }) => ({ model: choseOther(model, key) }),
     Typed: ({ text }) => ({ model: typed(model, text) }),

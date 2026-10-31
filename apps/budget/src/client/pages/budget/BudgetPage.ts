@@ -190,6 +190,10 @@ const coverPanel = (props: ScreenProps, h: HtmlBuilder<Message>): ReadonlyArray<
       CoverPanel(h, {
         ...shown,
         onChoose: (key) => Message.ChoseCoverSource({ key }),
+        onOpen: Message.OpenedCoverPicker(),
+        onClosePicker: Message.ClosedCoverPicker(),
+        onSearch: (text) => Message.SearchedCover({ text }),
+        stay: Message.Stayed(),
         onCover: Message.Covered(),
         onClose: Message.Cancelled(),
         focus: FocusFirstControl()
