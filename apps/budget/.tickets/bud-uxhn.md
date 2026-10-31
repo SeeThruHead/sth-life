@@ -1,6 +1,6 @@
 ---
 id: bud-uxhn
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-10-21T05:23:10Z
@@ -21,3 +21,7 @@ parent: bud-i4ls
 **2026-10-25T16:31:44Z**
 
 2026-10-25: waits for framework step 4 (sl-g1fu, client machinery).
+
+**2026-10-31T00:17:34Z**
+
+Superseded by bud-ar64 under the epic bud-27dj (Budget works end to end).
