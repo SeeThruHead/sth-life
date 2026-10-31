@@ -14,6 +14,7 @@ import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import { TimeTravel } from "@sth-life/framework/client/api/TimeTravel.ts"
 import { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
 import { History } from "@sth-life/framework/client/api/History.ts"
+import * as Panes from "@sth-life/framework/client/Panes.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
@@ -104,6 +105,23 @@ export const OpenAccount = Command.define("OpenAccount", {
   messages: [Message.Changed, Message.Failed],
   execute: ({ name, balance, type, month }) =>
     changed(ConfigurationSteps.openAccount({ name, ...openedAs(type), balance }), month)
+})
+
+export const MovePane = Command.define("MovePane", {
+  args: { direction: Schema.Literals(["left", "right", "up", "down"]) },
+  messages: [Message.Focused],
+  execute: ({ direction }) => Panes.movePane(direction).pipe(Effect.as(Message.Focused()))
+})
+
+export const MoveItem = Command.define("MoveItem", {
+  args: { step: Schema.Int },
+  messages: [Message.Focused],
+  execute: ({ step }) => Panes.moveItem(step).pipe(Effect.as(Message.Focused()))
+})
+
+export const OpenItem = Command.define("OpenItem", {
+  messages: [Message.Focused],
+  execute: Panes.openItem.pipe(Effect.as(Message.Focused()))
 })
 
 export const Undo = Command.define("Undo", {

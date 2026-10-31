@@ -568,6 +568,7 @@ const row = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: RowView): Html
       h.AriaSelected(view.selected),
       h.Tabindex(-1),
       h.DataAttribute("transaction", view.id),
+      h.DataAttribute("pane-item", ""),
       h.OnClick(props.messages.clickRow(view.id)),
       h.OnPointerDown(rightClick(props.messages, view.id)),
       h.OnContextMenu(props.messages.stay)
@@ -1063,6 +1064,7 @@ const compactRow = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: RowView
       h.AriaSelected(view.selected),
       h.Tabindex(-1),
       h.DataAttribute("transaction", view.id),
+      h.DataAttribute("pane-item", ""),
       h.OnClick(props.messages.clickRow(view.id))
     ],
     [
@@ -1197,6 +1199,7 @@ export const Register = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>): Html =>
       ...sx(h, styles.register),
       h.Role("table"),
       h.AriaLabel("Transactions"),
+      h.DataAttribute("pane", "main"),
       h.Tabindex(-1),
       h.OnKeyDownPreventDefault(keys(props, true)),
       h.OnKeyUpPreventDefault(keys(props, false))

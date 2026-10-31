@@ -23,3 +23,7 @@ When("I change the keys for {string} to {string}", async ({ page }, command: str
 Then("a new transaction is being entered", async ({ page }) => {
   await expect(page.getByRole("row", { name: "Transaction being edited" })).toBeVisible()
 })
+
+Then("a transaction is open for editing", async ({ page }) => {
+  await expect(page.getByRole("row", { name: "Transaction being edited" })).toBeVisible()
+})

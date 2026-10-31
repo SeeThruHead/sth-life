@@ -603,6 +603,7 @@ const assignedCell = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableM
               ...sx(h, styles.amount, line.assigned.muted && styles.muted),
               h.Type("button"),
               h.AriaLabel(`Assigned to ${line.name}: ${line.assigned.text}`),
+              h.DataAttribute("pane-item", ""),
               h.OnClick(messages.assign(line.id), { propagation: "Stop" })
             ],
             [line.assigned.text]
@@ -763,6 +764,7 @@ export const BudgetTable = <M>(h: HtmlBuilder<M>, props: BudgetTableProps<M>): H
     [
       ...sx(h, styles.table),
       h.AriaLabel("Budget"),
+      h.DataAttribute("pane", "main"),
       h.OnKeyDownPreventDefault(shiftKey(props.messages, true)),
       h.OnKeyUpPreventDefault(shiftKey(props.messages, false))
     ],

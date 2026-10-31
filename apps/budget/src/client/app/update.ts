@@ -386,6 +386,24 @@ const keyCommand = (session: Ready, command: string): Step => {
       return reported(session, "incomeExpense")
     case "go.settings":
       return { session: navigated(session, { _tag: "Settings" }) }
+    case "pane.left":
+      return { session, commands: [Commands.MovePane({ direction: "left" })] }
+    case "pane.right":
+      return { session, commands: [Commands.MovePane({ direction: "right" })] }
+    case "pane.down":
+      return { session, commands: [Commands.MovePane({ direction: "down" })] }
+    case "pane.up":
+      return { session, commands: [Commands.MovePane({ direction: "up" })] }
+    case "item.next":
+      return { session, commands: [Commands.MoveItem({ step: 1 })] }
+    case "item.previous":
+      return { session, commands: [Commands.MoveItem({ step: -1 })] }
+    case "item.first":
+      return { session, commands: [Commands.MoveItem({ step: -1_000_000 })] }
+    case "item.last":
+      return { session, commands: [Commands.MoveItem({ step: 1_000_000 })] }
+    case "item.open":
+      return { session, commands: [Commands.OpenItem()] }
     default:
       return { session }
   }
@@ -425,6 +443,7 @@ export const update = (model: Model, message: Message): Return =>
 
       return { ...read, model: { ...read.model, history } }
     },
+    Focused: () => ({ model }),
     Keyed: ({ pending, command }) => {
       const next = { ...model, keyPending: pending }
       if (command === null) return { model: next }

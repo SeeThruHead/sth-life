@@ -1,6 +1,6 @@
 ---
 id: bud-x5zi
-status: open
+status: closed
 deps: [bud-hlq4]
 links: []
 created: 2026-10-31T20:40:37Z
@@ -17,3 +17,9 @@ Shane: like tmux panes and Vim. The screen has panes (sidebar accounts, the budg
 
 Logic tests for focus moves; stories for the focus ring in each pane; e2e: from the plan, Ctrl+H to the sidebar, j to an account, Enter opens its register, j/k move through transactions, Enter edits one.
 
+
+## Notes
+
+**2026-10-31T21:33:34Z**
+
+Built: panes are marked in the components (sidebar, the plan, the register, the inspector) and their rows as items; Ctrl+H/J/K/L moves to the nearest pane on screen in that direction, j/k (or arrows) move through rows, g g and Shift+G jump to the first and last, Enter opens the row (one Enter edits a transaction). Each pane remembers its row. Not yet: h/l to collapse and expand groups, Escape stepping back out of a pane.

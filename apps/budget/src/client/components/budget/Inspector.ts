@@ -218,7 +218,13 @@ const section = <M>(
   h.div(sx(h, styles.section), [
     h.div(sx(h, styles.sectionHead), [
       h.button(
-        [...sx(h, styles.toggle), h.Type("button"), h.AriaExpanded(state.open), h.OnClick(state.toggle)],
+        [
+          ...sx(h, styles.toggle),
+          h.Type("button"),
+          h.AriaExpanded(state.open),
+          h.DataAttribute("pane-item", ""),
+          h.OnClick(state.toggle)
+        ],
         [
           Icon(h, { name: state.open ? "chevronDown" : "chevronRight", size: 14 }),
           Icon(h, { name: icon, size: 16 }),
@@ -235,6 +241,7 @@ const actionRow = <M>(h: HtmlBuilder<M>, row: ActionRow<M>): Html =>
     [
       ...sx(h, styles.row),
       h.Type("button"),
+      h.DataAttribute("pane-item", ""),
       ...Option.match(row.onPress, { onNone: () => [h.Disabled(true)], onSome: (message) => [h.OnClick(message)] })
     ],
     [
@@ -271,101 +278,107 @@ const targetBody = <M>(h: HtmlBuilder<M>, body: TargetBody): ReadonlyArray<Html>
 }
 
 const summary = <M>(h: HtmlBuilder<M>, props: Extract<InspectorProps<M>, { readonly _tag: "Summary" }>): Html =>
-  h.div(sx(h, styles.inspector), [
-    h.div(sx(h, styles.head), [h.h2(sx(h, styles.title), ["Monthly Summary"])]),
-    totals(h, props.totals),
-    divider(h),
-    section(h, "Auto-Assign", "bolt", props.auto, [], [h.div(sx(h, styles.rows), rows(h, props.autoRows))]),
-    divider(h),
-    h.div(sx(h, styles.section), [
-      h.h3(sx(h, styles.heading), ["Actions"]),
-      h.div(sx(h, styles.rows), rows(h, props.actions))
-    ])
-  ])
+  h.div(
+    [...sx(h, styles.inspector), h.DataAttribute("pane", "inspector")],
+    [
+      h.div(sx(h, styles.head), [h.h2(sx(h, styles.title), ["Monthly Summary"])]),
+      totals(h, props.totals),
+      divider(h),
+      section(h, "Auto-Assign", "bolt", props.auto, [], [h.div(sx(h, styles.rows), rows(h, props.autoRows))]),
+      divider(h),
+      h.div(sx(h, styles.section), [
+        h.h3(sx(h, styles.heading), ["Actions"]),
+        h.div(sx(h, styles.rows), rows(h, props.actions))
+      ])
+    ]
+  )
 
 const selection = <M>(h: HtmlBuilder<M>, props: Extract<InspectorProps<M>, { readonly _tag: "Selection" }>): Html =>
-  h.div(sx(h, styles.inspector), [
-    h.div(sx(h, styles.head), [
-      h.div(sx(h, styles.titles), [
-        h.h2(sx(h, styles.title), [props.title]),
-        h.p(sx(h, styles.subtitle), [props.subtitle])
+  h.div(
+    [...sx(h, styles.inspector), h.DataAttribute("pane", "inspector")],
+    [
+      h.div(sx(h, styles.head), [
+        h.div(sx(h, styles.titles), [
+          h.h2(sx(h, styles.title), [props.title]),
+          h.p(sx(h, styles.subtitle), [props.subtitle])
+        ]),
+        h.button(
+          [...sx(h, styles.close), h.Type("button"), h.AriaLabel("Close inspector"), h.OnClick(props.onClose)],
+          [Icon(h, { name: "x", size: 18 })]
+        )
       ]),
-      h.button(
-        [...sx(h, styles.close), h.Type("button"), h.AriaLabel("Close inspector"), h.OnClick(props.onClose)],
-        [Icon(h, { name: "x", size: 18 })]
-      )
-    ]),
-    totals(h, props.totals),
-    ...Option.match(props.overspent, {
-      onNone: () => [],
-      onSome: (over) => [
-        h.div(sx(h, styles.warningSpace), [
-          h.div(
-            [...sx(h, styles.warning), h.Role("alert")],
+      totals(h, props.totals),
+      ...Option.match(props.overspent, {
+        onNone: () => [],
+        onSome: (over) => [
+          h.div(sx(h, styles.warningSpace), [
+            h.div(
+              [...sx(h, styles.warning), h.Role("alert")],
+              [
+                h.p(sx(h, styles.warningText), [over.text]),
+                SmallButton(h, { label: "Cover", tone: "primary", onPress: over.onCover })
+              ]
+            )
+          ])
+        ]
+      }),
+      divider(h),
+      ...Option.match(props.target, {
+        onNone: () => [],
+        onSome: (target) => [
+          section(
+            h,
+            "Target",
+            "targetArrow",
+            target.section,
+            Option.match(target.action, {
+              onNone: () => [],
+              onSome: (action) => [SmallButton(h, { label: action.label, tone: "link", onPress: action.onPress })]
+            }),
+            targetBody(h, target.body)
+          ),
+          divider(h)
+        ]
+      }),
+      section(
+        h,
+        "Auto-Assign",
+        "bolt",
+        props.auto,
+        [],
+        [
+          h.div(sx(h, styles.rows), [
+            ...rows(h, props.autoRows),
+            h.div(sx(h, styles.rowsDivider), []),
+            ...rows(h, props.resets)
+          ])
+        ]
+      ),
+      ...Option.match(props.notes, {
+        onNone: () => [],
+        onSome: (notes) => [
+          divider(h),
+          section(
+            h,
+            "Notes",
+            "notes",
+            notes.section,
+            [],
             [
-              h.p(sx(h, styles.warningText), [over.text]),
-              SmallButton(h, { label: "Cover", tone: "primary", onPress: over.onCover })
+              h.textarea([
+                ...sx(h, styles.note),
+                h.AriaLabel("Note"),
+                h.Placeholder("Enter a note..."),
+                h.Value(notes.text),
+                h.OnInput(notes.onInput),
+                h.OnBlur(notes.onLeave)
+              ])
             ]
           )
-        ])
-      ]
-    }),
-    divider(h),
-    ...Option.match(props.target, {
-      onNone: () => [],
-      onSome: (target) => [
-        section(
-          h,
-          "Target",
-          "targetArrow",
-          target.section,
-          Option.match(target.action, {
-            onNone: () => [],
-            onSome: (action) => [SmallButton(h, { label: action.label, tone: "link", onPress: action.onPress })]
-          }),
-          targetBody(h, target.body)
-        ),
-        divider(h)
-      ]
-    }),
-    section(
-      h,
-      "Auto-Assign",
-      "bolt",
-      props.auto,
-      [],
-      [
-        h.div(sx(h, styles.rows), [
-          ...rows(h, props.autoRows),
-          h.div(sx(h, styles.rowsDivider), []),
-          ...rows(h, props.resets)
-        ])
-      ]
-    ),
-    ...Option.match(props.notes, {
-      onNone: () => [],
-      onSome: (notes) => [
-        divider(h),
-        section(
-          h,
-          "Notes",
-          "notes",
-          notes.section,
-          [],
-          [
-            h.textarea([
-              ...sx(h, styles.note),
-              h.AriaLabel("Note"),
-              h.Placeholder("Enter a note..."),
-              h.Value(notes.text),
-              h.OnInput(notes.onInput),
-              h.OnBlur(notes.onLeave)
-            ])
-          ]
-        )
-      ]
-    })
-  ])
+        ]
+      })
+    ]
+  )
 
 export const Inspector = <M>(h: HtmlBuilder<M>, props: InspectorProps<M>): Html =>
   props._tag === "Summary" ? summary(h, props) : selection(h, props)

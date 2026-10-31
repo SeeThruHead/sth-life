@@ -44,6 +44,7 @@ export const Message = defineMessageUnion({
   BudgetRead: { budget: Schema.Option(BudgetData) },
   Changed: { budget: Schema.Option(BudgetData), history: History },
   Keyed: { pending: Schema.Array(Schema.String), command: Schema.NullOr(Schema.String) },
+  Focused: {},
   StoreChanged: {},
   GotStart: { message: Start.Message },
   GotShell: { message: ShellUi.Message },

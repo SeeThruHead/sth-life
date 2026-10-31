@@ -138,6 +138,7 @@ const link = <M>(h: HtmlBuilder<M>, entry: SidebarLink<M>): Html =>
       ...sx(h, styles.link, entry.active && styles.active),
       h.Type("button"),
       h.AriaCurrent(entry.active ? "page" : "false"),
+      h.DataAttribute("pane-item", ""),
       h.OnClick(entry.onPress)
     ],
     [Icon(h, { name: entry.icon, size: 18 }), h.span(sx(h, styles.linkLabel), [entry.label])]
@@ -149,6 +150,7 @@ const account = <M>(h: HtmlBuilder<M>, entry: SidebarAccount<M>): Html =>
       ...sx(h, styles.link, styles.account, entry.active && styles.active),
       h.Type("button"),
       h.AriaCurrent(entry.active ? "page" : "false"),
+      h.DataAttribute("pane-item", ""),
       h.OnClick(entry.onPress)
     ],
     [
@@ -161,7 +163,13 @@ const account = <M>(h: HtmlBuilder<M>, entry: SidebarAccount<M>): Html =>
 const group = <M>(h: HtmlBuilder<M>, entry: SidebarGroup<M>): Html =>
   h.div(sx(h, styles.group), [
     h.button(
-      [...sx(h, styles.groupHead), h.Type("button"), h.AriaExpanded(!entry.collapsed), h.OnClick(entry.onToggle)],
+      [
+        ...sx(h, styles.groupHead),
+        h.Type("button"),
+        h.AriaExpanded(!entry.collapsed),
+        h.DataAttribute("pane-item", ""),
+        h.OnClick(entry.onToggle)
+      ],
       [
         h.span(sx(h, styles.groupLabel), [
           Icon(h, { name: entry.collapsed ? "chevronRight" : "chevronDown", size: 12 }),
@@ -175,7 +183,7 @@ const group = <M>(h: HtmlBuilder<M>, entry: SidebarGroup<M>): Html =>
 
 const nav = <M>(h: HtmlBuilder<M>, props: SidebarProps<M>): Html =>
   h.nav(
-    [...sx(h, styles.side, props.phone && styles.full), h.AriaLabel("Budget")],
+    [...sx(h, styles.side, props.phone && styles.full), h.AriaLabel("Budget"), h.DataAttribute("pane", "sidebar")],
     [
       h.div(sx(h, styles.brand), [
         h.p(sx(h, styles.brandName), [props.budgetName]),
@@ -188,7 +196,7 @@ const nav = <M>(h: HtmlBuilder<M>, props: SidebarProps<M>): Html =>
       h.div(sx(h, styles.accounts), [
         ...props.groups.map((entry) => group(h, entry)),
         h.button(
-          [...sx(h, styles.add), h.Type("button"), h.OnClick(props.onAddAccount)],
+          [...sx(h, styles.add), h.Type("button"), h.DataAttribute("pane-item", ""), h.OnClick(props.onAddAccount)],
           [Icon(h, { name: "plus", size: 14 }), "Add Account"]
         )
       ]),

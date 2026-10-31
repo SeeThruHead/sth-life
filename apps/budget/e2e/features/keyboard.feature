@@ -20,3 +20,9 @@ Feature: Keyboard
     And I reload the page
     And I press the keys "Control+a w"
     Then I see "Net worth"
+
+  Scenario: Panes and rows from the keyboard
+    When I press the keys "Control+h j j Enter"
+    Then I see "All Accounts"
+    When I press the keys "Control+l Enter"
+    Then a transaction is open for editing

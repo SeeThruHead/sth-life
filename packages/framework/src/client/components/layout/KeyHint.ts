@@ -80,4 +80,4 @@ export const KeyHint = <M>(h: HtmlBuilder<M>, props: KeyHintProps): Html =>
 export const WithKeyHint = <M>(
   h: HtmlBuilder<M>,
   props: { readonly hint: KeyHintProps | null; readonly child: Html }
-): Html => (props.hint === null ? props.child : h.div(sx(h, styles.contents), [props.child, KeyHint(h, props.hint)]))
+): Html => h.div(sx(h, styles.contents), [props.child, ...(props.hint === null ? [] : [KeyHint(h, props.hint)])])

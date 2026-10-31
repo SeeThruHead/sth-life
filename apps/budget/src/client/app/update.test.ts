@@ -449,6 +449,15 @@ describe("the live budget", () => {
     assert.isTrue(Option.isSome(sessionOf(fromBudget.model).ui.account.editing))
     assert.deepStrictEqual(sessionOf(fromAccount.model).at, account)
     assert.isTrue(Option.isSome(sessionOf(fromAccount.model).ui.account.editing))
+    const panes = ["pane.left", "pane.right", "pane.down", "pane.up"].map((command) =>
+      names(update(started, keyed(command)))
+    )
+    const rows = ["item.next", "item.previous", "item.first", "item.last", "item.open"].map((command) =>
+      names(update(started, keyed(command)))
+    )
+    assert.deepStrictEqual(panes, [["MovePane"], ["MovePane"], ["MovePane"], ["MovePane"]])
+    assert.deepStrictEqual(rows, [["MoveItem"], ["MoveItem"], ["MoveItem"], ["MoveItem"], ["OpenItem"]])
+    assert.deepStrictEqual(update(started, Message.Focused()).model, started)
     const fromList = sessionOf(update(update(started, keyed("go.accounts")).model, keyed("new-transaction")).model)
     assert.deepStrictEqual(fromList.at, { _tag: "Accounts" })
     assert.isTrue(Option.isSome(fromList.ui.account.editing))
