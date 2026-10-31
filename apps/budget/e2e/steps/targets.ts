@@ -71,3 +71,21 @@ Then("{string} has no target", async ({ page }, name: string) => {
   await expect(page.getByRole("table", { name: "Budget" }).getByRole("img", { name: /^Target: / })).toHaveCount(0)
   await closeSheet(page)
 })
+
+const panelOf = (page: Page) =>
+  page.getByRole("dialog", { name: "Inspector" }).or(page.getByRole("complementary", { name: "Inspector" }))
+
+When("I remove the target on {string} with the inspector left open", async ({ page }, name: string) => {
+  await select(page, name)
+  await inspector(page).getByRole("button", { name: "Edit" }).click()
+  await panelOf(page).evaluate((panel) => panel.scrollTo(0, panel.scrollHeight))
+  await inspector(page).getByRole("button", { name: "Delete" }).click()
+  await expect(inspector(page)).toContainText("No target set.")
+})
+
+Then("the inspector's heading {string} is in view", async ({ page }, name: string) => {
+  const panel = await panelOf(page).boundingBox()
+  const heading = await inspector(page).getByRole("heading", { name, level: 2 }).boundingBox()
+  expect((heading?.y ?? 0) - (panel?.y ?? 0)).toBeGreaterThanOrEqual(12)
+  await closeSheet(page)
+})

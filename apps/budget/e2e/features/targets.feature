@@ -33,3 +33,8 @@ Feature: Targets
     And the server stores the phone's "v1.TargetRemoved"
     When I reload the page
     Then "Rent" has no target
+
+  Scenario: The inspector keeps the category's name in view after its target is removed
+    When I set a "Monthly" target of "1200.00" on "Rent"
+    And I remove the target on "Rent" with the inspector left open
+    Then the inspector's heading "Rent" is in view

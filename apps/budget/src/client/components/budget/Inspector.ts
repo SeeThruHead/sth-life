@@ -12,13 +12,17 @@ import type { BadgeState } from "./AvailableBadge.ts"
 const styles = stylex.create({
   inspector: { fontFamily: shape.fontBody, color: colors.ink, fontSize: "13px" },
   head: {
+    position: "sticky",
+    top: 0,
+    zIndex: 1,
     display: "flex",
     alignItems: "flex-start",
     justifyContent: "space-between",
     gap: "10px",
     paddingBlock: "14px",
     paddingInline: "16px",
-    borderBottom: `1px solid ${colors.line}`
+    borderBottom: `1px solid ${colors.line}`,
+    backgroundColor: colors.bg
   },
   titles: { flex: 1, minWidth: 0 },
   title: { margin: 0, fontFamily: shape.fontDisplay, fontSize: "19px", fontWeight: shape.displayWeight },
