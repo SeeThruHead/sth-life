@@ -22,7 +22,7 @@ When("I travel {string} forward", async ({ page }, choice: string) => {
 Then("the time travel banner shows the day I travelled to", async ({ page }) => {
   await page.goto("/")
   const banner = page.getByRole("status").filter({ hasText: "Time travel" })
-  await expect(banner).toContainText(/^Time travel: it's \w+day, \w+ \d+, \d{4}$/)
+  await expect(banner).toHaveAccessibleName(/^Time travel: it's \w+day, \w+ \d+, \d{4}$/)
 })
 
 Then(

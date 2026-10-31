@@ -493,7 +493,7 @@ const travelling = [AppMessages.Message.TravelRead({ travelling: true })]
 
 const travelBannerShown: StoryObj["play"] = async ({ canvas }) => {
   await expect(await canvas.findByRole("heading", { name: "Plan" })).toBeVisible()
-  await expect(await canvas.findByRole("status")).toHaveTextContent(/^Time travel: it's \w+day, \w+ \d+, \d{4}$/)
+  await expect(await canvas.findByRole("status")).toHaveAccessibleName(/^Time travel: it's \w+day, \w+ \d+, \d{4}$/)
 }
 
 export const PhoneAppTravelling: StoryObj = {

@@ -269,7 +269,9 @@ export const DeskApp: StoryObj = {
 }
 
 const travelPlay: StoryObj["play"] = async ({ canvas, userEvent }) => {
-  await expect(await canvas.findByRole("status")).toHaveTextContent(`Time travel: it's ${longDay(Sample.budget.today)}`)
+  await expect(await canvas.findByRole("status")).toHaveAccessibleName(
+    `Time travel: it's ${longDay(Sample.budget.today)}`
+  )
   await userEvent.click(canvas.getAllByRole("button", { name: "Settings" })[0] ?? canvas.getByText("Settings"))
   await expect(await canvas.findByText(`It's ${longDay(Sample.budget.today)} in this sandbox`)).toBeVisible()
   await expect(canvas.getByRole("button", { name: "A day" })).toBeVisible()
