@@ -21,3 +21,8 @@ Feature: Scheduled transactions
     And the server stores the phone's "v1.ScheduledEntered"
     When I reload the page
     Then "Landlord" on "Chequing" is scheduled 1 months after tomorrow
+
+  Scenario: A schedule can't start today
+    When I schedule "Landlord" spending "1200.00" in "Rent" every "Every month" from today on "Chequing"
+    Then I see "A schedule starts after today"
+    And nothing is scheduled on "Chequing"

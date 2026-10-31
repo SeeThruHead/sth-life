@@ -6,7 +6,7 @@ import { TargetDateInput } from "../../../domains/configuration/Category.ts"
 import type { Account } from "../../../domains/configuration/Account.ts"
 import { assignedFrom, typedAmount } from "../../../domains/transactions/Assigning.ts"
 import { Flag, Memo, Payee } from "../../../domains/transactions/Transaction.ts"
-import { RepeatChoice } from "../../../features/transactions/View.ts"
+import { RepeatChoice, scheduleStartProblem } from "../../../features/transactions/View.ts"
 import type { Assignment, Transaction } from "../../../domains/transactions/Transaction.ts"
 import { CategoryId, TransactionId } from "../../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../../kernel/Money.ts"
@@ -135,11 +135,21 @@ const categoryOf = (draft: Draft): CategoryId | null =>
 
 const amountOf = (text: string, was: Milliunits): number => Option.getOrElse(assignedFrom(text, was), () => was)
 
+const startProblem = (draft: Draft, date: Day, today: Day): Option.Option<string> =>
+  draft.repeat === "never" || Option.isSome(draft.transactionId) ? Option.none() : scheduleStartProblem(date, today)
+
 export const submitted = (
   draft: Draft,
-  accounts: ReadonlyArray<Account>
+  accounts: ReadonlyArray<Account>,
+  today: Day
 ): { readonly draft: Draft; readonly saving: Option.Option<Saving> } => {
   const checked = dateForm.submit(draft)
+  const problem = Option.flatMap(checked.values, ({ date }) => startProblem(draft, date, today))
+  if (Option.isSome(problem))
+    return {
+      draft: { ...draft, date: { _tag: "Invalid", value: draft.date.value, errors: [problem.value] } },
+      saving: Option.none()
+    }
 
   return {
     draft: checked.draft,

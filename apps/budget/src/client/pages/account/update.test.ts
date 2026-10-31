@@ -286,20 +286,34 @@ describe("transaction editor", () => {
     expect([inflow.inflow, inflow.outflow]).toEqual(["5", ""])
     const transfer = submitted(
       edited(draft, EditorMessage.TypedPayee({ text: "Transfer: Visa" })),
-      SampleAccounts.accounts
+      SampleAccounts.accounts,
+      today
     )
     expect(Option.map(transfer.saving, (saving) => saving.assignment)).toEqual(
       Option.some({ _tag: "Transfer", accountId: SampleAccounts.accountId(3) })
     )
-    const relative = submitted(edited(draft, EditorMessage.TypedOutflow({ text: "+2" })), SampleAccounts.accounts)
+    const relative = submitted(
+      edited(draft, EditorMessage.TypedOutflow({ text: "+2" })),
+      SampleAccounts.accounts,
+      today
+    )
     expect(Option.map(relative.saving, (saving) => saving.amount)).toEqual(Option.some(dollars(-17.99)))
-    const nonsense = submitted({ ...draft, outflow: "/0" }, SampleAccounts.accounts)
+    const nonsense = submitted({ ...draft, outflow: "/0" }, SampleAccounts.accounts, today)
     expect(Option.map(nonsense.saving, (saving) => saving.amount)).toEqual(Option.some(dollars(-15.99)))
-    const plain = submitted({ ...draft, category: "" }, SampleAccounts.accounts)
+    const plain = submitted({ ...draft, category: "" }, SampleAccounts.accounts, today)
     expect(Option.map(plain.saving, (saving) => saving.assignment)).toEqual(Option.some({ _tag: "None" }))
-    const ready = submitted({ ...draft, category: "ready" }, SampleAccounts.accounts)
+    const ready = submitted({ ...draft, category: "ready" }, SampleAccounts.accounts, today)
     expect(Option.map(ready.saving, (saving) => saving.assignment)).toEqual(Option.some({ _tag: "ReadyToAssign" }))
-    expect(submitted({ ...draft, date: Form.filled("") }, SampleAccounts.accounts).saving).toEqual(Option.none())
+    expect(submitted({ ...draft, date: Form.filled("") }, SampleAccounts.accounts, today).saving).toEqual(Option.none())
+    const repeating = edited(newDraft(today), EditorMessage.ChoseRepeat({ repeat: "monthly" }))
+    expect(submitted(repeating, SampleAccounts.accounts, today).draft.date).toEqual({
+      _tag: "Invalid",
+      value: today,
+      errors: ["A schedule starts after today"]
+    })
+    expect(
+      Option.isSome(submitted({ ...repeating, date: Form.filled("2026-02-16") }, SampleAccounts.accounts, today).saving)
+    ).toBe(true)
   })
 })
 
@@ -350,6 +364,7 @@ describe("repeating and entering schedules", () => {
     const repeating = run([
       Message.StartedAdding(),
       Message.GotEditor({ message: EditorMessage.ChoseRepeat({ repeat: "monthly" }) }),
+      Message.GotEditor({ message: EditorMessage.TypedDate({ text: "2026-02-16" }) }),
       Message.SavedEdit({ andAnother: false })
     ])
     const scheduleId = SampleAccounts.scheduleId(1)

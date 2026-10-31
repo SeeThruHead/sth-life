@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { Option } from "effect"
 import * as fc from "fast-check"
 import { Day, addDays } from "@sth-life/kernel/Day.ts"
 import { AccountId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
@@ -7,14 +8,17 @@ import {
   DayOfMonth,
   Every,
   ScheduleNotFound,
+  ScheduleNotInFuture,
   dueBetween,
   enteredOn,
-  entriesDue,
+  entryOn,
   nextOn,
   repeatChoiceFrom,
   repeatChoices,
   repeatOf,
   repeatText,
+  scheduleStartProblem,
+  startsInFuture,
   upcomingOf
 } from "./Schedule.ts"
 import type { Repeat, Schedule } from "./Schedule.ts"
@@ -125,25 +129,34 @@ describe("Schedule", () => {
   })
 })
 
-const id = (on: Day) => TransactionId.make(`01900000-0000-7000-8000-${on.replaceAll("-", "").padStart(12, "9")}`)
-
-describe("entering what is due", () => {
-  it("every day due since the last entry, up to today, becomes an unapproved transaction with its own id", () => {
+describe("entering an occurrence", () => {
+  it("becomes an unapproved, uncleared transaction for the schedule's account and amount, on the date given", () => {
     const rent = schedule({ _tag: "Months", every: Every.make(1) }, "2026-01-01")
-    const due = entriesDue(rent, day("2026-01-01"), day("2026-03-15"), id)
+    const id = TransactionId.make("01900000-0000-7000-8000-e00000000001")
+    const entry = entryOn(rent, day("2026-02-01"), id, day("2026-01-20"))
 
     assert.deepStrictEqual(
-      due.map((entry) => [entry.on, entry.transaction.date, entry.transaction.approved, entry.transaction.cleared]),
-      [
-        [day("2026-02-01"), day("2026-02-01"), false, "uncleared"],
-        [day("2026-03-01"), day("2026-03-01"), false, "uncleared"]
-      ]
+      [entry.scheduleId, entry.on, entry.transaction.id, entry.transaction.date, entry.transaction.amount],
+      [rent.id, day("2026-02-01"), id, day("2026-01-20"), dollars(-1800)]
     )
+    assert.deepStrictEqual([entry.transaction.approved, entry.transaction.cleared], [false, "uncleared"])
+  })
+})
+
+describe("when a schedule may start", () => {
+  it("only after today, and a schedule for today or earlier is refused with a message for the person", () => {
     assert.deepStrictEqual(
-      due.map((entry) => entry.transaction.id),
-      [id(day("2026-02-01")), id(day("2026-03-01"))]
+      [startsInFuture(day("2026-03-02"), day("2026-03-01")), startsInFuture(day("2026-03-01"), day("2026-03-01"))],
+      [true, false]
     )
-    assert.deepStrictEqual(entriesDue(rent, day("2026-03-01"), day("2026-03-15"), id), [])
+    assert.strictEqual(new ScheduleNotInFuture({ start: day("2026-03-01") }).message, "A schedule starts after today")
+    assert.deepStrictEqual(
+      [
+        scheduleStartProblem(day("2026-03-02"), day("2026-03-01")),
+        scheduleStartProblem(day("2026-02-28"), day("2026-03-01"))
+      ],
+      [Option.none(), Option.some("A schedule starts after today")]
+    )
   })
 })
 

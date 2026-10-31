@@ -31,6 +31,7 @@ export class EventLog extends Context.Service<
     head(storeId: string): Effect.Effect<number>
     append(storeId: string, batch: ReadonlyArray<Event>): Effect.Effect<number, SyncRejected>
     pull(storeId: string, after: number, live: boolean): Stream.Stream<Page, SyncRejected>
+    storesWith(name: string): Effect.Effect<ReadonlyArray<string>>
   }
 >()("sth-life/framework/EventLog") {
   static readonly layer: Layer.Layer<EventLog, never, EventLogRepo> = Layer.effect(
@@ -96,7 +97,9 @@ export class EventLog extends Context.Service<
       const pull = (storeId: string, after: number, isLive: boolean): Stream.Stream<Page, SyncRejected> =>
         Stream.unwrap(Effect.as(reachable(storeId, after), isLive ? live(storeId, after) : history(storeId, after)))
 
-      return EventLog.of({ backendId, head, append, pull })
+      const storesWith = (name: string) => repo.storesWith(name).pipe(Effect.orDie)
+
+      return EventLog.of({ backendId, head, append, pull, storesWith })
     })
   )
 }

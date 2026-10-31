@@ -106,6 +106,7 @@ const styles = stylex.create({
   reconciled: { color: colors.sage },
   editing: { backgroundColor: `color-mix(in srgb, ${colors.accent} 8%, ${colors.surface})`, paddingBlock: "4px" },
   pickers: { display: "flex", flexWrap: "wrap", gap: "8px", marginInlineEnd: "auto" },
+  editorError: { flexBasis: "100%", margin: 0, fontSize: "13px", fontWeight: 600, color: colors.clay },
   buttons: { display: "flex", alignItems: "center", gap: "6px", marginInlineStart: "auto" },
   picker: { width: "auto" },
   scheduledHead: {
@@ -560,6 +561,7 @@ const repeatPicker = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: Edi
 
 const editorActions = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): Html =>
   h.div(sx(h, styles.actions), [
+    ...Form.errors(editor.date).map((text) => h.p([...sx(h, styles.editorError), h.Role("alert")], [text])),
     h.div(sx(h, styles.pickers), [flagPicker(h, props, editor), ...repeatPicker(h, props, editor)]),
     h.div(sx(h, styles.buttons), [
       ...(editor.adding

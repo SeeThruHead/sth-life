@@ -34,6 +34,7 @@ export class EventLogRepo extends Context.Service<
     count(storeId: string, after: number): Effect.Effect<number, EventLogRepoError>
     append(storeId: string, batch: ReadonlyArray<Event>, now: DateTime.Utc): Effect.Effect<void, EventLogRepoError>
     readonly backendId: Effect.Effect<string, EventLogRepoError>
+    storesWith(name: string): Effect.Effect<ReadonlyArray<string>, EventLogRepoError>
   }
 >()("sth-life/framework/EventLogRepo") {
   static readonly layer: Layer.Layer<EventLogRepo, never, SqlClient.SqlClient> = Layer.effect(
@@ -63,6 +64,16 @@ export class EventLogRepo extends Context.Service<
         execute: ({ storeId, after }) =>
           sql`SELECT COUNT(*) AS n FROM framework_events WHERE store_id = ${storeId} AND seq > ${after}`
       })
+
+      const storesNamed = SqlSchema.findAll({
+        Request: Schema.String,
+        Result: Schema.Struct({ store_id: Schema.String }),
+        execute: (name) => sql`SELECT DISTINCT store_id FROM framework_events WHERE name = ${name} ORDER BY store_id`
+      })
+
+      const storesWith = Effect.fn("EventLogRepo.storesWith")(function* (name: string) {
+        return (yield* storesNamed(name)).map((row) => row.store_id)
+      }, repoError)
 
       const backendOf = SqlSchema.findOne({
         Request: Schema.Undefined,
@@ -118,7 +129,7 @@ export class EventLogRepo extends Context.Service<
         return (yield* backendOf(undefined)).id
       }).pipe(repoError, Effect.withSpan("EventLogRepo.backendId"))
 
-      return EventLogRepo.of({ head, after, count, append, backendId })
+      return EventLogRepo.of({ head, after, count, append, backendId, storesWith })
     })
   )
 }

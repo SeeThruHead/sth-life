@@ -28,22 +28,29 @@ const seqs = (pages: ReadonlyArray<{ readonly batch: ReadonlyArray<LiveStoreEven
   pages.flatMap((page) => page.batch.map((entry) => entry.seqNum))
 
 describe("EventLog", () => {
-  it.effect("takes only a batch that continues the store's chain, and each store has its own", () =>
-    Effect.gen(function* () {
-      const log = yield* EventLog
+  it.effect(
+    "takes only a batch that continues the store's chain, each store has its own, and stores are found by an event they hold",
+    () =>
+      Effect.gen(function* () {
+        const log = yield* EventLog
 
-      const head = yield* log.append("a", events(1, 2))
-      const again = yield* log.append("a", [event(2)]).pipe(Effect.flip)
-      const gap = yield* log.append("a", [event(3), event(5)]).pipe(Effect.flip)
-      const empty = yield* log.append("a", []).pipe(Effect.flip)
-      const other = yield* log.append("b", [event(1)])
+        const head = yield* log.append("a", events(1, 2))
+        const again = yield* log.append("a", [event(2)]).pipe(Effect.flip)
+        const gap = yield* log.append("a", [event(3), event(5)]).pipe(Effect.flip)
+        const empty = yield* log.append("a", []).pipe(Effect.flip)
+        const other = yield* log.append("b", [event(1)])
 
-      assert.strictEqual(head, 2)
-      assert.deepStrictEqual([again.reason, again.head], ["ServerAhead", 2])
-      assert.strictEqual(gap.reason, "BadBatch")
-      assert.strictEqual(empty.reason, "BadBatch")
-      assert.strictEqual(other, 1)
-    }).pipe(Effect.provide(TestLayer))
+        assert.strictEqual(head, 2)
+        assert.deepStrictEqual([again.reason, again.head], ["ServerAhead", 2])
+        assert.strictEqual(gap.reason, "BadBatch")
+        assert.strictEqual(empty.reason, "BadBatch")
+        assert.strictEqual(other, 1)
+        yield* log.append("c", [{ ...event(1), name: "v1.Other" }])
+        assert.deepStrictEqual(
+          [yield* log.storesWith("v1.Test"), yield* log.storesWith("v1.Other"), yield* log.storesWith("v1.None")],
+          [["a", "b"], ["c"], []]
+        )
+      }).pipe(Effect.provide(TestLayer))
   )
 
   it.effect("history comes in pages that say how many events are left", () =>

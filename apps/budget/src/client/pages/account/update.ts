@@ -221,7 +221,7 @@ const savedEdit = (model: Model, data: Data, andAnother: boolean): Return =>
   Option.match(model.editing, {
     onNone: () => ({ model }),
     onSome: (draft) => {
-      const checked = submitted(draft, data.accounts)
+      const checked = submitted(draft, data.accounts, data.today)
 
       return Option.match(checked.saving, {
         onNone: () => ({ model: { ...model, editing: Option.some(checked.draft) } }),

@@ -4,7 +4,16 @@ import type { Event } from "@sth-life/framework/Live.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { PayeeId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
-import { ScheduleNotFound, dueBetween, enteredOn, entryOn, nextOn, upcomingOf } from "./Schedule.ts"
+import {
+  ScheduleNotFound,
+  ScheduleNotInFuture,
+  dueBetween,
+  enteredOn,
+  entryOn,
+  nextOn,
+  startsInFuture,
+  upcomingOf
+} from "./Schedule.ts"
 import type { Schedule, ScheduleDraft, Upcoming } from "./Schedule.ts"
 import type { AccountId, CategoryId, UserId } from "../../kernel/Ids.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
@@ -125,7 +134,13 @@ export class Transactions extends Context.Service<
       today: Day
     ): Effect.Effect<Reconciled, ReconcileMismatch>
     upcoming(userId: UserId): Effect.Effect<ReadonlyArray<Upcoming>>
-    schedule(userId: UserId, draft: ScheduleDraft, onBudget: boolean, today: Day): Effect.Effect<Schedule, Refused>
+    schedule(
+      userId: UserId,
+      draft: ScheduleDraft,
+      onBudget: boolean,
+      today: Day
+    ): Effect.Effect<Schedule, Refused | ScheduleNotInFuture>
+    enterDue(userId: UserId, today: Day): Effect.Effect<number>
     enterNext(userId: UserId, scheduleId: ScheduledTransactionId, today: Day): Effect.Effect<Recorded, ScheduleNotFound>
   }
 >()("budget/domains/transactions/Transactions") {
@@ -345,19 +360,27 @@ export class Transactions extends Context.Service<
         onBudget: boolean,
         today: Day
       ) {
+        if (!startsInFuture(draft.start, today)) return yield* new ScheduleNotInFuture({ start: draft.start })
         const saved: Schedule = { ...draft, id: yield* newId(ScheduledTransactionId) }
         const asTransaction = entryOn(saved, saved.start, yield* newId(TransactionId), saved.start).transaction
         yield* allowed(userId, asTransaction, onBudget)
-        const due = yield* Effect.forEach(dueBetween(saved, null, today), (on) =>
-          Effect.map(newId(TransactionId), (id) => entryOn(saved, on, id, on))
-        )
-        yield* recorded(
-          userId,
-          events.scheduleSaved({ schedule: saved }),
-          ...due.map((entry) => events.scheduledEntered(entry))
-        )
+        yield* recorded(userId, events.scheduleSaved({ schedule: saved }))
 
         return saved
+      }, Effect.provideContext(context))
+
+      const enterDue = Effect.fn("Transactions.enterDue")(function* (userId: UserId, today: Day) {
+        const stored = yield* repo.schedules(userId).pipe(Effect.orDie)
+        const due = stored.flatMap(({ schedule: saved, lastEntered }) =>
+          dueBetween(saved, lastEntered, today).map((on) => ({ saved, on }))
+        )
+        const entries = yield* Effect.forEach(due, ({ saved, on }) =>
+          Effect.map(newId(TransactionId), (id) => entryOn(saved, on, id, on))
+        )
+        if (entries.length === 0) return 0
+        yield* recorded(userId, ...entries.map((entry) => events.scheduledEntered(entry)))
+
+        return entries.length
       }, Effect.provideContext(context))
 
       const enterNext = Effect.fn("Transactions.enterNext")(function* (
@@ -429,6 +452,7 @@ export class Transactions extends Context.Service<
         reconcile,
         upcoming,
         schedule,
+        enterDue,
         enterNext,
         assign,
         move,

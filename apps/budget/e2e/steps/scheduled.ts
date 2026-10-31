@@ -88,3 +88,23 @@ When("I enter the scheduled {string} on {string} now", async ({ page }, payee: s
     .getByRole("button", { name: `Enter ${payee} now` })
     .click()
 })
+
+When(
+  "I schedule {string} spending {string} in {string} every {string} from today on {string}",
+  async ({ page }, payee: string, amount: string, category: string, repeat: string, account: string) => {
+    await openAccount(page, account)
+    await page.getByRole("button", { name: "Add Transaction" }).click()
+    const editor = page.getByLabel("Transaction being edited").first()
+    await editor.getByRole("combobox", { name: "Payee" }).fill(payee)
+    await editor.getByRole("combobox", { name: "Category" }).selectOption({ label: category })
+    await editor.getByRole("textbox", { name: "Outflow" }).fill(amount)
+    await page.getByRole("combobox", { name: "Repeat" }).selectOption({ label: repeat })
+    await page.getByRole("button", { name: "Save", exact: true }).click()
+  }
+)
+
+Then("nothing is scheduled on {string}", async ({ page }, account: string) => {
+  await page.getByRole("button", { name: "Cancel", exact: true }).click()
+  await openAccount(page, account)
+  await expect(scheduled(page)).toHaveCount(0)
+})

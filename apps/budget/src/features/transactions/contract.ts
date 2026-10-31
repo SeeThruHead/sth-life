@@ -4,7 +4,13 @@ import { RpcGroup } from "effect/rpc"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { AccountId, PayeeId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
-import { Repeat, Schedule, ScheduleNotFound, Upcoming } from "../../domains/transactions/Schedule.ts"
+import {
+  Repeat,
+  Schedule,
+  ScheduleNotFound,
+  ScheduleNotInFuture,
+  Upcoming
+} from "../../domains/transactions/Schedule.ts"
 import { Milliunits } from "../../kernel/Money.ts"
 import { AccountClosed, AccountNotFound } from "../../domains/configuration/Account.ts"
 import { BeforeBudget, NoBudget } from "../../domains/configuration/Budget.ts"
@@ -174,7 +180,7 @@ export const RecordTransfer = Action.command("RecordTransfer", {
 })
 
 export const ScheduleTransaction = Action.command("ScheduleTransaction", {
-  description: `Save a transaction that repeats (or happens once, later) as a schedule in an open account. It waits on its next date and changes no balance until it is entered; any dates from start up to today are entered at once. repeat is { _tag: "Once" }, { _tag: "Days" | "Weeks" | "Months", every } or { _tag: "TwiceAMonth", first, second }; a yearly schedule is Months every 12. ends is the last date it may run. ${placements} ${amounts}`,
+  description: `Save a transaction that repeats (or happens once, later) as a schedule in an open account. start is after today. It waits on its next date and changes no balance until it is entered, which happens at midnight in the owner's time zone on each date it is due. repeat is { _tag: "Once" }, { _tag: "Days" | "Weeks" | "Months", every } or { _tag: "TwiceAMonth", first, second }; a yearly schedule is Months every 12. ends is the last date it may run. ${placements} ${amounts}`,
   input: {
     accountId: AccountId,
     start: Day,
@@ -188,6 +194,7 @@ export const ScheduleTransaction = Action.command("ScheduleTransaction", {
   },
   success: Schedule,
   error: Schema.Union([
+    ScheduleNotInFuture,
     NoBudget,
     BeforeBudget,
     AccountNotFound,

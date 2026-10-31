@@ -13,7 +13,8 @@ import {
   repeatChoiceFrom,
   repeatChoices,
   repeatOf,
-  repeatText
+  repeatText,
+  scheduleStartProblem
 } from "../../domains/transactions/Schedule.ts"
 import { Placement } from "../../domains/transactions/Ledger.ts"
 
@@ -29,7 +30,7 @@ export const BudgetView = Schema.Struct({
 })
 export type BudgetView = typeof BudgetView.Type
 
-export { openedAs, repeatChoiceFrom, repeatChoices, repeatOf, repeatText }
+export { openedAs, repeatChoiceFrom, repeatChoices, repeatOf, repeatText, scheduleStartProblem }
 export {
   AccountName,
   AccountType,

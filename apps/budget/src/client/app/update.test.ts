@@ -497,7 +497,11 @@ describe("saving in the register", () => {
       names(editing(update(started, Message.Navigated({ destination: { _tag: "Accounts" } })).model, typed)),
       ["RecordEntry"]
     )
-    const repeating = editing(inAccount, [...typed, Editor.EditorMessage.ChoseRepeat({ repeat: "weekly" })])
+    const repeating = editing(inAccount, [
+      ...typed,
+      Editor.EditorMessage.ChoseRepeat({ repeat: "weekly" }),
+      Editor.EditorMessage.TypedDate({ text: "2026-02-16" })
+    ])
     const entered = update(
       inAccount,
       Message.GotAccount({ message: AccountUi.Message.PressedEnter({ scheduleId: SampleAccounts.scheduleId(1) }) })

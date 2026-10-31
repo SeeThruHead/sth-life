@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { Day, addDays, daysBetween } from "@sth-life/kernel/Day.ts"
 import { AccountId, PayeeId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
 import { Milliunits } from "../../kernel/Money.ts"
@@ -40,6 +40,20 @@ export const Schedule = Schema.Struct({
 export type Schedule = typeof Schedule.Type
 
 export type ScheduleDraft = Omit<Schedule, "id">
+
+export class ScheduleNotInFuture extends Schema.TaggedError<ScheduleNotInFuture, { readonly brand: unique symbol }>()(
+  "ScheduleNotInFuture",
+  { start: Day }
+) {
+  override get message() {
+    return "A schedule starts after today"
+  }
+}
+
+export const startsInFuture = (start: Day, today: Day): boolean => start > today
+
+export const scheduleStartProblem = (start: Day, today: Day): Option.Option<string> =>
+  startsInFuture(start, today) ? Option.none() : Option.some(new ScheduleNotInFuture({ start }).message)
 
 export class ScheduleNotFound extends Schema.TaggedError<ScheduleNotFound, { readonly brand: unique symbol }>()(
   "ScheduleNotFound",
@@ -161,13 +175,6 @@ export const entryOn = (schedule: Schedule, on: Day, id: TransactionId, date: Da
     placement: schedule.placement
   }
 })
-
-export const entriesDue = (
-  schedule: Schedule,
-  lastEntered: Day | null,
-  today: Day,
-  newId: (on: Day) => TransactionId
-): ReadonlyArray<Due> => dueBetween(schedule, lastEntered, today).map((on) => entryOn(schedule, on, newId(on), on))
 
 export const enteredOn = (next: Day, today: Day): Day => (next > today ? today : next)
 

@@ -18,6 +18,7 @@ import { Ynab } from "../domains/ynab/Ynab.ts"
 import { YnabTools } from "../features/ynab/contract.ts"
 import { YnabHandlers, YnabToolHandlers } from "../features/ynab/handlers.ts"
 import { scheduledSync, syncing } from "../features/ynab/scheduled.ts"
+import { scheduledEntering } from "../features/transactions/entering.ts"
 import { Api } from "./Api.ts"
 import { schema } from "./LiveSchema.ts"
 import { migrations } from "./migrations.ts"
@@ -49,7 +50,7 @@ export const declaration = {
   ),
   domains: Layer.mergeAll(Configuration.layer, Transactions.layer, Ynab.layer),
   deliverers: syncing,
-  jobs: scheduledSync,
+  jobs: Layer.mergeAll(scheduledSync, scheduledEntering),
   newUserPreferences: Life.standardPreferences
 }
 
