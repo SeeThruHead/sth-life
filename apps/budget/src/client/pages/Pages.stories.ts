@@ -379,6 +379,18 @@ export const DesktopPalette: StoryObj = {
   }
 }
 
+export const DesktopHelp: StoryObj = {
+  name: "App on a desktop, keyboard help",
+  parameters: { layout: "fullscreen" },
+  render: (_args, { globals }: Context) =>
+    Programs.app(appearanceOf(globals), 1400, false, Option.some(Sample.budget), false, { help: true }),
+  play: async ({ canvas }) => {
+    const help = within(await canvas.findByRole("dialog", { name: "Keyboard shortcuts" }))
+    await waitFor(() => expect(help.getByRole("button", { name: "Close" })).toHaveFocus())
+    await expect(help.getByRole("region", { name: "Go to" })).toHaveTextContent("Go to net worth⌃A G W")
+  }
+}
+
 export const PhonePalette: StoryObj = {
   name: "App on a phone, the command palette",
   render: (_args, { globals }: Context) =>

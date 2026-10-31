@@ -1,6 +1,6 @@
 ---
 id: bud-o9kr
-status: open
+status: closed
 deps: [bud-hlq4]
 links: []
 created: 2026-10-31T20:40:37Z

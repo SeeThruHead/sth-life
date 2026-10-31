@@ -55,3 +55,19 @@ export const matches = (
   mac: boolean,
   query: string
 ): ReadonlyArray<Entry> => ranked(entriesOf(bindings, accounts, mac), query)
+
+export type HelpGroup = {
+  readonly group: string
+  readonly rows: ReadonlyArray<{ readonly title: string; readonly keys: string }>
+}
+
+export const helpGroups = (bindings: ReadonlyArray<Keymap.Bound>, mac: boolean): ReadonlyArray<HelpGroup> =>
+  [...new Set(bindings.map((entry) => entry.command.group))].map((group) => ({
+    group,
+    rows: bindings
+      .filter((entry) => entry.command.group === group)
+      .map((entry) => ({
+        title: entry.command.title,
+        keys: entry.keys.map((keys) => Keymap.describe(keys, mac)).join(", ")
+      }))
+  }))

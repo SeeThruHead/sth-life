@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { Option } from "effect"
 import { bound } from "@sth-life/framework/Keymap.ts"
 import { commands } from "./keymap.ts"
-import { entriesOf, matches, paletteKey } from "./palette.ts"
+import { entriesOf, helpGroups, matches, paletteKey } from "./palette.ts"
 
 const bindings = bound(commands, {})
 const accounts = [{ id: "a1", name: "Chequing" }]
@@ -17,6 +17,17 @@ describe("the command palette's entries", () => {
     expect(entries.some((entry) => entry.id.startsWith("command:item."))).toBe(false)
     expect(entries.some((entry) => entry.id.startsWith("command:pane."))).toBe(false)
     expect(entriesOf(bound(commands, { undo: [] }), [], false)[0]).toMatchObject({ id: "command:undo", keys: "" })
+  })
+
+  it("keyboard help lists every command under its group with all its keys", () => {
+    const groups = helpGroups(bound(commands, { undo: [] }), false)
+
+    expect(groups[0]).toMatchObject({ group: "Edit" })
+    expect(groups[0]?.rows.slice(0, 2)).toEqual([
+      { title: "Undo", keys: "" },
+      { title: "Redo", keys: "Ctrl+Shift+Z, Ctrl+Y" }
+    ])
+    expect(groups.map((group) => group.group)).toEqual(["Edit", "Transactions", "Go to", "Panes"])
   })
 
   it("a search narrows and ranks them", () => {

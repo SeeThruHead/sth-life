@@ -77,7 +77,8 @@ export const Model = Schema.Struct({
   history: History,
   keyPending: Schema.Array(Schema.String),
   mac: Schema.Boolean,
-  palette: Schema.NullOr(Schema.Struct({ query: Schema.String, at: Schema.Int }))
+  palette: Schema.NullOr(Schema.Struct({ query: Schema.String, at: Schema.Int })),
+  help: Schema.Boolean
 })
 export type Model = typeof Model.Type
 
@@ -96,7 +97,8 @@ export const initial = (width: number, origin: string, pocketId: boolean, demo =
   history: { canUndo: false, canRedo: false },
   keyPending: [],
   mac,
-  palette: null
+  palette: null,
+  help: false
 })
 
 export const ready = (data: Data): Ready => ({ _tag: "Ready", data, at: { _tag: "Budget" }, ui: initialUi })

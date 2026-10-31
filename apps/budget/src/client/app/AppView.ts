@@ -4,11 +4,12 @@ import * as Keymap from "@sth-life/framework/Keymap.ts"
 import { WithKeyHint } from "@sth-life/framework/client/components/layout/KeyHint.ts"
 import type { KeyHintProps } from "@sth-life/framework/client/components/layout/KeyHint.ts"
 import { commands } from "../lib/keymap.ts"
-import { paletteKey } from "../lib/palette.ts"
+import { helpGroups, paletteKey } from "../lib/palette.ts"
 import type { PaletteKey } from "../lib/palette.ts"
 import { CommandPalette } from "@sth-life/framework/client/components/layout/CommandPalette.ts"
 import { shownEntries } from "./palette.ts"
-import { FocusPalette } from "./mounts.ts"
+import { FocusOverlay } from "./mounts.ts"
+import { KeyHelp } from "@sth-life/framework/client/components/layout/KeyHelp.ts"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { Centered } from "@sth-life/framework/client/components/layout/Centered.ts"
 import { Screen } from "@sth-life/framework/client/components/layout/Screen.ts"
@@ -237,15 +238,26 @@ const palette = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> => 
       onKey: (key, modifiers) => Option.map(paletteKey(key, modifiers.ctrlKey), (found) => paletteMessage(found, at)),
       onChoose: (index) => Message.ChosePalette({ index }),
       onClose: Message.ClosedPalette(),
-      focus: FocusPalette()
+      focus: FocusOverlay()
     })
   ]
 }
 
+const help = (h: HtmlBuilder<Message>, model: Model, session: Ready): ReadonlyArray<Html> =>
+  model.help
+    ? [
+        KeyHelp(h, {
+          groups: helpGroups(Keymap.bound(commands, session.data.profile.profile.preferences.keys), model.mac),
+          onClose: Message.ClosedHelp(),
+          focus: FocusOverlay()
+        })
+      ]
+    : []
+
 const ready = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
   WithKeyHint(h, {
     hint: keyHint(model, session),
-    overlays: palette(h, model),
+    overlays: [...palette(h, model), ...help(h, model, session)],
     child: Option.match(session.data.budget, {
       onNone: () => startPage(h, session),
       onSome: (budget) => started(h, model, session, budget)

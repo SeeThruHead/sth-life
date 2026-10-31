@@ -477,10 +477,12 @@ export const update = (model: Model, message: Message): Return =>
     MovedPalette: ({ step }) => ({ model: movedPalette(model, step) }),
     ChosePalette: ({ index }) => chosePalette(model, index),
     ClosedPalette: () => ({ model: { ...model, palette: null } }),
+    ClosedHelp: () => ({ model: { ...model, help: false } }),
     Keyed: ({ pending, command }) => {
       const next = { ...model, keyPending: pending }
       if (command === null) return { model: next }
       if (command === "palette") return { model: { ...next, palette: { query: "", at: 0 } } }
+      if (command === "help") return { model: { ...next, help: !next.help } }
 
       return onReady(next, (session) => keyCommand(session, command))
     },

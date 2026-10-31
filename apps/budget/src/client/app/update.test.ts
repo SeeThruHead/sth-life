@@ -449,6 +449,10 @@ describe("the live budget", () => {
     assert.isNull(update(opened, Message.ClosedPalette()).model.palette)
     assert.deepStrictEqual(update(started, Message.TypedPalette({ text: "x" })).model, started)
     assert.deepStrictEqual(update(phone, keyed("palette")).model.palette, { query: "", at: 0 })
+    const helping = update(started, keyed("help")).model
+    assert.isTrue(helping.help)
+    assert.isFalse(update(helping, keyed("help")).model.help)
+    assert.isFalse(update(helping, Message.ClosedHelp()).model.help)
   })
 
   it("a leader waits with what was pressed, and each command goes where it says or starts a transaction", () => {

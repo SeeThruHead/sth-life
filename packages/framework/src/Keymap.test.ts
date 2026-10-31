@@ -106,6 +106,7 @@ describe("Keymap", () => {
     expect(described("Mod+Shift+p", false)).toBe("Ctrl+Shift+P")
     expect(described("Ctrl+a g w", true)).toBe("⌃A G W")
     expect(described("Alt+Enter", false)).toBe("Alt+Enter")
+    expect(described("ArrowDown", false)).toBe("↓")
     expect(sequenceOf(" Ctrl+a  n ")).toEqual(["Ctrl+a", "n"])
     expect(described("Hyper+x", true)).toBe("HyperX")
   })

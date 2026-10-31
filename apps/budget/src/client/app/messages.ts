@@ -49,6 +49,7 @@ export const Message = defineMessageUnion({
   MovedPalette: { step: Schema.Int },
   ChosePalette: { index: Schema.Int },
   ClosedPalette: {},
+  ClosedHelp: {},
   StoreChanged: {},
   GotStart: { message: Start.Message },
   GotShell: { message: ShellUi.Message },

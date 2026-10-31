@@ -183,6 +183,14 @@ export const conflicts = (bindings: ReadonlyArray<Bound>): ReadonlyArray<Conflic
       commands: [first.id, second.id]
     }))
 
+const keyNames: Readonly<Record<string, string>> = {
+  ArrowDown: "↓",
+  ArrowUp: "↑",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  Escape: "Esc"
+}
+
 const macOrder = ["Ctrl", "Alt", "Shift", "Meta", "Mod"]
 
 const pcOrder = ["Ctrl", "Mod", "Meta", "Alt", "Shift"]
@@ -198,7 +206,7 @@ const modifierShown = (part: string, mac: boolean): string => {
 const shown = (chord: string, mac: boolean): string => {
   const parts = chord.split("+")
   const key = parts.slice(-1).join("")
-  const label = key.length === 1 ? key.toUpperCase() : key
+  const label = key.length === 1 ? key.toUpperCase() : (keyNames[key] ?? key)
   const mods = parts
     .slice(0, -1)
     .toSorted((first, second) => (mac ? macOrder : pcOrder).indexOf(first) - (mac ? macOrder : pcOrder).indexOf(second))
