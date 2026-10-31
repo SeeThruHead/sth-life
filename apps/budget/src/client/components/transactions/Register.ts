@@ -450,6 +450,7 @@ export type RegisterMessages<M> = {
     readonly openPicker: (line: number | null) => M
     readonly closePicker: M
     readonly search: (text: string) => M
+    readonly chooseFirst: (orClose: boolean) => M
     readonly cancel: M
     readonly focus: MountAction<M>
   }
@@ -696,9 +697,9 @@ const categoryPicker = <M>(
     full: props.compact,
     query: editor.picking?.query ?? "",
     groups: line === null ? editor.pickerGroups : editor.linePickerGroups,
-    actions: [],
     onOpen: messages.openPicker(line),
     onClose: messages.closePicker,
+    chooseFirst: messages.chooseFirst,
     onSearch: messages.search,
     onChoose,
     stay: props.messages.stay,

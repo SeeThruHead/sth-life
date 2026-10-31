@@ -84,6 +84,7 @@ export const Message = defineMessageUnion({
   ClosedMenu: {},
   StartedAdding: {},
   GotEditor: { message: EditorMessage },
+  ChoseFirstMatch: { orClose: Schema.Boolean },
   SavedEdit: { andAnother: Schema.Boolean },
   CancelledEdit: {},
   DeletedEdit: {},
@@ -145,7 +146,19 @@ export type Data = {
   readonly cleared: Milliunits
   readonly working: Milliunits
   readonly accountId: Option.Option<AccountId>
+  readonly firstMatch: (draft: Draft) => Option.Option<string>
 }
+
+const choiceOf = (draft: Draft, key: string): EditorMessage =>
+  draft.picking === null || draft.picking.line === null
+    ? EditorMessage.ChoseCategory({ key })
+    : EditorMessage.ChoseLineCategory({ index: draft.picking.line, key })
+
+const firstChosen = (draft: Draft, data: Data, orClose: boolean): Draft =>
+  Option.match(data.firstMatch(draft), {
+    onNone: () => (orClose ? edited(draft, EditorMessage.ClosedPicker()) : draft),
+    onSome: (key) => edited(draft, choiceOf(draft, key))
+  })
 
 const closing = (model: Model, data: Data): Return => {
   if (Option.isNone(data.accountId)) return { model }
@@ -326,6 +339,9 @@ export const update = (model: Model, message: Message, data: Data): Return =>
     StartedAdding: () => ({ model: { ...model, editing: Option.some(newDraft(data.today)) } }),
     GotEditor: ({ message: child }) => ({
       model: { ...model, editing: Option.map(model.editing, (draft) => edited(draft, child)) }
+    }),
+    ChoseFirstMatch: ({ orClose }) => ({
+      model: { ...model, editing: Option.map(model.editing, (draft) => firstChosen(draft, data, orClose)) }
     }),
     SavedEdit: ({ andAnother }) => savedEdit(model, data, andAnother),
     PressedEnter: ({ scheduleId }) => ({ model, outMessage: OutMessage.EnterScheduled({ scheduleId }) }),

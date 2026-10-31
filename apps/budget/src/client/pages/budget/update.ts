@@ -28,7 +28,7 @@ import { Milliunits, milliunits } from "../../../kernel/Money.ts"
 import { moneyText } from "../../../kernel/MoneyInput.ts"
 import { Target } from "../../../domains/configuration/Category.ts"
 import { TargetDraft, TargetMessage, draftOf, edited, submitted } from "./target.ts"
-import { covered } from "./covering.ts"
+import { chosenSource, coverGroups, covered } from "./covering.ts"
 
 const nameForm = Form.make({ name: CategoryNameInput })
 
@@ -129,6 +129,7 @@ export const Message = defineMessageUnion({
   PressedCoverAll: {},
   PressedCover: { categoryId: CategoryId },
   ChoseCoverSource: { key: Schema.String },
+  ChoseFirstCover: { orClose: Schema.Boolean },
   OpenedCoverPicker: {},
   ClosedCoverPicker: {},
   SearchedCover: { text: Schema.String },
@@ -331,6 +332,14 @@ const choseSource = (model: Model, key: string): Model =>
 const coverPicker = (model: Model, picking: boolean, query: string): Model =>
   model.opened._tag === "Covering" ? { ...model, opened: { ...model.opened, picking, query } } : model
 
+const firstCover = (model: Model, data: Data, orClose: boolean): Model => {
+  if (model.opened._tag !== "Covering") return model
+  const first = coverGroups(data, model.opened.query, chosenSource(data, model.opened.from)?.key ?? "")[0]?.items[0]
+  if (first !== undefined) return choseSource(model, first.value)
+
+  return orClose ? coverPicker(model, false, "") : model
+}
+
 const coveredOut = (model: Model, data: Data): Return => {
   const opened = model.opened
   if (opened._tag !== "Covering") return { model }
@@ -499,6 +508,7 @@ const respond = (model: Model, message: Message, data: Data): Return =>
       }
     }),
     ChoseCoverSource: ({ key }) => ({ model: choseSource(model, key) }),
+    ChoseFirstCover: ({ orClose }) => ({ model: firstCover(model, data, orClose) }),
     OpenedCoverPicker: () => ({ model: coverPicker(model, true, "") }),
     ClosedCoverPicker: () => ({ model: coverPicker(model, false, "") }),
     SearchedCover: ({ text }) => ({ model: coverPicker(model, true, text) }),

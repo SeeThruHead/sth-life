@@ -1,8 +1,6 @@
 import { Option } from "effect"
-import { chosenSource, shortIn, sourcesOf } from "./covering.ts"
-import type { Source } from "./covering.ts"
-import { searched } from "../../lib/picking.ts"
-import type { PickerGroup, PickerItem } from "../../components/transactions/CategoryPicker.ts"
+import { chosenSource, coverGroups, shortIn, sourcesOf } from "./covering.ts"
+import type { PickerGroup } from "../../components/transactions/CategoryPicker.ts"
 import type { CoverLine } from "../../components/budget/CoverPanel.ts"
 import * as Form from "@sth-life/framework/Form.ts"
 import { categoriesOf, targetDate } from "../../../domains/configuration/Category.ts"
@@ -487,30 +485,6 @@ export type CoverShown = {
   readonly giving: string
 }
 
-const sourceItem = (source: Source, label: string): PickerItem => ({
-  value: source.key,
-  label,
-  available: money(source.has),
-  overspent: false
-})
-
-const sourceGroups = (data: Data): ReadonlyArray<PickerGroup> => {
-  const sources = sourcesOf(data)
-  const ready = sources.filter((source) => source.category === null)
-
-  return [
-    { group: "Inflow", items: ready.map((source) => sourceItem(source, "Ready to Assign")) },
-    ...data.groups.map((group) => ({
-      group: group.name,
-      items: sources.flatMap((source) =>
-        source.category !== null && group.categories.some((category) => category.id === source.category?.id)
-          ? [sourceItem(source, source.category.name)]
-          : []
-      )
-    }))
-  ]
-}
-
 export const coverFrom = (data: Data, ui: Model): Option.Option<CoverShown> => {
   const opened = ui.opened
   if (opened._tag !== "Covering") return Option.none()
@@ -522,7 +496,7 @@ export const coverFrom = (data: Data, ui: Model): Option.Option<CoverShown> => {
     lines: shorts.map((short) => ({ name: short.category.name, short: money(0 - short.shortfall.short) })),
     left: money(left),
     any: sourcesOf(data).length > 0,
-    groups: searched(sourceGroups(data), opened.query, chosen?.key ?? ""),
+    groups: coverGroups(data, opened.query, chosen?.key ?? ""),
     chosen: chosen?.key ?? "",
     shown: chosen === undefined ? "" : (chosen.category?.name ?? "Ready to Assign"),
     open: opened.picking,

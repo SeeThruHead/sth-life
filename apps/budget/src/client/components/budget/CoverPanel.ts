@@ -41,6 +41,7 @@ export type CoverPanelProps<M> = {
   readonly giving: string
   readonly onOpen: M
   readonly onClosePicker: M
+  readonly chooseFirst: (orClose: boolean) => M
   readonly onSearch: (text: string) => M
   readonly stay: M
   readonly onChoose: (value: string) => M
@@ -64,9 +65,9 @@ const source = <M>(h: HtmlBuilder<M>, props: CoverPanelProps<M>): ReadonlyArray<
             inline: true,
             query: props.query,
             groups: props.groups,
-            actions: [],
             onOpen: props.onOpen,
             onClose: props.onClosePicker,
+            chooseFirst: props.chooseFirst,
             onSearch: props.onSearch,
             onChoose: props.onChoose,
             stay: props.stay,

@@ -696,7 +696,7 @@ export const CoveringAll: StoryObj = {
     await waitFor(() => expect(panel.getByRole("combobox", { name: /^Cover from/ })).toHaveValue(""))
     await userEvent.type(panel.getByRole("combobox", { name: /^Cover from/ }), "coff")
     await waitFor(() => expect(panel.queryByRole("option", { name: /^Ready to Assign/ })).toBeNull())
-    await userEvent.click(await panel.findByRole("option", { name: "☕ Coffee $2.00" }))
+    await userEvent.keyboard("{Enter}")
     await userEvent.click(await panel.findByRole("button", { name: "Cover $2.00" }))
     await waitFor(() => expect(panel.getByRole("status")).toHaveTextContent("$78.00"))
     await userEvent.click(await panel.findByRole("button", { name: "Cover $78.00" }))

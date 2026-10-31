@@ -5,7 +5,6 @@ import type { MountAction } from "foldkit/mount"
 import { sx } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 import { Icon } from "../icons/Icon.ts"
-import type { IconName } from "../icons/Icon.ts"
 
 const styles = stylex.create({
   anchor: { position: "relative", minWidth: 0, width: "100%" },
@@ -55,7 +54,8 @@ const styles = stylex.create({
     cursor: "auto"
   },
   inline: {
-    position: "static",
+    position: "relative",
+    top: "auto",
     width: "100%",
     maxHeight: "300px",
     marginTop: "6px",
@@ -163,32 +163,7 @@ const styles = stylex.create({
     whiteSpace: "nowrap"
   },
   overspent: { backgroundColor: colors.clay, color: colors.accentInk, fontWeight: 650 },
-  empty: { margin: 0, paddingBlock: "14px", paddingInline: "14px", color: colors.inkSoft, fontSize: "14px" },
-  actions: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "6px",
-    padding: "10px",
-    backgroundColor: colors.surface,
-    boxShadow: `inset 0 1px 0 ${colors.line}`
-  },
-  action: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "6px",
-    height: "32px",
-    paddingInline: "10px",
-    borderRadius: "999px",
-    borderWidth: "1.5px",
-    borderStyle: "solid",
-    borderColor: colors.line,
-    backgroundColor: { default: colors.raised, ":hover": colors.bg },
-    color: colors.ink,
-    font: "inherit",
-    fontSize: "13px",
-    fontWeight: 650,
-    cursor: "pointer"
-  }
+  empty: { margin: 0, paddingBlock: "14px", paddingInline: "14px", color: colors.inkSoft, fontSize: "14px" }
 })
 
 export type PickerItem = {
@@ -200,8 +175,6 @@ export type PickerItem = {
 
 export type PickerGroup = { readonly group: string; readonly items: ReadonlyArray<PickerItem> }
 
-export type PickerAction = { readonly value: string; readonly label: string; readonly icon: IconName }
-
 export type CategoryPickerProps<M> = {
   readonly listId: string
   readonly label: string
@@ -212,30 +185,27 @@ export type CategoryPickerProps<M> = {
   readonly inline?: boolean
   readonly query: string
   readonly groups: ReadonlyArray<PickerGroup>
-  readonly actions: ReadonlyArray<PickerAction>
   readonly onOpen: M
   readonly onClose: M
   readonly onSearch: (text: string) => M
   readonly onChoose: (value: string) => M
+  readonly chooseFirst: (orClose: boolean) => M
   readonly stay: M
   readonly focus: MountAction<M>
 }
 
 const firstValue = (groups: ReadonlyArray<PickerGroup>): string | undefined => groups[0]?.items[0]?.value
 
-const chooseFirst = <M>(props: CategoryPickerProps<M>): Option.Option<M> =>
-  Option.map(Option.fromUndefinedOr(firstValue(props.groups)), props.onChoose)
-
 const typedKeys =
   <M>(props: CategoryPickerProps<M>) =>
   (key: string, modifiers: { readonly shiftKey: boolean }): M => {
     if (!props.open) return props.stay
     if (key === "Escape") return props.onClose
-    if (key === "Tab") return Option.getOrElse(chooseFirst(props), () => props.onClose)
+    if (key === "Tab") return props.chooseFirst(true)
     if (key !== "Enter") return props.stay
     if (modifiers.shiftKey) return props.stay
 
-    return Option.getOrElse(chooseFirst(props), () => props.stay)
+    return props.chooseFirst(false)
   }
 
 const option = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>, item: PickerItem, first: boolean): Html =>
@@ -297,7 +267,7 @@ const pickerKeys =
     if (key === "Escape") return Option.some(props.onClose)
     if (key !== "Enter") return Option.none()
 
-    return chooseFirst(props)
+    return Option.some(props.chooseFirst(false))
   }
 
 const search = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>): Html =>
@@ -365,20 +335,7 @@ const panel = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>): ReadonlyArr
       h.div(
         [...sx(h, styles.list), h.Id(props.listId), h.Role("listbox"), h.AriaLabel("Categories")],
         listing(h, props)
-      ),
-      ...(props.actions.length === 0
-        ? []
-        : [
-            h.div(
-              sx(h, styles.actions),
-              props.actions.map((action) =>
-                h.button(
-                  [...sx(h, styles.action), h.Type("button"), h.OnClick(props.onChoose(action.value))],
-                  [Icon(h, { name: action.icon, size: 14 }), action.label]
-                )
-              )
-            )
-          ])
+      )
     ]
   )
 ]

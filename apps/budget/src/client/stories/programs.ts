@@ -80,7 +80,8 @@ export const settings = (
   appearance: Appearance,
   frame: "phone" | "wide",
   ui = SettingsUpdate.initial,
-  data = Sample.data(appearance)
+  data = Sample.data(appearance),
+  travelling = false
 ) =>
   mount<SettingsUpdate.Model, SettingsUpdate.Message>(
     {
@@ -91,7 +92,7 @@ export const settings = (
       }),
       view: (state, h) =>
         (frame === "phone" ? SettingsPage.page : SettingsPage.deskPage)(
-          SettingsProps.propsFrom(data, state, "https://budget.example"),
+          SettingsProps.propsFrom(data, state, "https://budget.example", false, travelling),
           h
         )
     },
@@ -583,7 +584,8 @@ const accountStep = (story: AppStory, message: AccountUi.Message): AppStory => {
     cleared: AccountProps.clearedOf(pageOf(story)),
     working: AccountProps.workingOf(pageOf(story)),
     accountId: pageOf(story).accountId,
-    today
+    today,
+    firstMatch: (draft) => AccountProps.firstMatch(pageOf(story), draft)
   })
   const updated = { ...story, account: next.model }
 

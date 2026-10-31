@@ -9,11 +9,13 @@ import { TransactionId } from "../../../kernel/Ids.ts"
 import * as SampleAccounts from "../../sample/accounts.ts"
 import * as SampleBudget from "../../sample/budget.ts"
 import { EditorMessage, categoryKey, draftOf, edited, flagFrom, newDraft, submitted } from "./editor.ts"
+import type { Draft } from "./editor.ts"
 import {
   accountName,
   categoryOptions,
   reconcileView,
   editorView,
+  firstMatch,
   moveTargets,
   pageFrom,
   rowsOf,
@@ -42,7 +44,8 @@ const data = {
   today,
   cleared: dollars(3959.51),
   working: dollars(3959.51),
-  accountId: Option.some(checking)
+  accountId: Option.some(checking),
+  firstMatch: (draft: Draft) => firstMatch(page, draft)
 }
 
 const run = (messages: ReadonlyArray<Message>, model: Model = initial): Return =>
@@ -345,6 +348,47 @@ describe("choosing a category in the editor", () => {
     expect(edited(searching, EditorMessage.ClosedPicker()).picking).toBeNull()
     const transfer = edited(searching, EditorMessage.ChoseCategory({ key: "transfer:Visa" }))
     expect(transfer).toMatchObject({ payee: "Transfer: Visa", category: "", picking: null })
+  })
+
+  it("Tab or Enter takes the top match of what was typed by the time the key arrives, for the transaction or a split line", () => {
+    const adding = run([Message.StartedAdding()]).model
+    const typed = run(
+      [
+        Message.GotEditor({ message: EditorMessage.OpenedPicker({ line: null }) }),
+        Message.GotEditor({ message: EditorMessage.SearchedCategories({ text: "coff" }) }),
+        Message.ChoseFirstMatch({ orClose: true })
+      ],
+      adding
+    ).model
+    const nothing = run(
+      [
+        Message.GotEditor({ message: EditorMessage.OpenedPicker({ line: null }) }),
+        Message.GotEditor({ message: EditorMessage.SearchedCategories({ text: "zzz" }) })
+      ],
+      adding
+    ).model
+    const line = run(
+      [
+        Message.GotEditor({ message: EditorMessage.OpenedSplit() }),
+        Message.GotEditor({ message: EditorMessage.AddedLine() }),
+        Message.GotEditor({ message: EditorMessage.OpenedPicker({ line: 0 }) }),
+        Message.GotEditor({ message: EditorMessage.SearchedCategories({ text: "coff" }) }),
+        Message.ChoseFirstMatch({ orClose: false })
+      ],
+      adding
+    ).model
+    const coffee = editorView(page, { ...newDraft(today), picking: { line: null, query: "coff" } }).pickerGroups[0]
+      ?.items[0]?.value
+
+    expect(Option.map(typed.editing, (draft) => [draft.category, draft.picking])).toEqual(Option.some([coffee, null]))
+    expect(
+      Option.map(run([Message.ChoseFirstMatch({ orClose: false })], nothing).model.editing, (draft) => draft.picking)
+    ).toEqual(Option.some({ line: null, query: "zzz" }))
+    expect(
+      Option.map(run([Message.ChoseFirstMatch({ orClose: true })], nothing).model.editing, (draft) => draft.picking)
+    ).toEqual(Option.some(null))
+    expect(Option.map(line.editing, (draft) => draft.lines[0]?.category)).toEqual(Option.some(coffee))
+    expect(run([Message.ChoseFirstMatch({ orClose: true })]).model).toEqual(initial)
   })
 
   it("lists every category with what it has this month, narrowed by the search, with Split and transfers", () => {

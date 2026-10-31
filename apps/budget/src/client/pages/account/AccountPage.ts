@@ -143,6 +143,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
           openPicker: (line) => editor(EditorMessage.OpenedPicker({ line })),
           closePicker: editor(EditorMessage.ClosedPicker()),
           search: (text) => editor(EditorMessage.SearchedCategories({ text })),
+          chooseFirst: (orClose) => Message.ChoseFirstMatch({ orClose }),
           cancel: Message.CancelledEdit(),
           focus: FocusEditor()
         }

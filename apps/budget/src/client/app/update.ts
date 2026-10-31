@@ -325,7 +325,8 @@ const register = (session: Ready, message: AccountUi.Message): Step =>
       today: budget.today,
       cleared: AccountProps.clearedOf(page),
       working: AccountProps.workingOf(page),
-      accountId: page.accountId
+      accountId: page.accountId,
+      firstMatch: (draft) => AccountProps.firstMatch(page, draft)
     })
     const base = withUi(session, (ui) => ({ ...ui, account: next.model }))
 

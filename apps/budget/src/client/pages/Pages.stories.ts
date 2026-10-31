@@ -35,6 +35,18 @@ export const SettingsPage: StoryObj = {
   }
 }
 
+export const SettingsTravelling: StoryObj = {
+  name: "Settings, time travelling",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(appearanceOf(globals), "phone", Settings.initial, Sample.data(appearanceOf(globals)), true),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText(`It's ${longDay(Sample.budget.today)} in this sandbox`)).toBeVisible()
+    const week = await canvas.findByRole("button", { name: "A week" })
+    await expect(canvas.getByRole("button", { name: "Next month" })).toBeVisible()
+    await userEvent.click(week)
+  }
+}
+
 export const SettingsYnabNotConnected: StoryObj = {
   name: "Settings, YNAB not connected",
   render: (_args, { globals }: Context) =>

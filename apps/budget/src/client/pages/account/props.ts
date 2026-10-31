@@ -333,3 +333,10 @@ export const moveTargets = (page: Page): ReadonlyArray<{ readonly id: string; re
     .filter((account) => !account.closed)
     .filter((account) => Option.match(page.accountId, { onNone: () => true, onSome: (id) => id !== account.id }))
     .map((account) => ({ id: account.id, name: account.name }))
+
+export const firstMatch = (page: Page, draft: Draft): Option.Option<string> => {
+  const view = editorView(page, draft)
+  const groups = draft.picking === null || draft.picking.line === null ? view.pickerGroups : view.linePickerGroups
+
+  return Option.fromUndefinedOr(groups[0]?.items[0]?.value)
+}

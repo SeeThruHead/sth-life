@@ -566,6 +566,20 @@ describe("the live budget", () => {
       Message.GotAccount({ message: AccountUi.Message.PressedMenu({ action: { _tag: "Delete" } }) })
     )
     assert.deepStrictEqual(names(removed), ["DeleteEntries"])
+    const typed = run(opened.model, [
+      Message.GotAccount({ message: AccountUi.Message.StartedAdding() }),
+      Message.GotAccount({
+        message: AccountUi.Message.GotEditor({ message: Editor.EditorMessage.OpenedPicker({ line: null }) })
+      }),
+      Message.GotAccount({
+        message: AccountUi.Message.GotEditor({ message: Editor.EditorMessage.SearchedCategories({ text: "zzz" }) })
+      }),
+      Message.GotAccount({ message: AccountUi.Message.ChoseFirstMatch({ orClose: true }) })
+    ])
+    assert.deepStrictEqual(
+      Option.map(sessionOf(typed.model).ui.account.editing, (draft) => draft.picking),
+      Option.some(null)
+    )
     const nothing = update(
       update(opened.model, Message.GotAccount({ message: AccountUi.Message.PressedEscape() })).model,
       Message.GotAccount({ message: AccountUi.Message.PressedMenu({ action: { _tag: "Delete" } }) })
