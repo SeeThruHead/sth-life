@@ -11,15 +11,22 @@ import { definition as ynab } from "ynab-connector/app/Definition.ts"
 
 const clients = Config.String("CLIENTS_DIR").pipe(Config.withDefault("/repo/apps"))
 
+const portBase = Config.Port("PORT_BASE").pipe(Config.withDefault(3000))
+
 const suite = Effect.gen(function* () {
   const root = yield* clients
+  const base = yield* portBase
 
   return yield* Runner.fromEnvironment([
-    Runner.app(App.optional(habits, "rewards", rewardsRemote), 3001, { CLIENT_DIR: `${root}/habits/dist/client` }),
-    Runner.app(App.optional(wishFarm, "rewards", rewardsRemote), 3002, { CLIENT_DIR: `${root}/wish-farm/dist/client` }),
-    Runner.app(budget, 3003, { CLIENT_DIR: `${root}/budget/dist/client` }),
-    Runner.app(ynab, 3004),
-    Runner.app(rewards, 3005)
+    Runner.app(App.optional(habits, "rewards", rewardsRemote), base + 1, {
+      CLIENT_DIR: `${root}/habits/dist/client`
+    }),
+    Runner.app(App.optional(wishFarm, "rewards", rewardsRemote), base + 2, {
+      CLIENT_DIR: `${root}/wish-farm/dist/client`
+    }),
+    Runner.app(budget, base + 3, { CLIENT_DIR: `${root}/budget/dist/client` }),
+    Runner.app(ynab, base + 4),
+    Runner.app(rewards, base + 5)
   ])
 })
 

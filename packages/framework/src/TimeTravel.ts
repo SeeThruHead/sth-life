@@ -43,6 +43,7 @@ export class TimeTravel extends Context.Service<
   TimeTravel,
   {
     readonly clock: Clock.Clock
+    readonly realNow: Effect.Effect<DateTime.Utc>
     readonly travel: (by: Duration.Duration) => Effect.Effect<void, TravelledBackwards>
     readonly afterEach: (job: Effect.Effect<void>) => Effect.Effect<void, never, Scope.Scope>
   }
@@ -91,7 +92,12 @@ export class TimeTravel extends Context.Service<
             )
           )
 
-        return TimeTravel.of({ clock: travelledClock(base, () => Ref.getUnsafe(offset)), travel, afterEach })
+        return TimeTravel.of({
+          clock: travelledClock(base, () => Ref.getUnsafe(offset)),
+          realNow: Effect.map(base.currentTimeMillis, DateTime.makeUnsafe),
+          travel,
+          afterEach
+        })
       })
     )
 
@@ -111,3 +117,7 @@ export const afterTravel = Effect.fnUntraced(function* <R>(job: Effect.Effect<vo
     onSome: (found) => found.afterEach(Effect.provideContext(job, context))
   })
 })
+
+export const realNow = Effect.flatMap(Effect.serviceOption(TimeTravel), (travel) =>
+  Option.match(travel, { onNone: () => DateTime.now, onSome: (found) => found.realNow })
+)

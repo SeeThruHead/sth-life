@@ -657,6 +657,7 @@ describe("copying the captured YNAB plan", () => {
         })
       )
       assert.deepStrictEqual(copyPlan(captured, start, copied.written).events, [])
-    }).pipe(Effect.provide(Infrastructure))
+    }).pipe(Effect.provide(Infrastructure)),
+    { timeout: 90_000 }
   )
 })

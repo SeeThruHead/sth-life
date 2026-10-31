@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
-import { ConfigProvider, Effect, Layer, Option } from "effect"
-import { FetchHttpClient } from "effect/http"
+import { ConfigProvider, Effect, Layer, Option, Ref } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
 import { YnabClient } from "./YnabClient.ts"
 import * as YnabFixtures from "./YnabFixtures.ts"
 
@@ -66,6 +66,43 @@ describe("YNAB sample fixtures", () => {
       const ynab = yield* YnabClient
       assert.isFunction(ynab.plans)
     }).pipe(Effect.provide(YnabFixtures.clientFromConfig.pipe(Layer.provide(FetchHttpClient.layer))))
+  )
+
+  it.effect("read-only sends every read to YNAB and answers every write itself", () =>
+    Effect.gen(function* () {
+      const reached = yield* Ref.make<ReadonlyArray<string>>([])
+      const real = Layer.succeed(HttpClient.HttpClient)(
+        HttpClient.make((request) =>
+          Effect.as(
+            Ref.update(reached, (all) => [...all, `${request.method} ${request.url}`]),
+            HttpClientResponse.fromWeb(
+              request,
+              new Response(JSON.stringify({ data: { plans: [], default_plan: null } }), { status: 200 })
+            )
+          )
+        )
+      )
+
+      const answered = yield* Effect.gen(function* () {
+        const ynab = yield* YnabClient
+        const plans = yield* ynab.plans(token)
+        const created = yield* ynab.createScheduled(token, "plan", draft)
+        yield* ynab.setAssigned(token, "plan", "2026-11-01", "category", 250000)
+        yield* ynab.deleteScheduled(token, "plan", "kept")
+
+        return { plans: plans.length, created: created.id }
+      }).pipe(
+        Effect.provide(
+          YnabClient.layer.pipe(
+            Layer.provide(YnabFixtures.readOnly(new URL("../fixtures", import.meta.url).pathname)),
+            Layer.provide(real)
+          )
+        )
+      )
+
+      assert.deepStrictEqual(answered, { plans: 0, created: "fixture-scheduled" })
+      assert.deepStrictEqual(yield* Ref.get(reached), ["GET https://api.ynab.com/v1/plans"])
+    })
   )
 
   it.effect("writes are answered without changing anything, and an unknown path is a 404", () =>

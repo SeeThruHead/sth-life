@@ -305,6 +305,8 @@ describe("time travel on an app declared with Life", () => {
         const unreadable = yield* Effect.promise(() =>
           fetch("/time-travel", { method: "POST", headers: { "content-type": "application/json", cookie }, body: "{" })
         )
+        const pastSessionLife = yield* nowOf(yield* post(fetch, "/time-travel", { to: "2027-01-20" }, cookie))
+        const stillSignedIn = yield* nowOf(yield* post(fetch, "/time-travel", { to: "2027-01-21" }, cookie))
 
         return {
           before,
@@ -312,7 +314,9 @@ describe("time travel on an app declared with Life", () => {
           travelled,
           backwards: [backwards.status, yield* nowOf(backwards)],
           garbled: [garbled.status, yield* nowOf(garbled)],
-          unreadable: unreadable.status
+          unreadable: unreadable.status,
+          pastSessionLife,
+          stillSignedIn
         }
       }).pipe(Effect.provide(TimeTravel.travelling(file)))
 
@@ -322,7 +326,9 @@ describe("time travel on an app declared with Life", () => {
         travelled: { now: "2026-10-25T16:00:00.000Z" },
         backwards: [409, { error: "Time travel only goes forward" }],
         garbled: [400, { error: "Send the day to travel to as YYYY-MM-DD" }],
-        unreadable: 400
+        unreadable: 400,
+        pastSessionLife: { now: "2027-01-20T17:00:00.000Z" },
+        stillSignedIn: { now: "2027-01-21T17:00:00.000Z" }
       })
     }).pipe(Effect.provide([Storage, BunServices.layer]), Effect.scoped)
   )

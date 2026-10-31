@@ -4,6 +4,7 @@ import type { Day, DayClock } from "@sth-life/kernel/Day.ts"
 import { Today } from "@sth-life/kernel/Today.ts"
 import type { Crypto } from "effect"
 import { ActorResolver, AgentPrivacy } from "../Authentication.ts"
+import { realNow } from "../TimeTravel.ts"
 import { ApiTokenId, SessionId, UserId } from "@sth-life/kernel/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { IdentityRepo } from "./IdentityRepo.ts"
@@ -113,7 +114,7 @@ export class Identity extends Context.Service<
           const secret = yield* Secrets.generate
           const tokenHash = yield* Secrets.hash(secret)
           const id = yield* newId(SessionId)
-          const now = yield* DateTime.now
+          const now = yield* realNow
 
           yield* repo.insertSession({
             id,
@@ -131,7 +132,7 @@ export class Identity extends Context.Service<
 
       const endSession = Effect.fn("Identity.endSession")(
         function* (token: string) {
-          const now = yield* DateTime.now
+          const now = yield* realNow
 
           yield* repo.endSession(yield* Secrets.hash(token), now)
         },
@@ -242,7 +243,7 @@ export class Identity extends Context.Service<
 
       const fromSession = Effect.fn("ActorResolver.fromSession")(
         function* (token: string) {
-          const now = yield* DateTime.now
+          const now = yield* realNow
 
           return yield* repo.findUserIdBySession(yield* Secrets.hash(token), now)
         },

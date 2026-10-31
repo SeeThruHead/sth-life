@@ -5,7 +5,7 @@ import { TestClock } from "effect/testing"
 import { Day, DayCutoffHour } from "@sth-life/kernel/Day.ts"
 import { atNow, now } from "../test/support.ts"
 import * as Jobs from "./Jobs.ts"
-import { TimeTravel, afterTravel, durationUntil } from "./TimeTravel.ts"
+import { TimeTravel, afterTravel, durationUntil, realNow } from "./TimeTravel.ts"
 
 const shownNow = Effect.map(DateTime.now, DateTime.formatIso)
 
@@ -131,6 +131,23 @@ describe("time travel", () => {
       }).pipe(Effect.provide(TimeTravel.travelling(file)))
 
       assert.deepStrictEqual(travelled, { runs: 1, now: "2026-10-19T16:00:00.000Z" })
+    }).pipe(Effect.provide(BunServices.layer), Effect.scoped)
+  )
+
+  it.effect("the real time stays the wall clock's while travelling, and is plain now when not", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const file = yield* travelFile
+
+      const travelling = yield* Effect.gen(function* () {
+        const travel = yield* TimeTravel
+        yield* travel.travel(Duration.days(40))
+
+        return DateTime.formatIso(yield* realNow)
+      }).pipe(Effect.provide(TimeTravel.travelling(file)))
+
+      assert.strictEqual(travelling, "2026-10-18T16:00:00.000Z")
+      assert.strictEqual(DateTime.formatIso(yield* realNow), "2026-10-18T16:00:00.000Z")
     }).pipe(Effect.provide(BunServices.layer), Effect.scoped)
   )
 

@@ -115,6 +115,19 @@ export const http = (folder: string): Layer.Layer<HttpClient.HttpClient> =>
     Effect.map(load(folder), (files) => HttpClient.make((request, url) => Effect.succeed(respond(files, request, url))))
   )
 
+export const readOnly = (folder: string): Layer.Layer<HttpClient.HttpClient, never, HttpClient.HttpClient> =>
+  Layer.effect(
+    HttpClient.HttpClient,
+    Effect.gen(function* () {
+      const real = yield* HttpClient.HttpClient
+      const files = yield* load(folder)
+
+      return HttpClient.make((request, url) =>
+        request.method === "GET" ? real.execute(request) : Effect.succeed(respond(files, request, url))
+      )
+    })
+  )
+
 export const clientFromConfig: Layer.Layer<YnabClient, Config.ConfigError, HttpClient.HttpClient> = Layer.unwrap(
   Effect.map(Config.option(Config.String("YNAB_FIXTURES")), (folder) =>
     Option.match(folder, {

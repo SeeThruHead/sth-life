@@ -2,6 +2,7 @@ import { Config, Effect, Layer, Option } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
 import { BudgetApi } from "@sth-life/budget-contract/Budget.ts"
 import * as Internal from "@sth-life/framework/Internal.ts"
+import { TimeTravel } from "@sth-life/framework/TimeTravel.ts"
 import { Vault } from "@sth-life/framework/Vault.ts"
 import * as App from "@sth-life/platform/App.ts"
 import { YnabClient } from "@sth-life/ynab/YnabClient.ts"
@@ -15,10 +16,20 @@ import { migrations } from "./migrations.ts"
 
 export const version = "0.1.0"
 
+const real = Layer.unwrap(
+  Effect.gen(function* () {
+    const travelling = yield* Effect.serviceOption(TimeTravel)
+    if (Option.isNone(travelling)) return YnabClient.layer
+    const answers = yield* Config.String("WRITE_ANSWERS")
+
+    return YnabClient.layer.pipe(Layer.provide(YnabFixtures.readOnly(answers)))
+  })
+)
+
 export const client = Layer.unwrap(
   Effect.map(Config.option(Config.String("FIXTURES")), (folder) =>
     Option.match(folder, {
-      onNone: () => YnabClient.layer,
+      onNone: () => real,
       onSome: (path) => YnabClient.layer.pipe(Layer.provide(YnabFixtures.http(path)))
     })
   )
