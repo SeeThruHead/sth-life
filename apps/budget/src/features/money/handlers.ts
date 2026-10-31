@@ -8,8 +8,14 @@ export const assignMoney = Handler.make(AssignMoney, Steps.assignMoney)
 
 export const moveMoney = Handler.make(MoveMoney, Steps.moveMoney)
 
-export const MoneyHandlers = MoneyApi.toLayer({ AssignMoney: assignMoney.run, MoveMoney: moveMoney.run })
+export const MoneyHandlers = MoneyApi.toLayer({
+  AssignMoney: assignMoney.run,
+  MoveMoney: moveMoney.run
+})
 
 export const MoneyToolHandlers = MoneyTools.toLayer(
-  Effect.all({ AssignMoney: Transport.tool(assignMoney), MoveMoney: Transport.tool(moveMoney) })
+  Effect.all({
+    AssignMoney: Transport.tool(assignMoney),
+    MoveMoney: Transport.tool(moveMoney)
+  })
 )

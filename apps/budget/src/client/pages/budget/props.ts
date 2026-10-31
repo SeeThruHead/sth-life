@@ -228,6 +228,7 @@ export type Header = {
     readonly underfunded: number
     readonly assignedLastMonth: string
     readonly spentLastMonth: string
+    readonly anyLastMonth: boolean
     readonly anyAssigned: boolean
     readonly anyAvailable: boolean
   }>
@@ -267,6 +268,7 @@ export const headerFrom = (data: Data, ui: Model): Header => {
             underfunded: underfundedTotal(data.month, goalsOf(data.groups)),
             assignedLastMonth: money(assignedLastMonth(data.month, ids)),
             spentLastMonth: money(spentLastMonth(data.month, ids)),
+            anyLastMonth: data.month.lastMonth.length > 0,
             anyAssigned: totals.assigned !== 0,
             anyAvailable: totals.available !== 0
           })

@@ -154,6 +154,22 @@ export const autoAssigned = (budget: BudgetMonth, kind: AutoAssign, goals: Reado
   }
 }
 
+export type Assignment = { readonly categoryId: CategoryId; readonly amount: Milliunits }
+
+export const autoAssignments = (
+  budget: BudgetMonth,
+  kind: AutoAssign,
+  goals: ReadonlyArray<Goal>
+): ReadonlyArray<Assignment> => {
+  const after = autoAssigned(budget, kind, goals)
+
+  return goals.flatMap((goal) => {
+    const amount = monthOf(after, goal.categoryId).assigned
+
+    return amount === monthOf(budget, goal.categoryId).assigned ? [] : [{ categoryId: goal.categoryId, amount }]
+  })
+}
+
 export const underfundedTotal = (budget: BudgetMonth, goals: ReadonlyArray<Goal>): Milliunits =>
   milliunits(goals.reduce((total, goal) => total + underfundedBy(goal.target, monthOf(budget, goal.categoryId)), 0))
 

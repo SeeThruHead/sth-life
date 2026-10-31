@@ -22,6 +22,7 @@ import { searched } from "../../domains/transactions/PayeeMatching.ts"
 import { Memo, Payee, clearedOf } from "../../domains/transactions/Transaction.ts"
 import type { Flag } from "../../domains/transactions/Transaction.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
+import { autoAssignments } from "../../domains/transactions/BudgetMonth.ts"
 import type {
   AddPayee,
   ApproveTransactions,
@@ -37,6 +38,7 @@ import type {
   EnterScheduled,
   ListScheduled,
   ReconcileAccount,
+  AutoAssign,
   ScheduleTransaction
 } from "./contract.ts"
 
@@ -335,4 +337,21 @@ export const editEntry = Effect.fnUntraced(function* (transactionId: Transaction
   })
 
   return yield* flagged(changed, entry.flag)
+})
+
+export const autoAssign = Effect.fnUntraced(function* (input: Action.Input<typeof AutoAssign>) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+  const transactions = yield* Transactions
+
+  yield* configuration.requireMonth(actor.userId, input.month)
+  const groups = yield* configuration.groups(actor.userId)
+  const chosen = groups
+    .flatMap((group) => group.categories)
+    .filter((category) => input.categoryIds.length === 0 || input.categoryIds.includes(category.id))
+  const goals = chosen.map((category) => ({ categoryId: category.id, target: category.target?.amount ?? null }))
+  const amounts = autoAssignments(yield* transactions.month(actor.userId, input.month), input.kind, goals)
+  yield* transactions.applyAssignments(actor.userId, input.month, amounts)
+
+  return amounts
 })

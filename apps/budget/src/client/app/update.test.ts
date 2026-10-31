@@ -420,6 +420,15 @@ describe("the live budget", () => {
     ])
     assert.isTrue(names(coveredAll).length > 1)
     assert.isTrue(names(coveredAll).every((name) => name === "MoveMoney"))
+    assert.deepStrictEqual(
+      names(
+        update(
+          started,
+          Message.GotBudget({ message: BudgetUi.Message.PressedAutoAssign({ kind: "resetAssigned", scope: "all" }) })
+        )
+      ),
+      ["AutoAssign"]
+    )
     const targeted = run(started, [
       Message.GotBudget({ message: BudgetUi.Message.ClickedRow({ categoryId }) }),
       Message.GotBudget({ message: BudgetUi.Message.DeletedTarget() })

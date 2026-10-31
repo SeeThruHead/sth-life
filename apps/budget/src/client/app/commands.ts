@@ -33,7 +33,7 @@ import * as TransactionsSteps from "../../features/transactions/steps.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { AccountId, CategoryGroupId, CategoryId, TransactionId } from "../../kernel/Ids.ts"
 import * as MoneySteps from "../../features/money/steps.ts"
-import { Move } from "../pages/budget/update.ts"
+import { AutoAssign as AutoAssignKind, Move } from "../pages/budget/update.ts"
 import { Milliunits } from "../../kernel/Money.ts"
 import * as ConfigurationSteps from "../../features/configuration/steps.ts"
 import * as Overview from "../../features/transactions/overview.ts"
@@ -145,6 +145,13 @@ export const MoveMoney = Command.define("MoveMoney", {
   args: { month: Month, move: Move },
   messages: [Message.BudgetRead, Message.Failed],
   execute: ({ month, move }) => changed(MoneySteps.moveMoney({ month, ...move }), Option.some(month))
+})
+
+export const AutoAssign = Command.define("AutoAssign", {
+  args: { month: Month, kind: AutoAssignKind, categoryIds: Schema.Array(CategoryId) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ month, kind, categoryIds }) =>
+    changed(TransactionsSteps.autoAssign({ month, kind, categoryIds }), Option.some(month))
 })
 
 export const SetTarget = Command.define("SetTarget", {

@@ -3,7 +3,8 @@ import { Toolkit } from "effect/ai"
 import { RpcGroup } from "effect/rpc"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { AccountId, PayeeId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
+import { AccountId, CategoryId, PayeeId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
+import { Month } from "../../kernel/Month.ts"
 import {
   Repeat,
   Schedule,
@@ -12,6 +13,7 @@ import {
   Upcoming
 } from "../../domains/transactions/Schedule.ts"
 import { Milliunits } from "../../kernel/Money.ts"
+import { AutoAssign as AutoAssignKind } from "../../domains/transactions/BudgetMonth.ts"
 import { AccountClosed, AccountNotFound } from "../../domains/configuration/Account.ts"
 import { BeforeBudget, NoBudget } from "../../domains/configuration/Budget.ts"
 import { CategoryNotFound } from "../../domains/configuration/Category.ts"
@@ -229,6 +231,13 @@ export const ReconcileAccount = Action.command("ReconcileAccount", {
   error: Schema.Union([AccountNotFound, AccountClosed, ReconcileMismatch])
 })
 
+export const AutoAssign = Action.command("AutoAssign", {
+  description: `Assign a month's categories the way YNAB's Auto-Assign does, as one change. kind is "underfunded" (up to each target), "assignedLastMonth", "spentLastMonth", "resetAssigned" (to 0 assigned) or "resetAvailable" (assigned set so available is 0). categoryIds limits it to those categories; an empty list means every category. Returns the assignments it set. ${amounts}`,
+  input: { month: Month, kind: AutoAssignKind, categoryIds: Schema.Array(CategoryId) },
+  success: Schema.Array(Schema.Struct({ categoryId: CategoryId, amount: Milliunits })),
+  error: Schema.Union([NoBudget, BeforeBudget])
+})
+
 export const TransactionsApi = RpcGroup.make(
   ListPayees.rpc,
   AddPayee.rpc,
@@ -244,7 +253,8 @@ export const TransactionsApi = RpcGroup.make(
   ScheduleTransaction.rpc,
   ListScheduled.rpc,
   EnterScheduled.rpc,
-  ReconcileAccount.rpc
+  ReconcileAccount.rpc,
+  AutoAssign.rpc
 )
 
 export const TransactionsTools = Toolkit.make(
@@ -262,5 +272,6 @@ export const TransactionsTools = Toolkit.make(
   ScheduleTransaction.tool,
   ListScheduled.tool,
   EnterScheduled.tool,
-  ReconcileAccount.tool
+  ReconcileAccount.tool,
+  AutoAssign.tool
 )

@@ -17,6 +17,7 @@ import {
   ListScheduled,
   ScheduleTransaction,
   ReconcileAccount,
+  AutoAssign,
   TransactionsApi,
   TransactionsTools
 } from "./contract.ts"
@@ -52,6 +53,8 @@ export const flagTransactions = Handler.make(FlagTransactions, Steps.flagTransac
 
 export const recordTransfer = Handler.make(RecordTransfer, Steps.recordTransfer)
 
+export const autoAssign = Handler.make(AutoAssign, Steps.autoAssign)
+
 export const TransactionsHandlers = TransactionsApi.toLayer({
   ListPayees: listPayees.run,
   AddPayee: addPayee.run,
@@ -67,7 +70,8 @@ export const TransactionsHandlers = TransactionsApi.toLayer({
   ClearTransactions: clearTransactions.run,
   ApproveTransactions: approveTransactions.run,
   FlagTransactions: flagTransactions.run,
-  RecordTransfer: recordTransfer.run
+  RecordTransfer: recordTransfer.run,
+  AutoAssign: autoAssign.run
 })
 
 export const TransactionsToolHandlers = TransactionsTools.toLayer(
@@ -86,6 +90,7 @@ export const TransactionsToolHandlers = TransactionsTools.toLayer(
     ClearTransactions: Transport.tool(clearTransactions),
     ApproveTransactions: Transport.tool(approveTransactions),
     FlagTransactions: Transport.tool(flagTransactions),
-    RecordTransfer: Transport.tool(recordTransfer)
+    RecordTransfer: Transport.tool(recordTransfer),
+    AutoAssign: Transport.tool(autoAssign)
   })
 )

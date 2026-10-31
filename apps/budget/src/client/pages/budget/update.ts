@@ -164,6 +164,8 @@ export type Message = typeof Message.Type
 export const Move = Schema.Struct({ from: Budgeted, to: Budgeted, amount: MovedAmount })
 export type Move = typeof Move.Type
 
+export { AutoAssign }
+
 export const OutMessage = defineMessageUnion({
   Assign: { categoryId: CategoryId, amount: Milliunits },
   MoveMoney: { move: Move },

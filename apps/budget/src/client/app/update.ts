@@ -173,6 +173,8 @@ const budgetCommands = (out: BudgetUi.OutMessage, budget: BudgetData): Update.Co
       return [Commands.Assign({ categoryId: out.categoryId, month: budget.month.month, amount: out.amount })]
     case "MoveMoney":
       return [Commands.MoveMoney({ month: budget.month.month, move: out.move })]
+    case "AutoAssign":
+      return [Commands.AutoAssign({ month: budget.month.month, kind: out.kind, categoryIds: out.categoryIds })]
     case "Cover":
       return out.moves.map((move) => Commands.MoveMoney({ month: budget.month.month, move }))
     case "SaveTarget":

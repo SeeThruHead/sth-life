@@ -21,6 +21,7 @@ import { addMonths } from "../../kernel/Month.ts"
 import type { Month } from "../../kernel/Month.ts"
 import { carriedTo } from "./Rollup.ts"
 import { budgetMonthFrom } from "./BudgetMonth.ts"
+import type { Assignment } from "./BudgetMonth.ts"
 import type { BudgetMonth } from "./BudgetMonth.ts"
 import { MoveToItself, sameEnd } from "./Assigning.ts"
 import type { MovedAmount } from "./Assigning.ts"
@@ -101,6 +102,7 @@ export class Transactions extends Context.Service<
   {
     assign(userId: UserId, categoryId: CategoryId, month: Month, amount: Milliunits): Effect.Effect<void>
     move(userId: UserId, move: Move): Effect.Effect<void, MoveToItself>
+    applyAssignments(userId: UserId, month: Month, amounts: ReadonlyArray<Assignment>): Effect.Effect<void>
     payees(userId: UserId): Effect.Effect<ReadonlyArray<PayeeEntry>>
     addPayee(userId: UserId, name: Payee): Effect.Effect<PayeeEntry>
     renamePayee(userId: UserId, payeeId: PayeeId, name: Payee): Effect.Effect<PayeeEntry, PayeeNotFound | PayeeExists>
@@ -162,6 +164,15 @@ export class Transactions extends Context.Service<
         amount: Milliunits
       ) {
         yield* recorded(userId, events.moneyAssigned({ categoryId, month, amount }))
+      })
+
+      const applyAssignments = Effect.fn("Transactions.applyAssignments")(function* (
+        userId: UserId,
+        month: Month,
+        amounts: ReadonlyArray<Assignment>
+      ) {
+        if (amounts.length === 0) return
+        yield* recorded(userId, events.assignmentsApplied({ month, amounts }))
       })
 
       const move = Effect.fn("Transactions.move")(function* (userId: UserId, change: Move) {
@@ -462,6 +473,7 @@ export class Transactions extends Context.Service<
         enterNext,
         assign,
         move,
+        applyAssignments,
         payees,
         addPayee,
         renamePayee,

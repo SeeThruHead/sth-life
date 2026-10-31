@@ -6,6 +6,7 @@ import { Month } from "../../kernel/Month.ts"
 import {
   assign,
   autoAssigned,
+  autoAssignments,
   budgetMonthFrom,
   assignedLastMonth,
   breakdownOf,
@@ -153,6 +154,19 @@ describe("BudgetMonth", () => {
     assert.strictEqual(readyToAssign(emptied), dollars(680))
     assert.deepStrictEqual(autoAssigned(emptied, "resetAvailable", goals), emptied)
     assert.deepStrictEqual(autoAssigned(cleared, "resetAssigned", goals), cleared)
+  })
+
+  it("the assignments an auto-assign sets are only the categories it changes, at their new amounts", () => {
+    const goals = [
+      { categoryId: food, target: dollars(600) },
+      { categoryId: rent, target: dollars(1800) }
+    ]
+    assert.deepStrictEqual(autoAssignments(budget, "underfunded", goals), [{ categoryId: food, amount: dollars(600) }])
+    assert.deepStrictEqual(autoAssignments(budget, "resetAssigned", goals), [
+      { categoryId: food, amount: dollars(0) },
+      { categoryId: rent, amount: dollars(0) }
+    ])
+    assert.deepStrictEqual(autoAssignments(autoAssigned(budget, "underfunded", goals), "underfunded", goals), [])
   })
 
   it("last month's assigned and spent totals count only the categories asked about", () => {

@@ -11,6 +11,9 @@ import { CategoryName, GroupName } from "../../domains/configuration/Category.ts
 import { Memo, Payee, PayeeExists, ReconcileMismatch } from "../../domains/transactions/Transaction.ts"
 import { TransferAmount } from "../../domains/transactions/Ledger.ts"
 import * as Configuration from "../configuration/handlers.ts"
+import { budgetView } from "./overview.ts"
+import { Month } from "../../kernel/Month.ts"
+import { Option } from "effect"
 import * as Transactions from "./handlers.ts"
 import { editEntry, recordEntry, scheduleEntry, transferEntry } from "./steps.ts"
 import { enterEveryBudget } from "./entering.ts"
@@ -746,6 +749,68 @@ describe("reconciling", () => {
             [dollars(-10), "reconciled"]
           ]
         )
+      }).pipe(Effect.provide(TestServices))
+  )
+})
+
+describe("auto-assigning", () => {
+  it.effect(
+    "fills targets for the chosen categories or every one, resets them, and refuses a month before the budget",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const run = asActor(yield* signedIn)
+        yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+        yield* Configuration.openAccount
+          .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true, balance: dollars(3000) })
+          .pipe(run)
+        const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+        const rent = yield* Configuration.addCategory
+          .run({ groupId: bills.id, name: CategoryName.make("Rent") })
+          .pipe(run)
+        const food = yield* Configuration.addCategory
+          .run({ groupId: bills.id, name: CategoryName.make("Food") })
+          .pipe(run)
+        yield* Configuration.setTarget
+          .run({ categoryId: rent.id, target: { _tag: "Custom", amount: dollars(1200), behavior: "set_aside" } })
+          .pipe(run)
+        yield* Configuration.setTarget
+          .run({ categoryId: food.id, target: { _tag: "Custom", amount: dollars(300), behavior: "set_aside" } })
+          .pipe(run)
+        const october = Month.make("2026-10")
+        const assigned = Effect.map(budgetView(Option.some(october)).pipe(run), (view) =>
+          Option.match(view, {
+            onNone: () => [],
+            onSome: (shown) => shown.month.categories.map((entry) => entry.assigned)
+          })
+        )
+
+        const onlyRent = yield* Transactions.autoAssign
+          .run({ month: october, kind: "underfunded", categoryIds: [rent.id] })
+          .pipe(run)
+        const afterRent = yield* assigned
+        const everything = yield* Transactions.autoAssign
+          .run({ month: october, kind: "underfunded", categoryIds: [] })
+          .pipe(run)
+        const again = yield* Transactions.autoAssign
+          .run({ month: october, kind: "underfunded", categoryIds: [] })
+          .pipe(run)
+        const reset = yield* Transactions.autoAssign
+          .run({ month: october, kind: "resetAssigned", categoryIds: [] })
+          .pipe(run)
+        const early = yield* Transactions.autoAssign
+          .run({ month: Month.make("2026-01"), kind: "underfunded", categoryIds: [] })
+          .pipe(run, Effect.flip)
+
+        assert.deepStrictEqual(onlyRent, [{ categoryId: rent.id, amount: dollars(1200) }])
+        assert.deepStrictEqual(afterRent, [dollars(1200)])
+        assert.deepStrictEqual(everything, [{ categoryId: food.id, amount: dollars(300) }])
+        assert.deepStrictEqual(again, [])
+        assert.deepStrictEqual(
+          reset.map((entry) => entry.amount),
+          [dollars(0), dollars(0)]
+        )
+        assert.strictEqual(early._tag, "BeforeBudget")
       }).pipe(Effect.provide(TestServices))
   )
 })

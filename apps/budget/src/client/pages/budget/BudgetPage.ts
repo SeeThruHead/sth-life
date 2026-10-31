@@ -108,8 +108,16 @@ const assignMenu = (menu: Header["assign"]) =>
         money(open.underfunded),
         when(open.underfunded > 0, Message.PressedAutoAssign({ kind: "underfunded", scope: "all" }))
       ),
-      choice("Assigned Last Month", open.assignedLastMonth, Option.none()),
-      choice("Spent Last Month", open.spentLastMonth, Option.none())
+      choice(
+        "Assigned Last Month",
+        open.assignedLastMonth,
+        when(open.anyLastMonth, Message.PressedAutoAssign({ kind: "assignedLastMonth", scope: "all" }))
+      ),
+      choice(
+        "Spent Last Month",
+        open.spentLastMonth,
+        when(open.anyLastMonth, Message.PressedAutoAssign({ kind: "spentLastMonth", scope: "all" }))
+      )
     ],
     resets: [
       choice(

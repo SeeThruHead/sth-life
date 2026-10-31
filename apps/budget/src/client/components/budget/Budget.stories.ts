@@ -252,8 +252,8 @@ export const AssignMenu: StoryObj = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Assign" }))
     const menu = await canvas.findByRole("dialog", { name: "Assign" })
-    await expect(within(menu).getByRole("button", { name: "Assigned Last Month $3,407.00" })).toBeDisabled()
-    await expect(within(menu).getByRole("button", { name: "Spent Last Month $2,919.20" })).toBeDisabled()
+    await expect(within(menu).getByRole("button", { name: "Assigned Last Month $3,407.00" })).toBeEnabled()
+    await expect(within(menu).getByRole("button", { name: "Spent Last Month $2,919.20" })).toBeEnabled()
     await userEvent.click(within(menu).getByRole("button", { name: "Manually" }))
     await expect(await within(menu).findByText("Coming soon")).toBeVisible()
     await userEvent.click(within(menu).getByRole("button", { name: "⚡ Auto" }))
@@ -266,6 +266,12 @@ export const AssignMenu: StoryObj = {
     await expect(await canvas.findByRole("button", { name: "$5,250.00 Ready to Assign" })).toBeVisible()
     await userEvent.click(canvas.getByRole("button", { name: "Assign" }))
     await userEvent.click(await canvas.findByRole("button", { name: "Reset Available Amounts $0.00" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull())
+    await userEvent.click(canvas.getByRole("button", { name: "Assign" }))
+    await userEvent.click(await canvas.findByRole("button", { name: "Assigned Last Month $3,407.00" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull())
+    await userEvent.click(canvas.getByRole("button", { name: "Assign" }))
+    await userEvent.click(await canvas.findByRole("button", { name: "Spent Last Month $2,919.20" }))
     await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull())
   }
 }

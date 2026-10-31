@@ -452,6 +452,48 @@ describe("traces", () => {
       }).pipe(Effect.provide(Traced))
   )
 
+  it.effect("auto-assigning checks the month, reads the categories and the month, then applies the assignments", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+      const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+      const rent = yield* Configuration.addCategory
+        .run({ groupId: bills.id, name: CategoryName.make("Rent") })
+        .pipe(run)
+      const october = Month.make("2026-10")
+      yield* Money.assignMoney.run({ categoryId: rent.id, month: october, amount: dollars(100) }).pipe(run)
+      const rollup = [
+        "TransactionsRepo.rollup",
+        "TransactionsRepo.rollup > LiveStore.query",
+        "TransactionsRepo.rollup > LiveStore.query"
+      ]
+
+      assert.deepStrictEqual(
+        yield* traceOf(
+          TransactionActions.autoAssign.run({ month: october, kind: "resetAssigned", categoryIds: [] }).pipe(run)
+        ),
+        [
+          ...under(
+            "AutoAssign",
+            inTransaction([
+              ...under("Configuration.requireMonth", storedRead),
+              ...under("Configuration.groups", storedRead),
+              ...under("Transactions.month", [
+                ...rollup,
+                ...rollup,
+                "TransactionsRepo.spending",
+                "TransactionsRepo.spending > LiveStore.query"
+              ]),
+              ...under("Transactions.applyAssignments", ["TransactionsRepo.record"])
+            ])
+          ),
+          "AutoAssign > LiveStore.commit"
+        ]
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
   it.effect("closing checks the account and its balance, then records it; reopening records it", () =>
     Effect.gen(function* () {
       yield* atNow
