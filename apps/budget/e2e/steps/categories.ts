@@ -109,3 +109,16 @@ When("I cover {string} from {string}", async ({ page }, name: string, from: stri
   await popover.getByRole("button", { name: "Move", exact: true }).click()
   await expect(popover).toHaveCount(0)
 })
+
+When("I move {string} from {string} to {string}", async ({ page }, amount: string, from: string, to: string) => {
+  await onBudget(page)
+  await budgetTable(page).getByRole("button", { name: new RegExp(`^Available in ${from}: `) }).click()
+  const popover = page.getByRole("dialog", { name: `Move money for ${from}` })
+  await popover.getByRole("textbox", { name: "Amount to move" }).fill(amount)
+  const picker = popover.getByRole("combobox", { name: "To" })
+  await expect(picker.locator("option").nth(1)).toBeAttached()
+  const texts = await picker.locator("option").allTextContents()
+  await picker.selectOption({ index: texts.findIndex((text) => text === to || text.startsWith(`${to} `)) })
+  await popover.getByRole("button", { name: "Move", exact: true }).click()
+  await expect(popover).toHaveCount(0)
+})
