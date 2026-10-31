@@ -12,6 +12,7 @@ import type { Crypto } from "effect"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import type { Today } from "@sth-life/kernel/Today.ts"
 import type { TimeTravel } from "@sth-life/framework/client/api/TimeTravel.ts"
+import { pickedDay } from "@sth-life/framework/TimeTravelContract.ts"
 import { addMonths } from "../../kernel/Month.ts"
 import { milliunits } from "../../kernel/Money.ts"
 import { repeatOf, splitLineOf } from "../../features/transactions/View.ts"
@@ -330,6 +331,17 @@ const budgetRead = (session: Ready, budget: Ready["data"]["budget"]): Step => ({
   )
 })
 
+const pickedTravel = (model: Model, text: string): Return => {
+  if (model.session._tag !== "Ready") return { model }
+  const today = Option.map(model.session.data.budget, (budget) => budget.today)
+  const to = Option.flatMap(today, (day) => Option.fromNullishOr(pickedDay(text, day)))
+
+  return Option.match(to, {
+    onNone: () => ({ model }),
+    onSome: (day) => ({ model, commands: [Commands.TravelTo({ to: day })] })
+  })
+}
+
 export const update = (model: Model, message: Message): Return =>
   Message.match<Return>(message, {
     Resized: ({ width }) => ({ model: { ...model, width } }),
@@ -343,6 +355,9 @@ export const update = (model: Model, message: Message): Return =>
     }),
     VersionChecked: () => ({ model }),
     TravelRead: ({ travelling }) => ({ model: { ...model, travelling } }),
+    ToggledTravel: () => ({ model: { ...model, travelOpen: !model.travelOpen } }),
+    ChoseTravel: ({ to }) => ({ model, commands: [Commands.TravelTo({ to })] }),
+    PickedTravelDate: ({ text }) => pickedTravel(model, text),
     DemoModeChanged: ({ on }) => ({ model: { ...model, demo: on } }),
     Authenticated: () => ({ model: { ...model, session: { _tag: "Loading" } }, commands: [Commands.LoadAll()] }),
     Failed: ({ error }) => {

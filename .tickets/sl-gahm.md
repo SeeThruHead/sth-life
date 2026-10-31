@@ -16,3 +16,9 @@ Found by the time travel e2e (2026-10-31). The server records through its own Li
 
 e2e on iphone: the server enters a schedule and the open register shows it without a reload; a travel answers only after what it entered is in the event log.
 
+
+## Notes
+
+**2026-10-31T17:30:39Z**
+
+Also found 2026-10-31: right after logging in on a fresh browser, the budget page shows 'Start your budget' until a reload, although the server holds the copied budget (2,472 events); the first pull doesn't refresh the page. And Budget's LiveStore worker never opens its database under the Vite dev server (GetRecreateSnapshot stalls), so the sandbox serves rebuilt bundles (vite build --watch) instead of Vite HMR until that is fixed.

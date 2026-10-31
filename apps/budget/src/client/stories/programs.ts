@@ -131,13 +131,7 @@ export const app = (
       Model: AppModel.Model,
       model: loaded,
       update: (model, message) => ({ model: AppUpdate.update(model, message).model }),
-      view: (model, h) =>
-        AppView.shown(
-          model,
-          model.travelling
-            ? h.div([], [AppView.body(model, h), ...AppView.travelBanner(h, model)])
-            : AppView.body(model, h)
-        )
+      view: (model, h) => AppView.shown(model, AppView.body(model, h))
     },
     appearance,
     width >= AppModel.wideAt ? "wide" : "phone",

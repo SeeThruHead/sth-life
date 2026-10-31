@@ -269,15 +269,11 @@ export const DeskApp: StoryObj = {
 }
 
 const travelPlay: StoryObj["play"] = async ({ canvas, userEvent }) => {
-  await expect(await canvas.findByRole("status")).toHaveAccessibleName(
-    `Time travel: it's ${longDay(Sample.budget.today)}`
-  )
-  await userEvent.click(canvas.getAllByRole("button", { name: "Settings" })[0] ?? canvas.getByText("Settings"))
-  await expect(await canvas.findByText(`It's ${longDay(Sample.budget.today)} in this sandbox`)).toBeVisible()
-  await expect(canvas.getByRole("button", { name: "A day" })).toBeVisible()
-  await expect(canvas.getByRole("button", { name: "A week" })).toBeVisible()
-  await expect(canvas.getByRole("button", { name: "Next month" })).toBeVisible()
-  await userEvent.click(canvas.getByRole("button", { name: "A week" }))
+  const bar = await canvas.findByRole("region", { name: `Time travel: it's ${longDay(Sample.budget.today)}` })
+  await userEvent.click(within(bar).getByRole("button", { name: /Change date/ }))
+  await expect(within(bar).getByRole("button", { name: "A week" })).toBeVisible()
+  await expect(within(bar).getByLabelText("Travel to a date")).toBeVisible()
+  await userEvent.click(within(bar).getByRole("button", { name: "A week" }))
 }
 
 export const PhoneTravelling: StoryObj = {

@@ -12,21 +12,30 @@ if [ ! -f "$key_file" ]; then
 fi
 key="$(cat "$key_file")"
 
-(cd ../budget && bun run build:client)
-(cd ../wish-farm && bun run build:client)
+ports="${SANDBOX_PORT_BASE:-3300}"
 
 export APPS=budget,wish-farm,ynab
-export PORT_BASE="${SANDBOX_PORT_BASE:-3300}"
+export PORT_BASE="$ports"
 export TIME_TRAVEL=true
 export DATA_DIR="$data"
 export CLIENTS_DIR=..
 export YNAB_WRITE_ANSWERS=../../packages/ynab/fixtures
-if [ "${1:-}" = "--fake" ]; then
-  export YNAB_FIXTURES=../../packages/ynab/fixtures
-  echo "sandbox: YNAB answers from the fake plan in packages/ynab/fixtures; connect with any token"
-fi
 export YNAB_TOKEN_KEY="$key"
 export WISH_FARM_BUDGET_TOKEN_KEY="$key"
+if [ "${1:-}" = "--fake" ]; then
+  export YNAB_FIXTURES=../../packages/ynab/fixtures
+  echo "sandbox: YNAB answers from the fake plan in packages/ynab/fixtures"
+fi
 
-echo "sandbox: budget http://localhost:$((PORT_BASE + 3)), wish farm http://localhost:$((PORT_BASE + 2)), data in $data"
-exec bun src/app/server.ts
+trap 'kill 0' EXIT INT TERM
+
+(cd ../budget && bun run build:client && bun run build:watch) &
+(cd ../wish-farm && bun run build:client && bun run build:watch) &
+until [ -f ../budget/dist/client/index.html ] && [ -f ../wish-farm/dist/client/index.html ]; do sleep 1; done
+
+if [ "${1:-}" = "--fake" ]; then
+  bun tools/seed-sandbox.ts "http://localhost:$((ports + 3))" &
+fi
+
+echo "sandbox: budget http://localhost:$((ports + 3)), wish farm http://localhost:$((ports + 2)); every save rebuilds the app; data in $data"
+bun src/app/server.ts

@@ -1,5 +1,6 @@
 import { Option } from "effect"
 import type { TimeTravel } from "@sth-life/framework/client/api/TimeTravel.ts"
+import { pickedDay } from "@sth-life/framework/TimeTravelContract.ts"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import type { Update } from "foldkit"
 import * as Command from "foldkit/command"
@@ -148,6 +149,13 @@ const settings = (session: Ready, message: Settings.Message): Step => {
   })
 }
 
+const pickedTravel = (model: Model, text: string): Return => {
+  if (model.session._tag !== "Ready") return { model }
+  const to = pickedDay(text, model.session.data.plan.today)
+
+  return to === null ? { model } : { model, commands: [Commands.TravelTo({ to })] }
+}
+
 export const update = (model: Model, message: Message): Return =>
   Message.match<Return>(message, {
     Resized: ({ width }) => ({ model: { ...model, width } }),
@@ -161,6 +169,9 @@ export const update = (model: Model, message: Message): Return =>
     }),
     VersionChecked: () => ({ model }),
     TravelRead: ({ travelling }) => ({ model: { ...model, travelling } }),
+    ToggledTravel: () => ({ model: { ...model, travelOpen: !model.travelOpen } }),
+    ChoseTravel: ({ to }) => ({ model, commands: [Commands.TravelTo({ to })] }),
+    PickedTravelDate: ({ text }) => pickedTravel(model, text),
     Ticked: () => ({ model, commands: [Commands.CheckVersion()] }),
     DemoModeChanged: ({ on }) => ({ model: { ...model, demo: on } }),
     Authenticated: () => ({ model: { ...model, session: { _tag: "Loading" } }, commands: [Commands.LoadAll()] }),

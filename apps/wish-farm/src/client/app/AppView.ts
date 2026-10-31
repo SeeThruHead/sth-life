@@ -5,7 +5,8 @@ import { Centered } from "@sth-life/framework/client/components/layout/Centered.
 import { DeskShell } from "../components/layout/DeskShell.ts"
 import { Notice } from "@sth-life/framework/client/components/layout/Notice.ts"
 import { TravelBanner } from "@sth-life/framework/client/components/layout/TravelBanner.ts"
-import { longDay } from "@sth-life/kernel/Day.ts"
+import { addDays, longDay } from "@sth-life/kernel/Day.ts"
+import { travelChoices } from "@sth-life/framework/TimeTravelContract.ts"
 import { PhoneShell } from "../components/layout/PhoneShell.ts"
 import { Themed } from "@sth-life/framework/client/components/layout/Themed.ts"
 import * as SignInPage from "@sth-life/framework/client/signin/SignInPage.ts"
@@ -63,12 +64,31 @@ const current = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: bo
   return session.page === "settings" ? settings(h, model, session, wide) : plan(h, model, session)
 }
 
+const travelBar = (h: HtmlBuilder<Message>, model: Model, session: Ready) => {
+  const today = session.data.plan.today
+
+  return model.travelling
+    ? {
+        banner: TravelBanner(h, {
+          day: longDay(today),
+          open: model.travelOpen,
+          choices: travelChoices(today),
+          earliest: addDays(today, 1),
+          onToggle: Message.ToggledTravel(),
+          onChoose: (to) => Message.ChoseTravel({ to }),
+          onPick: (text) => Message.PickedTravelDate({ text })
+        })
+      }
+    : {}
+}
+
 const phone = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
   PhoneShell(h, {
     tabs: phoneTabs,
     active: session.page,
     onChoose: (page: Page) => Message.Navigated({ page }),
-    children: [current(h, model, session, false)]
+    children: [current(h, model, session, false)],
+    ...travelBar(h, model, session)
   })
 
 const desk = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
@@ -78,20 +98,13 @@ const desk = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
     active: session.page,
     onChoose: (page: Page) => Message.Navigated({ page }),
     flush: session.page === "plan",
-    children: [current(h, model, session, true)]
+    children: [current(h, model, session, true)],
+    ...travelBar(h, model, session)
   })
 
 const offlineNote = "You're offline. Changes are kept on this device and sent when you're back online."
 
-export const travelBanner = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> => {
-  if (!model.travelling) return []
-  if (model.session._tag !== "Ready") return []
-
-  return [TravelBanner(h, { day: longDay(model.session.data.plan.today) })]
-}
-
 const notice = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> => [
-  ...travelBanner(h, model),
   ...(model.offline ? [Notice(h, { text: offlineNote, onDismiss: Message.DismissedOffline() })] : []),
   ...Option.match(model.notice, {
     onNone: () => [],

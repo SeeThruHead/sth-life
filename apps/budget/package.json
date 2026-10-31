@@ -13,6 +13,7 @@
     "test": "bun run test:pure && bun run test:logic && bun run test:server && bun run test:components",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test",
     "dev": "DATA_DIR=./.data PORT=3200 bun --watch src/app/server.ts",
+    "dev:client": "vite",
     "storybook": "storybook dev --port 6008 --no-open",
     "sheets": "bun ../../packages/framework/tools/sheets.ts --app budget --storybook http://localhost:6008",
     "storybook:build": "storybook build --output-dir dist/storybook",
@@ -22,6 +23,7 @@
     "test:components": "VITEST_SUITE=components bun --bun vitest run",
     "test:e2e": "vite build && bddgen && playwright test",
     "build:client": "vite build",
+    "build:watch": "vite build --watch",
     "browsers:install": "playwright install --with-deps chromium webkit"
   },
   "dependencies": {

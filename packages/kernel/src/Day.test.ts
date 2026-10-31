@@ -10,6 +10,7 @@ import {
   earliest,
   isAfter,
   longDay,
+  startOfNextMonth,
   weekStart
 } from "./Day.ts"
 import type { DayClock } from "./Day.ts"
@@ -30,6 +31,11 @@ const toronto = (cutoff: number): DayClock => ({
 })
 
 describe("Day", () => {
+  it("finds the first day of the next month, across a year end", () => {
+    assert.strictEqual(startOfNextMonth(Day.make("2026-11-15")), "2026-12-01")
+    assert.strictEqual(startOfNextMonth(Day.make("2026-12-31")), "2027-01-01")
+  })
+
   it("reads a day out in full, the same in every time zone", () => {
     assert.strictEqual(longDay(Day.make("2026-11-30")), "Monday, November 30, 2026")
     assert.strictEqual(longDay(Day.make("2027-01-01")), "Friday, January 1, 2027")

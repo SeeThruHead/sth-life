@@ -77,6 +77,12 @@ describe("loading", () => {
   it("starts by loading everything", () => {
     assert.deepStrictEqual(names(init(phone)), ["LoadAll", "ReadTravel"])
     assert.isTrue(update(phone, Message.TravelRead({ travelling: true })).model.travelling)
+    const loaded = loadedOn(phone)
+    assert.isTrue(update(loaded, Message.ToggledTravel()).model.travelOpen)
+    assert.deepStrictEqual(names(update(loaded, Message.ChoseTravel({ to: Day.make("2099-01-01") }))), ["TravelTo"])
+    assert.deepStrictEqual(names(update(loaded, Message.PickedTravelDate({ text: "2099-01-01" }))), ["TravelTo"])
+    assert.deepStrictEqual(names(update(loaded, Message.PickedTravelDate({ text: "2000-01-01" }))), [])
+    assert.deepStrictEqual(names(update(phone, Message.PickedTravelDate({ text: "2099-01-01" }))), [])
   })
 
   it("opens the plan on a phone and on a desktop", () => {

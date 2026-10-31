@@ -1,15 +1,26 @@
 import stylex from "@stylexjs/unplugin/vite"
-import { defineConfig } from "vite"
+import { defineConfig, loadEnv } from "vite"
 
-const server = "http://127.0.0.1:3100"
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, ".", "DEV_")
+  const server = env["DEV_SERVER"] ?? "http://127.0.0.1:3100"
 
-export default defineConfig({
-  plugins: [stylex({ devMode: "full" })],
-  build: { outDir: "dist/client", emptyOutDir: true, target: "es2022" },
-  worker: { format: "es" },
-  optimizeDeps: { exclude: ["@livestore/wa-sqlite"] },
-  server: {
-    port: 5174,
-    proxy: { "/rpc": server, "/sync": server, "/auth": server, "/mcp": server, "/healthz": server }
+  return {
+    plugins: [stylex({ devMode: "full" })],
+    build: { outDir: "dist/client", emptyOutDir: true, target: "es2022" },
+    worker: { format: "es" },
+    optimizeDeps: { exclude: ["@livestore/wa-sqlite"] },
+    server: {
+      port: Number(env["DEV_PORT"] ?? "5174"),
+      proxy: {
+        "/rpc": server,
+        "/sync": server,
+        "/auth": server,
+        "/mcp": server,
+        "/healthz": server,
+        "/time-travel": server,
+        "/otel": server
+      }
+    }
   }
 })

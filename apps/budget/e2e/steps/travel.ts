@@ -14,14 +14,14 @@ const dayIn = (label: string): string => label.replace(/^It's /, "").replace(/ i
 When("I travel {string} forward", async ({ page }, choice: string) => {
   const before = dayIn(await sandboxDay(page).innerText())
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: choice }).click()])
-  const banner = page.getByRole("status").filter({ hasText: "Time travel" })
+  const banner = page.getByRole("region", { name: /^Time travel/ })
   await expect(banner).toBeVisible()
   await expect(banner).not.toContainText(before)
 })
 
 Then("the time travel banner shows the day I travelled to", async ({ page }) => {
   await page.goto("/")
-  const banner = page.getByRole("status").filter({ hasText: "Time travel" })
+  const banner = page.getByRole("region", { name: /^Time travel/ })
   await expect(banner).toHaveAccessibleName(/^Time travel: it's \w+day, \w+ \d+, \d{4}$/)
 })
 

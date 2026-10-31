@@ -1,4 +1,5 @@
 import { Duration, Effect, Match, Option, Schema } from "effect"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { OtlpExporter } from "effect/observability"
 import * as Command from "foldkit/command"
 import * as File from "foldkit/file"
@@ -119,6 +120,17 @@ export const FlushAndUpdate = Command.define("FlushAndUpdate", {
 export const ReadTravel = Command.define("ReadTravel", {
   messages: [Message.TravelRead],
   execute: Effect.map(TimeTravel, (travel) => Message.TravelRead({ travelling: travel.travelling }))
+})
+
+export const TravelTo = Command.define("TravelTo", {
+  args: { to: Day },
+  messages: [Message.Failed],
+  execute: ({ to }) =>
+    Effect.flatMap(TimeTravel, (travel) => travel.travelTo(to)).pipe(
+      Effect.andThen(Effect.sync(() => globalThis.location.reload())),
+      Effect.andThen(Effect.never),
+      Effect.catchCause(() => Effect.succeed(Message.Failed({ error: "That didn't travel. Try again." })))
+    )
 })
 
 export const CheckVersion = Command.define("CheckVersion", {

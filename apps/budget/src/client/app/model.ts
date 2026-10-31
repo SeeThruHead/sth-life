@@ -69,7 +69,8 @@ export const Model = Schema.Struct({
   notice: Schema.Option(Schema.String),
   offline: Schema.Boolean,
   demo: Schema.Boolean,
-  travelling: Schema.Boolean
+  travelling: Schema.Boolean,
+  travelOpen: Schema.Boolean
 })
 export type Model = typeof Model.Type
 
@@ -83,7 +84,8 @@ export const initial = (width: number, origin: string, pocketId: boolean, demo =
   session: { _tag: "Loading" },
   notice: Option.none(),
   offline: false,
-  travelling: false
+  travelling: false,
+  travelOpen: false
 })
 
 export const ready = (data: Data): Ready => ({ _tag: "Ready", data, at: { _tag: "Budget" }, ui: initialUi })

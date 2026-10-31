@@ -5,6 +5,8 @@ import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts
 
 const styles = stylex.create({
   shell: { display: "grid", gridTemplateColumns: "232px minmax(0, 1fr)", height: "100%" },
+  column: { display: "flex", flexDirection: "column", minWidth: 0, minHeight: 0, height: "100%" },
+  grow: { flex: 1, minHeight: 0 },
   side: {
     backgroundColor: colors.rail,
     color: colors.railInk,
@@ -70,6 +72,7 @@ export type DeskShellProps<M, A> = {
   readonly onChoose: (value: A) => M
   readonly flush?: boolean
   readonly children: ReadonlyArray<Html>
+  readonly banner?: Html
 }
 
 export const DeskShell = <M, const A extends string>(h: HtmlBuilder<M>, props: DeskShellProps<M, A>): Html =>
@@ -93,5 +96,8 @@ export const DeskShell = <M, const A extends string>(h: HtmlBuilder<M>, props: D
         ])
       )
     ]),
-    h.main(sx(h, styles.main, props.flush === true && styles.flush), props.children)
+    h.div(sx(h, styles.column), [
+      ...(props.banner === undefined ? [] : [props.banner]),
+      h.main(sx(h, styles.main, styles.grow, props.flush === true && styles.flush), props.children)
+    ])
   ])

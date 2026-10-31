@@ -6,6 +6,7 @@ import { Day, DayCutoffHour } from "@sth-life/kernel/Day.ts"
 import { atNow, now } from "../test/support.ts"
 import * as Jobs from "./Jobs.ts"
 import { TimeTravel, afterTravel, durationUntil, realNow } from "./TimeTravel.ts"
+import { pickedDay, travelChoices } from "./TimeTravelContract.ts"
 
 const shownNow = Effect.map(DateTime.now, DateTime.formatIso)
 
@@ -29,6 +30,21 @@ const toronto = Effect.map(DateTime.zoneMakeNamedEffect("America/Toronto"), (tim
 }))
 
 describe("time travel", () => {
+  it("offers a day, a week, the month's end and the next month, and takes only a later picked day", () => {
+    assert.deepStrictEqual(
+      travelChoices(Day.make("2026-11-15")).map((choice) => choice.to),
+      ["2026-11-16", "2026-11-22", "2026-11-30", "2026-12-01"]
+    )
+    assert.deepStrictEqual(
+      travelChoices(Day.make("2026-11-30")).map((choice) => choice.label),
+      ["A day", "A week", "Next month"]
+    )
+    assert.deepStrictEqual(
+      ["2026-12-03", "2026-11-15", "2026-11-01", ""].map((text) => pickedDay(text, Day.make("2026-11-15"))),
+      ["2026-12-03", null, null, null]
+    )
+  })
+
   it.effect("moves now forward by what was travelled, and keeps it for the next start", () =>
     Effect.gen(function* () {
       yield* atNow

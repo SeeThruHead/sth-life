@@ -13,6 +13,7 @@
     "test": "bun run test:pure && bun run test:logic && bun run test:server && bun run test:components",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test",
     "dev": "DATA_DIR=./.data PORT=3100 bun --watch src/app/server.ts",
+    "dev:client": "vite",
     "dev:fixtures": "mkdir -p .data-fixtures && cd ../suite && APPS=wish-farm,ynab DATA_DIR=../wish-farm/.data-fixtures CLIENTS_DIR=.. YNAB_FIXTURES=../../packages/ynab/fixtures YNAB_TOKEN_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA WISH_FARM_BUDGET_TOKEN_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA bun --watch src/app/server.ts",
     "storybook": "storybook dev --port 6007 --no-open",
     "storybook:build": "storybook build --output-dir dist/storybook",
@@ -23,6 +24,7 @@
     "test:mutation": "nice -n 19 stryker run --concurrency 2",
     "test:e2e": "vite build && bddgen && playwright test",
     "build:client": "vite build",
+    "build:watch": "vite build --watch",
     "browsers:install": "playwright install --with-deps chromium webkit",
     "sheets": "bun ../../packages/framework/tools/sheets.ts --app wish-farm --storybook http://localhost:6007"
   },

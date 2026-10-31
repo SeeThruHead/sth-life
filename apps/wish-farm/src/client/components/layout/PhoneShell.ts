@@ -47,10 +47,12 @@ export type PhoneShellProps<M, A> = {
   readonly active: A
   readonly onChoose: (value: A) => M
   readonly children: ReadonlyArray<Html>
+  readonly banner?: Html
 }
 
 export const PhoneShell = <M, const A extends string>(h: HtmlBuilder<M>, props: PhoneShellProps<M, A>): Html =>
   h.div(sx(h, styles.shell), [
+    ...(props.banner === undefined ? [] : [props.banner]),
     h.main(sx(h, styles.body), props.children),
     h.nav(
       sx(h, styles.tabs),

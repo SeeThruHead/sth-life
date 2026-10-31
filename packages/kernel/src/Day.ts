@@ -45,6 +45,9 @@ export const daysBetween = (from: Day, to: Day): number =>
 
 export const weekStart = (day: Day): Day => addDays(day, -DateTime.getPartUtc(midnight(day), "weekDay"))
 
+export const startOfNextMonth = (day: Day): Day =>
+  Day.make(midnight(day).pipe(DateTime.startOf("month"), DateTime.add({ months: 1 }), DateTime.formatIsoDate))
+
 const longFormat = new Intl.DateTimeFormat("en-US", {
   weekday: "long",
   month: "long",

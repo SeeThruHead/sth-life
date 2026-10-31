@@ -6,7 +6,8 @@ import { Screen } from "@sth-life/framework/client/components/layout/Screen.ts"
 import { BudgetLayout } from "../components/layout/BudgetLayout.ts"
 import { Notice } from "@sth-life/framework/client/components/layout/Notice.ts"
 import { TravelBanner } from "@sth-life/framework/client/components/layout/TravelBanner.ts"
-import { longDay } from "@sth-life/kernel/Day.ts"
+import { addDays, longDay } from "@sth-life/kernel/Day.ts"
+import { travelChoices } from "@sth-life/framework/TimeTravelContract.ts"
 import { PhoneShell } from "../components/layout/PhoneShell.ts"
 import { Themed } from "@sth-life/framework/client/components/layout/Themed.ts"
 import * as SignInPage from "@sth-life/framework/client/signin/SignInPage.ts"
@@ -143,14 +144,34 @@ const main = (h: HtmlBuilder<Message>, model: Model, session: Ready, budget: Bud
   }
 }
 
+const travelBar = (h: HtmlBuilder<Message>, model: Model, budget: BudgetData) =>
+  model.travelling
+    ? {
+        banner: TravelBanner(h, {
+          day: longDay(budget.today),
+          open: model.travelOpen,
+          choices: travelChoices(budget.today),
+          earliest: addDays(budget.today, 1),
+          onToggle: Message.ToggledTravel(),
+          onChoose: (to) => Message.ChoseTravel({ to }),
+          onPick: (text) => Message.PickedTravelDate({ text })
+        })
+      }
+    : {}
+
 const started = (h: HtmlBuilder<Message>, model: Model, session: Ready, budget: BudgetData): Html =>
   isWide(model)
-    ? BudgetLayout(h, { sidebar: shell(h, session, budget, false), main: main(h, model, session, budget, false) })
+    ? BudgetLayout(h, {
+        sidebar: shell(h, session, budget, false),
+        main: main(h, model, session, budget, false),
+        ...travelBar(h, model, budget)
+      })
     : PhoneShell(h, {
         tabs: phoneTabs,
         active: tabOf(session.at),
         onChoose: (tab: Tab) => Message.Navigated({ destination: destinationOf(tab) }),
-        children: [main(h, model, session, budget, true)]
+        children: [main(h, model, session, budget, true)],
+        ...travelBar(h, model, budget)
       })
 
 const startPage = (h: HtmlBuilder<Message>, session: Ready): Html =>
@@ -169,18 +190,7 @@ const ready = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
 
 const offlineNote = "You're offline. Changes are kept on this device and sent when you're back online."
 
-const travelledDay = (model: Model): ReadonlyArray<string> => {
-  if (!model.travelling) return []
-  if (model.session._tag !== "Ready") return []
-
-  return Option.toArray(Option.map(model.session.data.budget, (budget) => longDay(budget.today)))
-}
-
-export const travelBanner = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> =>
-  travelledDay(model).map((day) => TravelBanner(h, { day }))
-
 const notice = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> => [
-  ...travelBanner(h, model),
   ...(model.offline ? [Notice(h, { text: offlineNote, onDismiss: Message.DismissedOffline() })] : []),
   ...Option.match(model.notice, {
     onNone: () => [],

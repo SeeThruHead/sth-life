@@ -1,4 +1,5 @@
 import { Overview } from "@sth-life/rewards-contract/Rewards.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { Schema } from "effect"
 import { ApiTokenSummary } from "@sth-life/framework/identity/ApiToken.ts"
 import { Preferences } from "@sth-life/framework/identity/Preferences.ts"
@@ -20,6 +21,9 @@ export const Message = defineMessageUnion({
   Resumed: {},
   VersionChecked: {},
   TravelRead: { travelling: Schema.Boolean },
+  ToggledTravel: {},
+  ChoseTravel: { to: Day },
+  PickedTravelDate: { text: Schema.String },
   Ticked: {},
   DemoModeChanged: { on: Schema.Boolean },
   TelemetryFlushed: {},
