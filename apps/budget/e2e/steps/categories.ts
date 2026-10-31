@@ -6,7 +6,7 @@ import { test } from "../support/fixtures.ts"
 const { When, Then } = createBdd(test)
 
 const onBudget = async (page: Page) => {
-  if ((page.viewportSize()?.width ?? 0) < 960) await page.getByRole("button", { name: "Budget", exact: true }).click()
+  await page.getByRole("button", { name: "Budget", exact: true }).first().click()
 }
 
 When("I add the category group {string}", async ({ page }, name: string) => {
@@ -39,6 +39,7 @@ When("I assign {string} to {string}", async ({ page }, amount: string, name: str
 Then(
   "{string} in {string} has {string} assigned, {string} activity and {string} available",
   async ({ page }, name: string, group: string, assigned: string, activity: string, available: string) => {
+    await onBudget(page)
     const table = page.getByRole("table", { name: "Budget" })
     await expect(table.getByLabel(group, { exact: true })).toContainText(name)
     await expect(table.getByLabel(`Assigned to ${name}: ${assigned}`)).toBeVisible()

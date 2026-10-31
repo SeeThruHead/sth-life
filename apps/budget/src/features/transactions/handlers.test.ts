@@ -11,6 +11,7 @@ import { Memo, Payee, PayeeExists } from "../../domains/transactions/Transaction
 import { TransferAmount } from "../../domains/transactions/Ledger.ts"
 import * as Configuration from "../configuration/handlers.ts"
 import * as Transactions from "./handlers.ts"
+import { recordEntry } from "./steps.ts"
 
 const day = Day.make
 const missingAccount = AccountId.make("01900000-0000-7000-8000-0000000000a1")
@@ -427,6 +428,32 @@ describe("editing transfers", () => {
         .run({ transactionId: out.out, placement: { _tag: "Category", categoryId: home.id } })
         .pipe(run)
       assert.deepStrictEqual(recategorised.placement, { _tag: "Category", categoryId: home.id })
+    }).pipe(Effect.provide(TestServices))
+  )
+})
+
+describe("recording from the register", () => {
+  it.effect("finds or adds the payee by name, leaves it out when blank, and trims the memo", () =>
+    Effect.gen(function* () {
+      const { run, chequing, groceries, costco } = yield* withBudget
+      const named = yield* recordEntry({
+        accountId: chequing.id,
+        date: day("2026-10-20"),
+        payee: " costco ",
+        placement: { _tag: "Category", categoryId: groceries.id },
+        memo: " weekly ",
+        amount: dollars(-45)
+      }).pipe(run)
+      const blank = yield* recordEntry({
+        accountId: chequing.id,
+        date: day("2026-10-21"),
+        payee: "  ",
+        placement: { _tag: "ReadyToAssign" },
+        memo: "",
+        amount: dollars(100)
+      }).pipe(run)
+
+      assert.deepStrictEqual([named.payeeId, named.memo, blank.payeeId], [costco.id, "weekly", null])
     }).pipe(Effect.provide(TestServices))
   )
 })

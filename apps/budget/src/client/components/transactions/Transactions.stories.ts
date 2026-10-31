@@ -33,7 +33,7 @@ export const AccountRegister: StoryObj = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await expect(await canvas.findByRole("heading", { name: "Main Checking" })).toBeVisible()
     const header = canvas.getByRole("banner")
-    await expect(header).toHaveTextContent("$3,959.51Cleared+$83.99Uncleared")
+    await expect(header).toHaveTextContent("$3,959.51Cleared+-$83.99Uncleared")
     await expect(header).toHaveTextContent("$3,875.52Working Balance")
     const register = await registerOf(canvasElement)
     await expect(register.getByText("Needs a Category")).toBeVisible()

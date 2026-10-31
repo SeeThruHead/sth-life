@@ -2,12 +2,15 @@ import { Effect, Option, Result } from "effect"
 import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { monthOf } from "../../kernel/Month.ts"
+import type { AccountId } from "../../kernel/Ids.ts"
+import type { Milliunits } from "../../kernel/Money.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
 import { categoriesOf, edited, transferPlacements } from "../../domains/transactions/Ledger.ts"
 import type { Placement } from "../../domains/transactions/Ledger.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { searched } from "../../domains/transactions/PayeeMatching.ts"
-import { Memo, clearedOf } from "../../domains/transactions/Transaction.ts"
+import { Memo, Payee, clearedOf } from "../../domains/transactions/Transaction.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
 import type {
   AddPayee,
@@ -161,5 +164,28 @@ export const recordTransfer = Effect.fnUntraced(function* (input: Action.Input<t
     from: from.id,
     to: to.id,
     placements
+  })
+})
+
+export type Entry = {
+  readonly accountId: AccountId
+  readonly date: Day
+  readonly payee: string
+  readonly placement: Placement
+  readonly memo: string
+  readonly amount: Milliunits
+}
+
+export const recordEntry = Effect.fnUntraced(function* (entry: Entry) {
+  const name = entry.payee.trim()
+  const payee = name === "" ? Option.none() : Option.some((yield* addPayee({ name: Payee.make(name) })).id)
+
+  return yield* recordTransaction({
+    accountId: entry.accountId,
+    date: entry.date,
+    amount: entry.amount,
+    placement: entry.placement,
+    memo: Memo.make(entry.memo.trim()),
+    ...Option.match(payee, { onNone: () => ({}), onSome: (payeeId) => ({ payeeId }) })
   })
 })

@@ -184,9 +184,9 @@ export const shownFrom = (page: Page, ui: Model): Shown => {
 
   return {
     name: accountName(page),
-    cleared: unsignedMoney(balances.cleared),
-    uncleared: unsignedMoney(balances.uncleared),
-    working: unsignedMoney(balances.working),
+    cleared: money(balances.cleared),
+    uncleared: money(balances.uncleared),
+    working: money(balances.working),
     checked: checkedOf(ui, rows),
     warnings: rows.some(needsCategory),
     adding: Option.flatMap(ui.editing, (draft) =>

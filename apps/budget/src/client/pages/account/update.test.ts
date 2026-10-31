@@ -184,7 +184,7 @@ describe("account props", () => {
     expect(shownFrom(page, initial)).toMatchObject({
       name: "Main Checking",
       cleared: "$3,959.51",
-      uncleared: "$83.99",
+      uncleared: "-$83.99",
       working: "$3,875.52",
       checked: "none",
       warnings: true

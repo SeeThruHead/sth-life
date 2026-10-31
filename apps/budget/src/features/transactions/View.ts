@@ -6,6 +6,7 @@ import { BudgetName } from "../../domains/configuration/Budget.ts"
 import { CategoryGroup, CategoryName, GroupName } from "../../domains/configuration/Category.ts"
 import { BudgetMonth } from "../../domains/transactions/BudgetMonth.ts"
 import { Transaction } from "../../domains/transactions/Transaction.ts"
+import { Placement } from "../../domains/transactions/Ledger.ts"
 
 export const BudgetView = Schema.Struct({
   name: BudgetName,
@@ -18,4 +19,4 @@ export const BudgetView = Schema.Struct({
 })
 export type BudgetView = typeof BudgetView.Type
 
-export { AccountName, BudgetName, CategoryName, GroupName }
+export { AccountName, BudgetName, CategoryName, GroupName, Placement }

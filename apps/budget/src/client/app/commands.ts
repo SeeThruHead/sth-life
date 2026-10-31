@@ -16,8 +16,10 @@ import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Month } from "../../kernel/Month.ts"
-import { AccountName, BudgetName, CategoryName, GroupName } from "../../features/transactions/View.ts"
-import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
+import { AccountName, BudgetName, CategoryName, GroupName, Placement } from "../../features/transactions/View.ts"
+import * as TransactionsSteps from "../../features/transactions/steps.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { AccountId, CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
 import * as MoneySteps from "../../features/money/steps.ts"
 import { Milliunits } from "../../kernel/Money.ts"
 import * as ConfigurationSteps from "../../features/configuration/steps.ts"
@@ -106,6 +108,20 @@ export const Assign = Command.define("Assign", {
   messages: [Message.BudgetRead, Message.Failed],
   execute: ({ categoryId, month, amount }) =>
     changed(MoneySteps.assignMoney({ categoryId, month, amount }), Option.some(month))
+})
+
+export const RecordEntry = Command.define("RecordEntry", {
+  args: {
+    accountId: AccountId,
+    date: Day,
+    payee: Schema.String,
+    placement: Placement,
+    memo: Schema.String,
+    amount: Milliunits,
+    month: Schema.Option(Month)
+  },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ month, ...entry }) => changed(TransactionsSteps.recordEntry(entry), month)
 })
 
 export const CreateBudget = Command.define("CreateBudget", {

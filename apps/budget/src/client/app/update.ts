@@ -12,6 +12,8 @@ import type { Crypto } from "effect"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import type { Today } from "@sth-life/kernel/Today.ts"
 import { addMonths } from "../../kernel/Month.ts"
+import { milliunits } from "../../kernel/Money.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import type { Configuration } from "../../domains/configuration/Configuration.ts"
 import type { Transactions } from "../../domains/transactions/Transactions.ts"
 import * as AccountProps from "../pages/account/props.ts"
@@ -179,6 +181,41 @@ const budgetScreen = (session: Ready, message: BudgetUi.Message): Step =>
     return { session: base, commands: budgetCommands(next.outMessage, budget) }
   })
 
+const entryAccount = (budget: BudgetData, at: Destination) => {
+  if (at._tag === "Account") return Option.some(at.accountId)
+
+  return Option.map(Option.fromNullishOr(budget.accounts.find((account) => !account.closed)), (account) => account.id)
+}
+
+type Save = Extract<AccountUi.OutMessage, { readonly _tag: "Save" }>
+
+const saved = (save: Save, budget: BudgetData, at: Destination): Update.Commands<Message, Phone> => {
+  const assignment = save.assignment
+  if (Option.isSome(save.transactionId)) return notYet
+  if (assignment._tag === "Transfer") return notYet
+
+  return Option.match(entryAccount(budget, at), {
+    onNone: () => notYet,
+    onSome: (accountId) => [
+      Commands.RecordEntry({
+        accountId,
+        date: Day.make(save.date),
+        payee: save.payee,
+        placement: assignment,
+        memo: save.memo,
+        amount: milliunits(save.amount),
+        month: Option.some(budget.month.month)
+      })
+    ]
+  })
+}
+
+const registerCommands = (
+  out: AccountUi.OutMessage,
+  budget: BudgetData,
+  at: Destination
+): Update.Commands<Message, Phone> => (out._tag === "Save" ? saved(out, budget, at) : notYet)
+
 const register = (session: Ready, message: AccountUi.Message): Step =>
   onBudget(session, (budget) => {
     const page = AccountProps.pageFrom(budget, session.at)
@@ -189,7 +226,9 @@ const register = (session: Ready, message: AccountUi.Message): Step =>
     })
     const base = withUi(session, (ui) => ({ ...ui, account: next.model }))
 
-    return next.outMessage === undefined ? { session: base } : { session: base, commands: notYet }
+    return next.outMessage === undefined
+      ? { session: base }
+      : { session: base, commands: registerCommands(next.outMessage, budget, session.at) }
   })
 
 const budgetRead = (session: Ready, budget: Ready["data"]["budget"]): Step => ({

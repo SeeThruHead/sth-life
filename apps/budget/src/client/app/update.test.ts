@@ -11,6 +11,7 @@ import { Phone } from "../../../test/phone.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import * as AccountUi from "../pages/account/update.ts"
+import * as Editor from "../pages/account/editor.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
 import * as Start from "../pages/start/update.ts"
@@ -425,3 +426,67 @@ describe("the live budget", () => {
     assert.deepStrictEqual(names(cleared), ["NotYet"])
   })
 })
+
+const editing = (model: Model, messages: ReadonlyArray<Editor.EditorMessage>) =>
+  run(model, [
+    Message.GotAccount({ message: AccountUi.Message.StartedAdding() }),
+    ...messages.map((message) => Message.GotAccount({ message: AccountUi.Message.GotEditor({ message }) })),
+    Message.GotAccount({ message: AccountUi.Message.SavedEdit({ andAnother: false }) })
+  ])
+
+describe("saving in the register", () => {
+  const started = loadedOn(desk)
+  const first = required(Sample.budget.accounts[0])
+  const other = required(Sample.budget.accounts.find((account) => account.id !== first.id && !account.closed))
+  it("records a new transaction in the open account, or the first open account from All Accounts", () => {
+    const inAccount = update(
+      started,
+      Message.Navigated({ destination: { _tag: "Account", accountId: first.id } })
+    ).model
+    const typed = [
+      Editor.EditorMessage.TypedPayee({ text: "Corner Store" }),
+      Editor.EditorMessage.TypedOutflow({ text: "45.50" })
+    ]
+
+    assert.deepStrictEqual(names(editing(inAccount, typed)), ["RecordEntry"])
+    assert.deepStrictEqual(
+      names(editing(update(started, Message.Navigated({ destination: { _tag: "Accounts" } })).model, typed)),
+      ["RecordEntry"]
+    )
+  })
+
+  it("a transfer, an edit, or a budget with no open account isn't connected yet", () => {
+    const inAccount = update(
+      started,
+      Message.Navigated({ destination: { _tag: "Account", accountId: first.id } })
+    ).model
+    const transfer = editing(inAccount, [
+      Editor.EditorMessage.TypedPayee({ text: `Transfer: ${other.name}` }),
+      Editor.EditorMessage.TypedOutflow({ text: "10" })
+    ])
+    const closedOnly = update(
+      unstartedWith(
+        Option.some({
+          ...Sample.budget,
+          accounts: Sample.budget.accounts.map((account) => ({ ...account, closed: true }))
+        })
+      ),
+      Message.Navigated({ destination: { _tag: "Accounts" } })
+    ).model
+    const nowhere = editing(closedOnly, [Editor.EditorMessage.TypedOutflow({ text: "10" })])
+    const transactionId = required(Sample.budget.transactions.find((entry) => entry.accountId === first.id)).id
+    const edited = run(inAccount, [
+      Message.GotAccount({ message: AccountUi.Message.ClickedRow({ transactionId }) }),
+      Message.GotAccount({ message: AccountUi.Message.ClickedRow({ transactionId }) }),
+      Message.GotAccount({
+        message: AccountUi.Message.GotEditor({ message: Editor.EditorMessage.TypedMemo({ text: "x" }) })
+      }),
+      Message.GotAccount({ message: AccountUi.Message.SavedEdit({ andAnother: false }) })
+    ])
+
+    assert.deepStrictEqual([names(transfer), names(nowhere), names(edited)], [["NotYet"], ["NotYet"], ["NotYet"]])
+  })
+})
+
+const unstartedWith = (budget: Option.Option<typeof Sample.budget>) =>
+  update(desk, Message.Loaded({ data: Sample.data(undefined, Sample.copying, budget) })).model
