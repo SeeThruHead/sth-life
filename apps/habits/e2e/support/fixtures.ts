@@ -25,8 +25,8 @@ const contains = (trace: Trace, root: string, includes: ReadonlyArray<string>): 
   return includes.every((name) => names(trace).has(name))
 }
 
-const usernameFor = (testId: string, project: string): string =>
-  `${project.slice(0, 3)}${testId.replace(/[^a-z0-9]/g, "").slice(-24)}`
+const usernameFor = (testId: string, project: string, retry: number): string =>
+  `${project.slice(0, 3)}${String(retry)}${testId.replace(/[^a-z0-9]/g, "").slice(-24)}`
 
 const hidePush = () => Reflect.deleteProperty(globalThis, "PushManager")
 
@@ -48,7 +48,10 @@ export const test = base.extend<{ traces: Traces; user: User }>({
   },
   page: async ({ context }, use) => use(context.pages()[0] ?? (await context.newPage())),
   user: async ({}, use, testInfo) =>
-    use({ username: usernameFor(testInfo.testId, testInfo.project.name), password: "correct horse battery" }),
+    use({
+      username: usernameFor(testInfo.testId, testInfo.project.name, testInfo.retry),
+      password: "correct horse battery"
+    }),
   traces: async ({}, use, testInfo) => {
     const { collectorUrl } = readStack()
     const skip = (await batchesAt(collectorUrl)).length

@@ -20,6 +20,7 @@ const signUp = async (page: Page, user: User) => {
   await page.getByLabel("Username").fill(user.username)
   await page.getByLabel("Password").fill(user.password)
   await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByRole("button", { name: "Today", exact: true }).first()).toBeVisible({ timeout: 30_000 })
 }
 
 const addCategory = async (page: Page, name: string) => {

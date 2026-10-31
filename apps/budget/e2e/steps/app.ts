@@ -18,6 +18,7 @@ const signUp = async (page: Page, user: User) => {
   await page.getByLabel("Username").fill(user.username)
   await page.getByLabel("Password").fill(user.password)
   await page.getByRole("button", { name: "Continue" }).click()
+  await expect(page.getByRole("heading", { name: "Start your budget" })).toBeVisible({ timeout: 30_000 })
 }
 
 const startBudget = async (page: Page, name: string) => {
