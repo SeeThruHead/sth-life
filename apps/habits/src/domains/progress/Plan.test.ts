@@ -248,7 +248,7 @@ describe("Plan", () => {
         assert.isTrue(gaps(all).every((gap) => gap > groupRest))
         assert.isTrue(thisWeek.every((days, index) => gaps(days).every((gap) => gap > (planned[index]?.restDays ?? 0))))
       },
-      { arbitrary: { runs: 25 } }
+      { timeout: 120_000 }
     )
 
     it("hands today to a group habit that has no session that week, and drops it once every habit has put it off", () => {
