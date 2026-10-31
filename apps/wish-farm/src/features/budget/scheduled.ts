@@ -1,4 +1,5 @@
-import { Config, Cron, Effect, Layer, Schedule } from "effect"
+import { Config, Effect } from "effect"
+import * as Jobs from "@sth-life/framework/Jobs.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Budget } from "../../domains/budget/Budget.ts"
 import type { UserId } from "../../kernel/Ids.ts"
@@ -19,11 +20,4 @@ export const refreshEveryone = Effect.gen(function* () {
 
 export const BudgetRefresh = Config.String("BUDGET_REFRESH").pipe(Config.withDefault("0 * * * *"))
 
-export const scheduledRefresh = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const expression = yield* BudgetRefresh
-    const cron = yield* Effect.fromResult(Cron.parse(expression))
-
-    yield* refreshEveryone.pipe(Effect.repeat(Schedule.cron(cron)), Effect.forkScoped)
-  }).pipe(Effect.orDie)
-)
+export const scheduledRefresh = Jobs.onCron(BudgetRefresh, refreshEveryone)

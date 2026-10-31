@@ -1,5 +1,6 @@
-import { Config, Cron, Effect, Layer, Option, Schedule } from "effect"
+import { Config, Effect, Option } from "effect"
 import { ActorResolver } from "@sth-life/framework/Authentication.ts"
+import * as Jobs from "@sth-life/framework/Jobs.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import { personOf } from "@sth-life/framework/Internal.ts"
 import { Publisher } from "@sth-life/framework/Publisher.ts"
@@ -79,11 +80,4 @@ export const scoreEveryone = Effect.gen(function* () {
 
 export const WeekScoreSchedule = Config.String("WEEK_SCORES").pipe(Config.withDefault("5 * * * *"))
 
-export const scheduledWeekScores = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const expression = yield* WeekScoreSchedule
-    const cron = yield* Effect.fromResult(Cron.parse(expression))
-
-    yield* scoreEveryone.pipe(Effect.repeat(Schedule.cron(cron)), Effect.forkScoped)
-  }).pipe(Effect.orDie)
-)
+export const scheduledWeekScores = Jobs.onCron(WeekScoreSchedule, scoreEveryone)

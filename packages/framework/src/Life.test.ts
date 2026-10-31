@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { BunHttpPlatform, BunHttpServer, BunServices } from "@effect/platform-bun"
-import { ConfigProvider, Context, Effect, Layer, Option, Redacted, Ref, Schema } from "effect"
+import { ConfigProvider, Context, Effect, FileSystem, Layer, Option, Redacted, Ref, Schema } from "effect"
 import { Toolkit } from "effect/ai"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { RpcClient, RpcGroup, RpcSerialization } from "effect/rpc"
@@ -14,6 +14,7 @@ import * as Handler from "./Handler.ts"
 import { Passwords } from "./identity/Passwords.ts"
 import * as Life from "./Life.ts"
 import * as Snapshot from "./Snapshot.ts"
+import { TimeTravel } from "./TimeTravel.ts"
 import * as Transport from "./Transport.ts"
 
 const Ping = Action.query("Ping", {
@@ -59,21 +60,25 @@ const serverWith = (settings: Life.Options) =>
   Effect.acquireRelease(
     Effect.gen(function* () {
       const context = yield* Effect.context<Layer.Success<typeof Infrastructure>>()
+      const ambient = yield* Effect.context()
 
-      return HttpRouter.toWebHandler(
-        Life.routes(sample, settings, Passwords.bun).pipe(
-          Layer.provide([BunServices.layer, BunHttpPlatform.layer, FetchHttpClient.layer]),
-          Layer.provide(Layer.succeedContext(context))
-        ),
-        { disableLogger: true }
-      )
+      return {
+        ambient,
+        ...HttpRouter.toWebHandler(
+          Life.routes(sample, settings, Passwords.bun).pipe(
+            Layer.provide([BunServices.layer, BunHttpPlatform.layer, FetchHttpClient.layer]),
+            Layer.provide(Layer.succeedContext(context))
+          ),
+          { disableLogger: true }
+        )
+      }
     }),
     ({ dispose }) => Effect.promise(dispose)
   ).pipe(
     Effect.map(
-      ({ handler }): Fetch =>
+      ({ handler, ambient }): Fetch =>
         (input, init) =>
-          handler(new Request(new URL(input, "https://sample.test"), init))
+          handler(new Request(new URL(input, "https://sample.test"), init), ambient)
     )
   )
 
@@ -254,5 +259,71 @@ describe("an app declared with Life", () => {
 
       assert.strictEqual(answer, "pong")
     }).pipe(Effect.scoped, Effect.provide(Storage))
+  )
+})
+
+const travelFile = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const folder = yield* fs.makeTempDirectoryScoped()
+
+  return `${folder}/time-travel.json`
+})
+
+const statusOf = (response: Response) => response.status
+
+const nowOf = (response: Response) => Effect.promise(() => response.json())
+
+describe("time travel on an app declared with Life", () => {
+  it.effect("is not there when the suite isn't travelling", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const fetch = yield* serverWith(offline)
+      const signedUp = yield* post(fetch, "/auth/signup", credentials)
+      const cookie = (signedUp.headers.get("set-cookie") ?? "").split(";")[0] ?? ""
+
+      const read = yield* Effect.promise(() => fetch("/time-travel"))
+      const travelled = yield* post(fetch, "/time-travel", { to: "2026-10-25" }, cookie)
+
+      assert.deepStrictEqual([read.status, travelled.status], [404, 404])
+    }).pipe(Effect.provide(Storage), Effect.scoped)
+  )
+
+  it.effect("tells anyone the travelled time and lets a signed-in person travel forward to a day", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const file = yield* travelFile
+      const answers = yield* Effect.gen(function* () {
+        const fetch = yield* serverWith(offline)
+        const signedUp = yield* post(fetch, "/auth/signup", credentials)
+        const cookie = (signedUp.headers.get("set-cookie") ?? "").split(";")[0] ?? ""
+
+        const before = yield* nowOf(yield* Effect.promise(() => fetch("/time-travel")))
+        const signedOut = statusOf(yield* post(fetch, "/time-travel", { to: "2026-10-25" }))
+        const travelled = yield* nowOf(yield* post(fetch, "/time-travel", { to: "2026-10-25" }, cookie))
+        const backwards = yield* post(fetch, "/time-travel", { to: "2026-10-20" }, cookie)
+        const garbled = yield* post(fetch, "/time-travel", { to: "next week" }, cookie)
+        const unreadable = yield* Effect.promise(() =>
+          fetch("/time-travel", { method: "POST", headers: { "content-type": "application/json", cookie }, body: "{" })
+        )
+
+        return {
+          before,
+          signedOut,
+          travelled,
+          backwards: [backwards.status, yield* nowOf(backwards)],
+          garbled: [garbled.status, yield* nowOf(garbled)],
+          unreadable: unreadable.status
+        }
+      }).pipe(Effect.provide(TimeTravel.travelling(file)))
+
+      assert.deepStrictEqual(answers, {
+        before: { now: "2026-10-18T16:00:00.000Z" },
+        signedOut: 401,
+        travelled: { now: "2026-10-25T16:00:00.000Z" },
+        backwards: [409, { error: "Time travel only goes forward" }],
+        garbled: [400, { error: "Send the day to travel to as YYYY-MM-DD" }],
+        unreadable: 400
+      })
+    }).pipe(Effect.provide([Storage, BunServices.layer]), Effect.scoped)
   )
 })

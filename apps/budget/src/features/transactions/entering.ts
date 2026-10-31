@@ -1,5 +1,6 @@
-import { Config, Cron, DateTime, Effect, Layer, Option, Schedule, Schema } from "effect"
+import { Config, DateTime, Effect, Option, Schema } from "effect"
 import { EventLog } from "@sth-life/framework/EventLog.ts"
+import * as Jobs from "@sth-life/framework/Jobs.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import { DayCutoffHour, dayOf } from "@sth-life/kernel/Day.ts"
 import { UserId } from "../../kernel/Ids.ts"
@@ -31,10 +32,4 @@ export const enterEveryBudget = Effect.gen(function* () {
 
 export const EnterDue = Config.String("BUDGET_ENTER_DUE").pipe(Config.withDefault("0 * * * *"))
 
-export const scheduledEntering = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const cron = yield* Effect.fromResult(Cron.parse(yield* EnterDue))
-
-    yield* enterEveryBudget.pipe(Effect.repeat(Schedule.cron(cron)), Effect.forkScoped)
-  }).pipe(Effect.orDie)
-)
+export const scheduledEntering = Jobs.onCron(EnterDue, enterEveryBudget)

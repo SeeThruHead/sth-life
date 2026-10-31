@@ -1,6 +1,19 @@
 import { describe, expect, it } from "@effect/vitest"
 import { BunServices } from "@effect/platform-bun"
-import { Config, ConfigProvider, Crypto, Effect, Exit, FileSystem, Layer, Option, Ref, Schedule, Scope } from "effect"
+import {
+  Config,
+  ConfigProvider,
+  Crypto,
+  DateTime,
+  Effect,
+  Exit,
+  FileSystem,
+  Layer,
+  Option,
+  Ref,
+  Schedule,
+  Scope
+} from "effect"
 import { FetchHttpClient, HttpClient, HttpClientResponse, HttpRouter, HttpServerResponse } from "effect/http"
 import * as App from "./App.ts"
 import { freePort } from "./App.testing.ts"
@@ -19,7 +32,12 @@ const greeter = <E = never>(name: string, before: Layer.Layer<never, E> = Layer.
         HttpRouter.add("GET", "/greeting", setting("GREETING", "hello")),
         HttpRouter.add("GET", "/admins", setting("SUITE_ADMINS", "none")),
         HttpRouter.add("GET", "/peers", setting("SUITE_PEERS", "none")),
-        HttpRouter.add("GET", "/key", setting("SUITE_INTERNAL_KEY", "none"))
+        HttpRouter.add("GET", "/key", setting("SUITE_INTERNAL_KEY", "none")),
+        HttpRouter.add(
+          "GET",
+          "/now",
+          Effect.map(DateTime.now, (now) => HttpServerResponse.text(DateTime.formatIso(now)))
+        )
       ),
       { disableLogger: true }
     ).pipe(Layer.provide(before))
@@ -54,7 +72,50 @@ const withServices = <A, E>(
   effect: Effect.Effect<A, E, FileSystem.FileSystem | HttpClient.HttpClient | Scope.Scope | Crypto.Crypto>
 ) => effect.pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
 
+const tenYears = 10 * 365 * 86_400_000
+
+const yearsAhead = (shown: string) =>
+  Effect.map(DateTime.now, (now) =>
+    Math.round((DateTime.toEpochMillis(DateTime.makeUnsafe(shown)) - DateTime.toEpochMillis(now)) / (365 * 86_400_000))
+  )
+
 describe("the runner", () => {
+  it.live("gives every app the suite's travelled clock when time travel is on, and the real one when it's off", () =>
+    withServices(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem
+        const travelling = yield* fs.makeTempDirectoryScoped()
+        const real = yield* fs.makeTempDirectoryScoped()
+        yield* fs.writeFileString(`${travelling}/time-travel.json`, JSON.stringify({ offsetMillis: tenYears }))
+        yield* fs.writeFileString(`${real}/time-travel.json`, JSON.stringify({ offsetMillis: tenYears }))
+        const first = yield* freePort
+        const second = yield* freePort
+        const untouched = yield* freePort
+        yield* Effect.forkScoped(
+          Runner.run([Runner.app(greeter("first"), first), Runner.app(greeter("second"), second)], {
+            root: travelling,
+            collector: Option.none(),
+            internalKey: Option.none(),
+            timeTravel: true,
+            ...quick
+          })
+        )
+        yield* Effect.forkScoped(
+          Runner.run([Runner.app(greeter("untouched"), untouched)], {
+            root: real,
+            collector: Option.none(),
+            internalKey: Option.none(),
+            ...quick
+          })
+        )
+
+        expect(yield* Effect.flatMap(fetchWhenUp(first, "/now"), yearsAhead)).toBe(10)
+        expect(yield* Effect.flatMap(fetchWhenUp(second, "/now"), yearsAhead)).toBe(10)
+        expect(yield* Effect.flatMap(fetchWhenUp(untouched, "/now"), yearsAhead)).toBeCloseTo(0)
+      })
+    )
+  )
+
   it.live(
     "runs every app on its own port, each reading only its own prefixed variables over its defaults, and gives them all one internal key and each other's addresses",
     () =>

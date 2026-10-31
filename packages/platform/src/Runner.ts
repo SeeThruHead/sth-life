@@ -15,6 +15,7 @@ import { Base64Url } from "effect/encoding"
 import * as App from "./App.ts"
 import * as BusLog from "./BusLog.ts"
 import type { Bus } from "@sth-life/framework/Bus.ts"
+import { TimeTravel } from "@sth-life/framework/TimeTravel.ts"
 
 export class AppFailed extends Schema.TaggedError<AppFailed, { readonly brand: unique symbol }>()("AppFailed", {
   app: Schema.String,
@@ -57,6 +58,7 @@ export type Settings = {
   readonly restartAtMost: Duration.Input
   readonly admins?: string
   readonly internalKey: Option.Option<string>
+  readonly timeTravel?: boolean
 }
 
 type Suite = { readonly key: string; readonly peers: string }
@@ -112,6 +114,9 @@ const supervised = (entry: Entry, settings: Settings, suite: Suite) =>
     Effect.annotateLogs({ app: entry.name, port: entry.port })
   )
 
+const travelling = (settings: Settings) =>
+  settings.timeTravel === true ? TimeTravel.travelling(`${settings.root}/time-travel.json`) : Layer.empty
+
 export const run = Effect.fnUntraced(function* (entries: ReadonlyArray<Entry>, settings: Settings) {
   const fs = yield* FileSystem.FileSystem
   yield* fs.makeDirectory(`${settings.root}/bus`, { recursive: true })
@@ -120,7 +125,7 @@ export const run = Effect.fnUntraced(function* (entries: ReadonlyArray<Entry>, s
   return yield* Effect.forEach(entries, (entry) => supervised(entry, settings, suite), {
     concurrency: "unbounded",
     discard: true
-  }).pipe(Effect.provide(BusLog.layer(`${settings.root}/bus/bus.db`)))
+  }).pipe(Effect.provide([BusLog.layer(`${settings.root}/bus/bus.db`), travelling(settings)]))
 })
 
 export const enabled = (entries: ReadonlyArray<Entry>, names: ReadonlyArray<string>): ReadonlyArray<Entry> =>
@@ -139,7 +144,8 @@ export const SettingsConfig = Config.all({
   root: Config.String("DATA_DIR").pipe(Config.withDefault("/data")),
   collector: Config.option(Config.URL("OTEL_EXPORTER_OTLP_ENDPOINT")),
   admins: Config.String("ADMINS").pipe(Config.withDefault("")),
-  internalKey: Config.option(Config.String("SUITE_INTERNAL_KEY"))
+  internalKey: Config.option(Config.String("SUITE_INTERNAL_KEY")),
+  timeTravel: Config.Boolean("TIME_TRAVEL").pipe(Config.withDefault(false))
 })
 
 export const fromEnvironment = Effect.fnUntraced(function* (entries: ReadonlyArray<Entry>) {
@@ -150,6 +156,7 @@ export const fromEnvironment = Effect.fnUntraced(function* (entries: ReadonlyArr
     collector: config.collector,
     admins: config.admins,
     internalKey: config.internalKey,
+    timeTravel: config.timeTravel,
     restartAfter: "1 second",
     restartAtMost: "1 minute"
   })

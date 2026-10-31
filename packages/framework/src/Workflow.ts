@@ -1,4 +1,5 @@
 import { Cause, Context, DateTime, Duration, Effect, Exit, Layer, Option, Schedule, Schema } from "effect"
+import { afterTravel } from "./TimeTravel.ts"
 import { WorkflowRepo } from "./WorkflowRepo.ts"
 import type { Run } from "./WorkflowRepo.ts"
 
@@ -204,6 +205,7 @@ export class Workflows extends Context.Service<
         const workflows = yield* Workflows
 
         yield* workflows.resumeDue.pipe(Effect.repeat(Schedule.spaced(every)), Effect.forkScoped)
+        yield* afterTravel(Effect.asVoid(workflows.resumeDue))
       })
     )
 }

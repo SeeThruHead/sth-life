@@ -28,6 +28,7 @@ import { OutboxRepo } from "./OutboxRepo.ts"
 import * as ServerStores from "./ServerStores.ts"
 import * as SyncRoutes from "./SyncRoutes.ts"
 import * as TelemetryRoutes from "./TelemetryRoutes.ts"
+import * as TimeTravelRoutes from "./TimeTravelRoutes.ts"
 
 export type Declaration<
   R extends Rpc.Any,
@@ -198,6 +199,10 @@ export const endpoints = <
   const telemetry = TelemetryRoutes.layer(settings.collector).pipe(
     Layer.provide(Authentication.quietSessionMiddleware.layer)
   )
+  const timeTravel = Layer.mergeAll(
+    TimeTravelRoutes.reading,
+    TimeTravelRoutes.travelling.pipe(Layer.provide(Authentication.sessionMiddleware.layer))
+  )
 
   return Layer.mergeAll(
     rpc,
@@ -206,6 +211,7 @@ export const endpoints = <
     health,
     login(settings),
     telemetry,
+    timeTravel,
     client(settings.clientRoot),
     declaration.internal ?? Layer.empty
   )

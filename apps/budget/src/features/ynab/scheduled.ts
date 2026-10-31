@@ -1,4 +1,5 @@
-import { Config, Cron, Effect, Layer, Schedule } from "effect"
+import { Config, Effect } from "effect"
+import * as Jobs from "@sth-life/framework/Jobs.ts"
 import { DeliveryFailed, deliverer } from "@sth-life/framework/Outbox.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
@@ -19,13 +20,7 @@ export const syncEveryone = Effect.gen(function* () {
 
 export const YnabSync = Config.String("YNAB_SYNC").pipe(Config.withDefault("15 * * * *"))
 
-export const scheduledSync = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const cron = yield* Effect.fromResult(Cron.parse(yield* YnabSync))
-
-    yield* syncEveryone.pipe(Effect.repeat(Schedule.cron(cron)), Effect.forkScoped)
-  }).pipe(Effect.orDie)
-)
+export const scheduledSync = Jobs.onCron(YnabSync, syncEveryone)
 
 export const syncing = Effect.map(Effect.context<Ynab | Transactions>(), (context) => [
   deliverer(Ynab.syncing, (job) =>
