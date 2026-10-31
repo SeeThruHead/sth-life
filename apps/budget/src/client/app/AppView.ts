@@ -6,7 +6,7 @@ import { Screen } from "@sth-life/framework/client/components/layout/Screen.ts"
 import { BudgetLayout } from "../components/layout/BudgetLayout.ts"
 import { Notice } from "@sth-life/framework/client/components/layout/Notice.ts"
 import { TravelBanner } from "@sth-life/framework/client/components/layout/TravelBanner.ts"
-import { longDate } from "../lib/format.ts"
+import { longDay } from "@sth-life/kernel/Day.ts"
 import { PhoneShell } from "../components/layout/PhoneShell.ts"
 import { Themed } from "@sth-life/framework/client/components/layout/Themed.ts"
 import * as SignInPage from "@sth-life/framework/client/signin/SignInPage.ts"
@@ -173,7 +173,7 @@ const travelledDay = (model: Model): ReadonlyArray<string> => {
   if (!model.travelling) return []
   if (model.session._tag !== "Ready") return []
 
-  return Option.toArray(Option.map(model.session.data.budget, (budget) => longDate(budget.today)))
+  return Option.toArray(Option.map(model.session.data.budget, (budget) => longDay(budget.today)))
 }
 
 export const travelBanner = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> =>

@@ -45,5 +45,15 @@ export const daysBetween = (from: Day, to: Day): number =>
 
 export const weekStart = (day: Day): Day => addDays(day, -DateTime.getPartUtc(midnight(day), "weekDay"))
 
+const longFormat = new Intl.DateTimeFormat("en-US", {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC"
+})
+
+export const longDay = (day: Day): string => longFormat.format(DateTime.toDateUtc(midnight(day)))
+
 export const earliest = (first: Day, others: ReadonlyArray<Day>): Day =>
   others.reduce((soonest, day) => (day < soonest ? day : soonest), first)

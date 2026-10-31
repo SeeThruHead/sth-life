@@ -1,4 +1,5 @@
 import { Option } from "effect"
+import type { TimeTravel } from "@sth-life/framework/client/api/TimeTravel.ts"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import type { Update } from "foldkit"
 import * as Command from "foldkit/command"
@@ -21,7 +22,7 @@ import { Message } from "./messages.ts"
 import { ready } from "./model.ts"
 import type { Data, Model, Ready } from "./model.ts"
 
-export type Phone = ApiClient | AuthClient | AppVersion | LocalStore | Crypto.Crypto | OtlpExporter.Flusher
+export type Phone = ApiClient | AuthClient | AppVersion | LocalStore | Crypto.Crypto | OtlpExporter.Flusher | TimeTravel
 
 export type Return = Update.Return<Model, Message, Phone>
 
@@ -159,6 +160,7 @@ export const update = (model: Model, message: Message): Return =>
       commands: [Commands.CheckVersion(), ...(model.session._tag === "Ready" ? [Commands.LoadAll()] : [])]
     }),
     VersionChecked: () => ({ model }),
+    TravelRead: ({ travelling }) => ({ model: { ...model, travelling } }),
     Ticked: () => ({ model, commands: [Commands.CheckVersion()] }),
     DemoModeChanged: ({ on }) => ({ model: { ...model, demo: on } }),
     Authenticated: () => ({ model: { ...model, session: { _tag: "Loading" } }, commands: [Commands.LoadAll()] }),
@@ -209,4 +211,4 @@ export const update = (model: Model, message: Message): Return =>
       }))
   })
 
-export const init = (model: Model): Return => ({ model, commands: [Commands.LoadAll()] })
+export const init = (model: Model): Return => ({ model, commands: [Commands.LoadAll(), Commands.ReadTravel()] })

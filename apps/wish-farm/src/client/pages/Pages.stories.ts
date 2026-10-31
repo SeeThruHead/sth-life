@@ -489,6 +489,26 @@ export const DeskSettings: StoryObj = {
   }
 }
 
+const travelling = [AppMessages.Message.TravelRead({ travelling: true })]
+
+const travelBannerShown: StoryObj["play"] = async ({ canvas }) => {
+  await expect(await canvas.findByRole("heading", { name: "Plan" })).toBeVisible()
+  await expect(await canvas.findByRole("status")).toHaveTextContent(/^Time travel: it's \w+day, \w+ \d+, \d{4}$/)
+}
+
+export const PhoneAppTravelling: StoryObj = {
+  name: "App on a phone, time travelling",
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390, false, travelling),
+  play: travelBannerShown
+}
+
+export const DesktopAppTravelling: StoryObj = {
+  name: "App on a desktop, time travelling",
+  parameters: { layout: "fullscreen" },
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 1400, false, travelling),
+  play: travelBannerShown
+}
+
 export const PhoneApp: StoryObj = {
   name: "App on a phone",
   render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390),

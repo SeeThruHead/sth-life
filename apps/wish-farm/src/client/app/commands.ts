@@ -10,6 +10,7 @@ import { PreferencesPatch } from "@sth-life/framework/identity/Preferences.ts"
 import { ApiTokenId, WishId } from "../../kernel/Ids.ts"
 import { ApiClient } from "../api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
+import { TimeTravel } from "@sth-life/framework/client/api/TimeTravel.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
@@ -113,6 +114,11 @@ export const FlushAndUpdate = Command.define("FlushAndUpdate", {
     Effect.andThen(Effect.flatMap(AppVersion, (version) => version.takeUpdate)),
     Effect.as(Message.TelemetryFlushed())
   )
+})
+
+export const ReadTravel = Command.define("ReadTravel", {
+  messages: [Message.TravelRead],
+  execute: Effect.map(TimeTravel, (travel) => Message.TravelRead({ travelling: travel.travelling }))
 })
 
 export const CheckVersion = Command.define("CheckVersion", {

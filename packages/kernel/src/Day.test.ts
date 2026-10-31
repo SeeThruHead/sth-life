@@ -1,6 +1,17 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Arbitrary, DateTime, Exit, Schema } from "effect"
-import { Day, DayCutoffHour, TimeZoneName, addDays, dayOf, daysBetween, earliest, isAfter, weekStart } from "./Day.ts"
+import {
+  Day,
+  DayCutoffHour,
+  TimeZoneName,
+  addDays,
+  dayOf,
+  daysBetween,
+  earliest,
+  isAfter,
+  longDay,
+  weekStart
+} from "./Day.ts"
 import type { DayClock } from "./Day.ts"
 
 const epoch = Day.make("2000-01-01")
@@ -19,6 +30,11 @@ const toronto = (cutoff: number): DayClock => ({
 })
 
 describe("Day", () => {
+  it("reads a day out in full, the same in every time zone", () => {
+    assert.strictEqual(longDay(Day.make("2026-11-30")), "Monday, November 30, 2026")
+    assert.strictEqual(longDay(Day.make("2027-01-01")), "Friday, January 1, 2027")
+  })
+
   it("knows month and year boundaries and leap days", () => {
     assert.strictEqual(addDays(Day.make("2026-12-31"), 1), "2027-01-01")
     assert.strictEqual(addDays(Day.make("2028-02-28"), 1), "2028-02-29")

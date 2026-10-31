@@ -21,7 +21,8 @@ import { looks, palettes } from "@sth-life/framework/client/theme/themes.ts"
 import { Toggle } from "@sth-life/framework/client/components/controls/Toggle.ts"
 import type { Difference } from "../../../domains/ynab/Plan.ts"
 import type { YnabCopy } from "../../../features/ynab/contract.ts"
-import { longDate, momentText, monthTitle, money as moneyText } from "../../lib/format.ts"
+import { momentText, monthTitle, money as moneyText } from "../../lib/format.ts"
+import { longDay } from "@sth-life/kernel/Day.ts"
 import { travelChoices } from "./travel.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { Message } from "./update.ts"
@@ -321,7 +322,7 @@ const timeTravel = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> 
         stacked: true,
         children: [
           SettingText(h, {
-            label: `It's ${longDate(props.travelDay)} in this sandbox`,
+            label: `It's ${longDay(props.travelDay)} in this sandbox`,
             hint: "Every app in the sandbox moves together, and whatever was due in between runs. Time only goes forward."
           }),
           Stack(h, {

@@ -7,7 +7,7 @@ import * as SampleAccounts from "../sample/accounts.ts"
 import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
 import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
 import * as Programs from "../stories/programs.ts"
-import { longDate } from "../lib/format.ts"
+import { longDay } from "@sth-life/kernel/Day.ts"
 
 const meta: Meta = { title: "Pages", parameters: { layout: "centered" } }
 
@@ -269,11 +269,9 @@ export const DeskApp: StoryObj = {
 }
 
 const travelPlay: StoryObj["play"] = async ({ canvas, userEvent }) => {
-  await expect(await canvas.findByRole("status")).toHaveTextContent(
-    `Time travel: it's ${longDate(Sample.budget.today)}`
-  )
+  await expect(await canvas.findByRole("status")).toHaveTextContent(`Time travel: it's ${longDay(Sample.budget.today)}`)
   await userEvent.click(canvas.getAllByRole("button", { name: "Settings" })[0] ?? canvas.getByText("Settings"))
-  await expect(await canvas.findByText(`It's ${longDate(Sample.budget.today)} in this sandbox`)).toBeVisible()
+  await expect(await canvas.findByText(`It's ${longDay(Sample.budget.today)} in this sandbox`)).toBeVisible()
   await expect(canvas.getByRole("button", { name: "A day" })).toBeVisible()
   await expect(canvas.getByRole("button", { name: "A week" })).toBeVisible()
   await expect(canvas.getByRole("button", { name: "Next month" })).toBeVisible()

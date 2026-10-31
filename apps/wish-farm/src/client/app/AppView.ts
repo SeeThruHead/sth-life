@@ -4,6 +4,8 @@ import type { Html, HtmlBuilder } from "foldkit/html"
 import { Centered } from "@sth-life/framework/client/components/layout/Centered.ts"
 import { DeskShell } from "../components/layout/DeskShell.ts"
 import { Notice } from "@sth-life/framework/client/components/layout/Notice.ts"
+import { TravelBanner } from "@sth-life/framework/client/components/layout/TravelBanner.ts"
+import { longDay } from "@sth-life/kernel/Day.ts"
 import { PhoneShell } from "../components/layout/PhoneShell.ts"
 import { Themed } from "@sth-life/framework/client/components/layout/Themed.ts"
 import * as SignInPage from "@sth-life/framework/client/signin/SignInPage.ts"
@@ -81,7 +83,15 @@ const desk = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
 
 const offlineNote = "You're offline. Changes are kept on this device and sent when you're back online."
 
+export const travelBanner = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> => {
+  if (!model.travelling) return []
+  if (model.session._tag !== "Ready") return []
+
+  return [TravelBanner(h, { day: longDay(model.session.data.plan.today) })]
+}
+
 const notice = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> => [
+  ...travelBanner(h, model),
   ...(model.offline ? [Notice(h, { text: offlineNote, onDismiss: Message.DismissedOffline() })] : []),
   ...Option.match(model.notice, {
     onNone: () => [],

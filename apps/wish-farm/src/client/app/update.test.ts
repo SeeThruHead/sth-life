@@ -1,4 +1,6 @@
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
+import { Clock } from "effect"
+import { TimeTravel } from "@sth-life/framework/client/api/TimeTravel.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { TreatShare } from "../../domains/plan/Allocation.ts"
 import { assert, describe, it } from "@effect/vitest"
@@ -29,7 +31,12 @@ const required = <A>(value: A | undefined): A => {
   return value
 }
 
+const notTravelling = Layer.succeed(TimeTravel)(
+  TimeTravel.of({ travelling: false, clock: Clock.Clock.defaultValue(), travelTo: () => Effect.void })
+)
+
 const clients = Layer.mergeAll(
+  notTravelling,
   ApiClient.layer("https://wish-farm.test"),
   AuthClient.layer("https://wish-farm.test"),
   AppVersion.layer("https://wish-farm.test"),
@@ -68,7 +75,8 @@ const ynabConnection = {
 
 describe("loading", () => {
   it("starts by loading everything", () => {
-    assert.deepStrictEqual(names(init(phone)), ["LoadAll"])
+    assert.deepStrictEqual(names(init(phone)), ["LoadAll", "ReadTravel"])
+    assert.isTrue(update(phone, Message.TravelRead({ travelling: true })).model.travelling)
   })
 
   it("opens the plan on a phone and on a desktop", () => {
