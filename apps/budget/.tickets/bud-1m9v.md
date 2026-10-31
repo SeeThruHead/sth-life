@@ -1,6 +1,6 @@
 ---
 id: bud-1m9v
-status: open
+status: closed
 deps: [bud-hlq4]
 links: []
 created: 2026-10-31T20:40:37Z
@@ -17,3 +17,9 @@ Shane: Ctrl+A N is a new transaction no matter where you are; Ctrl+A N W goes to
 
 Logic tests for the sequence matcher (prefix, timeout, cancel); story for the hint; e2e: Ctrl+A N from the reports opens a new transaction in the register.
 
+
+## Notes
+
+**2026-10-31T21:20:49Z**
+
+Built with the keymap: Ctrl+A then N (new transaction) or G and a letter (B budget, A all accounts, R reports, W net worth, P spending, I income vs expense, S settings); a hint lists the next keys; Escape or an unknown key cancels. Letters are Shane's to change in Settings.

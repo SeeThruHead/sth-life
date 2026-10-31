@@ -353,6 +353,44 @@ const pickedTravel = (model: Model, text: string): Return => {
   })
 }
 
+const inRegister = (session: Ready): Ready => {
+  if (session.at._tag === "Account") return session
+  if (session.at._tag === "Accounts") return session
+
+  return navigated(session, { _tag: "Accounts" })
+}
+
+const reported = (session: Ready, report: Ready["ui"]["report"]): Step => ({
+  session: withUi(navigated(session, { _tag: "Reports" }), (ui) => ({ ...ui, report }))
+})
+
+const keyCommand = (session: Ready, command: string): Step => {
+  switch (command) {
+    case "undo":
+      return { session, commands: [Commands.Undo({ month: shownMonth(session) })] }
+    case "redo":
+      return { session, commands: [Commands.Redo({ month: shownMonth(session) })] }
+    case "new-transaction":
+      return register(inRegister(session), AccountUi.Message.StartedAdding())
+    case "go.budget":
+      return { session: navigated(session, { _tag: "Budget" }) }
+    case "go.accounts":
+      return { session: navigated(session, { _tag: "Accounts" }) }
+    case "go.reports":
+      return { session: navigated(session, { _tag: "Reports" }) }
+    case "go.net-worth":
+      return reported(session, "netWorth")
+    case "go.spending":
+      return reported(session, "spending")
+    case "go.income-expense":
+      return reported(session, "incomeExpense")
+    case "go.settings":
+      return { session: navigated(session, { _tag: "Settings" }) }
+    default:
+      return { session }
+  }
+}
+
 export const update = (model: Model, message: Message): Return =>
   Message.match<Return>(message, {
     Resized: ({ width }) => ({ model: { ...model, width } }),
@@ -387,10 +425,12 @@ export const update = (model: Model, message: Message): Return =>
 
       return { ...read, model: { ...read.model, history } }
     },
-    PressedUndo: () =>
-      onReady(model, (session) => ({ session, commands: [Commands.Undo({ month: shownMonth(session) })] })),
-    PressedRedo: () =>
-      onReady(model, (session) => ({ session, commands: [Commands.Redo({ month: shownMonth(session) })] })),
+    Keyed: ({ pending, command }) => {
+      const next = { ...model, keyPending: pending }
+      if (command === null) return { model: next }
+
+      return onReady(next, (session) => keyCommand(session, command))
+    },
     StoreChanged: () =>
       onReady(model, (session) => ({
         session,

@@ -1,5 +1,9 @@
 import { maskAmounts } from "@sth-life/framework/client/Demo.ts"
 import { Option } from "effect"
+import * as Keymap from "@sth-life/framework/Keymap.ts"
+import { WithKeyHint } from "@sth-life/framework/client/components/layout/KeyHint.ts"
+import type { KeyHintProps } from "@sth-life/framework/client/components/layout/KeyHint.ts"
+import { commands } from "../lib/keymap.ts"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { Centered } from "@sth-life/framework/client/components/layout/Centered.ts"
 import { Screen } from "@sth-life/framework/client/components/layout/Screen.ts"
@@ -40,7 +44,14 @@ const settings = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: b
   h.submodel({
     slotId: wide ? "settings-desk" : "settings",
     view: wide ? SettingsPage.deskView : SettingsPage.view,
-    model: SettingsProps.propsFrom(session.data, session.ui.settings, model.origin, model.demo, model.travelling),
+    model: SettingsProps.propsFrom(
+      session.data,
+      session.ui.settings,
+      model.origin,
+      model.demo,
+      model.travelling,
+      model.mac
+    ),
     toParentMessage: (message) => Message.GotSettings({ message })
   })
 
@@ -188,10 +199,26 @@ const startPage = (h: HtmlBuilder<Message>, session: Ready): Html =>
     toParentMessage: (message) => Message.GotStart({ message })
   })
 
+const keyHint = (model: Model, session: Ready): KeyHintProps | null => {
+  if (model.keyPending.length === 0) return null
+  const bindings = Keymap.bound(commands, session.data.profile.profile.preferences.keys)
+
+  return {
+    pressed: Keymap.describe(model.keyPending.join(" "), model.mac),
+    hints: Keymap.hints(bindings, model.keyPending).map((hint) => ({
+      key: Keymap.describe(hint.key, model.mac),
+      title: hint.title
+    }))
+  }
+}
+
 const ready = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
-  Option.match(session.data.budget, {
-    onNone: () => startPage(h, session),
-    onSome: (budget) => started(h, model, session, budget)
+  WithKeyHint(h, {
+    hint: keyHint(model, session),
+    child: Option.match(session.data.budget, {
+      onNone: () => startPage(h, session),
+      onSome: (budget) => started(h, model, session, budget)
+    })
   })
 
 const offlineNote = "You're offline. Changes are kept on this device and sent when you're back online."

@@ -90,6 +90,79 @@ describe("settings props", () => {
   })
 })
 
+const withKeys = (keys: Readonly<Record<string, ReadonlyArray<string>>>) => {
+  const loaded = data()
+
+  return {
+    ...loaded,
+    profile: {
+      ...loaded.profile,
+      profile: { ...loaded.profile.profile, preferences: { ...loaded.profile.profile.preferences, keys } }
+    }
+  }
+}
+
+describe("keyboard settings", () => {
+  it("each command is listed with its keys as the platform writes them, what was changed, and any clash", () => {
+    const plain = SettingsProps.propsFrom(data(), Settings.initial, "https://budget.example", false, false, true)
+    const clashing = SettingsProps.propsFrom(
+      withKeys({ undo: ["Ctrl+a n"], "go.settings": [], gone: ["Ctrl+a g w"] }),
+      Settings.initial,
+      "https://budget.example"
+    )
+
+    expect(plain.keyboard.commands[0]).toEqual({
+      id: "undo",
+      title: "Undo",
+      group: "Edit",
+      keys: ["Mod+z"],
+      shown: "⌘Z",
+      changed: false
+    })
+    expect(plain.keyboard.conflicts).toEqual([])
+    expect(clashing.keyboard.commands.find((row) => row.id === "undo")).toMatchObject({
+      shown: "Ctrl+A N",
+      changed: true
+    })
+    expect(clashing.keyboard.commands.find((row) => row.id === "go.settings")).toMatchObject({
+      shown: "",
+      changed: true
+    })
+    expect(clashing.keyboard.conflicts).toEqual(["Ctrl+A N is used by Undo and New transaction"])
+  })
+
+  it("keys are changed through a checked field, cancelled, reset one at a time or all at once", () => {
+    const preferences = withKeys({ redo: ["Ctrl+y"] }).profile.profile.preferences
+    const step = (model: Settings.Model, message: Settings.Message) => Settings.update(model, message, preferences)
+    const editing = step(Settings.initial, Settings.Message.EditedKeys({ id: "undo", keys: ["Mod+z"] })).model
+    const wrong = step(
+      step(editing, Settings.Message.ChangedKeys({ text: "Command+z" })).model,
+      Settings.Message.LeftKeys()
+    )
+    const refused = step(wrong.model, Settings.Message.SavedKeys())
+    const fixed = step(refused.model, Settings.Message.ChangedKeys({ text: "Ctrl+u, Ctrl+a u" })).model
+
+    expect(editing.keysFor).toBe("undo")
+    expect(Form.errors(wrong.model.keys)).toEqual(["Write keys like Mod+z or Ctrl+a g w, with a comma between each"])
+    expect(refused.outMessage).toBeUndefined()
+    expect(step(fixed, Settings.Message.SavedKeys())).toEqual({
+      model: Settings.initial,
+      outMessage: Settings.OutMessage.UpdatePreferences({
+        patch: { keys: { redo: ["Ctrl+y"], undo: ["Ctrl+u", "Ctrl+a u"] } }
+      })
+    })
+    expect(step(Settings.initial, Settings.Message.SavedKeys())).toEqual({ model: Settings.initial })
+    expect(step(editing, Settings.Message.CancelledKeys()).model).toEqual(Settings.initial)
+    expect(step(editing, Settings.Message.ResetKeys({ id: "redo" })).outMessage).toEqual(
+      Settings.OutMessage.UpdatePreferences({ patch: { keys: {} } })
+    )
+    expect(step(editing, Settings.Message.ResetAllKeys())).toEqual({
+      model: Settings.initial,
+      outMessage: Settings.OutMessage.UpdatePreferences({ patch: { keys: {} } })
+    })
+  })
+})
+
 describe("time travel choices", () => {
   it("offers a day, a week, the end of the month and the next month, without the month's end on its last day", () => {
     const middle = travelChoices(Day.make("2026-11-15")).map((choice) => [choice.label, choice.to])

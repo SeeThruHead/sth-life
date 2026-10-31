@@ -74,13 +74,15 @@ export const Model = Schema.Struct({
   demo: Schema.Boolean,
   travelling: Schema.Boolean,
   travelOpen: Schema.Boolean,
-  history: History
+  history: History,
+  keyPending: Schema.Array(Schema.String),
+  mac: Schema.Boolean
 })
 export type Model = typeof Model.Type
 
 export const isWide = (model: Model): boolean => model.width >= wideAt
 
-export const initial = (width: number, origin: string, pocketId: boolean, demo = false): Model => ({
+export const initial = (width: number, origin: string, pocketId: boolean, demo = false, mac = false): Model => ({
   demo,
   width,
   origin,
@@ -90,7 +92,9 @@ export const initial = (width: number, origin: string, pocketId: boolean, demo =
   offline: false,
   travelling: false,
   travelOpen: false,
-  history: { canUndo: false, canRedo: false }
+  history: { canUndo: false, canRedo: false },
+  keyPending: [],
+  mac
 })
 
 export const ready = (data: Data): Ready => ({ _tag: "Ready", data, at: { _tag: "Budget" }, ui: initialUi })

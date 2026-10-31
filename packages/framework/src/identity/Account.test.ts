@@ -37,7 +37,8 @@ describe("identity model", () => {
   it("settings saved before a field existed decode with that field's default", () => {
     assert.deepStrictEqual(Schema.decodeSync(StoredSettings)({}), {
       appearance: defaultPreferences.appearance,
-      hideFromAgents: defaultPreferences.hideFromAgents
+      hideFromAgents: defaultPreferences.hideFromAgents,
+      keys: {}
     })
   })
 

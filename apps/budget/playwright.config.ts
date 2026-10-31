@@ -21,6 +21,6 @@ export default defineConfig({
   use: { trace: "retain-on-failure" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "iphone", use: { ...devices["iPhone 15"] } }
+    { name: "iphone", use: { ...devices["iPhone 15"] }, grepInvert: /@desktop/ }
   ]
 })

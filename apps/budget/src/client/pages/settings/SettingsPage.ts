@@ -38,7 +38,87 @@ export type Props = {
   readonly demo: boolean
   readonly ynab: YnabCopy
   readonly travelDay: Day | null
+  readonly keyboard: Keyboard
 }
+
+export type KeyRow = {
+  readonly id: string
+  readonly title: string
+  readonly group: string
+  readonly keys: ReadonlyArray<string>
+  readonly shown: string
+  readonly changed: boolean
+}
+
+export type Keyboard = {
+  readonly mac: boolean
+  readonly commands: ReadonlyArray<KeyRow>
+  readonly conflicts: ReadonlyArray<string>
+}
+
+const keysHint = (mac: boolean): string =>
+  `Write keys like Mod+z or Ctrl+a g w: Mod is ${mac ? "⌘" : "Ctrl"}, a space starts the next key of a sequence, and a comma adds another way to press it.`
+
+const keyEditor = (h: HtmlBuilder<Message>, props: Props, row: KeyRow): ReadonlyArray<Html> => [
+  ...TextControl(h, {
+    inputLabel: `Keys for ${row.title}`,
+    field: props.ui.keys,
+    placeholder: "Ctrl+a g w",
+    onChange: (text) => Message.ChangedKeys({ text }),
+    onLeave: Message.LeftKeys(),
+    action: Button(h, { label: "Save", onPress: Message.SavedKeys() })
+  }),
+  Button(h, { label: "Cancel", onPress: Message.CancelledKeys(), tone: "quiet" })
+]
+
+const keyActions = (h: HtmlBuilder<Message>, row: KeyRow): ReadonlyArray<Html> => [
+  Button(h, {
+    label: "Change",
+    name: `Change keys for ${row.title}`,
+    onPress: Message.EditedKeys({ id: row.id, keys: row.keys }),
+    tone: "quiet"
+  }),
+  ...(row.changed
+    ? [
+        Button(h, {
+          label: "Reset",
+          name: `Reset keys for ${row.title}`,
+          onPress: Message.ResetKeys({ id: row.id }),
+          tone: "quiet"
+        })
+      ]
+    : [])
+]
+
+const keyRow = (h: HtmlBuilder<Message>, props: Props, row: KeyRow): Html => {
+  const editing = props.ui.keysFor === row.id
+
+  return SettingRow(h, {
+    stacked: editing,
+    children: [
+      SettingText(h, { label: row.title, hint: row.shown === "" ? "Not set" : row.shown }),
+      ...(editing ? keyEditor(h, props, row) : keyActions(h, row))
+    ]
+  })
+}
+
+const keyboard = (h: HtmlBuilder<Message>, props: Props): Html =>
+  group(h, props, "Keyboard", [
+    SettingRow(h, {
+      first: true,
+      stacked: true,
+      children: [
+        SettingText(h, {
+          label: "Every shortcut can be changed",
+          hint: [keysHint(props.keyboard.mac), ...props.keyboard.conflicts].join(" ")
+        }),
+        ...(props.keyboard.commands.some((row) => row.changed)
+          ? [Button(h, { label: "Reset all to the defaults", onPress: Message.ResetAllKeys(), tone: "quiet" })]
+          : [])
+      ]
+    }),
+    ...props.keyboard.commands.map((row) => keyRow(h, props, row))
+  ])
 
 const group = (h: HtmlBuilder<Message>, props: Props, title: string, rows: ReadonlyArray<Html>): Html =>
   Section(h, {
@@ -360,6 +440,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
       ...timeTravel(h, props),
       ynab(h, props),
       appearance(h, props),
+      keyboard(h, props),
       demoMode(h, props),
       money(h, props),
       agents(h, props),
@@ -379,7 +460,13 @@ export const deskPage = (props: Props, h: HtmlBuilder<Message>): Html =>
         children: [
           Stack(h, {
             gap: 0,
-            children: [appearance(h, props), demoMode(h, props), agents(h, props), ...admin(h, props)]
+            children: [
+              appearance(h, props),
+              keyboard(h, props),
+              demoMode(h, props),
+              agents(h, props),
+              ...admin(h, props)
+            ]
           }),
           Stack(h, { gap: 0, children: [...timeTravel(h, props), ynab(h, props), money(h, props), account(h, props)] })
         ]

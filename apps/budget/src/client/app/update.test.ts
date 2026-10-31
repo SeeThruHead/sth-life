@@ -56,6 +56,8 @@ const sessionOf = (model: Model): Ready => {
   return model.session
 }
 
+const keyed = (command: string) => Message.Keyed({ pending: [], command })
+
 const names = (result: Return) => (result.commands ?? []).map((command) => command.name)
 
 const run = (model: Model, messages: ReadonlyArray<Message>): Return =>
@@ -423,6 +425,35 @@ describe("the live budget", () => {
     assert.deepStrictEqual(names(added), ["OpenAccount"])
   })
 
+  it("a leader waits with what was pressed, and each command goes where it says or starts a transaction", () => {
+    const waiting = update(started, Message.Keyed({ pending: ["Ctrl+a"], command: null }))
+    const at = (command: string) => sessionOf(update(waiting.model, keyed(command)).model)
+    const fromBudget = update(started, keyed("new-transaction"))
+    const account = { _tag: "Account" as const, accountId: required(Sample.budget.accounts[0]).id }
+    const fromAccount = update(
+      update(started, Message.Navigated({ destination: account })).model,
+      keyed("new-transaction")
+    )
+
+    assert.deepStrictEqual(waiting.model.keyPending, ["Ctrl+a"])
+    assert.deepStrictEqual(update(waiting.model, keyed("go.budget")).model.keyPending, [])
+    assert.deepStrictEqual(at("go.budget").at, { _tag: "Budget" })
+    assert.deepStrictEqual(at("go.accounts").at, { _tag: "Accounts" })
+    assert.deepStrictEqual(at("go.reports").at, { _tag: "Reports" })
+    assert.deepStrictEqual([at("go.net-worth").at, at("go.net-worth").ui.report], [{ _tag: "Reports" }, "netWorth"])
+    assert.strictEqual(at("go.spending").ui.report, "spending")
+    assert.strictEqual(at("go.income-expense").ui.report, "incomeExpense")
+    assert.deepStrictEqual(at("go.settings").at, { _tag: "Settings" })
+    assert.deepStrictEqual(at("unknown"), sessionOf(waiting.model))
+    assert.deepStrictEqual(sessionOf(fromBudget.model).at, { _tag: "Accounts" })
+    assert.isTrue(Option.isSome(sessionOf(fromBudget.model).ui.account.editing))
+    assert.deepStrictEqual(sessionOf(fromAccount.model).at, account)
+    assert.isTrue(Option.isSome(sessionOf(fromAccount.model).ui.account.editing))
+    const fromList = sessionOf(update(update(started, keyed("go.accounts")).model, keyed("new-transaction")).model)
+    assert.deepStrictEqual(fromList.at, { _tag: "Accounts" })
+    assert.isTrue(Option.isSome(fromList.ui.account.editing))
+  })
+
   it("Cmd+Z, Cmd+Shift+Z and the Undo and Redo buttons step through the history, and each change brings back where it stands", () => {
     const account = { _tag: "Account" as const, accountId: required(Sample.budget.accounts[0]).id }
     const inRegister = update(started, Message.Navigated({ destination: account })).model
@@ -431,9 +462,9 @@ describe("the live budget", () => {
       Message.Changed({ budget: Option.some(Sample.budget), history: { canUndo: true, canRedo: false } })
     )
 
-    assert.deepStrictEqual(names(update(started, Message.PressedUndo())), ["Undo"])
-    assert.deepStrictEqual(names(update(started, Message.PressedRedo())), ["Redo"])
-    assert.deepStrictEqual(names(update(phone, Message.PressedUndo())), [])
+    assert.deepStrictEqual(names(update(started, keyed("undo"))), ["Undo"])
+    assert.deepStrictEqual(names(update(started, keyed("redo"))), ["Redo"])
+    assert.deepStrictEqual(names(update(phone, keyed("undo"))), [])
     assert.deepStrictEqual(names(update(started, Message.GotBudget({ message: BudgetUi.Message.PressedRedo() }))), [
       "Redo"
     ])

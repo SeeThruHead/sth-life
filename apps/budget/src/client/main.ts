@@ -20,7 +20,8 @@ import { Message } from "./app/messages.ts"
 import { Model, initial } from "./app/model.ts"
 import * as LocalDays from "./api/LocalDays.ts"
 import * as UndoHistory from "./api/History.ts"
-import { stepOf, typingTags } from "./lib/undoKeys.ts"
+import { commands } from "./lib/keymap.ts"
+import * as Keymap from "@sth-life/framework/Keymap.ts"
 import { Configuration } from "../domains/configuration/Configuration.ts"
 import { Transactions } from "../domains/transactions/Transactions.ts"
 import type { Model as AppModel } from "./app/model.ts"
@@ -42,32 +43,37 @@ const signedIn = (model: AppModel): { readonly userId: UserId | null } => ({
 const whenSignedIn = <A>(userId: UserId | null, stream: (userId: UserId) => Stream.Stream<A, never, Phone>) =>
   userId === null ? Stream.empty : stream(userId)
 
+const typingTags: ReadonlySet<string> = new Set(["INPUT", "TEXTAREA", "SELECT"])
+
 const typingIn = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || typingTags.has(target.tagName))
 
-const stepPressed = (event: KeyboardEvent) =>
-  stepOf({
-    key: event.key,
-    metaKey: event.metaKey,
-    ctrlKey: event.ctrlKey,
-    shiftKey: event.shiftKey,
-    altKey: event.altKey,
-    typing: typingIn(event.target)
-  })
+const keyed = (bindings: ReadonlyArray<Keymap.Bound>, pending: ReadonlyArray<string>) =>
+  Stream.fromEventListener<KeyboardEvent>(document, "keydown").pipe(
+    Stream.map((event) => ({ event, step: Keymap.step(bindings, pending, event, typingIn(event.target)) })),
+    Stream.filter(({ step }) => step._tag !== "Ignored"),
+    Stream.tap(({ event }) => Effect.sync(() => event.preventDefault())),
+    Stream.map(({ step }) =>
+      Message.Keyed({
+        pending: step._tag === "Waiting" ? step.pending : [],
+        command: step._tag === "Ran" ? step.command : null
+      })
+    )
+  )
 
-const undoKeys = Stream.fromEventListener<KeyboardEvent>(document, "keydown").pipe(
-  Stream.map((event) => ({ event, step: stepPressed(event) })),
-  Stream.filter(({ step }) => step !== undefined),
-  Stream.tap(({ event }) => Effect.sync(() => event.preventDefault())),
-  Stream.map(({ step }) => (step === "redo" ? Message.PressedRedo() : Message.PressedUndo()))
-)
+const keyState = (model: AppModel) => ({
+  ...signedIn(model),
+  pending: model.keyPending,
+  keys: model.session._tag === "Ready" ? model.session.data.profile.profile.preferences.keys : {}
+})
 
 const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => ({
-  undo: entry(
-    { userId: Schema.NullOr(UserId) },
+  keys: entry(
+    { userId: Schema.NullOr(UserId), pending: Schema.Array(Schema.String), keys: Keymap.Keys },
     {
-      modelToDependencies: signedIn,
-      dependenciesToStream: ({ userId }) => whenSignedIn(userId, () => undoKeys)
+      modelToDependencies: keyState,
+      dependenciesToStream: ({ userId, pending, keys }) =>
+        whenSignedIn(userId, () => keyed(Keymap.bound(commands, keys), pending))
     }
   ),
   connection: entry(
@@ -143,7 +149,8 @@ Runtime.run(
           globalThis.innerWidth,
           origin,
           import.meta.env["VITE_POCKET_ID"] === "true",
-          Demo.isOn(globalThis.localStorage)
+          Demo.isOn(globalThis.localStorage),
+          /Mac|iPhone|iPad/.test(globalThis.navigator.userAgent)
         )
       ),
     update,

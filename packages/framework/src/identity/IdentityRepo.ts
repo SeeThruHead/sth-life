@@ -44,7 +44,8 @@ const TokenRow = Schema.Struct({ id: ApiTokenId, name: ApiTokenName, created_at:
 
 const coreSettingsOf = (preferences: Preferences): typeof StoredSettings.Type => ({
   appearance: preferences.appearance,
-  hideFromAgents: preferences.hideFromAgents
+  hideFromAgents: preferences.hideFromAgents,
+  keys: preferences.keys
 })
 
 export class IdentityRepo extends Context.Service<

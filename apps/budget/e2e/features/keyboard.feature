@@ -1,0 +1,22 @@
+@desktop
+Feature: Keyboard
+  Everything can be reached from the keyboard. A leader key, Ctrl+A, starts a sequence from anywhere: N starts a
+  transaction, G and a letter goes to a page. Every shortcut can be changed in Settings, and the change is kept with
+  the person's preferences.
+
+  Background:
+    Given I have a budget
+    And I add the account "Chequing" with a balance of "1000.00"
+
+  Scenario: The leader key goes to a page or starts a transaction
+    When I press the keys "Control+a g w"
+    Then I see "Net worth"
+    When I press the keys "Control+a n"
+    Then a new transaction is being entered
+
+  Scenario: A shortcut changed in Settings is the one that works
+    When I go to "Settings"
+    And I change the keys for "Go to net worth" to "Ctrl+a w"
+    And I reload the page
+    And I press the keys "Control+a w"
+    Then I see "Net worth"

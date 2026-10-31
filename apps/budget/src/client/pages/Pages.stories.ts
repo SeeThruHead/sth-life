@@ -47,6 +47,54 @@ export const SettingsTravelling: StoryObj = {
   }
 }
 
+const withKeys = (data: ReturnType<typeof Sample.data>, keys: Readonly<Record<string, ReadonlyArray<string>>>) => ({
+  ...data,
+  profile: {
+    ...data.profile,
+    profile: { ...data.profile.profile, preferences: { ...data.profile.profile.preferences, keys } }
+  }
+})
+
+export const SettingsKeyboard: StoryObj = {
+  name: "Settings, changing a keyboard shortcut",
+  render: (_args, { globals }: Context) => Programs.settings(appearanceOf(globals), "phone"),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByRole("heading", { name: "Keyboard" })).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Change keys for Undo" }))
+    const field = await canvas.findByRole("textbox", { name: "Keys for Undo" })
+    await expect(field).toHaveValue("Mod+z")
+    await userEvent.clear(field)
+    await userEvent.type(field, "Command+u")
+    await userEvent.click(canvas.getByRole("button", { name: "Save" }))
+    await expect(await canvas.findByText(/Write keys like Mod\+z or Ctrl\+a g w, with a comma/)).toBeVisible()
+    await userEvent.clear(field)
+    await userEvent.type(field, "Ctrl+u")
+    await userEvent.click(canvas.getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(canvas.queryByRole("textbox", { name: "Keys for Undo" })).toBeNull())
+    await userEvent.click(await canvas.findByRole("button", { name: "Change keys for Redo" }))
+    await userEvent.click(await canvas.findByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(canvas.queryByRole("textbox", { name: "Keys for Redo" })).toBeNull())
+  }
+}
+
+export const SettingsKeyboardConflict: StoryObj = {
+  name: "Settings, keyboard shortcuts someone changed into a clash",
+  parameters: { layout: "fullscreen" },
+  render: (_args, { globals }: Context) =>
+    Programs.settings(
+      appearanceOf(globals),
+      "wide",
+      Settings.initial,
+      withKeys(Sample.data(appearanceOf(globals)), { undo: ["Ctrl+a n"], "go.settings": [] })
+    ),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByText(/Ctrl\+A N is used by Undo and New transaction/)).toBeVisible()
+    await expect(canvas.getByText("Not set")).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Reset keys for Undo" }))
+    await userEvent.click(canvas.getByRole("button", { name: "Reset all to the defaults" }))
+  }
+}
+
 export const SettingsYnabNotConnected: StoryObj = {
   name: "Settings, YNAB not connected",
   render: (_args, { globals }: Context) =>
@@ -287,6 +335,28 @@ const travelPlay: StoryObj["play"] = async ({ canvas, userEvent }) => {
   await expect(week).toBeVisible()
   await expect(await within(bar).findByLabelText("Travel to a date")).toBeVisible()
   await userEvent.click(week)
+}
+
+export const DesktopLeader: StoryObj = {
+  name: "App on a desktop, after the leader key",
+  parameters: { layout: "fullscreen" },
+  render: (_args, { globals }: Context) =>
+    Programs.app(appearanceOf(globals), 1400, false, Option.some(Sample.budget), false, ["Ctrl+a"]),
+  play: async ({ canvas }) => {
+    const hint = await canvas.findByRole("status", { name: "Keys pressed: ⌃A" })
+    await expect(within(hint).getByText("New transaction")).toBeVisible()
+    await expect(within(hint).getByText("7 more")).toBeVisible()
+  }
+}
+
+export const PhoneLeaderGo: StoryObj = {
+  name: "App on a phone, after the leader key and G",
+  render: (_args, { globals }: Context) =>
+    Programs.app(appearanceOf(globals), 390, false, Option.some(Sample.budget), false, ["Ctrl+a", "g"]),
+  play: async ({ canvas }) => {
+    const hint = await canvas.findByRole("status", { name: "Keys pressed: ⌃A G" })
+    await expect(within(hint).getByText("Go to net worth")).toBeVisible()
+  }
 }
 
 export const PhoneTravelling: StoryObj = {

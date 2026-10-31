@@ -27,13 +27,15 @@ export type ButtonProps<M> = {
   readonly onPress: M
   readonly tone?: "primary" | "quiet" | "danger"
   readonly submit?: boolean
+  readonly name?: string
 }
 
 export const Button = <M>(h: HtmlBuilder<M>, props: ButtonProps<M>): Html =>
   h.button(
     [
       ...sx(h, styles.button, props.tone === "quiet" && styles.quiet, props.tone === "danger" && styles.danger),
-      ...(props.submit === true ? [h.Type("submit")] : [h.Type("button"), h.OnClick(props.onPress)])
+      ...(props.submit === true ? [h.Type("submit")] : [h.Type("button"), h.OnClick(props.onPress)]),
+      ...(props.name === undefined ? [] : [h.AriaLabel(props.name)])
     ],
     [props.label]
   )
