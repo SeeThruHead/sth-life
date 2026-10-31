@@ -32,6 +32,7 @@ const group = (id: string) => CategoryGroupId.make(id)
 
 const messages: TableMessages<Message> = {
   hide: (id) => Message.PressedHide({ categoryId: category(id) }),
+  chooseOther: (key) => Message.ChoseMoveOther({ key }),
   toggleAll: Message.ToggledAllGroups(),
   checkAll: Message.CheckedAll(),
   toggleGroup: (id) => Message.ToggledGroup({ groupId: group(id) }),

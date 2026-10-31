@@ -2,6 +2,7 @@ import * as stylex from "@stylexjs/stylex"
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import type { MountAction } from "foldkit/mount"
+import { selectLook } from "@sth-life/framework/client/components/controls/Select.ts"
 import { sx } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 import { Checkbox } from "../controls/Checkbox.ts"
@@ -9,6 +10,7 @@ import type { Checked } from "../controls/Checkbox.ts"
 import { InlineInput } from "../controls/InlineInput.ts"
 import { NameForm } from "../controls/NameForm.ts"
 import { Popover } from "../controls/Popover.ts"
+import { SmallButton } from "../controls/SmallButton.ts"
 import { Icon } from "../icons/Icon.ts"
 import { AvailableBadge } from "./AvailableBadge.ts"
 import type { BadgeState } from "./AvailableBadge.ts"
@@ -68,6 +70,29 @@ const styles = stylex.create({
     ":hover": { backgroundColor: colors.railHover }
   },
   spacer: { display: "inline-block", width: "20px" },
+  moveField: { display: "flex", flexDirection: "column", gap: "4px", paddingTop: "8px" },
+  moveLabel: {
+    fontSize: "11px",
+    fontWeight: 700,
+    letterSpacing: "0.04em",
+    textTransform: "uppercase",
+    color: colors.inkFaint
+  },
+  moveSelect: {
+    width: "100%",
+    height: "32px",
+    paddingInline: "8px",
+    boxSizing: "border-box",
+    borderRadius: "8px",
+    borderWidth: "1.5px",
+    borderStyle: "solid",
+    borderColor: colors.line,
+    backgroundColor: colors.raised,
+    color: colors.ink,
+    fontFamily: shape.fontBody,
+    fontSize: "13px"
+  },
+  moveActions: { display: "flex", justifyContent: "flex-end", gap: "6px", paddingTop: "10px" },
   popoverActions: { display: "flex", justifyContent: "flex-start", paddingTop: "8px" },
   hide: {
     display: "inline-flex",
@@ -212,7 +237,20 @@ export type Opened =
   | { readonly _tag: "Renaming"; readonly text: string; readonly errors: ReadonlyArray<string> }
   | { readonly _tag: "Assigning"; readonly text: string; readonly placeholder: string }
   | { readonly _tag: "Activity"; readonly lines: ReadonlyArray<ActivityLine>; readonly total: string }
-  | { readonly _tag: "Moving"; readonly text: string }
+  | {
+      readonly _tag: "Moving"
+      readonly title: string
+      readonly text: string
+      readonly amount: string
+      readonly direction: "From" | "To"
+      readonly other: string
+      readonly choices: ReadonlyArray<MoveChoiceGroup>
+    }
+
+export type MoveChoiceGroup = {
+  readonly group: string
+  readonly items: ReadonlyArray<{ readonly value: string; readonly label: string; readonly note?: string }>
+}
 
 export type CategoryLine = {
   readonly id: string
@@ -245,6 +283,7 @@ export type GroupLine = {
 
 export type TableMessages<M> = {
   readonly hide: (id: string) => M
+  readonly chooseOther: (key: string) => M
   readonly toggleAll: M
   readonly checkAll: M
   readonly toggleGroup: (id: string) => M
@@ -455,6 +494,48 @@ const renaming = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableMessa
         : []
   })
 
+type MovingView = Extract<Opened, { readonly _tag: "Moving" }>
+
+const choiceOptions = <M>(h: HtmlBuilder<M>, view: MovingView): ReadonlyArray<Html> =>
+  view.choices.flatMap((choice) => {
+    const options = choice.items.map((item) =>
+      h.option(
+        [h.Value(item.value), h.Selected(item.value === view.other)],
+        [item.note === undefined ? item.label : `${item.label}  ${item.note}`]
+      )
+    )
+
+    return choice.group === "" ? options : [h.optgroup([h.LabelAttr(choice.group)], options)]
+  })
+
+const moving = <M>(h: HtmlBuilder<M>, view: MovingView, messages: TableMessages<M>): ReadonlyArray<Html> => [
+  h.label(sx(h, styles.moveField), [
+    h.span(sx(h, styles.moveLabel), ["Amount"]),
+    InlineInput(h, {
+      label: "Amount to move",
+      value: view.amount,
+      placeholder: "0.00",
+      money: true,
+      blurSaves: false,
+      onInput: messages.typed,
+      onSave: messages.save,
+      onCancel: messages.cancel,
+      focus: messages.focus
+    })
+  ]),
+  h.label(sx(h, styles.moveField), [
+    h.span(sx(h, styles.moveLabel), [view.direction]),
+    h.select(
+      [...sx(h, styles.moveSelect, selectLook.chevron), h.AriaLabel(view.direction), h.OnChange(messages.chooseOther)],
+      choiceOptions(h, view)
+    )
+  ]),
+  h.div(sx(h, styles.moveActions), [
+    SmallButton(h, { label: "Cancel", tone: "quiet", onPress: messages.cancel }),
+    SmallButton(h, { label: "Move", tone: "primary", onPress: messages.save })
+  ])
+]
+
 const statusTone = (tone: Tone) => {
   if (tone === "danger") return styles.danger
 
@@ -584,9 +665,9 @@ const availableCell = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: Table
       children:
         line.opened._tag === "Moving"
           ? [
-              h.h3(sx(h, styles.popoverTitle), ["Move Money"]),
+              h.h3(sx(h, styles.popoverTitle), [line.opened.title]),
               h.p(sx(h, styles.popoverText), [line.opened.text]),
-              h.p(sx(h, styles.popoverNote), ["(Coming soon — select a category to move money to/from)"])
+              ...moving(h, line.opened, messages)
             ]
           : []
     })

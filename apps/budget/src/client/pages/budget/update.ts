@@ -11,11 +11,21 @@ import {
   shownGroups
 } from "../../../domains/configuration/Category.ts"
 import type { CategoryGroup } from "../../../domains/configuration/Category.ts"
-import { assignedFrom, typedAmount } from "../../../domains/transactions/Assigning.ts"
+import {
+  Budgeted,
+  MovedAmount,
+  assignedFrom,
+  endKey,
+  endOf,
+  moveEnds,
+  sameEnd,
+  typedAmount
+} from "../../../domains/transactions/Assigning.ts"
 import { AutoAssign, monthOf } from "../../../domains/transactions/BudgetMonth.ts"
 import type { BudgetMonth } from "../../../domains/transactions/BudgetMonth.ts"
 import { CategoryGroupId, CategoryId } from "../../../kernel/Ids.ts"
-import { Milliunits } from "../../../kernel/Money.ts"
+import { Milliunits, milliunits } from "../../../kernel/Money.ts"
+import { moneyText } from "../../../kernel/MoneyInput.ts"
 import { Target } from "../../../domains/configuration/Category.ts"
 import { TargetDraft, TargetMessage, draftOf, edited, submitted } from "./target.ts"
 
@@ -34,7 +44,7 @@ export const Opened = Schema.Union([
   Schema.TaggedStruct("Renaming", { categoryId: CategoryId, name: Form.Text }),
   Schema.TaggedStruct("Assigning", { categoryId: CategoryId, text: Schema.String }),
   Schema.TaggedStruct("Activity", { categoryId: CategoryId }),
-  Schema.TaggedStruct("Moving", { categoryId: CategoryId }),
+  Schema.TaggedStruct("Moving", { categoryId: CategoryId, text: Schema.String, other: Schema.String }),
   Schema.TaggedStruct("Adding", { groupId: CategoryGroupId, name: Form.Text }),
   Schema.TaggedStruct("AddingGroup", { name: Form.Text }),
   Schema.TaggedStruct("Breakdown", {}),
@@ -108,6 +118,7 @@ export const Message = defineMessageUnion({
   StartedAssigning: { categoryId: CategoryId },
   ShowedActivity: { categoryId: CategoryId },
   ShowedMoveMoney: { categoryId: CategoryId },
+  ChoseMoveOther: { key: Schema.String },
   Typed: { text: Schema.String },
   Saved: {},
   Cancelled: {},
@@ -144,8 +155,12 @@ export const Message = defineMessageUnion({
 })
 export type Message = typeof Message.Type
 
+export const Move = Schema.Struct({ from: Budgeted, to: Budgeted, amount: MovedAmount })
+export type Move = typeof Move.Type
+
 export const OutMessage = defineMessageUnion({
   Assign: { categoryId: CategoryId, amount: Milliunits },
+  MoveMoney: { move: Move },
   Rename: { categoryId: CategoryId, name: CategoryName },
   SetHidden: { categoryId: CategoryId, hidden: Schema.Boolean },
   AddCategory: { groupId: CategoryGroupId, name: CategoryName },
@@ -220,6 +235,8 @@ const typed = (model: Model, text: string): Model => {
       return { ...model, opened: groupForm.edit(opened, "name", text) }
     case "Assigning":
       return { ...model, opened: { ...opened, text: typedAmount(text) } }
+    case "Moving":
+      return { ...model, opened: { ...opened, text: typedAmount(text) } }
     default:
       return model
   }
@@ -267,6 +284,8 @@ const saved = (model: Model, data: Data): Return => {
       return groupNamed(model, opened)
     case "Assigning":
       return assigned(model, data, opened)
+    case "Moving":
+      return moved(model, data, opened)
     default:
       return { model }
   }
@@ -280,12 +299,42 @@ const renaming = (model: Model, data: Data, categoryId: CategoryId): Model => {
   return opening(model, { _tag: "Renaming", categoryId, name: Form.filled(name) })
 }
 
-const sameToggle = (model: Model, tag: "Activity" | "Moving", categoryId: CategoryId): Model => {
+const sameToggle = (model: Model, categoryId: CategoryId): Model => {
   const opened = model.opened
-  if (opened._tag === tag && opened.categoryId === categoryId) return opening(model, closed)
+  if (opened._tag === "Activity" && opened.categoryId === categoryId) return opening(model, closed)
 
-  return opening(model, { _tag: tag, categoryId })
+  return opening(model, { _tag: "Activity", categoryId })
 }
+
+const movingOpen = (model: Model, data: Data, categoryId: CategoryId): Model => {
+  const opened = model.opened
+  if (opened._tag === "Moving" && opened.categoryId === categoryId) return opening(model, closed)
+  const available = monthOf(data.month, categoryId).available
+
+  return opening(model, {
+    _tag: "Moving",
+    categoryId,
+    text: moneyText(milliunits(Math.abs(available))),
+    other: endKey({ _tag: "ReadyToAssign" })
+  })
+}
+
+const moved = (model: Model, data: Data, opened: Extract<Opened, { readonly _tag: "Moving" }>): Return => {
+  const available = monthOf(data.month, opened.categoryId).available
+  const amount = assignedFrom(opened.text, milliunits(Math.abs(available)))
+  const next = { ...model, opened: closed }
+  const ends = moveEnds(available, opened.categoryId, endOf(opened.other))
+  if (Option.isNone(amount) || amount.value <= 0) return { model: next }
+  if (sameEnd(ends.from, ends.to)) return { model: next }
+
+  return {
+    model: next,
+    outMessage: OutMessage.MoveMoney({ move: { ...ends, amount: MovedAmount.make(amount.value) } })
+  }
+}
+
+const choseOther = (model: Model, key: string): Model =>
+  model.opened._tag === "Moving" ? { ...model, opened: { ...model.opened, other: key } } : model
 
 const toggledOpen = (model: Model, opened: Opened): Model =>
   opening(model, model.opened._tag === opened._tag ? closed : opened)
@@ -397,8 +446,9 @@ const respond = (model: Model, message: Message, data: Data): Return =>
     CheckedRow: ({ categoryId }) => ({ model: { ...model, selected: toggled(model.selected, categoryId) } }),
     StartedRenaming: ({ categoryId }) => ({ model: renaming(model, data, categoryId) }),
     StartedAssigning: ({ categoryId }) => ({ model: opening(model, { _tag: "Assigning", categoryId, text: "" }) }),
-    ShowedActivity: ({ categoryId }) => ({ model: sameToggle(model, "Activity", categoryId) }),
-    ShowedMoveMoney: ({ categoryId }) => ({ model: sameToggle(model, "Moving", categoryId) }),
+    ShowedActivity: ({ categoryId }) => ({ model: sameToggle(model, categoryId) }),
+    ShowedMoveMoney: ({ categoryId }) => ({ model: movingOpen(model, data, categoryId) }),
+    ChoseMoveOther: ({ key }) => ({ model: choseOther(model, key) }),
     Typed: ({ text }) => ({ model: typed(model, text) }),
     Saved: () => saved(model, data),
     Cancelled: () => ({ model: opening(model, closed) }),

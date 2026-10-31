@@ -1,4 +1,5 @@
 import { Option, Schema } from "effect"
+import type { Budgeted } from "./Ledger.ts"
 import { CategoryId } from "../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../kernel/Money.ts"
 import { Month } from "../../kernel/Month.ts"
@@ -71,6 +72,14 @@ export const assign = (budget: BudgetMonth, categoryId: CategoryId, amount: Mill
   ...budget,
   categories: replaced(budget, withAssigned(monthOf(budget, categoryId), amount))
 })
+
+const shifted = (budget: BudgetMonth, end: Budgeted, change: number): BudgetMonth =>
+  end._tag === "Category"
+    ? assign(budget, end.categoryId, milliunits(monthOf(budget, end.categoryId).assigned + change))
+    : budget
+
+export const movedMoney = (budget: BudgetMonth, from: Budgeted, to: Budgeted, amount: Milliunits): BudgetMonth =>
+  shifted(shifted(budget, from, 0 - amount), to, amount)
 
 export const readyToAssign = (budget: BudgetMonth): Milliunits =>
   milliunits(budget.leftover + budget.inflows - monthTotals(budget).assigned)

@@ -17,11 +17,13 @@ import {
   underfundedTotal,
   monthOf,
   monthTotals,
+  movedMoney,
   spendingOf,
   targetFunding,
   underfundedBy
 } from "./BudgetMonth.ts"
 import type { BudgetMonth } from "./BudgetMonth.ts"
+import type { Budgeted } from "./Ledger.ts"
 
 const rent = CategoryId.make("01900000-0000-7000-8000-000000000001")
 const food = CategoryId.make("01900000-0000-7000-8000-000000000002")
@@ -254,6 +256,40 @@ describe("the budget screen's month from the stored rollups", () => {
     assert.deepStrictEqual(
       budgetMonthFrom(march, { ...rolled, month: Month.make("2026-04") }, undefined, []).categories,
       []
+    )
+  })
+})
+
+const held = (month: BudgetMonth) => readyToAssign(month) + monthTotals(month).available
+
+describe("moving money in a month", () => {
+  const ends = fc.constantFrom<Budgeted>(
+    { _tag: "ReadyToAssign" },
+    { _tag: "Category", categoryId: rent },
+    { _tag: "Category", categoryId: food },
+    { _tag: "Category", categoryId: fresh }
+  )
+
+  it("never makes or loses money: Ready to Assign plus every category's available stays the same", () => {
+    fc.assert(
+      fc.property(ends, ends, fc.integer({ min: 1, max: 5_000_000 }), (from, to, amount) => {
+        const after = movedMoney(budget, from, to, milliunits(amount))
+        return held(after) === held(budget)
+      })
+    )
+  })
+
+  it("takes the amount from one end and gives it to the other", () => {
+    const after = movedMoney(
+      budget,
+      { _tag: "Category", categoryId: food },
+      { _tag: "Category", categoryId: fresh },
+      dollars(30)
+    )
+
+    assert.deepStrictEqual(
+      [monthOf(after, food).available, monthOf(after, fresh).available, readyToAssign(after)],
+      [dollars(150), dollars(30), readyToAssign(budget)]
     )
   })
 })

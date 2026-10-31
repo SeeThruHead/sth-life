@@ -1,6 +1,9 @@
 import { Option, Schema } from "effect"
 import { Milliunits, milliunits } from "../../kernel/Money.ts"
-import type { Budgeted } from "./Ledger.ts"
+import { CategoryId } from "../../kernel/Ids.ts"
+import { Budgeted } from "./Ledger.ts"
+
+export { Budgeted }
 
 const operators = ["+", "-", "*", "/"] as const
 type Operator = (typeof operators)[number]
@@ -63,6 +66,17 @@ export class MoveToItself extends Schema.TaggedError<MoveToItself, { readonly br
   }
 }
 
-const endKey = (end: Budgeted): string => (end._tag === "Category" ? end.categoryId : end._tag)
+export const endKey = (end: Budgeted): string => (end._tag === "Category" ? end.categoryId : end._tag)
+
+export const endOf = (key: string): Budgeted =>
+  key === "ReadyToAssign" ? { _tag: "ReadyToAssign" } : { _tag: "Category", categoryId: CategoryId.make(key) }
 
 export const sameEnd = (from: Budgeted, to: Budgeted): boolean => endKey(from) === endKey(to)
+
+export type MoveEnds = { readonly from: Budgeted; readonly to: Budgeted }
+
+export const moveEnds = (available: Milliunits, here: CategoryId, other: Budgeted): MoveEnds => {
+  const category: Budgeted = { _tag: "Category", categoryId: here }
+
+  return available < 0 ? { from: other, to: category } : { from: category, to: other }
+}

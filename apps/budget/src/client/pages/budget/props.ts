@@ -23,7 +23,14 @@ import { fundingState, progressOf, statusOf } from "../../../domains/transaction
 import type { Status } from "../../../domains/transactions/Funding.ts"
 import type { CategoryId } from "../../../kernel/Ids.ts"
 import { milliunits } from "../../../kernel/Money.ts"
-import type { CategoryLine, GroupLine, Opened as OpenedLine, Tone } from "../../components/budget/BudgetTable.ts"
+import type {
+  CategoryLine,
+  GroupLine,
+  MoveChoiceGroup,
+  Opened as OpenedLine,
+  Tone
+} from "../../components/budget/BudgetTable.ts"
+import { endKey } from "../../../domains/transactions/Assigning.ts"
 import type { Breakdown } from "../../components/budget/MonthHeader.ts"
 import type { Checked } from "../../components/controls/Checkbox.ts"
 import type { BadgeState } from "../../components/budget/AvailableBadge.ts"
@@ -55,7 +62,31 @@ const moveText = (available: number): string => {
   return "No money to move"
 }
 
-const openedFor = (ui: Model, month: BudgetMonth, category: Category, entry: CategoryMonth): OpenedLine => {
+const moveChoices = (
+  groups: ReadonlyArray<CategoryGroup>,
+  month: BudgetMonth,
+  here: CategoryId
+): ReadonlyArray<MoveChoiceGroup> => [
+  { group: "", items: [{ value: endKey({ _tag: "ReadyToAssign" }), label: "Ready to Assign" }] },
+  ...groups.map((group) => ({
+    group: group.name,
+    items: group.categories
+      .filter((category) => category.id !== here)
+      .map((category) => ({
+        value: endKey({ _tag: "Category", categoryId: category.id }),
+        label: category.name,
+        note: money(monthOf(month, category.id).available)
+      }))
+  }))
+]
+
+const openedFor = (
+  ui: Model,
+  groups: ReadonlyArray<CategoryGroup>,
+  month: BudgetMonth,
+  category: Category,
+  entry: CategoryMonth
+): OpenedLine => {
   const opened = ui.opened
   if (!("categoryId" in opened) || opened.categoryId !== category.id) return { _tag: "Closed" }
   switch (opened._tag) {
@@ -74,11 +105,20 @@ const openedFor = (ui: Model, month: BudgetMonth, category: Category, entry: Cat
         }))
       }
     case "Moving":
-      return { _tag: "Moving", text: moveText(entry.available) }
+      return {
+        _tag: "Moving",
+        title: entry.available < 0 ? "Cover Overspending" : "Move Money",
+        text: moveText(entry.available),
+        amount: opened.text,
+        direction: entry.available < 0 ? "From" : "To",
+        other: opened.other,
+        choices: moveChoices(groups, month, category.id)
+      }
   }
 }
 
-export const categoryLine = (ui: Model, month: BudgetMonth, category: Category): CategoryLine => {
+export const categoryLine = (ui: Model, data: Data, category: Category): CategoryLine => {
+  const month = data.month
   const entry = monthOf(month, category.id)
   const spent = milliunits(Math.max(0, 0 - entry.activity))
   const target = category.target?.amount ?? null
@@ -103,7 +143,7 @@ export const categoryLine = (ui: Model, month: BudgetMonth, category: Category):
       amount: money(entry.available)
     },
     selected: ui.selected.includes(category.id),
-    opened: openedFor(ui, month, category, entry),
+    opened: openedFor(ui, data.groups, month, category, entry),
     dragging: Option.exists(ui.dragging, (drag) => drag._tag === "Category" && drag.categoryId === category.id),
     dropBefore: Option.exists(ui.over, (drop) => drop._tag === "Category" && drop.categoryId === category.id)
   }
@@ -122,9 +162,9 @@ const addingIn = (ui: Model, group: CategoryGroup) =>
 
 const draggingGroup = (ui: Model): boolean => Option.exists(ui.dragging, (drag) => drag._tag === "Group")
 
-const groupLine = (ui: Model, month: BudgetMonth, group: CategoryGroup): GroupLine => {
+const groupLine = (ui: Model, data: Data, group: CategoryGroup): GroupLine => {
   const totals = totalsFor(
-    month,
+    data.month,
     group.categories.map((category) => category.id)
   )
 
@@ -142,7 +182,7 @@ const groupLine = (ui: Model, month: BudgetMonth, group: CategoryGroup): GroupLi
     adding: addingIn(ui, group),
     dragging: Option.exists(ui.dragging, (drag) => drag._tag === "Group" && drag.groupId === group.id),
     dropBefore: Option.exists(ui.over, (drop) => drop._tag === "Group" && drop.groupId === group.id),
-    categories: group.categories.map((category) => categoryLine(ui, month, category))
+    categories: group.categories.map((category) => categoryLine(ui, data, category))
   }
 }
 
@@ -170,7 +210,7 @@ export const tableFrom = (data: Data, ui: Model): Table => ({
     ui,
     categoriesOf(data.groups).map((category) => category.id)
   ),
-  groups: visible(data, ui).map((group) => groupLine(ui, data.month, group))
+  groups: visible(data, ui).map((group) => groupLine(ui, data, group))
 })
 
 const goalsFor = (categories: ReadonlyArray<Category>): ReadonlyArray<Goal> =>

@@ -64,7 +64,7 @@ import {
   targeted,
   withGroup
 } from "../../domains/configuration/Category.ts"
-import { BudgetMonth, assign, autoAssigned } from "../../domains/transactions/BudgetMonth.ts"
+import { BudgetMonth, assign, autoAssigned, movedMoney } from "../../domains/transactions/BudgetMonth.ts"
 import { addMonths } from "../../kernel/Month.ts"
 import * as BudgetProps from "../pages/budget/props.ts"
 import { Upcoming, repeatOf } from "../../domains/transactions/Schedule.ts"
@@ -179,6 +179,8 @@ const applied = (story: BudgetStory, out: BudgetUi.OutMessage): BudgetStory =>
   BudgetUi.OutMessage.match(out, {
     Assign: ({ categoryId, amount }) =>
       changed(story, { ...snapshot(story), month: assign(story.month, categoryId, amount) }),
+    MoveMoney: ({ move }) =>
+      changed(story, { ...snapshot(story), month: movedMoney(story.month, move.from, move.to, move.amount) }),
     Rename: ({ categoryId, name }) =>
       changed(story, { ...snapshot(story), groups: renamed(story.groups, categoryId, name) }),
     SetHidden: ({ categoryId, hidden }) =>

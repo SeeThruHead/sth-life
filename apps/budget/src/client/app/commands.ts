@@ -32,6 +32,7 @@ import * as TransactionsSteps from "../../features/transactions/steps.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { AccountId, CategoryGroupId, CategoryId, TransactionId } from "../../kernel/Ids.ts"
 import * as MoneySteps from "../../features/money/steps.ts"
+import { Move } from "../pages/budget/update.ts"
 import { Milliunits } from "../../kernel/Money.ts"
 import * as ConfigurationSteps from "../../features/configuration/steps.ts"
 import * as Overview from "../../features/transactions/overview.ts"
@@ -125,6 +126,12 @@ export const SetCategoryHidden = Command.define("SetCategoryHidden", {
   messages: [Message.BudgetRead, Message.Failed],
   execute: ({ categoryId, hidden, month }) =>
     changed(ConfigurationSteps.setCategoryHidden({ categoryId, hidden }), month)
+})
+
+export const MoveMoney = Command.define("MoveMoney", {
+  args: { month: Month, move: Move },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ month, move }) => changed(MoneySteps.moveMoney({ month, ...move }), Option.some(month))
 })
 
 export const Assign = Command.define("Assign", {

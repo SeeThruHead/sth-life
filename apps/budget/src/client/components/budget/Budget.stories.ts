@@ -191,12 +191,23 @@ export const Popovers: StoryObj = {
     )
 
     await userEvent.click(canvas.getByRole("button", { name: "Available in 🍽️ Dining Out: -$25.00" }))
-    await expect(await canvas.findByRole("dialog", { name: "Move money for 🍽️ Dining Out" })).toHaveTextContent(
-      "Cover $25.00 from another category"
+    const cover = await canvas.findByRole("dialog", { name: "Move money for 🍽️ Dining Out" })
+    await expect(cover).toHaveTextContent("Cover $25.00 from another category")
+    await expect(within(cover).getByRole("textbox", { name: "Amount to move" })).toHaveValue("25.00")
+    await userEvent.selectOptions(within(cover).getByRole("combobox", { name: "From" }), "🛒 Groceries  $180.00")
+    await userEvent.click(within(cover).getByRole("button", { name: "Move" }))
+    await expect(await canvas.findByRole("button", { name: "Available in 🍽️ Dining Out: $0.00" })).toBeVisible()
+    await expect(canvas.getByRole("button", { name: "Available in 🛒 Groceries: $155.00" })).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Available in 🍽️ Dining Out: $0.00" }))
+    await userEvent.click(
+      within(await canvas.findByRole("dialog", { name: "Move money for 🍽️ Dining Out" })).getByRole("button", {
+        name: "Cancel"
+      })
     )
-    await userEvent.click(canvas.getByRole("button", { name: "Available in 🛒 Groceries: $180.00" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog")).toBeNull())
+    await userEvent.click(canvas.getByRole("button", { name: "Available in 🛒 Groceries: $155.00" }))
     await expect(await canvas.findByRole("dialog", { name: "Move money for 🛒 Groceries" })).toHaveTextContent(
-      "Move $180.00 to another category"
+      "Move $155.00 to another category"
     )
   }
 }

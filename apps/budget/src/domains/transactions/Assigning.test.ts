@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Option, Schema } from "effect"
 import { CategoryId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
-import { MovedAmount, MoveToItself, assignedFrom, sameEnd, typedAmount } from "./Assigning.ts"
+import { MovedAmount, MoveToItself, assignedFrom, endKey, endOf, moveEnds, sameEnd, typedAmount } from "./Assigning.ts"
 
 const current = dollars(200)
 
@@ -45,5 +45,26 @@ describe("Assigning", () => {
     assert.isTrue(Schema.is(MovedAmount)(dollars(5)))
     assert.isFalse(Schema.is(MovedAmount)(dollars(0)))
     assert.strictEqual(new MoveToItself().message, "Money moves between two different places")
+  })
+})
+
+describe("which way money moves", () => {
+  it("an overspent category takes from the other end; one with money gives to it; ends read back from their keys", () => {
+    const here = CategoryId.make("01900000-0000-7000-8000-c00000000001")
+    const there = CategoryId.make("01900000-0000-7000-8000-c00000000002")
+    const ready = { _tag: "ReadyToAssign" } as const
+
+    assert.deepStrictEqual(moveEnds(dollars(-5), here, ready), {
+      from: ready,
+      to: { _tag: "Category", categoryId: here }
+    })
+    assert.deepStrictEqual(moveEnds(dollars(5), here, ready), {
+      from: { _tag: "Category", categoryId: here },
+      to: ready
+    })
+    assert.deepStrictEqual(
+      [endOf(endKey(ready)), endOf(endKey({ _tag: "Category", categoryId: there }))],
+      [ready, { _tag: "Category", categoryId: there }]
+    )
   })
 })

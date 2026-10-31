@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import * as Form from "@sth-life/framework/Form.ts"
 import * as Sample from "../../sample/budget.ts"
+import { MovedAmount } from "../../../domains/transactions/Assigning.ts"
 import { dollars } from "../../../kernel/Money.ts"
 import { CategoryName } from "../../../domains/configuration/Category.ts"
 import { Option } from "effect"
@@ -160,15 +161,24 @@ describe("budget page", () => {
     expect(lineOf(activity, 0).opened).toEqual({ _tag: "Closed" })
 
     const moving = run([Message.ShowedMoveMoney({ categoryId: Sample.categoryId(1) })]).model
-    expect(lineOf(moving, 0).opened).toEqual({ _tag: "Moving", text: "No money to move" })
-    expect(lineOf(run([Message.ShowedMoveMoney({ categoryId: electricity })]).model, 1).opened).toEqual({
+    expect(lineOf(moving, 0).opened).toMatchObject({ _tag: "Moving", text: "No money to move", amount: "0.00" })
+    expect(lineOf(run([Message.ShowedMoveMoney({ categoryId: electricity })]).model, 1).opened).toMatchObject({
       _tag: "Moving",
-      text: "Cover $15.00 from another category"
+      title: "Cover Overspending",
+      text: "Cover $15.00 from another category",
+      amount: "15.00",
+      direction: "From",
+      other: "ReadyToAssign"
     })
-    expect(lineOf(run([Message.ShowedMoveMoney({ categoryId: groceries })]).model, 4).opened).toEqual({
+    expect(lineOf(run([Message.ShowedMoveMoney({ categoryId: groceries })]).model, 4).opened).toMatchObject({
       _tag: "Moving",
-      text: "Move $180.00 to another category"
+      title: "Move Money",
+      text: "Move $180.00 to another category",
+      direction: "To"
     })
+    expect(run([Message.ShowedMoveMoney({ categoryId: Sample.categoryId(1) })], moving).model.opened._tag).toBe(
+      "Closed"
+    )
     const unnamed = {
       ...data,
       month: { ...data.month, spending: [{ categoryId: coffee, payee: "", amount: dollars(-3) }] }
@@ -529,5 +539,47 @@ describe("target editor", () => {
     expect(escapeClears({ ...one, opened: { _tag: "Breakdown" } })).toBe(false)
     expect(escapeClears({ ...one, inspector: { ...one.inspector, note: Option.some("x") } })).toBe(false)
     expect(escapeClears(run([Message.StartedTarget()], one).model)).toBe(false)
+  })
+})
+
+describe("moving money from the available badge", () => {
+  it("covers an overspent category from the chosen one, moves spare money to it, and sends nothing that can't move", () => {
+    const covered = run([
+      Message.ShowedMoveMoney({ categoryId: electricity }),
+      Message.ChoseMoveOther({ key: groceries }),
+      Message.Typed({ text: "10" }),
+      Message.Saved()
+    ])
+    expect(covered.outMessage).toEqual(
+      OutMessage.MoveMoney({
+        move: {
+          from: { _tag: "Category", categoryId: groceries },
+          to: { _tag: "Category", categoryId: electricity },
+          amount: MovedAmount.make(dollars(10))
+        }
+      })
+    )
+    expect(covered.model.opened._tag).toBe("Closed")
+    const spare = run([Message.ShowedMoveMoney({ categoryId: groceries }), Message.Saved()])
+    expect(spare.outMessage).toEqual(
+      OutMessage.MoveMoney({
+        move: {
+          from: { _tag: "Category", categoryId: groceries },
+          to: { _tag: "ReadyToAssign" },
+          amount: MovedAmount.make(dollars(180))
+        }
+      })
+    )
+    const nothing = run([Message.ShowedMoveMoney({ categoryId: Sample.categoryId(1) }), Message.Saved()])
+    const itself = run([
+      Message.ShowedMoveMoney({ categoryId: groceries }),
+      Message.ChoseMoveOther({ key: groceries }),
+      Message.Saved()
+    ])
+    expect([nothing.outMessage, itself.outMessage]).toEqual([undefined, undefined])
+    expect(run([Message.ChoseMoveOther({ key: groceries })]).model).toEqual(initial)
+    expect(lineOf(run([Message.ShowedMoveMoney({ categoryId: electricity })]).model, 1).opened).toMatchObject({
+      choices: expect.arrayContaining([{ group: "", items: [{ value: "ReadyToAssign", label: "Ready to Assign" }] }])
+    })
   })
 })

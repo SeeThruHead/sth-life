@@ -406,6 +406,12 @@ describe("the live budget", () => {
     ])
     const hiddenCategory = update(started, Message.GotBudget({ message: BudgetUi.Message.PressedHide({ categoryId }) }))
     assert.deepStrictEqual([names(renamedCategory), names(hiddenCategory)], [["RenameCategory"], ["SetCategoryHidden"]])
+    const movedOut = run(started, [
+      Message.GotBudget({ message: BudgetUi.Message.ShowedMoveMoney({ categoryId }) }),
+      Message.GotBudget({ message: BudgetUi.Message.Typed({ text: "5" }) }),
+      Message.GotBudget({ message: BudgetUi.Message.Saved() })
+    ])
+    assert.deepStrictEqual(names(movedOut), ["MoveMoney"])
     assert.deepStrictEqual(names(looked), [])
     assert.strictEqual(budgetOf(looked.model).month.month, Sample.budget.month.month)
     assert.deepStrictEqual(

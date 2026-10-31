@@ -89,3 +89,23 @@ Then("{string} is among the hidden categories", async ({ page }, name: string) =
 When("I show the hidden category {string}", async ({ page }, name: string) => {
   await (await hiddenList(page)).getByRole("button", { name: `Show ${name}` }).click()
 })
+
+Then("{string} is overspent", async ({ page }, name: string) => {
+  await onBudget(page)
+  await expect(page.getByRole("button", { name: "1 Overspent" })).toBeVisible()
+  await expect(budgetTable(page).getByLabel(new RegExp(`^Available in ${name}: -`))).toBeVisible()
+})
+
+When("I cover {string} from {string}", async ({ page }, name: string, from: string) => {
+  await onBudget(page)
+  await budgetTable(page)
+    .getByRole("button", { name: new RegExp(`^Available in ${name}: `) })
+    .click()
+  const popover = page.getByRole("dialog", { name: `Move money for ${name}` })
+  const picker = popover.getByRole("combobox", { name: "From" })
+  await expect(picker.locator("option").nth(1)).toBeAttached()
+  const texts = await picker.locator("option").allTextContents()
+  await picker.selectOption({ index: texts.findIndex((text) => text === from || text.startsWith(`${from} `)) })
+  await popover.getByRole("button", { name: "Move", exact: true }).click()
+  await expect(popover).toHaveCount(0)
+})
