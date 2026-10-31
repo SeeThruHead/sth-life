@@ -21,6 +21,7 @@ const page = {
   accounts: SampleAccounts.accounts,
   groups: SampleBudget.groups,
   transactions: SampleAccounts.transactions,
+  scheduled: SampleAccounts.scheduled,
   today
 }
 
@@ -152,7 +153,8 @@ describe("account page", () => {
         assignment: { _tag: "Category", categoryId: SampleBudget.categoryId(7) },
         memo: "Book",
         amount: dollars(-24.99),
-        flag: "none"
+        flag: "none",
+        repeat: "never"
       })
     )
     expect(good.model.editing).toEqual(Option.some(newDraft(today)))
@@ -302,7 +304,13 @@ describe("transaction editor", () => {
 
 describe("the register's page from the budget", () => {
   it("shows one account when an account is open, and every account otherwise", () => {
-    const source = { accounts: SampleAccounts.accounts, groups: [], transactions: [], today: Day.make("2026-02-15") }
+    const source = {
+      accounts: SampleAccounts.accounts,
+      groups: [],
+      transactions: [],
+      scheduled: [],
+      today: Day.make("2026-02-15")
+    }
     const accountId = SampleAccounts.accountId(1)
 
     expect(pageFrom(source, { _tag: "Account", accountId }).accountId).toEqual(Option.some(accountId))
@@ -333,5 +341,41 @@ describe("flagging in the editor", () => {
 
     expect(edited(draft, EditorMessage.ChoseFlag({ flag: "red" })).flag).toBe("red")
     expect([flagFrom("purple"), flagFrom("tartan")]).toEqual(["purple", "none"])
+  })
+})
+
+describe("repeating and entering schedules", () => {
+  it("a new transaction can be set to repeat, and entering a schedule asks for it to be entered", () => {
+    const repeating = run([
+      Message.StartedAdding(),
+      Message.GotEditor({ message: EditorMessage.ChoseRepeat({ repeat: "monthly" }) }),
+      Message.SavedEdit({ andAnother: false })
+    ])
+    const scheduleId = SampleAccounts.scheduleId(1)
+
+    expect(repeating.outMessage).toMatchObject({ _tag: "Save", repeat: "monthly" })
+    expect(run([Message.PressedEnter({ scheduleId })]).outMessage).toEqual(OutMessage.EnterScheduled({ scheduleId }))
+    expect(shownFrom(page, initial).scheduled).toEqual([
+      {
+        id: scheduleId,
+        date: "03/01/2026",
+        payee: "Landlord",
+        category: "🏠 Rent",
+        memo: "March rent",
+        outflow: "$1,800.00",
+        inflow: "",
+        repeat: "Every month"
+      }
+    ])
+    expect(shownFrom({ ...page, accountId: Option.none() }, initial).scheduled).toHaveLength(1)
+    expect(shownFrom({ ...page, accountId: Option.some(SampleAccounts.accountId(2)) }, initial).scheduled).toEqual([])
+    const income = SampleAccounts.scheduled.map((upcoming) => ({
+      ...upcoming,
+      payee: Payee.make(""),
+      amount: dollars(2500)
+    }))
+    expect(shownFrom({ ...page, scheduled: income }, initial).scheduled).toMatchObject([
+      { payee: "—", outflow: "", inflow: "$2,500.00" }
+    ])
   })
 })

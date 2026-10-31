@@ -14,6 +14,8 @@ import type { PayeeEntry, Transaction } from "./Transaction.ts"
 import type { MonthRollup } from "./Rollup.ts"
 import type { Spending } from "./BudgetMonth.ts"
 import { assignmentOf } from "./Register.ts"
+import { Schedule } from "./Schedule.ts"
+import type { StoredSchedule } from "./Schedule.ts"
 
 export class TransactionsRepoError extends Schema.TaggedError<
   TransactionsRepoError,
@@ -114,6 +116,10 @@ const RegisterRows = Schema.Array(
   })
 )
 
+const ScheduleRows = Schema.Array(
+  Schema.Struct({ data: Schema.fromJsonString(Schedule), payee: Payee, last_entered: Schema.NullOr(Day) })
+)
+
 export type AccountStanding = {
   readonly accountId: AccountId
   readonly cleared: Milliunits
@@ -152,6 +158,7 @@ export class TransactionsRepo extends Context.Service<
     rollup(userId: UserId, month: Month): Effect.Effect<Option.Option<MonthRollup>, TransactionsRepoError>
     spending(userId: UserId, month: Month): Effect.Effect<ReadonlyArray<Spending>, TransactionsRepoError>
     register(userId: UserId): Effect.Effect<ReadonlyArray<Transaction>, TransactionsRepoError>
+    schedules(userId: UserId): Effect.Effect<ReadonlyArray<StoredSchedule>, TransactionsRepoError>
   }
 >()("budget/domains/transactions/TransactionsRepo") {
   static readonly layer: Layer.Layer<TransactionsRepo, never, Stores> = Layer.effect(
@@ -352,7 +359,34 @@ export class TransactionsRepo extends Context.Service<
         Effect.provideContext(context)
       )
 
-      return TransactionsRepo.of({ record, payees, entries, entry, partner, standing, rollup, spending, register })
+      const schedules = Effect.fn("TransactionsRepo.schedules")(
+        function* (userId: UserId) {
+          const store = yield* storeOf(userId)
+          const rows = yield* read(
+            store,
+            "SELECT s.data, coalesce(p.name, '') AS payee, (SELECT max(e.\"on\") FROM transactions_schedule_entries e WHERE e.schedule_id = s.id) AS last_entered FROM transactions_schedules s LEFT JOIN transactions_payees p ON p.id = json_extract(s.data, '$.payeeId') WHERE s.removed = 0 ORDER BY s.rowid",
+            {},
+            ScheduleRows
+          )
+
+          return rows.map((row) => ({ schedule: row.data, payee: row.payee, lastEntered: row.last_entered }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      return TransactionsRepo.of({
+        record,
+        payees,
+        entries,
+        entry,
+        partner,
+        standing,
+        rollup,
+        spending,
+        register,
+        schedules
+      })
     })
   )
 }

@@ -13,6 +13,7 @@ import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import type { Today } from "@sth-life/kernel/Today.ts"
 import { addMonths } from "../../kernel/Month.ts"
 import { milliunits } from "../../kernel/Money.ts"
+import { repeatOf } from "../../features/transactions/View.ts"
 import type { TransactionId } from "../../kernel/Ids.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import type { Configuration } from "../../domains/configuration/Configuration.ts"
@@ -212,7 +213,10 @@ const saved = (save: Save, budget: BudgetData, at: Destination): Update.Commands
 
   return Option.match(entryAccount(budget, at), {
     onNone: () => notYet,
-    onSome: (accountId) => [Commands.RecordEntry({ accountId, ...entry })]
+    onSome: (accountId) =>
+      save.repeat === "never"
+        ? [Commands.RecordEntry({ accountId, ...entry })]
+        : [Commands.ScheduleEntry({ accountId, ...entry, repeat: repeatOf(save.repeat) })]
   })
 }
 
@@ -231,6 +235,8 @@ const registerCommands = (
   if (out._tag === "Save") return saved(out, budget, at)
   const month = Option.some(budget.month.month)
   switch (out._tag) {
+    case "EnterScheduled":
+      return [Commands.EnterScheduled({ scheduleId: out.scheduleId, month })]
     case "Delete":
       return forEach(out.transactionIds, (transactionIds) => Commands.DeleteEntries({ transactionIds, month }))
     case "SetCleared":

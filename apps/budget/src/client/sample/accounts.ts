@@ -3,7 +3,9 @@ import { AccountName } from "../../domains/configuration/Account.ts"
 import type { Account, AccountKind } from "../../domains/configuration/Account.ts"
 import { Memo, Payee } from "../../domains/transactions/Transaction.ts"
 import type { Assignment, Cleared, Flag, Transaction } from "../../domains/transactions/Transaction.ts"
-import { AccountId, TransactionId } from "../../kernel/Ids.ts"
+import { AccountId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
+import { Every } from "../../domains/transactions/Schedule.ts"
+import type { Upcoming } from "../../domains/transactions/Schedule.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { categoryId } from "./budget.ts"
 
@@ -143,3 +145,19 @@ export const transactions: ReadonlyArray<Transaction> = lines.map((line, index) 
   cleared: line.cleared ?? "cleared",
   flag: line.flag ?? "none"
 }))
+
+export const scheduleId = (index: number) => ScheduledTransactionId.make(uuid("d", index))
+
+export const scheduled: ReadonlyArray<Upcoming> = [
+  {
+    id: scheduleId(1),
+    accountId: accountId(1),
+    next: Day.make("2026-03-01"),
+    payee: Payee.make("Landlord"),
+    assignment: { _tag: "Category", categoryId: categoryId(1) },
+    memo: Memo.make("March rent"),
+    amount: dollars(-1800),
+    flag: "none",
+    repeat: { _tag: "Months", every: Every.make(1) }
+  }
+]

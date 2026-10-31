@@ -12,6 +12,8 @@ import { BudgetName } from "../src/domains/configuration/Budget.ts"
 import { CategoryName, GroupName } from "../src/domains/configuration/Category.ts"
 import { MovedAmount } from "../src/domains/transactions/Assigning.ts"
 import { TransferAmount } from "../src/domains/transactions/Ledger.ts"
+import { Every } from "../src/domains/transactions/Schedule.ts"
+import { ScheduledTransactionId } from "../src/kernel/Ids.ts"
 import { dollars } from "../src/kernel/Money.ts"
 import { Month } from "../src/kernel/Month.ts"
 import * as Configuration from "../src/features/configuration/handlers.ts"
@@ -362,6 +364,66 @@ describe("traces", () => {
         ]
       )
     }).pipe(Effect.provide(Traced))
+  )
+
+  it.effect(
+    "scheduling checks the month, account and categories, then saves the schedule; entering reads the schedules and records the next one",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const run = yield* signedUp
+        yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+        const chequing = yield* Configuration.openAccount
+          .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
+          .pipe(run)
+        const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+        const rent = yield* Configuration.addCategory
+          .run({ groupId: bills.id, name: CategoryName.make("Rent") })
+          .pipe(run)
+        const scheduling = TransactionActions.scheduleTransaction.run({
+          accountId: chequing.id,
+          start: Day.make("2026-11-01"),
+          amount: dollars(-1800),
+          placement: { _tag: "Category", categoryId: rent.id },
+          repeat: { _tag: "Months", every: Every.make(1) }
+        })
+        const scheduled = yield* traceOf(scheduling.pipe(run))
+        const saved = yield* TransactionActions.listScheduled.run({}).pipe(run)
+        const scheduleId = saved[0]?.id ?? ScheduledTransactionId.make("01900000-0000-7000-8000-f00000000009")
+        const entered = yield* traceOf(TransactionActions.enterScheduled.run({ scheduleId }).pipe(run))
+
+        assert.deepStrictEqual(scheduled, [
+          ...under(
+            "ScheduleTransaction",
+            inTransaction([
+              ...under("Configuration.requireMonth", storedRead),
+              ...under("Configuration.requireOpenAccount", storedRead),
+              ...under("Configuration.requireCategory", storedRead),
+              ...under("Identity.today", [
+                ...under("Identity.dayClock", ["IdentityRepo.findUser", "IdentityRepo.findUser > sqlite"])
+              ]),
+              ...under("Transactions.schedule", ["TransactionsRepo.record"])
+            ])
+          ),
+          "ScheduleTransaction > LiveStore.commit"
+        ])
+        assert.deepStrictEqual(entered, [
+          ...under(
+            "EnterScheduled",
+            inTransaction([
+              ...under("Identity.today", [
+                ...under("Identity.dayClock", ["IdentityRepo.findUser", "IdentityRepo.findUser > sqlite"])
+              ]),
+              ...under("Transactions.enterNext", [
+                "TransactionsRepo.schedules",
+                "TransactionsRepo.schedules > LiveStore.query",
+                "TransactionsRepo.record"
+              ])
+            ])
+          ),
+          "EnterScheduled > LiveStore.commit"
+        ])
+      }).pipe(Effect.provide(Traced))
   )
 
   it.effect("a transfer checks the month and both accounts, then records the linked pair", () =>

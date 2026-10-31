@@ -13,6 +13,9 @@ import {
   ListTransactions,
   RecordTransaction,
   RenamePayee,
+  EnterScheduled,
+  ListScheduled,
+  ScheduleTransaction,
   TransactionsApi,
   TransactionsTools
 } from "./contract.ts"
@@ -25,6 +28,12 @@ export const addPayee = Handler.make(AddPayee, Steps.addPayee)
 export const renamePayee = Handler.make(RenamePayee, Steps.renamePayee)
 
 export const recordTransaction = Handler.make(RecordTransaction, Steps.recordTransaction)
+
+export const scheduleTransaction = Handler.make(ScheduleTransaction, Steps.scheduleTransaction)
+
+export const listScheduled = Handler.make(ListScheduled, Steps.listScheduled)
+
+export const enterScheduled = Handler.make(EnterScheduled, Steps.enterScheduled)
 
 export const listTransactions = Handler.make(ListTransactions, Steps.listTransactions)
 
@@ -45,6 +54,9 @@ export const TransactionsHandlers = TransactionsApi.toLayer({
   AddPayee: addPayee.run,
   RenamePayee: renamePayee.run,
   RecordTransaction: recordTransaction.run,
+  ScheduleTransaction: scheduleTransaction.run,
+  ListScheduled: listScheduled.run,
+  EnterScheduled: enterScheduled.run,
   ListTransactions: listTransactions.run,
   DeleteTransactions: deleteTransactions.run,
   EditTransaction: editTransaction.run,
@@ -60,6 +72,9 @@ export const TransactionsToolHandlers = TransactionsTools.toLayer(
     AddPayee: Transport.tool(addPayee),
     RenamePayee: Transport.tool(renamePayee),
     RecordTransaction: Transport.tool(recordTransaction),
+    ScheduleTransaction: Transport.tool(scheduleTransaction),
+    ListScheduled: Transport.tool(listScheduled),
+    EnterScheduled: Transport.tool(enterScheduled),
     ListTransactions: Transport.tool(listTransactions),
     DeleteTransactions: Transport.tool(deleteTransactions),
     EditTransaction: Transport.tool(editTransaction),

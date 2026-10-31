@@ -30,7 +30,7 @@ When(
 Then(
   "the register has an uncleared {string} of {string} in {string} with the memo {string}",
   async ({ page }, payee: string, amount: string, category: string, memo: string) => {
-    const row = page.getByRole("row", { name: new RegExp(payee) })
+    const row = page.getByRole("row", { name: new RegExp(payee) }).and(page.locator("[data-transaction]"))
     await expect(row).toContainText(amount)
     await expect(row).toContainText(category)
     if (!onPhone(page)) await expect(row).toContainText(memo)

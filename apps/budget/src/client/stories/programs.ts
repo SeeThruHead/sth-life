@@ -18,7 +18,7 @@ import {
 import * as SampleAccounts from "../sample/accounts.ts"
 import { Account } from "../../domains/configuration/Account.ts"
 import { Memo, Payee, Transaction } from "../../domains/transactions/Transaction.ts"
-import { AccountId, TransactionId } from "../../kernel/Ids.ts"
+import { AccountId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
 import { milliunits } from "../../kernel/Money.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
 import * as AccountProps from "../pages/account/props.ts"
@@ -67,6 +67,7 @@ import {
 import { BudgetMonth, assign, autoAssigned } from "../../domains/transactions/BudgetMonth.ts"
 import { addMonths } from "../../kernel/Month.ts"
 import * as BudgetProps from "../pages/budget/props.ts"
+import { Upcoming, repeatOf } from "../../domains/transactions/Schedule.ts"
 import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
 import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
 import { mount } from "@sth-life/framework/client/stories/mount.ts"
@@ -339,6 +340,7 @@ const AppStory = Schema.Struct({
   at: ShellUi.Destination,
   accounts: Schema.Array(Account),
   transactions: Schema.Array(Transaction),
+  scheduled: Schema.Array(Upcoming),
   account: AccountUi.Model,
   earlier: Schema.Array(Schema.Array(Transaction)),
   later: Schema.Array(Schema.Array(Transaction)),
@@ -397,6 +399,7 @@ const pageOf = (story: AppStory) => ({
   accounts: story.accounts,
   groups: story.budget.groups,
   transactions: story.transactions,
+  scheduled: story.scheduled,
   today
 })
 
@@ -445,9 +448,52 @@ const savedTransaction = (
   )
 }
 
+const scheduledFrom = (story: AppStory, save: Extract<AccountUi.OutMessage, { readonly _tag: "Save" }>): AppStory => ({
+  ...story,
+  scheduled: [
+    ...story.scheduled,
+    {
+      id: ScheduledTransactionId.make(`01900000-0000-7000-8000-${String(830000000000 + story.scheduled.length)}`),
+      accountId: story.at._tag === "Account" ? story.at.accountId : SampleAccounts.accountId(1),
+      next: Day.make(save.date),
+      payee: Payee.make(save.payee),
+      assignment: save.assignment,
+      memo: Memo.make(save.memo),
+      amount: milliunits(save.amount),
+      flag: save.flag,
+      repeat: repeatOf(save.repeat)
+    }
+  ]
+})
+
+const enteredFrom = (story: AppStory, scheduleId: ScheduledTransactionId): AppStory => {
+  const upcoming = story.scheduled.find((entry) => entry.id === scheduleId)
+  if (upcoming === undefined) return story
+  const entered: Transaction = {
+    id: newTransactionId(story),
+    accountId: upcoming.accountId,
+    date: today,
+    payee: upcoming.payee,
+    assignment: upcoming.assignment,
+    memo: upcoming.memo,
+    amount: upcoming.amount,
+    cleared: "uncleared",
+    flag: upcoming.flag
+  }
+
+  return {
+    ...recorded(story, [...story.transactions, entered]),
+    scheduled: story.scheduled.filter((entry) => entry.id !== scheduleId)
+  }
+}
+
 const accountApplied = (story: AppStory, out: AccountUi.OutMessage): AppStory =>
   AccountUi.OutMessage.match(out, {
-    Save: (save) => savedTransaction(story, save),
+    Save: (save) =>
+      save.repeat === "never" || Option.isSome(save.transactionId)
+        ? savedTransaction(story, save)
+        : scheduledFrom(story, save),
+    EnterScheduled: ({ scheduleId }) => enteredFrom(story, scheduleId),
     SetCleared: ({ transactionIds, cleared }) =>
       recorded(story, withCleared(story.transactions, transactionIds, cleared)),
     Duplicate: ({ transactionIds }) =>
@@ -542,6 +588,7 @@ const appProgram = (accounts: ReadonlyArray<Account>, at: ShellUi.Destination) =
     at,
     accounts,
     transactions: SampleAccounts.transactions,
+    scheduled: SampleAccounts.scheduled,
     account: AccountUi.initial,
     earlier: [],
     later: [],

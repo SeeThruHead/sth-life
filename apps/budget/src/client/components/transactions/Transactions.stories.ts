@@ -187,6 +187,40 @@ const rightClick = async (target: HTMLElement, userEvent: Pointer) => {
   await expect(placed.right).toBeLessThanOrEqual(room.width)
 }
 
+export const Scheduled: StoryObj = {
+  name: "Scheduled transactions",
+  render: (_args, { globals }: Context) =>
+    Programs.appLayout(appearanceOf(globals), "scheduled", SampleAccounts.accounts, checking),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const register = await registerOf(canvasElement)
+    const scheduled = within(await register.findByRole("rowgroup", { name: "Scheduled" }))
+    await expect(scheduled.getByRole("row", { name: "Landlord 03/01/2026" })).toHaveTextContent("Every month")
+    await userEvent.click(canvas.getByRole("button", { name: "Add Transaction" }))
+    const repeat = await canvas.findByRole("combobox", { name: "Repeat" })
+    await expect(repeat).toHaveValue("never")
+    await userEvent.selectOptions(repeat, "Every 2 weeks")
+    await userEvent.type(register.getByRole("combobox", { name: "Payee" }), "Gym")
+    await userEvent.type(register.getByRole("textbox", { name: "Outflow" }), "50")
+    await userEvent.click(register.getByRole("button", { name: "Save" }))
+    await expect(await scheduled.findByRole("row", { name: "Gym 02/15/2026" })).toHaveTextContent("Every 2 weeks")
+    await userEvent.click(scheduled.getByRole("button", { name: "Enter Landlord now" }))
+    await waitFor(() => expect(scheduled.queryByRole("row", { name: "Landlord 03/01/2026" })).toBeNull())
+    await expect(await register.findByRole("checkbox", { name: "Select Landlord on 02/15/2026" })).toBeVisible()
+  }
+}
+
+export const ScheduledPhone: StoryObj = {
+  name: "Scheduled transactions on the phone",
+  render: (_args, { globals }: Context) => Programs.phoneLayout(appearanceOf(globals), "scheduled", checking),
+  play: async ({ canvas, userEvent }) => {
+    const scheduled = within(await canvas.findByRole("rowgroup", { name: "Scheduled" }))
+    const enter = scheduled.getByRole("button", { name: "Enter Landlord now" })
+    await expect(enter).toHaveTextContent("Enter")
+    await userEvent.click(enter)
+    await waitFor(() => expect(canvas.queryByRole("rowgroup", { name: "Scheduled" })).toBeNull())
+  }
+}
+
 export const Menu: StoryObj = {
   name: "Right-click menu",
   render: (_args, { globals }: Context) =>

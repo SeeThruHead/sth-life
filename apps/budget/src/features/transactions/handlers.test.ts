@@ -2,7 +2,8 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { asActor, atNow, signedIn, TestServices } from "../../../test/support.ts"
-import { AccountId, PayeeId, TransactionId } from "../../kernel/Ids.ts"
+import { AccountId, PayeeId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
+import { Every } from "../../domains/transactions/Schedule.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { AccountName } from "../../domains/configuration/Account.ts"
 import { BudgetName } from "../../domains/configuration/Budget.ts"
@@ -11,7 +12,7 @@ import { Memo, Payee, PayeeExists } from "../../domains/transactions/Transaction
 import { TransferAmount } from "../../domains/transactions/Ledger.ts"
 import * as Configuration from "../configuration/handlers.ts"
 import * as Transactions from "./handlers.ts"
-import { editEntry, recordEntry } from "./steps.ts"
+import { editEntry, recordEntry, scheduleEntry } from "./steps.ts"
 
 const day = Day.make
 const missingAccount = AccountId.make("01900000-0000-7000-8000-0000000000a1")
@@ -468,6 +469,134 @@ describe("recording from the register", () => {
         [edited.payeeId, edited.memo, edited.date, edited.amount, edited.flag],
         [null, Memo.make("refund"), day("2026-10-22"), dollars(45), "none"]
       )
+      const weekly = yield* scheduleEntry(
+        {
+          accountId: chequing.id,
+          date: day("2026-11-02"),
+          payee: " costco ",
+          placement: { _tag: "Category", categoryId: groceries.id },
+          memo: " groceries ",
+          amount: dollars(-80),
+          flag: "green"
+        },
+        { _tag: "Weeks", every: Every.make(1) }
+      ).pipe(run)
+      const unnamed = yield* scheduleEntry(
+        {
+          accountId: chequing.id,
+          date: day("2026-11-05"),
+          payee: "",
+          placement: { _tag: "ReadyToAssign" },
+          memo: "",
+          amount: dollars(2000),
+          flag: "none"
+        },
+        { _tag: "Once" }
+      ).pipe(run)
+      assert.deepStrictEqual(
+        [weekly.payeeId, weekly.memo, weekly.flag, weekly.start, unnamed.payeeId],
+        [costco.id, Memo.make("groceries"), "green", day("2026-11-02"), null]
+      )
+    }).pipe(Effect.provide(TestServices))
+  )
+})
+
+describe("scheduled transactions", () => {
+  it.effect(
+    "an agent schedules monthly rent from earlier this month: what is due is entered at once, the rest waits, and entering one moves it on",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const run = asActor(yield* signedIn)
+        yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+        const chequing = yield* Configuration.openAccount
+          .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
+          .pipe(run)
+        const house = yield* Configuration.openAccount
+          .run({ name: AccountName.make("House"), kind: "other", onBudget: false })
+          .pipe(run)
+        const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+        const rent = yield* Configuration.addCategory
+          .run({ groupId: bills.id, name: CategoryName.make("Rent") })
+          .pipe(run)
+        const landlord = yield* Transactions.addPayee.run({ name: Payee.make("Landlord") }).pipe(run)
+        const placement = { _tag: "Category", categoryId: rent.id } as const
+
+        const saved = yield* Transactions.scheduleTransaction
+          .run({
+            accountId: chequing.id,
+            start: day("2026-10-01"),
+            amount: dollars(-1200),
+            placement,
+            repeat: { _tag: "Months", every: Every.make(1) },
+            payeeId: landlord.id
+          })
+          .pipe(run)
+        const waiting = yield* Transactions.listScheduled.run({}).pipe(run)
+        const enteredAtOnce = yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run)
+        const now = yield* Transactions.enterScheduled.run({ scheduleId: saved.id }).pipe(run)
+        const moved = yield* Transactions.listScheduled.run({ accountId: chequing.id }).pipe(run)
+        const elsewhere = yield* Transactions.listScheduled.run({ accountId: house.id }).pipe(run)
+
+        assert.deepStrictEqual(
+          waiting.map((entry) => `${entry.payee} ${entry.next} ${String(entry.amount)}`),
+          ["Landlord 2026-11-01 -1200000"]
+        )
+        assert.deepStrictEqual(
+          waiting.map((entry) => entry.assignment),
+          [placement]
+        )
+        assert.deepStrictEqual(
+          enteredAtOnce.map((entry) => [entry.date, entry.approved, entry.memo]),
+          [["2026-10-01", false, ""]]
+        )
+        assert.deepStrictEqual([now.date, now.approved, now.payeeId], [day("2026-10-24"), true, landlord.id])
+        assert.deepStrictEqual([moved.map((entry) => entry.next), elsewhere], [[day("2026-12-01")], []])
+      }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("a schedule is refused where a transaction would be, and one with nothing left can't be entered", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = asActor(yield* signedIn)
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+      const house = yield* Configuration.openAccount
+        .run({ name: AccountName.make("House"), kind: "other", onBudget: false })
+        .pipe(run)
+      const once = yield* Transactions.scheduleTransaction
+        .run({
+          accountId: house.id,
+          start: day("2026-10-02"),
+          amount: dollars(5000),
+          placement: { _tag: "None" },
+          repeat: { _tag: "Once" },
+          memo: Memo.make("appraisal"),
+          flag: "blue",
+          ends: day("2026-12-31")
+        })
+        .pipe(run)
+
+      const refused = yield* Effect.all([
+        Transactions.scheduleTransaction
+          .run({
+            accountId: house.id,
+            start: day("2026-11-02"),
+            amount: dollars(-10),
+            placement: { _tag: "ReadyToAssign" },
+            repeat: { _tag: "Once" }
+          })
+          .pipe(run, Effect.flip),
+        Transactions.enterScheduled.run({ scheduleId: once.id }).pipe(run, Effect.flip),
+        Transactions.enterScheduled
+          .run({ scheduleId: ScheduledTransactionId.make("01900000-0000-7000-8000-f00000000009") })
+          .pipe(run, Effect.flip)
+      ])
+
+      assert.deepStrictEqual(
+        refused.map((error) => error._tag),
+        ["TrackedNotBudgeted", "ScheduleNotFound", "ScheduleNotFound"]
+      )
+      assert.deepStrictEqual(yield* Transactions.listScheduled.run({}).pipe(run), [])
     }).pipe(Effect.provide(TestServices))
   )
 })

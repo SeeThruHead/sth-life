@@ -4,9 +4,10 @@ import { defineMessageUnion } from "foldkit/message"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import type { Account } from "../../../domains/configuration/Account.ts"
 import { Assignment, Cleared, Flag, Memo } from "../../../domains/transactions/Transaction.ts"
+import { RepeatChoice } from "../../../features/transactions/View.ts"
 import type { Transaction } from "../../../domains/transactions/Transaction.ts"
 import { toggledCleared } from "../../../domains/transactions/Register.ts"
-import { AccountId, TransactionId } from "../../../kernel/Ids.ts"
+import { AccountId, ScheduledTransactionId, TransactionId } from "../../../kernel/Ids.ts"
 import { Draft, EditorMessage, draftOf, edited, newDraft, submitted } from "./editor.ts"
 import type { Saving } from "./editor.ts"
 
@@ -77,7 +78,8 @@ export const Message = defineMessageUnion({
   PressedRedo: {},
   Stayed: {},
   Focused: {},
-  Placed: {}
+  Placed: {},
+  PressedEnter: { scheduleId: ScheduledTransactionId }
 })
 export type Message = typeof Message.Type
 
@@ -89,8 +91,10 @@ export const OutMessage = defineMessageUnion({
     assignment: Assignment,
     memo: Schema.String,
     amount: Schema.Finite,
-    flag: Flag
+    flag: Flag,
+    repeat: RepeatChoice
   },
+  EnterScheduled: { scheduleId: ScheduledTransactionId },
   SetCleared: { transactionIds: Schema.Array(TransactionId), cleared: Cleared },
   Duplicate: { transactionIds: Schema.Array(TransactionId) },
   Flag: { transactionIds: Schema.Array(TransactionId), flag: Flag },
@@ -255,6 +259,7 @@ export const update = (model: Model, message: Message, data: Data): Return =>
       model: { ...model, editing: Option.map(model.editing, (draft) => edited(draft, child)) }
     }),
     SavedEdit: ({ andAnother }) => savedEdit(model, data, andAnother),
+    PressedEnter: ({ scheduleId }) => ({ model, outMessage: OutMessage.EnterScheduled({ scheduleId }) }),
     CancelledEdit: () => ({ model: { ...model, editing: Option.none() } }),
     DeletedEdit: () => deletedEdit(model),
     ToggledCleared: ({ transactionId }) => clearing(model, data, transactionId),

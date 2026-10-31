@@ -5,7 +5,8 @@ import { Milliunits } from "../../kernel/Money.ts"
 import { Month, addMonths, monthOf } from "../../kernel/Month.ts"
 import { Placement } from "./Ledger.ts"
 import type { Recorded } from "./Ledger.ts"
-import { Flag, Memo } from "./Transaction.ts"
+import { assignmentOf } from "./Register.ts"
+import { Assignment, Flag, Memo, Payee } from "./Transaction.ts"
 
 export const Every = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 366 })).pipe(Schema.brand("Every"))
 export type Every = typeof Every.Type
@@ -37,6 +38,63 @@ export const Schedule = Schema.Struct({
   ends: Schema.NullOr(Day)
 })
 export type Schedule = typeof Schedule.Type
+
+export type ScheduleDraft = Omit<Schedule, "id">
+
+export class ScheduleNotFound extends Schema.TaggedError<ScheduleNotFound, { readonly brand: unique symbol }>()(
+  "ScheduleNotFound",
+  { scheduleId: ScheduledTransactionId }
+) {
+  override get message() {
+    return "That schedule doesn't exist or has nothing left to enter"
+  }
+}
+
+export const RepeatChoice = Schema.Literals(["never", "weekly", "biweekly", "monthly", "yearly"])
+export type RepeatChoice = typeof RepeatChoice.Type
+
+export const repeatChoices: ReadonlyArray<readonly [RepeatChoice, string]> = [
+  ["never", "Doesn't repeat"],
+  ["weekly", "Every week"],
+  ["biweekly", "Every 2 weeks"],
+  ["monthly", "Every month"],
+  ["yearly", "Every year"]
+]
+
+export const repeatChoiceFrom = (value: string): RepeatChoice => (Schema.is(RepeatChoice)(value) ? value : "never")
+
+const every = (count: number, one: string, many: string): string =>
+  count === 1 ? `Every ${one}` : `Every ${String(count)} ${many}`
+
+export const repeatText = (repeat: Repeat): string => {
+  switch (repeat._tag) {
+    case "Once":
+      return "Once"
+    case "Days":
+      return every(repeat.every, "day", "days")
+    case "Weeks":
+      return every(repeat.every, "week", "weeks")
+    case "Months":
+      return repeat.every === 12 ? "Every year" : every(repeat.every, "month", "months")
+    case "TwiceAMonth":
+      return "Twice a month"
+  }
+}
+
+export const repeatOf = (choice: RepeatChoice): Repeat => {
+  switch (choice) {
+    case "never":
+      return { _tag: "Once" }
+    case "weekly":
+      return { _tag: "Weeks", every: Every.make(1) }
+    case "biweekly":
+      return { _tag: "Weeks", every: Every.make(2) }
+    case "monthly":
+      return { _tag: "Months", every: Every.make(1) }
+    case "yearly":
+      return { _tag: "Months", every: Every.make(12) }
+  }
+}
 
 const daysIn = (month: Month): number => Number(addDays(Day.make(`${addMonths(month, 1)}-01`), -1).slice(8, 10))
 
@@ -86,26 +144,66 @@ export const nextOn = (schedule: Schedule, after: Day | null): Day | undefined =
 
 export type Due = { readonly scheduleId: ScheduledTransactionId; readonly on: Day; readonly transaction: Recorded }
 
+export const entryOn = (schedule: Schedule, on: Day, id: TransactionId, date: Day): Due => ({
+  scheduleId: schedule.id,
+  on,
+  transaction: {
+    id,
+    accountId: schedule.accountId,
+    date,
+    payeeId: schedule.payeeId,
+    amount: schedule.amount,
+    memo: schedule.memo,
+    flag: schedule.flag,
+    cleared: "uncleared",
+    approved: false,
+    externalId: null,
+    placement: schedule.placement
+  }
+})
+
 export const entriesDue = (
   schedule: Schedule,
   lastEntered: Day | null,
   today: Day,
   newId: (on: Day) => TransactionId
-): ReadonlyArray<Due> =>
-  dueBetween(schedule, lastEntered, today).map((on) => ({
-    scheduleId: schedule.id,
-    on,
-    transaction: {
-      id: newId(on),
+): ReadonlyArray<Due> => dueBetween(schedule, lastEntered, today).map((on) => entryOn(schedule, on, newId(on), on))
+
+export const enteredOn = (next: Day, today: Day): Day => (next > today ? today : next)
+
+export const Upcoming = Schema.Struct({
+  id: ScheduledTransactionId,
+  accountId: AccountId,
+  next: Day,
+  payee: Payee,
+  assignment: Assignment,
+  memo: Memo,
+  amount: Milliunits,
+  flag: Flag,
+  repeat: Repeat
+})
+export type Upcoming = typeof Upcoming.Type
+
+export type StoredSchedule = { readonly schedule: Schedule; readonly lastEntered: Day | null; readonly payee: Payee }
+
+const upcomingFrom = ({ schedule, lastEntered, payee }: StoredSchedule): ReadonlyArray<Upcoming> => {
+  const next = nextOn(schedule, lastEntered)
+  if (next === undefined) return []
+
+  return [
+    {
+      id: schedule.id,
       accountId: schedule.accountId,
-      date: on,
-      payeeId: schedule.payeeId,
-      amount: schedule.amount,
+      next,
+      payee,
+      assignment: assignmentOf(schedule.placement, null),
       memo: schedule.memo,
+      amount: schedule.amount,
       flag: schedule.flag,
-      cleared: "uncleared",
-      approved: false,
-      externalId: null,
-      placement: schedule.placement
+      repeat: schedule.repeat
     }
-  }))
+  ]
+}
+
+export const upcomingOf = (stored: ReadonlyArray<StoredSchedule>): ReadonlyArray<Upcoming> =>
+  stored.flatMap(upcomingFrom).toSorted((left, right) => left.next.localeCompare(right.next))

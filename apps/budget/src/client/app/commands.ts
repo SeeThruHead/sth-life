@@ -7,7 +7,7 @@ import * as Demo from "@sth-life/framework/client/Demo.ts"
 import * as SnapshotFormat from "@sth-life/framework/SnapshotFormat.ts"
 import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
 import { PreferencesPatch } from "@sth-life/framework/identity/Preferences.ts"
-import { ApiTokenId } from "../../kernel/Ids.ts"
+import { ApiTokenId, ScheduledTransactionId } from "../../kernel/Ids.ts"
 import { ApiClient } from "../api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
@@ -25,7 +25,8 @@ import {
   Cleared,
   Flag,
   GroupName,
-  Placement
+  Placement,
+  Repeat
 } from "../../features/transactions/View.ts"
 import * as TransactionsSteps from "../../features/transactions/steps.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
@@ -131,6 +132,28 @@ export const Assign = Command.define("Assign", {
   messages: [Message.BudgetRead, Message.Failed],
   execute: ({ categoryId, month, amount }) =>
     changed(MoneySteps.assignMoney({ categoryId, month, amount }), Option.some(month))
+})
+
+export const ScheduleEntry = Command.define("ScheduleEntry", {
+  args: {
+    accountId: AccountId,
+    date: Day,
+    payee: Schema.String,
+    placement: Placement,
+    memo: Schema.String,
+    amount: Milliunits,
+    flag: Flag,
+    repeat: Repeat,
+    month: Schema.Option(Month)
+  },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ month, repeat, ...entry }) => changed(TransactionsSteps.scheduleEntry(entry, repeat), month)
+})
+
+export const EnterScheduled = Command.define("EnterScheduled", {
+  args: { scheduleId: ScheduledTransactionId, month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ scheduleId, month }) => changed(TransactionsSteps.enterScheduled({ scheduleId }), month)
 })
 
 export const RecordEntry = Command.define("RecordEntry", {

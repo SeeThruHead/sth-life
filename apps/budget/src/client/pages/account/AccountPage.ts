@@ -1,7 +1,8 @@
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineView } from "foldkit/submodel"
-import { CategoryId, AccountId, TransactionId } from "../../../kernel/Ids.ts"
+import { CategoryId, AccountId, ScheduledTransactionId, TransactionId } from "../../../kernel/Ids.ts"
+import { repeatChoiceFrom } from "../../../features/transactions/View.ts"
 import type { Assignment } from "../../../domains/transactions/Transaction.ts"
 import { AccountHeader } from "../../components/transactions/AccountHeader.ts"
 import { AccountShell } from "../../components/transactions/AccountShell.ts"
@@ -86,6 +87,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
       warnings: shown.warnings,
       adding: shown.adding,
       lines: shown.lines,
+      scheduled: shown.scheduled,
       compact: props.phone === true,
       messages: {
         clickRow: (id) => Message.ClickedRow({ transactionId: transaction(id) }),
@@ -94,6 +96,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
         holdKey: (key, held) => Message.HeldKey({ key, held }),
         openMenu: (id, x, y) => Message.OpenedMenu({ transactionId: transaction(id), x, y }),
         toggleCleared: (id) => Message.ToggledCleared({ transactionId: transaction(id) }),
+        enter: (id) => Message.PressedEnter({ scheduleId: ScheduledTransactionId.make(id) }),
         escape: Message.PressedEscape(),
         stay: Message.Stayed(),
         editor: {
@@ -107,6 +110,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
           saveAnother: Message.SavedEdit({ andAnother: true }),
           remove: Message.DeletedEdit(),
           flag: (value) => editor(EditorMessage.ChoseFlag({ flag: flagFrom(value) })),
+          repeat: (value) => editor(EditorMessage.ChoseRepeat({ repeat: repeatChoiceFrom(value) })),
           cancel: Message.CancelledEdit(),
           focus: FocusEditor()
         }

@@ -105,9 +105,51 @@ const styles = stylex.create({
   uncleared: { color: colors.inkFaint },
   reconciled: { color: colors.sage },
   editing: { backgroundColor: `color-mix(in srgb, ${colors.accent} 8%, ${colors.surface})`, paddingBlock: "4px" },
-  flagPicker: { width: "auto", marginInlineEnd: "auto" },
+  pickers: { display: "flex", flexWrap: "wrap", gap: "8px", marginInlineEnd: "auto" },
+  buttons: { display: "flex", alignItems: "center", gap: "6px", marginInlineStart: "auto" },
+  picker: { width: "auto" },
+  scheduledHead: {
+    display: "flex",
+    alignItems: "center",
+    gap: "6px",
+    minHeight: "30px",
+    paddingInline: "12px",
+    backgroundColor: colors.bg,
+    boxShadow: `inset 0 -1px 0 ${colors.line}`,
+    fontSize: "12px",
+    fontWeight: 700,
+    letterSpacing: "0.04em",
+    textTransform: "uppercase",
+    color: colors.inkSoft
+  },
+  scheduledRow: {
+    minHeight: "36px",
+    boxShadow: `inset 0 -1px 0 ${colors.line}`,
+    backgroundColor: `color-mix(in srgb, ${colors.sky} 6%, ${colors.surface})`,
+    color: colors.inkSoft
+  },
+  repeatNote: { fontSize: "12px", color: colors.inkFaint },
+  enter: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: "4px",
+    height: "28px",
+    minWidth: "28px",
+    paddingInline: "6px",
+    borderRadius: shape.radiusControl,
+    borderWidth: 0,
+    backgroundColor: { default: "transparent", ":hover": colors.empty },
+    color: colors.accent,
+    fontFamily: shape.fontBody,
+    fontSize: "13px",
+    fontWeight: 650,
+    cursor: "pointer"
+  },
   actions: {
     display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
     justifyContent: "flex-end",
     gap: "6px",
     paddingBlock: "6px",
@@ -201,6 +243,19 @@ export type EditorView = {
   readonly inflowPlaceholder: string
   readonly adding: boolean
   readonly flag: string
+  readonly repeat: string
+  readonly repeats: ReadonlyArray<readonly [string, string]>
+}
+
+export type ScheduledView = {
+  readonly id: string
+  readonly date: string
+  readonly payee: string
+  readonly category: string
+  readonly memo: string
+  readonly outflow: string
+  readonly inflow: string
+  readonly repeat: string
 }
 
 export type Line =
@@ -214,6 +269,7 @@ export type RegisterMessages<M> = {
   readonly holdKey: (key: "shift" | "toggle", held: boolean) => M
   readonly openMenu: (id: string, x: number, y: number) => M
   readonly toggleCleared: (id: string) => M
+  readonly enter: (id: string) => M
   readonly escape: M
   readonly stay: M
   readonly editor: {
@@ -227,6 +283,7 @@ export type RegisterMessages<M> = {
     readonly saveAnother: M
     readonly remove: M
     readonly flag: (value: string) => M
+    readonly repeat: (value: string) => M
     readonly cancel: M
     readonly focus: MountAction<M>
   }
@@ -237,6 +294,7 @@ export type RegisterProps<M> = {
   readonly warnings: boolean
   readonly adding: Option.Option<EditorView>
   readonly lines: ReadonlyArray<Line>
+  readonly scheduled: ReadonlyArray<ScheduledView>
   readonly compact: boolean
   readonly messages: RegisterMessages<M>
 }
@@ -304,6 +362,15 @@ const rightClick =
   <M>(messages: RegisterMessages<M>, id: string) =>
   (_type: string, button: number, _sx: number, _sy: number, _time: number, x: number, y: number): Option.Option<M> =>
     button === 2 ? Option.some(messages.openMenu(id, x, y)) : Option.none()
+
+const blankWarning = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>): ReadonlyArray<Html> =>
+  props.warnings ? [h.div([h.Role("cell")], [])] : []
+
+const compactAmount = <M>(h: HtmlBuilder<M>, outflow: string, inflow: string): Html =>
+  h.div(
+    [...sx(h, styles.cell, styles.right, outflow === "" ? styles.inflow : styles.outflow), h.Role("cell")],
+    [outflow === "" ? inflow : `-${outflow}`]
+  )
 
 const row = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: RowView): Html =>
   h.div(
@@ -468,24 +535,42 @@ const flags: ReadonlyArray<readonly [string, string]> = [
 const flagPicker = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): Html =>
   h.select(
     [
-      ...sx(h, styles.input, selectLook.chevron, styles.flagPicker),
+      ...sx(h, styles.input, selectLook.chevron, styles.picker),
       h.AriaLabel("Flag"),
       h.OnChange(props.messages.editor.flag)
     ],
     flags.map(([value, label]) => h.option([h.Value(value), h.Selected(value === editor.flag)], [label]))
   )
 
+const repeatPicker = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): ReadonlyArray<Html> =>
+  editor.adding
+    ? [
+        h.select(
+          [
+            ...sx(h, styles.input, selectLook.chevron, styles.picker),
+            h.AriaLabel("Repeat"),
+            h.OnChange(props.messages.editor.repeat)
+          ],
+          editor.repeats.map(([value, label]) =>
+            h.option([h.Value(value), h.Selected(value === editor.repeat)], [label])
+          )
+        )
+      ]
+    : []
+
 const editorActions = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): Html =>
   h.div(sx(h, styles.actions), [
-    flagPicker(h, props, editor),
-    ...(editor.adding
-      ? []
-      : [SmallButton(h, { label: "Delete", tone: "danger", onPress: props.messages.editor.remove })]),
-    SmallButton(h, { label: "Cancel", tone: "quiet", onPress: props.messages.editor.cancel }),
-    SmallButton(h, { label: "Save", tone: "primary", onPress: props.messages.editor.save }),
-    ...(editor.adding
-      ? [SmallButton(h, { label: "Save and add another", tone: "link", onPress: props.messages.editor.saveAnother })]
-      : [])
+    h.div(sx(h, styles.pickers), [flagPicker(h, props, editor), ...repeatPicker(h, props, editor)]),
+    h.div(sx(h, styles.buttons), [
+      ...(editor.adding
+        ? []
+        : [SmallButton(h, { label: "Delete", tone: "danger", onPress: props.messages.editor.remove })]),
+      SmallButton(h, { label: "Cancel", tone: "quiet", onPress: props.messages.editor.cancel }),
+      SmallButton(h, { label: "Save", tone: "primary", onPress: props.messages.editor.save }),
+      ...(editor.adding
+        ? [SmallButton(h, { label: "Save and add another", tone: "link", onPress: props.messages.editor.saveAnother })]
+        : [])
+    ])
   ])
 
 const cell = <M>(h: HtmlBuilder<M>, children: ReadonlyArray<Html>): Html =>
@@ -509,7 +594,7 @@ const editorRows = <M>(
       ],
       [
         h.div([...sx(h, styles.center), h.Role("cell")], checkbox),
-        ...(props.warnings ? [h.div([h.Role("cell")], [])] : []),
+        ...blankWarning(h, props),
         h.div([h.Role("cell")], []),
         cell(h, [fields.date]),
         cell(h, fields.payee),
@@ -577,10 +662,7 @@ const compactRow = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: RowView
           h.span(sx(h, styles.payeeText), [view.payee])
         ]
       ),
-      h.div(
-        [...sx(h, styles.cell, styles.right, view.outflow === "" ? styles.inflow : styles.outflow), h.Role("cell")],
-        [view.outflow === "" ? view.inflow : `-${view.outflow}`]
-      ),
+      compactAmount(h, view.outflow, view.inflow),
       h.div(
         [...sx(h, styles.cell, styles.metaLine), h.Role("cell")],
         [h.span([], [view.date]), categoryCell(h, view.category)]
@@ -609,6 +691,73 @@ const line = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, entry: Line): Reado
 const adding = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): ReadonlyArray<Html> =>
   props.compact ? compactEditor(h, props, editor) : editorRows(h, props, editor, [])
 
+const enterButton = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: ScheduledView): Html =>
+  h.button(
+    [
+      ...sx(h, styles.enter),
+      h.Type("button"),
+      h.AriaLabel(`Enter ${view.payee} now`),
+      h.Title("Enter now"),
+      h.OnClick(props.messages.enter(view.id), { propagation: "Stop" })
+    ],
+    props.compact ? ["Enter"] : [Icon(h, { name: "cornerDownLeft", size: 16 })]
+  )
+
+const scheduledWide = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: ScheduledView): Html =>
+  h.div(
+    [...gridOf(h, props.warnings, styles.scheduledRow), h.Role("row"), h.AriaLabel(`${view.payee} ${view.date}`)],
+    [
+      h.div(
+        [...sx(h, styles.center), h.Role("cell")],
+        [h.span([h.Role("img"), h.AriaLabel("Scheduled")], [Icon(h, { name: "calendar", size: 14 })])]
+      ),
+      ...blankWarning(h, props),
+      h.div([h.Role("cell")], []),
+      h.div([...sx(h, styles.cell), h.Role("cell")], [view.date]),
+      h.div([...sx(h, styles.cell), h.Role("cell")], [view.payee]),
+      h.div([...sx(h, styles.cell), h.Role("cell")], [view.category]),
+      h.div(
+        [...sx(h, styles.cell, styles.memo), h.Role("cell")],
+        [h.span(sx(h, styles.repeatNote), [view.repeat]), view.memo === "" ? "" : ` · ${view.memo}`]
+      ),
+      h.div([...sx(h, styles.cell, styles.right, styles.outflow), h.Role("cell")], [view.outflow]),
+      h.div([...sx(h, styles.cell, styles.right, styles.inflow), h.Role("cell")], [view.inflow]),
+      h.div([...sx(h, styles.center), h.Role("cell")], [enterButton(h, props, view)])
+    ]
+  )
+
+const scheduledCompact = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, view: ScheduledView): Html =>
+  h.div(
+    [...sx(h, styles.scheduledRow, styles.compactRow), h.Role("row"), h.AriaLabel(`${view.payee} ${view.date}`)],
+    [
+      h.div([...sx(h, styles.cell, styles.payeeLine), h.Role("cell")], [h.span(sx(h, styles.payeeText), [view.payee])]),
+      compactAmount(h, view.outflow, view.inflow),
+      h.div(
+        [...sx(h, styles.cell, styles.metaLine), h.Role("cell")],
+        [h.span([], [view.date]), h.span([], [view.category]), h.span(sx(h, styles.repeatNote), [view.repeat])]
+      ),
+      h.div([...sx(h, styles.right), h.Role("cell")], [enterButton(h, props, view)])
+    ]
+  )
+
+const scheduledGroup = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>): ReadonlyArray<Html> =>
+  props.scheduled.length === 0
+    ? []
+    : [
+        h.div(
+          [h.Role("rowgroup"), h.AriaLabel("Scheduled")],
+          [
+            h.div(
+              [...sx(h, styles.scheduledHead), h.Role("row")],
+              [h.span([h.Role("cell")], [`Scheduled (${String(props.scheduled.length)})`])]
+            ),
+            ...props.scheduled.map((view) =>
+              props.compact ? scheduledCompact(h, props, view) : scheduledWide(h, props, view)
+            )
+          ]
+        )
+      ]
+
 export const Register = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>): Html =>
   h.div(
     [
@@ -622,6 +771,7 @@ export const Register = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>): Html =>
     [
       ...(props.compact ? [] : [header(h, props)]),
       ...Option.match(props.adding, { onNone: () => [], onSome: (editor) => adding(h, props, editor) }),
+      ...scheduledGroup(h, props),
       ...props.lines.flatMap((entry) => line(h, props, entry)),
       ...(props.lines.length === 0 && Option.isNone(props.adding)
         ? [h.div(sx(h, styles.empty), ["No transactions yet."])]

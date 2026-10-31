@@ -3,7 +3,9 @@ import type { Crypto } from "effect"
 import type { Event } from "@sth-life/framework/Live.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
-import { PayeeId, TransactionId } from "../../kernel/Ids.ts"
+import { PayeeId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
+import { ScheduleNotFound, dueBetween, enteredOn, entryOn, nextOn, upcomingOf } from "./Schedule.ts"
+import type { Schedule, ScheduleDraft, Upcoming } from "./Schedule.ts"
 import type { AccountId, CategoryId, UserId } from "../../kernel/Ids.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
 import { addMonths } from "../../kernel/Month.ts"
@@ -101,6 +103,9 @@ export class Transactions extends Context.Service<
     standing(userId: UserId, month: Month): Effect.Effect<Standing>
     month(userId: UserId, month: Month): Effect.Effect<BudgetMonth>
     register(userId: UserId): Effect.Effect<ReadonlyArray<Transaction>>
+    upcoming(userId: UserId): Effect.Effect<ReadonlyArray<Upcoming>>
+    schedule(userId: UserId, draft: ScheduleDraft, onBudget: boolean, today: Day): Effect.Effect<Schedule, Refused>
+    enterNext(userId: UserId, scheduleId: ScheduledTransactionId, today: Day): Effect.Effect<Recorded, ScheduleNotFound>
   }
 >()("budget/domains/transactions/Transactions") {
   static readonly layerNoDeps: Layer.Layer<Transactions, never, TransactionsRepo | Crypto.Crypto> = Layer.effect(
@@ -308,7 +313,62 @@ export class Transactions extends Context.Service<
         return yield* repo.register(userId).pipe(Effect.orDie)
       })
 
+      const upcoming = Effect.fn("Transactions.upcoming")(function* (userId: UserId) {
+        return upcomingOf(yield* repo.schedules(userId).pipe(Effect.orDie))
+      })
+
+      const schedule = Effect.fn("Transactions.schedule")(function* (
+        userId: UserId,
+        draft: ScheduleDraft,
+        onBudget: boolean,
+        today: Day
+      ) {
+        const saved: Schedule = { ...draft, id: yield* newId(ScheduledTransactionId) }
+        const asTransaction = entryOn(saved, saved.start, yield* newId(TransactionId), saved.start).transaction
+        yield* allowed(userId, asTransaction, onBudget)
+        const due = yield* Effect.forEach(dueBetween(saved, null, today), (on) =>
+          Effect.map(newId(TransactionId), (id) => entryOn(saved, on, id, on))
+        )
+        yield* recorded(
+          userId,
+          events.scheduleSaved({ schedule: saved }),
+          ...due.map((entry) => events.scheduledEntered(entry))
+        )
+
+        return saved
+      }, Effect.provideContext(context))
+
+      const enterNext = Effect.fn("Transactions.enterNext")(function* (
+        userId: UserId,
+        scheduleId: ScheduledTransactionId,
+        today: Day
+      ) {
+        const missing = () => new ScheduleNotFound({ scheduleId })
+        const stored = yield* Effect.fromOption(
+          Array.findFirst(
+            yield* repo.schedules(userId).pipe(Effect.orDie),
+            (entry) => entry.schedule.id === scheduleId
+          ),
+          missing
+        )
+        const next = yield* Effect.fromOption(
+          Option.fromNullishOr(nextOn(stored.schedule, stored.lastEntered)),
+          missing
+        )
+        const entry = entryOn(stored.schedule, next, yield* newId(TransactionId), enteredOn(next, today))
+        yield* recorded(
+          userId,
+          events.scheduledEntered(entry),
+          events.transactionApproved({ ids: [entry.transaction.id] })
+        )
+
+        return { ...entry.transaction, approved: true }
+      }, Effect.provideContext(context))
+
       return Transactions.of({
+        upcoming,
+        schedule,
+        enterNext,
         assign,
         move,
         payees,

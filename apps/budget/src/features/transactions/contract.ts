@@ -3,7 +3,8 @@ import { Toolkit } from "effect/ai"
 import { RpcGroup } from "effect/rpc"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { AccountId, PayeeId, TransactionId } from "../../kernel/Ids.ts"
+import { AccountId, PayeeId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
+import { Repeat, Schedule, ScheduleNotFound, Upcoming } from "../../domains/transactions/Schedule.ts"
 import { Milliunits } from "../../kernel/Money.ts"
 import { AccountClosed, AccountNotFound } from "../../domains/configuration/Account.ts"
 import { BeforeBudget, NoBudget } from "../../domains/configuration/Budget.ts"
@@ -170,6 +171,48 @@ export const RecordTransfer = Action.command("RecordTransfer", {
   ])
 })
 
+export const ScheduleTransaction = Action.command("ScheduleTransaction", {
+  description: `Save a transaction that repeats (or happens once, later) as a schedule in an open account. It waits on its next date and changes no balance until it is entered; any dates from start up to today are entered at once. repeat is { _tag: "Once" }, { _tag: "Days" | "Weeks" | "Months", every } or { _tag: "TwiceAMonth", first, second }; a yearly schedule is Months every 12. ends is the last date it may run. ${placements} ${amounts}`,
+  input: {
+    accountId: AccountId,
+    start: Day,
+    amount: Milliunits,
+    placement: Placement,
+    repeat: Repeat,
+    payeeId: Schema.optionalKey(PayeeId),
+    memo: Schema.optionalKey(Memo),
+    flag: Schema.optionalKey(Flag),
+    ends: Schema.optionalKey(Day)
+  },
+  success: Schedule,
+  error: Schema.Union([
+    NoBudget,
+    BeforeBudget,
+    AccountNotFound,
+    AccountClosed,
+    CategoryNotFound,
+    PayeeNotFound,
+    SplitUnbalanced,
+    TrackedNotBudgeted
+  ])
+})
+
+export const ListScheduled = Action.query("ListScheduled", {
+  description:
+    "The schedules still to come, soonest first, each with the date it next runs; accountId keeps one account's.",
+  input: { accountId: Schema.optionalKey(AccountId) },
+  success: Schema.Array(Upcoming),
+  error: Schema.Never
+})
+
+export const EnterScheduled = Action.command("EnterScheduled", {
+  description:
+    "Enter a schedule's next transaction now (dated today, or its own date if that has passed); the schedule moves on to the date after.",
+  input: { scheduleId: ScheduledTransactionId },
+  success: Recorded,
+  error: ScheduleNotFound
+})
+
 export const TransactionsApi = RpcGroup.make(
   ListPayees.rpc,
   AddPayee.rpc,
@@ -181,7 +224,10 @@ export const TransactionsApi = RpcGroup.make(
   ClearTransactions.rpc,
   ApproveTransactions.rpc,
   FlagTransactions.rpc,
-  RecordTransfer.rpc
+  RecordTransfer.rpc,
+  ScheduleTransaction.rpc,
+  ListScheduled.rpc,
+  EnterScheduled.rpc
 )
 
 export const TransactionsTools = Toolkit.make(
@@ -195,5 +241,8 @@ export const TransactionsTools = Toolkit.make(
   ClearTransactions.tool,
   ApproveTransactions.tool,
   FlagTransactions.tool,
-  RecordTransfer.tool
+  RecordTransfer.tool,
+  ScheduleTransaction.tool,
+  ListScheduled.tool,
+  EnterScheduled.tool
 )

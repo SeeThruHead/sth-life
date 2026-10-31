@@ -6,6 +6,7 @@ import { TargetDateInput } from "../../../domains/configuration/Category.ts"
 import type { Account } from "../../../domains/configuration/Account.ts"
 import { assignedFrom, typedAmount } from "../../../domains/transactions/Assigning.ts"
 import { Flag, Memo, Payee } from "../../../domains/transactions/Transaction.ts"
+import { RepeatChoice } from "../../../features/transactions/View.ts"
 import type { Assignment, Transaction } from "../../../domains/transactions/Transaction.ts"
 import { CategoryId, TransactionId } from "../../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../../kernel/Money.ts"
@@ -25,7 +26,8 @@ export const Draft = Schema.Struct({
   inflow: Schema.String,
   outflowWas: Milliunits,
   inflowWas: Milliunits,
-  flag: Flag
+  flag: Flag,
+  repeat: RepeatChoice
 })
 export type Draft = typeof Draft.Type
 
@@ -58,7 +60,8 @@ export const newDraft = (today: Day): Draft => ({
   inflow: "",
   outflowWas: milliunits(0),
   inflowWas: milliunits(0),
-  flag: "none"
+  flag: "none",
+  repeat: "never"
 })
 
 export const draftOf = (transaction: Transaction, accounts: ReadonlyArray<Account>): Draft => {
@@ -75,7 +78,8 @@ export const draftOf = (transaction: Transaction, accounts: ReadonlyArray<Accoun
     inflow: inflow === 0 ? "" : moneyText(inflow),
     outflowWas: outflow,
     inflowWas: inflow,
-    flag: transaction.flag
+    flag: transaction.flag,
+    repeat: "never"
   }
 }
 
@@ -88,7 +92,8 @@ export const EditorMessage = defineMessageUnion({
   TypedMemo: { text: Schema.String },
   TypedOutflow: { text: Schema.String },
   TypedInflow: { text: Schema.String },
-  ChoseFlag: { flag: Flag }
+  ChoseFlag: { flag: Flag },
+  ChoseRepeat: { repeat: RepeatChoice }
 })
 export type EditorMessage = typeof EditorMessage.Type
 
@@ -100,7 +105,8 @@ export const edited = (draft: Draft, message: EditorMessage): Draft =>
     TypedMemo: ({ text }) => ({ ...draft, memo: text }),
     TypedOutflow: ({ text }) => ({ ...draft, outflow: typedAmount(text), inflow: "" }),
     TypedInflow: ({ text }) => ({ ...draft, inflow: typedAmount(text), outflow: "" }),
-    ChoseFlag: ({ flag }) => ({ ...draft, flag })
+    ChoseFlag: ({ flag }) => ({ ...draft, flag }),
+    ChoseRepeat: ({ repeat }) => ({ ...draft, repeat })
   })
 
 export type Saving = {
@@ -110,6 +116,7 @@ export type Saving = {
   readonly memo: Memo
   readonly amount: Milliunits
   readonly flag: Flag
+  readonly repeat: RepeatChoice
 }
 
 const assignmentOf = (draft: Draft, accounts: ReadonlyArray<Account>): Assignment => {
@@ -138,7 +145,8 @@ export const submitted = (
       assignment: assignmentOf(draft, accounts),
       memo: Memo.make(draft.memo.trim().slice(0, 500)),
       amount: milliunits(amountOf(draft.inflow, draft.inflowWas) - amountOf(draft.outflow, draft.outflowWas)),
-      flag: draft.flag
+      flag: draft.flag,
+      repeat: draft.repeat
     }))
   }
 }

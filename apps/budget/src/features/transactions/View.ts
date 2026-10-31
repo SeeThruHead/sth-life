@@ -6,6 +6,15 @@ import { BudgetName } from "../../domains/configuration/Budget.ts"
 import { CategoryGroup, CategoryName, GroupName } from "../../domains/configuration/Category.ts"
 import { BudgetMonth } from "../../domains/transactions/BudgetMonth.ts"
 import { Cleared, Flag, Transaction } from "../../domains/transactions/Transaction.ts"
+import {
+  Repeat,
+  RepeatChoice,
+  Upcoming,
+  repeatChoiceFrom,
+  repeatChoices,
+  repeatOf,
+  repeatText
+} from "../../domains/transactions/Schedule.ts"
 import { Placement } from "../../domains/transactions/Ledger.ts"
 
 export const BudgetView = Schema.Struct({
@@ -15,9 +24,22 @@ export const BudgetView = Schema.Struct({
   accounts: Schema.Array(Account),
   groups: Schema.Array(CategoryGroup),
   month: BudgetMonth,
-  transactions: Schema.Array(Transaction)
+  transactions: Schema.Array(Transaction),
+  scheduled: Schema.Array(Upcoming)
 })
 export type BudgetView = typeof BudgetView.Type
 
-export { openedAs }
-export { AccountName, AccountType, BudgetName, CategoryName, Cleared, Flag, GroupName, Placement }
+export { openedAs, repeatChoiceFrom, repeatChoices, repeatOf, repeatText }
+export {
+  AccountName,
+  AccountType,
+  BudgetName,
+  Repeat,
+  RepeatChoice,
+  Upcoming,
+  CategoryName,
+  Cleared,
+  Flag,
+  GroupName,
+  Placement
+}

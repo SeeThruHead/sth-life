@@ -3,9 +3,22 @@ import * as fc from "fast-check"
 import { Day, addDays } from "@sth-life/kernel/Day.ts"
 import { AccountId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
-import { DayOfMonth, Every, dueBetween, entriesDue, nextOn } from "./Schedule.ts"
+import {
+  DayOfMonth,
+  Every,
+  ScheduleNotFound,
+  dueBetween,
+  enteredOn,
+  entriesDue,
+  nextOn,
+  repeatChoiceFrom,
+  repeatChoices,
+  repeatOf,
+  repeatText,
+  upcomingOf
+} from "./Schedule.ts"
 import type { Repeat, Schedule } from "./Schedule.ts"
-import { Memo } from "./Transaction.ts"
+import { Memo, Payee } from "./Transaction.ts"
 
 const day = Day.make
 
@@ -131,5 +144,71 @@ describe("entering what is due", () => {
       [id(day("2026-02-01")), id(day("2026-03-01"))]
     )
     assert.deepStrictEqual(entriesDue(rent, day("2026-03-01"), day("2026-03-15"), id), [])
+  })
+})
+
+describe("choosing and reading a repeat", () => {
+  it("each choice in the editor is a repeat that reads back as its label, and an unknown choice doesn't repeat", () => {
+    assert.deepStrictEqual(
+      repeatChoices.map(([choice, label]) => [repeatText(repeatOf(choice)), label]),
+      [
+        ["Once", "Doesn't repeat"],
+        ["Every week", "Every week"],
+        ["Every 2 weeks", "Every 2 weeks"],
+        ["Every month", "Every month"],
+        ["Every year", "Every year"]
+      ]
+    )
+    assert.deepStrictEqual(
+      [
+        repeatText({ _tag: "Days", every: Every.make(1) }),
+        repeatText({ _tag: "Days", every: Every.make(3) }),
+        repeatText({ _tag: "Months", every: Every.make(2) }),
+        repeatText({ _tag: "TwiceAMonth", first: DayOfMonth.make(1), second: DayOfMonth.make(15) })
+      ],
+      ["Every day", "Every 3 days", "Every 2 months", "Twice a month"]
+    )
+    assert.deepStrictEqual([repeatChoiceFrom("monthly"), repeatChoiceFrom("hourly")], ["monthly", "never"])
+  })
+})
+
+describe("what is coming up", () => {
+  it("each schedule shows its next date, soonest first, and one with nothing left drops out", () => {
+    const rent = schedule({ _tag: "Months", every: Every.make(1) }, "2026-03-01")
+    const gym = {
+      ...schedule({ _tag: "Weeks", every: Every.make(2) }, "2026-02-20"),
+      id: ScheduledTransactionId.make("01900000-0000-7000-8000-f00000000002")
+    }
+    const done = {
+      ...schedule({ _tag: "Once" }, "2026-01-05"),
+      id: ScheduledTransactionId.make("01900000-0000-7000-8000-f00000000003")
+    }
+    const coming = upcomingOf([
+      { schedule: rent, lastEntered: day("2026-03-01"), payee: Payee.make("Landlord") },
+      { schedule: gym, lastEntered: null, payee: Payee.make("") },
+      { schedule: done, lastEntered: day("2026-01-05"), payee: Payee.make("") }
+    ])
+
+    assert.deepStrictEqual(
+      coming.map((entry) => [entry.payee, entry.next, entry.assignment._tag]),
+      [
+        ["", "2026-02-20", "None"],
+        ["Landlord", "2026-04-01", "None"]
+      ]
+    )
+  })
+
+  it("a schedule that is gone or finished says so", () => {
+    assert.strictEqual(
+      new ScheduleNotFound({ scheduleId: schedule({ _tag: "Once" }, "2026-01-01").id }).message,
+      "That schedule doesn't exist or has nothing left to enter"
+    )
+  })
+
+  it("entering early is dated today; entering late keeps the date it was due", () => {
+    assert.deepStrictEqual(
+      [enteredOn(day("2026-03-01"), day("2026-02-15")), enteredOn(day("2026-02-01"), day("2026-02-15"))],
+      days("2026-02-15", "2026-02-01")
+    )
   })
 })

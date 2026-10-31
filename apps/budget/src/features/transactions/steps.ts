@@ -1,6 +1,8 @@
 import { Effect, Option, Result } from "effect"
 import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
+import { Today } from "@sth-life/kernel/Today.ts"
+import type { Repeat } from "../../domains/transactions/Schedule.ts"
 import { monthOf } from "../../kernel/Month.ts"
 import type { AccountId, TransactionId } from "../../kernel/Ids.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
@@ -24,7 +26,10 @@ import type {
   ListPayees,
   ListTransactions,
   RecordTransaction,
-  RenamePayee
+  RenamePayee,
+  EnterScheduled,
+  ListScheduled,
+  ScheduleTransaction
 } from "./contract.ts"
 
 export const listPayees = Effect.fnUntraced(function* (input: Action.Input<typeof ListPayees>) {
@@ -70,6 +75,50 @@ export const recordTransaction = Effect.fnUntraced(function* (input: Action.Inpu
     },
     account.onBudget
   )
+})
+
+export const scheduleTransaction = Effect.fnUntraced(function* (input: Action.Input<typeof ScheduleTransaction>) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+  const transactions = yield* Transactions
+
+  yield* configuration.requireMonth(actor.userId, monthOf(input.start))
+  const account = yield* configuration.requireOpenAccount(actor.userId, input.accountId)
+  yield* placementChecked(actor.userId, input.placement)
+  const today = yield* (yield* Today).of(actor.userId)
+
+  return yield* transactions.schedule(
+    actor.userId,
+    {
+      accountId: input.accountId,
+      payeeId: input.payeeId ?? null,
+      amount: input.amount,
+      memo: input.memo ?? Memo.make(""),
+      flag: input.flag ?? "none",
+      placement: input.placement,
+      repeat: input.repeat,
+      start: input.start,
+      ends: input.ends ?? null
+    },
+    account.onBudget,
+    today
+  )
+})
+
+export const listScheduled = Effect.fnUntraced(function* (input: Action.Input<typeof ListScheduled>) {
+  const actor = yield* Actor
+  const transactions = yield* Transactions
+  const upcoming = yield* transactions.upcoming(actor.userId)
+
+  return input.accountId === undefined ? upcoming : upcoming.filter((entry) => entry.accountId === input.accountId)
+})
+
+export const enterScheduled = Effect.fnUntraced(function* (input: Action.Input<typeof EnterScheduled>) {
+  const actor = yield* Actor
+  const transactions = yield* Transactions
+  const today = yield* (yield* Today).of(actor.userId)
+
+  return yield* transactions.enterNext(actor.userId, input.scheduleId, today)
 })
 
 export const listTransactions = Effect.fnUntraced(function* (input: Action.Input<typeof ListTransactions>) {
@@ -203,6 +252,21 @@ export const recordEntry = Effect.fnUntraced(function* (entry: Entry) {
   })
 
   return yield* flagged(recorded, entry.flag)
+})
+
+export const scheduleEntry = Effect.fnUntraced(function* (entry: Entry, repeat: Repeat) {
+  const payee = yield* payeeNamed(entry.payee)
+
+  return yield* scheduleTransaction({
+    accountId: entry.accountId,
+    start: entry.date,
+    amount: entry.amount,
+    placement: entry.placement,
+    repeat,
+    memo: Memo.make(entry.memo.trim()),
+    flag: entry.flag,
+    ...Option.match(payee, { onNone: () => ({}), onSome: (payeeId) => ({ payeeId }) })
+  })
 })
 
 export const editEntry = Effect.fnUntraced(function* (transactionId: TransactionId, entry: Omit<Entry, "accountId">) {

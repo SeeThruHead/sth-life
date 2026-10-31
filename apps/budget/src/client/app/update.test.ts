@@ -16,6 +16,7 @@ import * as BudgetUi from "../pages/budget/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
 import * as Start from "../pages/start/update.ts"
 import * as Sample from "../sample/sample.ts"
+import * as SampleAccounts from "../sample/accounts.ts"
 import { Message } from "./messages.ts"
 import { initial } from "./model.ts"
 import type { Model, Ready } from "./model.ts"
@@ -464,7 +465,7 @@ describe("saving in the register", () => {
   const started = loadedOn(desk)
   const first = required(Sample.budget.accounts[0])
   const other = required(Sample.budget.accounts.find((account) => account.id !== first.id && !account.closed))
-  it("records a new transaction in the open account, or the first open account from All Accounts", () => {
+  it("records a new transaction in the open account, or the first open account from All Accounts, schedules a repeating one and enters a schedule", () => {
     const inAccount = update(
       started,
       Message.Navigated({ destination: { _tag: "Account", accountId: first.id } })
@@ -479,6 +480,12 @@ describe("saving in the register", () => {
       names(editing(update(started, Message.Navigated({ destination: { _tag: "Accounts" } })).model, typed)),
       ["RecordEntry"]
     )
+    const repeating = editing(inAccount, [...typed, Editor.EditorMessage.ChoseRepeat({ repeat: "weekly" })])
+    const entered = update(
+      inAccount,
+      Message.GotAccount({ message: AccountUi.Message.PressedEnter({ scheduleId: SampleAccounts.scheduleId(1) }) })
+    )
+    assert.deepStrictEqual([names(repeating), names(entered)], [["ScheduleEntry"], ["EnterScheduled"]])
   })
 
   it("an edit is saved, while a transfer or a budget with no open account isn't connected yet", () => {

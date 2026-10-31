@@ -4,7 +4,7 @@ import { categoriesOf } from "../../../domains/configuration/Category.ts"
 import type { CategoryGroup } from "../../../domains/configuration/Category.ts"
 import type { Account } from "../../../domains/configuration/Account.ts"
 import { balancesOf, needsCategory, newestFirst } from "../../../domains/transactions/Transaction.ts"
-import type { Transaction } from "../../../domains/transactions/Transaction.ts"
+import type { Assignment, Transaction } from "../../../domains/transactions/Transaction.ts"
 import type { AccountId } from "../../../kernel/Ids.ts"
 import { milliunits } from "../../../kernel/Money.ts"
 import type { Checked } from "../../components/controls/Checkbox.ts"
@@ -13,8 +13,11 @@ import type {
   CategoryOptions,
   EditorView,
   Line,
-  RowView
+  RowView,
+  ScheduledView
 } from "../../components/transactions/Register.ts"
+import { repeatChoices, repeatText } from "../../../features/transactions/View.ts"
+import type { Upcoming } from "../../../features/transactions/View.ts"
 import { money, slashDate, unsignedMoney } from "../../lib/format.ts"
 import { transferPrefix } from "./editor.ts"
 import type { Draft } from "./editor.ts"
@@ -25,6 +28,7 @@ export type Page = {
   readonly accounts: ReadonlyArray<Account>
   readonly groups: ReadonlyArray<CategoryGroup>
   readonly transactions: ReadonlyArray<Transaction>
+  readonly scheduled: ReadonlyArray<Upcoming>
   readonly today: Day
 }
 
@@ -39,10 +43,11 @@ export const pageFrom = (source: Source, at: At): Page => ({
   accounts: source.accounts,
   groups: source.groups,
   transactions: source.transactions,
+  scheduled: source.scheduled,
   today: source.today
 })
 
-const nameOf = (page: Page, transaction: Transaction): CategoryCell => {
+const nameOf = (page: Page, transaction: { readonly assignment: Assignment }): CategoryCell => {
   const assignment = transaction.assignment
   switch (assignment._tag) {
     case "None":
@@ -131,7 +136,9 @@ export const editorView = (page: Page, draft: Draft): EditorView => ({
   outflowPlaceholder: placeholder(draft.outflowWas, "Outflow"),
   inflowPlaceholder: placeholder(draft.inflowWas, "Inflow"),
   adding: Option.isNone(draft.transactionId),
-  flag: draft.flag
+  flag: draft.flag,
+  repeat: draft.repeat,
+  repeats: repeatChoices
 })
 
 const lineOf = (page: Page, ui: Model, transaction: Transaction): Line =>
@@ -154,6 +161,23 @@ const checkedOf = (ui: Model, rows: ReadonlyArray<Transaction>): Checked => {
   return ui.selected.length === rows.length ? "all" : "some"
 }
 
+const scheduledOf = (page: Page): ReadonlyArray<Upcoming> =>
+  Option.match(page.accountId, {
+    onNone: () => page.scheduled,
+    onSome: (accountId) => page.scheduled.filter((upcoming) => upcoming.accountId === accountId)
+  })
+
+const scheduledView = (page: Page, upcoming: Upcoming): ScheduledView => ({
+  id: upcoming.id,
+  date: slashDate(upcoming.next),
+  payee: upcoming.payee === "" ? "—" : upcoming.payee,
+  category: textOf(nameOf(page, upcoming)),
+  memo: upcoming.memo,
+  outflow: upcoming.amount < 0 ? unsignedMoney(upcoming.amount) : "",
+  inflow: upcoming.amount >= 0 ? unsignedMoney(upcoming.amount) : "",
+  repeat: repeatText(upcoming.repeat)
+})
+
 export type Shown = {
   readonly name: string
   readonly cleared: string
@@ -163,6 +187,7 @@ export type Shown = {
   readonly warnings: boolean
   readonly adding: Option.Option<EditorView>
   readonly lines: ReadonlyArray<Line>
+  readonly scheduled: ReadonlyArray<ScheduledView>
 }
 
 const balanceOf = (page: Page) => {
@@ -193,7 +218,8 @@ export const shownFrom = (page: Page, ui: Model): Shown => {
     adding: Option.flatMap(ui.editing, (draft) =>
       Option.isNone(draft.transactionId) ? Option.some(editorView(page, draft)) : Option.none()
     ),
-    lines: rows.map((transaction) => lineOf(page, ui, transaction))
+    lines: rows.map((transaction) => lineOf(page, ui, transaction)),
+    scheduled: scheduledOf(page).map((upcoming) => scheduledView(page, upcoming))
   }
 }
 
