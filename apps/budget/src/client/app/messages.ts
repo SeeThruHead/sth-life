@@ -11,6 +11,7 @@ import * as ShellUi from "../pages/shell/update.ts"
 import * as BalancesUi from "../pages/balances/update.ts"
 import * as SpendingUi from "../pages/spending/update.ts"
 import * as NetWorthUi from "../pages/networth/update.ts"
+import * as IncomeExpenseUi from "../pages/reports/update.ts"
 import * as Start from "../pages/start/update.ts"
 import { BudgetData, Data, Destination } from "./model.ts"
 
@@ -42,7 +43,8 @@ export const Message = defineMessageUnion({
   GotBalances: { message: BalancesUi.Message },
   GotSpending: { message: SpendingUi.Message },
   GotNetWorth: { message: NetWorthUi.Message },
-  ChoseReport: { report: Schema.Literals(["balances", "netWorth", "spending"]) },
+  GotIncomeExpense: { message: IncomeExpenseUi.Message },
+  ChoseReport: { report: Schema.Literals(["balances", "netWorth", "spending", "incomeExpense"]) },
   GotBudget: { message: BudgetUi.Message },
   GotAccount: { message: AccountUi.Message }
 })

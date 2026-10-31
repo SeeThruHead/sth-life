@@ -3,7 +3,8 @@ import { CategoryGroupId, CategoryId, PayeeId } from "../../kernel/Ids.ts"
 import { dollars, milliunits } from "../../kernel/Money.ts"
 import { Month } from "../../kernel/Month.ts"
 import { Ratio } from "../../kernel/Ratio.ts"
-import { incomeExpense } from "./IncomeExpense.ts"
+import { incomeExpense, incomeOf } from "./IncomeExpense.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 
 const january = Month.make("2026-01")
 const february = Month.make("2026-02")
@@ -86,6 +87,32 @@ describe("income vs expense", () => {
     assert.deepStrictEqual(
       incomeExpense([march], income, [], groups, nameOf).income.map((row) => row.name),
       ["bonus"]
+    )
+  })
+})
+
+const entry = (payee: string, tag: string, amount: number, date = "2026-10-02") => ({
+  date: Day.make(date),
+  payee,
+  assignment: { _tag: tag },
+  amount: dollars(amount)
+})
+
+describe("income from the register", () => {
+  it("is money into Ready to Assign, by payee and month, leaving out starting balances, transfers and spending", () => {
+    assert.deepStrictEqual(
+      incomeOf([
+        entry("Employer", "ReadyToAssign", 3000),
+        entry("Employer", "ReadyToAssign", 2900, "2026-11-01"),
+        entry("Starting Balance", "ReadyToAssign", 1000),
+        entry("", "Transfer", 500),
+        entry("Corner Store", "Category", -40),
+        entry("Refund", "ReadyToAssign", -5)
+      ]),
+      [
+        { month: Month.make("2026-10"), key: "Employer", amount: dollars(3000) },
+        { month: Month.make("2026-11"), key: "Employer", amount: dollars(2900) }
+      ]
     )
   })
 })

@@ -18,6 +18,7 @@ import * as BudgetUi from "../pages/budget/update.ts"
 import * as BalancesUi from "../pages/balances/update.ts"
 import * as SpendingUi from "../pages/spending/update.ts"
 import * as NetWorthUi from "../pages/networth/update.ts"
+import * as IncomeExpenseUi from "../pages/reports/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
 import * as Start from "../pages/start/update.ts"
 import * as Sample from "../sample/sample.ts"
@@ -377,6 +378,11 @@ describe("the live budget", () => {
       [sessionOf(spending.model).ui.report, sessionOf(spending.model).ui.spending.view],
       ["spending", "bars"]
     )
+    const collapsed = update(
+      started,
+      Message.GotIncomeExpense({ message: IncomeExpenseUi.Message.Toggled({ key: "bills" }) })
+    )
+    assert.deepStrictEqual(sessionOf(collapsed.model).ui.incomeExpense.collapsed, ["bills"])
     const netWorth = update(started, Message.GotNetWorth({ message: NetWorthUi.Message.Flipped() }))
     assert.notDeepEqual(sessionOf(netWorth.model).ui.netWorth, sessionOf(started).ui.netWorth)
   })

@@ -1,5 +1,10 @@
 import type { Cell, IncomeExpenseProps, ReportGroup, ReportLine } from "../../components/reports/IncomeExpenseTable.ts"
-import type { IncomeExpense, Totals } from "../../../domains/transactions/IncomeExpense.ts"
+import { incomeExpense, incomeOf } from "../../../domains/transactions/IncomeExpense.ts"
+import type { Amount, Earned, GroupShape, IncomeExpense, Totals } from "../../../domains/transactions/IncomeExpense.ts"
+import type { CategoryId } from "../../../kernel/Ids.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
+import { monthOf, monthsBetween } from "../../../kernel/Month.ts"
+import type { Month } from "../../../kernel/Month.ts"
 import type { Ratio } from "../../../kernel/Ratio.ts"
 import { money, monthTitle } from "../../lib/format.ts"
 import type { Model } from "./update.ts"
@@ -19,7 +24,7 @@ const percent = (ratio: Ratio | null): string => (ratio === null ? "" : `${Math.
 export const shortMonth = (title: string): string => `${title.slice(0, 3)} ${title.slice(-4)}`
 
 export const incomeExpenseProps = <N extends string>(
-  report: IncomeExpense<N>,
+  report: IncomeExpense<N, string>,
   ui: Model
 ): Omit<IncomeExpenseProps<never>, "messages"> => ({
   months: report.months.map((month) => shortMonth(monthTitle(month))),
@@ -34,3 +39,20 @@ export const incomeExpenseProps = <N extends string>(
   net: lineOf("Net Income", "Net Income", report.net),
   savings: [...report.savingsRatio, report.periodSavingsRatio, report.periodSavingsRatio].map(percent)
 })
+
+export type IncomeExpenseSource = {
+  readonly firstMonth: Month
+  readonly today: Day
+  readonly groups: ReadonlyArray<GroupShape<string>>
+  readonly transactions: ReadonlyArray<Earned>
+  readonly activity: ReadonlyArray<Amount<CategoryId>>
+}
+
+export const incomeExpenseFrom = (source: IncomeExpenseSource): IncomeExpense<string, string> =>
+  incomeExpense(
+    monthsBetween(source.firstMonth, monthOf(source.today)),
+    incomeOf(source.transactions),
+    source.activity,
+    source.groups,
+    String
+  )

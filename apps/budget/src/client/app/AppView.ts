@@ -17,6 +17,8 @@ import * as SpendingPage from "../pages/spending/SpendingPage.ts"
 import { spendingFrom } from "../pages/spending/props.ts"
 import * as NetWorthPage from "../pages/networth/NetWorthPage.ts"
 import { netWorthFrom } from "../pages/networth/props.ts"
+import * as IncomeExpensePage from "../pages/reports/IncomeExpensePage.ts"
+import { incomeExpenseFrom } from "../pages/reports/props.ts"
 import { ReportShelf } from "../components/reports/ReportShelf.ts"
 import * as ShellPage from "../pages/shell/ShellPage.ts"
 import * as StartPage from "../pages/start/StartPage.ts"
@@ -96,6 +98,13 @@ const chosenReport = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetDat
         view: NetWorthPage.view,
         model: { months: netWorthFrom(budget), ui: session.ui.netWorth },
         toParentMessage: (message) => Message.GotNetWorth({ message })
+      })
+    case "incomeExpense":
+      return h.submodel({
+        slotId: "income-expense",
+        view: IncomeExpensePage.view,
+        model: { report: incomeExpenseFrom(budget), ui: session.ui.incomeExpense },
+        toParentMessage: (message) => Message.GotIncomeExpense({ message })
       })
     case "balances":
       return h.submodel({

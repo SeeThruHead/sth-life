@@ -259,6 +259,8 @@ export const DeskApp: StoryObj = {
     await expect(await canvas.findByRole("region", { name: "Spending by category" })).toBeVisible()
     await userEvent.click(canvas.getByRole("button", { name: "Net worth" }))
     await expect(await canvas.findByRole("region", { name: "Net worth" })).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Income" }))
+    await expect(await canvas.findByRole("table", { name: "Income vs expense" })).toBeVisible()
 
     await userEvent.click(canvas.getByRole("button", { name: "Settings" }))
     await expect(await canvas.findByRole("group", { name: "Palette" })).toBeVisible()

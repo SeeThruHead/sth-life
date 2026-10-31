@@ -28,6 +28,7 @@ import * as ShellUi from "../pages/shell/update.ts"
 import * as BalancesUi from "../pages/balances/update.ts"
 import * as SpendingUi from "../pages/spending/update.ts"
 import * as NetWorthUi from "../pages/networth/update.ts"
+import * as IncomeExpenseUi from "../pages/reports/update.ts"
 import * as Start from "../pages/start/update.ts"
 import * as Commands from "./commands.ts"
 import { Message } from "./messages.ts"
@@ -360,6 +361,13 @@ export const update = (model: Model, message: Message): Return =>
     GotShell: ({ message: child }) => onReady(model, (session) => shell(session, child)),
     ChoseReport: ({ report }) =>
       onReady(model, (session) => ({ session: withUi(session, (ui) => ({ ...ui, report })) })),
+    GotIncomeExpense: ({ message: child }) =>
+      onReady(model, (session) => ({
+        session: withUi(session, (ui) => ({
+          ...ui,
+          incomeExpense: IncomeExpenseUi.update(ui.incomeExpense, child).model
+        }))
+      })),
     GotNetWorth: ({ message: child }) =>
       onReady(model, (session) => ({
         session: withUi(session, (ui) => ({ ...ui, netWorth: NetWorthUi.update(ui.netWorth, child).model }))

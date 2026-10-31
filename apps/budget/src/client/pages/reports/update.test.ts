@@ -4,7 +4,9 @@ import { dollars } from "../../../kernel/Money.ts"
 import { categoryId, groupId } from "../../sample/budget.ts"
 import { Month } from "../../../kernel/Month.ts"
 import { incomeExpense } from "../../../domains/transactions/IncomeExpense.ts"
-import { incomeExpenseProps, shortMonth } from "./props.ts"
+import { incomeExpenseFrom, incomeExpenseProps, shortMonth } from "./props.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { CategoryGroupId, CategoryId } from "../../../kernel/Ids.ts"
 import { Message, initial, update } from "./update.ts"
 
 const run = (messages: ReadonlyArray<Message>) =>
@@ -44,5 +46,33 @@ describe("income vs expense page", () => {
       ["Bills", true, 1]
     ])
     expect(shortMonth("September 2026")).toBe("Sep 2026")
+  })
+})
+
+describe("income vs expense from the budget", () => {
+  it("sets income from the register against each category's spending, month by month", () => {
+    const food = CategoryId.make("01900000-0000-7000-8000-c00000000021")
+    const fromBudget = incomeExpenseFrom({
+      firstMonth: Month.make("2026-10"),
+      today: Day.make("2026-10-24"),
+      groups: [
+        {
+          id: CategoryGroupId.make("01900000-0000-7000-8000-b00000000021"),
+          name: "Bills",
+          categories: [{ id: food, name: "Food" }]
+        }
+      ],
+      transactions: [
+        {
+          date: Day.make("2026-10-02"),
+          payee: "Employer",
+          assignment: { _tag: "ReadyToAssign" },
+          amount: dollars(3000)
+        }
+      ],
+      activity: [{ month: Month.make("2026-10"), key: food, amount: dollars(-200) }]
+    })
+
+    expect([fromBudget.income.map((row) => row.name), fromBudget.net.total]).toEqual([["Employer"], dollars(2800)])
   })
 })

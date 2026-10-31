@@ -5,12 +5,13 @@ import { test } from "../support/fixtures.ts"
 
 const { When, Then } = createBdd(test)
 
-const report = (page: Page, name: string) => page.getByRole("region", { name })
+const report = (page: Page, name: string) => page.getByRole("region", { name }).or(page.getByRole("table", { name }))
 
 const shortNames: Readonly<Record<string, string>> = {
   "Balance over time": "Balances",
   "Net worth": "Net worth",
-  "Spending by category": "Spending"
+  "Spending by category": "Spending",
+  "Income vs expense": "Income"
 }
 
 When("I open the {string} report", async ({ page }, name: string) => {
@@ -73,3 +74,17 @@ Then(
     await expect(report(page, "Net worth")).toContainText(`Debts${debts}`)
   }
 )
+
+const table = (page: Page) => page.getByRole("table", { name: "Income vs expense" })
+
+Then("the income vs expense row {string} totals {string}", async ({ page }, name: string, total: string) => {
+  await expect(
+    table(page)
+      .getByRole("row", { name: new RegExp(`^${name} `) })
+      .last()
+  ).toContainText(total)
+})
+
+Then("the income vs expense report has no row {string}", async ({ page }, name: string) => {
+  await expect(table(page).getByRole("row", { name: new RegExp(`^${name} `) })).toHaveCount(0)
+})

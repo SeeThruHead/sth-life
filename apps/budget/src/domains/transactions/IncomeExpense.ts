@@ -2,7 +2,10 @@ import { Array } from "effect"
 import type { CategoryGroupId, CategoryId, PayeeId } from "../../kernel/Ids.ts"
 import { milliunits } from "../../kernel/Money.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
+import { monthOf } from "../../kernel/Month.ts"
 import type { Month } from "../../kernel/Month.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
+import { startingPayee } from "./Transaction.ts"
 import { ratioOf } from "../../kernel/Ratio.ts"
 import type { Ratio } from "../../kernel/Ratio.ts"
 
@@ -26,9 +29,9 @@ export type ExpenseGroup<N extends string> = Row<CategoryGroupId, N> & {
   readonly categories: ReadonlyArray<Row<CategoryId, N>>
 }
 
-export type IncomeExpense<N extends string> = {
+export type IncomeExpense<N extends string, P extends string = PayeeId> = {
   readonly months: ReadonlyArray<Month>
-  readonly income: ReadonlyArray<Row<PayeeId, N>>
+  readonly income: ReadonlyArray<Row<P, N>>
   readonly incomeTotal: Totals
   readonly groups: ReadonlyArray<ExpenseGroup<N>>
   readonly expenseTotal: Totals
@@ -65,13 +68,13 @@ const columnTotals = (rows: ReadonlyArray<Totals>, months: ReadonlyArray<Month>)
 const flipped = <K extends string>(amounts: ReadonlyArray<Amount<K>>): ReadonlyArray<Amount<K>> =>
   amounts.map((entry) => ({ ...entry, amount: milliunits(0 - entry.amount) }))
 
-export const incomeExpense = <N extends string>(
+export const incomeExpense = <N extends string, P extends string = PayeeId>(
   months: ReadonlyArray<Month>,
-  income: ReadonlyArray<Amount<PayeeId>>,
+  income: ReadonlyArray<Amount<P>>,
   spending: ReadonlyArray<Amount<CategoryId>>,
   groups: ReadonlyArray<GroupShape<N>>,
-  sourceName: (key: PayeeId) => N
-): IncomeExpense<N> => {
+  sourceName: (key: P) => N
+): IncomeExpense<N, P> => {
   const sources = [...new Set(income.filter((entry) => months.includes(entry.month)).map((entry) => entry.key))]
   const incomeRows = sources
     .map((key) => ({ ...totalsOf(perMonth(income, months, key)), key, name: sourceName(key) }))
@@ -109,3 +112,20 @@ export const incomeExpense = <N extends string>(
     periodSavingsRatio: incomeTotal.total > 0 ? ratioOf(net.total, incomeTotal.total) : null
   }
 }
+
+export type Earned = {
+  readonly date: Day
+  readonly payee: string
+  readonly assignment: { readonly _tag: string }
+  readonly amount: Milliunits
+}
+
+const isIncome = (entry: Earned): boolean => {
+  if (entry.assignment._tag !== "ReadyToAssign") return false
+  if (entry.payee === startingPayee) return false
+
+  return entry.amount > 0
+}
+
+export const incomeOf = (entries: ReadonlyArray<Earned>): ReadonlyArray<Amount<string>> =>
+  entries.filter(isIncome).map((entry) => ({ month: monthOf(entry.date), key: entry.payee, amount: entry.amount }))

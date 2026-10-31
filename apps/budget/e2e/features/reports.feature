@@ -38,3 +38,12 @@ Feature: Reports
     And I open the "Net worth" report
     Then the net worth for "October 2026" is "$1,200.00"
     And the net worth report shows assets of "$1,500.00" and debts of "$300.00"
+
+  Scenario: Income vs expense sets each month's income against its spending
+    When I record "Employer" income "3000.00" to "Inflow: Ready to Assign" on "Chequing"
+    And I record "Corner Store" spending "200.00" in "Groceries" with the memo "" on "Chequing"
+    And I open the "Income vs expense" report
+    Then the income vs expense row "Employer" totals "$3,000.00"
+    And the income vs expense row "Groceries" totals "$200.00"
+    And the income vs expense row "Net Income" totals "$2,800.00"
+    And the income vs expense report has no row "Starting Balance"

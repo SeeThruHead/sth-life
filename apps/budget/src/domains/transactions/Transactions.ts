@@ -50,6 +50,7 @@ import {
   TransactionNotFound,
   adjustmentFor,
   adjustmentPayee,
+  startingPayee,
   balancesOf,
   clearedBalance
 } from "./Transaction.ts"
@@ -337,7 +338,7 @@ export class Transactions extends Context.Service<
       }, Effect.orDie)
 
       const startingBalance = Effect.fn("Transactions.startingBalance")(function* (userId: UserId, starting: Starting) {
-        const name = Payee.make("Starting Balance")
+        const name = Payee.make(startingPayee)
         const found = existingPayee(yield* payees(userId), name, null)
         const payeeId = Option.isSome(found) ? found.value.id : yield* newId(PayeeId)
         const transaction: Recorded = {

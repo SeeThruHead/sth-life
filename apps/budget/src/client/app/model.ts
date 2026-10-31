@@ -9,6 +9,7 @@ import * as BudgetUi from "../pages/budget/update.ts"
 import * as BalancesUi from "../pages/balances/update.ts"
 import * as SpendingUi from "../pages/spending/update.ts"
 import * as NetWorthUi from "../pages/networth/update.ts"
+import * as IncomeExpenseUi from "../pages/reports/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
 import * as Start from "../pages/start/update.ts"
@@ -33,7 +34,8 @@ export const Ui = Schema.Struct({
   balances: BalancesUi.Model,
   spending: SpendingUi.Model,
   netWorth: NetWorthUi.Model,
-  report: Schema.Literals(["balances", "netWorth", "spending"])
+  incomeExpense: IncomeExpenseUi.Model,
+  report: Schema.Literals(["balances", "netWorth", "spending", "incomeExpense"])
 })
 export type Ui = typeof Ui.Type
 
@@ -46,6 +48,7 @@ export const initialUi: Ui = {
   balances: BalancesUi.initial,
   spending: SpendingUi.initial,
   netWorth: NetWorthUi.initial,
+  incomeExpense: IncomeExpenseUi.initial,
   report: "balances"
 }
 

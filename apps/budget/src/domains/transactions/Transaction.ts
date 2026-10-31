@@ -65,6 +65,8 @@ export const adjustmentFor = (cleared: Milliunits, balance: Milliunits): Milliun
 
 export const adjustmentPayee = "Reconciliation Balance Adjustment"
 
+export const startingPayee = "Starting Balance"
+
 export class ReconcileMismatch extends Schema.TaggedError<ReconcileMismatch, { readonly brand: unique symbol }>()(
   "ReconcileMismatch",
   { difference: Milliunits }

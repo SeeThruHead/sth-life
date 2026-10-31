@@ -8,7 +8,7 @@ const styles = stylex.create({
   shelf: { display: "flex", flexDirection: "column", gap: "18px", paddingBlock: "16px", paddingInline: "16px" }
 })
 
-export type ReportKind = "balances" | "netWorth" | "spending"
+export type ReportKind = "balances" | "netWorth" | "spending" | "incomeExpense"
 
 export type ReportShelfProps<M> = {
   readonly look: Look
@@ -20,7 +20,8 @@ export type ReportShelfProps<M> = {
 const choices: ReadonlyArray<{ readonly value: ReportKind; readonly label: string }> = [
   { value: "balances", label: "Balances" },
   { value: "netWorth", label: "Net worth" },
-  { value: "spending", label: "Spending" }
+  { value: "spending", label: "Spending" },
+  { value: "incomeExpense", label: "Income" }
 ]
 
 export const ReportShelf = <M>(h: HtmlBuilder<M>, props: ReportShelfProps<M>): Html =>
