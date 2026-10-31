@@ -29,6 +29,7 @@ import type {
   RenamePayee,
   EnterScheduled,
   ListScheduled,
+  ReconcileAccount,
   ScheduleTransaction
 } from "./contract.ts"
 
@@ -119,6 +120,21 @@ export const enterScheduled = Effect.fnUntraced(function* (input: Action.Input<t
   const today = yield* (yield* Today).of(actor.userId)
 
   return yield* transactions.enterNext(actor.userId, input.scheduleId, today)
+})
+
+export const reconcileAccount = Effect.fnUntraced(function* (input: Action.Input<typeof ReconcileAccount>) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+  const transactions = yield* Transactions
+  const account = yield* configuration.requireOpenAccount(actor.userId, input.accountId)
+  const today = yield* (yield* Today).of(actor.userId)
+
+  return yield* transactions.reconcile(
+    actor.userId,
+    { accountId: input.accountId, balance: input.balance, adjust: input.adjust ?? false },
+    account.onBudget,
+    today
+  )
 })
 
 export const listTransactions = Effect.fnUntraced(function* (input: Action.Input<typeof ListTransactions>) {

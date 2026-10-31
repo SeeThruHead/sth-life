@@ -426,6 +426,42 @@ describe("traces", () => {
       }).pipe(Effect.provide(Traced))
   )
 
+  it.effect("reconciling checks the account, reads the person's day and the account's entries, then records it", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+      const chequing = yield* Configuration.openAccount
+        .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
+        .pipe(run)
+
+      assert.deepStrictEqual(
+        yield* traceOf(
+          TransactionActions.reconcileAccount.run({ accountId: chequing.id, balance: dollars(0) }).pipe(run)
+        ),
+        [
+          ...under(
+            "ReconcileAccount",
+            inTransaction([
+              ...under("Configuration.requireOpenAccount", storedRead),
+              ...under("Identity.today", [
+                ...under("Identity.dayClock", ["IdentityRepo.findUser", "IdentityRepo.findUser > sqlite"])
+              ]),
+              ...under("Transactions.reconcile", [
+                ...under("Transactions.list", [
+                  "TransactionsRepo.entries",
+                  "TransactionsRepo.entries > LiveStore.query"
+                ]),
+                "TransactionsRepo.record"
+              ])
+            ])
+          ),
+          "ReconcileAccount > LiveStore.commit"
+        ]
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
   it.effect("a transfer checks the month and both accounts, then records the linked pair", () =>
     Effect.gen(function* () {
       yield* atNow

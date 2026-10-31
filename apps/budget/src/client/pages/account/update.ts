@@ -2,6 +2,9 @@ import { Option, Schema } from "effect"
 import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
 import type { Day } from "@sth-life/kernel/Day.ts"
+import * as Form from "@sth-life/framework/Form.ts"
+import { Milliunits } from "../../../kernel/Money.ts"
+import { SignedMoneyInput } from "../../../kernel/MoneyInput.ts"
 import type { Account } from "../../../domains/configuration/Account.ts"
 import { Assignment, Cleared, Flag, Memo } from "../../../domains/transactions/Transaction.ts"
 import { RepeatChoice } from "../../../features/transactions/View.ts"
@@ -22,6 +25,12 @@ export const Menu = Schema.Struct({
 })
 export type Menu = typeof Menu.Type
 
+export const Reconciling = Schema.Union([
+  Schema.TaggedStruct("Asking", {}),
+  Schema.TaggedStruct("Entering", { balance: Form.Text })
+])
+export type Reconciling = typeof Reconciling.Type
+
 export const Model = Schema.Struct({
   selected: Schema.Array(TransactionId),
   anchor: Schema.Option(TransactionId),
@@ -29,7 +38,8 @@ export const Model = Schema.Struct({
   toggle: Schema.Boolean,
   editing: Schema.Option(Draft),
   menu: Schema.Option(Menu),
-  search: Schema.String
+  search: Schema.String,
+  reconciling: Schema.Option(Reconciling)
 })
 export type Model = typeof Model.Type
 
@@ -40,8 +50,11 @@ export const initial: Model = {
   toggle: false,
   editing: Option.none(),
   menu: Option.none(),
-  search: ""
+  search: "",
+  reconciling: Option.none()
 }
+
+const balanceForm = Form.make({ balance: SignedMoneyInput })
 
 export const MenuAction = Schema.Union([
   Schema.TaggedStruct("Cleared", {}),
@@ -79,7 +92,12 @@ export const Message = defineMessageUnion({
   Stayed: {},
   Focused: {},
   Placed: {},
-  PressedEnter: { scheduleId: ScheduledTransactionId }
+  PressedEnter: { scheduleId: ScheduledTransactionId },
+  AnsweredReconcile: { matches: Schema.Boolean },
+  TypedBalance: { text: Schema.String },
+  LeftBalance: {},
+  FinishedReconcile: {},
+  ClosedReconcile: {}
 })
 export type Message = typeof Message.Type
 
@@ -102,7 +120,7 @@ export const OutMessage = defineMessageUnion({
   EditMemo: { transactionIds: Schema.Array(TransactionId), memo: Memo },
   Move: { transactionIds: Schema.Array(TransactionId), accountId: AccountId },
   Delete: { transactionIds: Schema.Array(TransactionId) },
-  Reconcile: {},
+  Reconcile: { balance: Milliunits, adjust: Schema.Boolean },
   Undo: {},
   Redo: {}
 })
@@ -114,6 +132,7 @@ export type Data = {
   readonly rows: ReadonlyArray<Transaction>
   readonly accounts: ReadonlyArray<Account>
   readonly today: Day
+  readonly cleared: Milliunits
 }
 
 const toggled = <A>(list: ReadonlyArray<A>, item: A): ReadonlyArray<A> =>
@@ -223,6 +242,7 @@ const allIds = (data: Data): ReadonlyArray<TransactionId> => data.rows.map((row)
 const clearing = (model: Model, data: Data, id: TransactionId): Return => {
   const row = data.rows.find((entry) => entry.id === id)
   if (row === undefined) return { model }
+  if (row.cleared === "reconciled") return { model }
 
   return { model, outMessage: OutMessage.SetCleared({ transactionIds: [id], cleared: toggledCleared(row.cleared) }) }
 }
@@ -238,6 +258,33 @@ const deletedEdit = (model: Model): Return => {
     }
   )
 }
+
+type Entering = Extract<Reconciling, { readonly _tag: "Entering" }>
+
+const entering = (model: Model, change: (draft: Entering) => Entering): Model =>
+  Option.match(model.reconciling, {
+    onNone: () => model,
+    onSome: (step) => (step._tag === "Entering" ? { ...model, reconciling: Option.some(change(step)) } : model)
+  })
+
+const finished = (model: Model): Return =>
+  Option.match(
+    Option.filter(model.reconciling, (step): step is Entering => step._tag === "Entering"),
+    {
+      onNone: () => ({ model }),
+      onSome: (step) => {
+        const checked = balanceForm.submit(step)
+
+        return Option.match(checked.values, {
+          onNone: () => ({ model: { ...model, reconciling: Option.some(checked.draft) } }),
+          onSome: ({ balance }) => ({
+            model: { ...model, reconciling: Option.none() },
+            outMessage: OutMessage.Reconcile({ balance, adjust: true })
+          })
+        })
+      }
+    }
+  )
 
 export const update = (model: Model, message: Message, data: Data): Return =>
   Message.match<Return>(message, {
@@ -267,7 +314,23 @@ export const update = (model: Model, message: Message, data: Data): Return =>
     PressedEscape: () => ({
       model: { ...model, selected: [], anchor: Option.none(), editing: Option.none(), menu: Option.none() }
     }),
-    PressedReconcile: () => ({ model, outMessage: OutMessage.Reconcile() }),
+    PressedReconcile: () => ({
+      model: {
+        ...model,
+        reconciling: Option.isSome(model.reconciling) ? Option.none() : Option.some({ _tag: "Asking" })
+      }
+    }),
+    AnsweredReconcile: ({ matches }) =>
+      matches
+        ? {
+            model: { ...model, reconciling: Option.none() },
+            outMessage: OutMessage.Reconcile({ balance: data.cleared, adjust: false })
+          }
+        : { model: { ...model, reconciling: Option.some({ _tag: "Entering", balance: Form.blank }) } },
+    TypedBalance: ({ text }) => ({ model: entering(model, (draft) => balanceForm.edit(draft, "balance", text)) }),
+    LeftBalance: () => ({ model: entering(model, (draft) => balanceForm.leave(draft, "balance")) }),
+    FinishedReconcile: () => finished(model),
+    ClosedReconcile: () => ({ model: { ...model, reconciling: Option.none() } }),
     PressedUndo: () => ({ model, outMessage: OutMessage.Undo() }),
     PressedRedo: () => ({ model, outMessage: OutMessage.Redo() }),
     Stayed: () => ({ model }),

@@ -11,7 +11,7 @@ import { Register } from "../../components/transactions/Register.ts"
 import { Toolbar } from "../../components/transactions/Toolbar.ts"
 import { EditorMessage, flagFrom } from "./editor.ts"
 import { FocusEditor, KeepOnScreen } from "./mounts.ts"
-import { categoryOptions, moveTargets, shownFrom } from "./props.ts"
+import { categoryOptions, moveTargets, reconcileView, shownFrom } from "./props.ts"
 import type { Page } from "./props.ts"
 import { Message } from "./update.ts"
 import type { MenuAction, Model } from "./update.ts"
@@ -73,7 +73,18 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
       cleared: shown.cleared,
       uncleared: shown.uncleared,
       working: shown.working,
-      onReconcile: Message.PressedReconcile()
+      onReconcile: Message.PressedReconcile(),
+      reconcile: reconcileView(props.page, props.ui),
+      reconcileMessages: {
+        yes: Message.AnsweredReconcile({ matches: true }),
+        no: Message.AnsweredReconcile({ matches: false }),
+        typed: (text) => Message.TypedBalance({ text }),
+        left: Message.LeftBalance(),
+        finish: Message.FinishedReconcile(),
+        close: Message.ClosedReconcile(),
+        stay: Message.Stayed(),
+        place: KeepOnScreen()
+      }
     }),
     toolbar: Toolbar(h, {
       accountName: shown.name,

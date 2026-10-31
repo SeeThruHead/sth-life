@@ -45,12 +45,30 @@ export type Transaction = typeof Transaction.Type
 
 export type Balances = { readonly cleared: Milliunits; readonly uncleared: Milliunits; readonly working: Milliunits }
 
-const sum = (transactions: ReadonlyArray<Transaction>): Milliunits =>
-  milliunits(transactions.reduce((total, transaction) => total + transaction.amount, 0))
+type Counted = { readonly amount: Milliunits; readonly cleared: Cleared }
+
+const sum = (entries: ReadonlyArray<{ readonly amount: Milliunits }>): Milliunits =>
+  milliunits(entries.reduce((total, entry) => total + entry.amount, 0))
+
+export const clearedBalance = (entries: ReadonlyArray<Counted>): Milliunits =>
+  sum(entries.filter((entry) => entry.cleared !== "uncleared"))
+
+export const adjustmentFor = (cleared: Milliunits, balance: Milliunits): Milliunits => milliunits(balance - cleared)
+
+export const adjustmentPayee = "Reconciliation Balance Adjustment"
+
+export class ReconcileMismatch extends Schema.TaggedError<ReconcileMismatch, { readonly brand: unique symbol }>()(
+  "ReconcileMismatch",
+  { difference: Milliunits }
+) {
+  override get message() {
+    return "The bank balance differs from the cleared balance; reconcile with an adjustment to record the difference"
+  }
+}
 
 export const balancesOf = (transactions: ReadonlyArray<Transaction>, accountId: AccountId): Balances => {
   const own = transactions.filter((transaction) => transaction.accountId === accountId)
-  const cleared = sum(own.filter((transaction) => transaction.cleared !== "uncleared"))
+  const cleared = clearedBalance(own)
   const uncleared = sum(own.filter((transaction) => transaction.cleared === "uncleared"))
 
   return { cleared, uncleared, working: milliunits(cleared + uncleared) }

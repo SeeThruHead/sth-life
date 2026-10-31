@@ -16,6 +16,7 @@ import {
   EnterScheduled,
   ListScheduled,
   ScheduleTransaction,
+  ReconcileAccount,
   TransactionsApi,
   TransactionsTools
 } from "./contract.ts"
@@ -34,6 +35,8 @@ export const scheduleTransaction = Handler.make(ScheduleTransaction, Steps.sched
 export const listScheduled = Handler.make(ListScheduled, Steps.listScheduled)
 
 export const enterScheduled = Handler.make(EnterScheduled, Steps.enterScheduled)
+
+export const reconcileAccount = Handler.make(ReconcileAccount, Steps.reconcileAccount)
 
 export const listTransactions = Handler.make(ListTransactions, Steps.listTransactions)
 
@@ -57,6 +60,7 @@ export const TransactionsHandlers = TransactionsApi.toLayer({
   ScheduleTransaction: scheduleTransaction.run,
   ListScheduled: listScheduled.run,
   EnterScheduled: enterScheduled.run,
+  ReconcileAccount: reconcileAccount.run,
   ListTransactions: listTransactions.run,
   DeleteTransactions: deleteTransactions.run,
   EditTransaction: editTransaction.run,
@@ -75,6 +79,7 @@ export const TransactionsToolHandlers = TransactionsTools.toLayer(
     ScheduleTransaction: Transport.tool(scheduleTransaction),
     ListScheduled: Transport.tool(listScheduled),
     EnterScheduled: Transport.tool(enterScheduled),
+    ReconcileAccount: Transport.tool(reconcileAccount),
     ListTransactions: Transport.tool(listTransactions),
     DeleteTransactions: Transport.tool(deleteTransactions),
     EditTransaction: Transport.tool(editTransaction),

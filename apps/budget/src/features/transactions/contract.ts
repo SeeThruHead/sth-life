@@ -26,7 +26,9 @@ import {
   PayeeExists,
   PayeeInput,
   PayeeNotFound,
-  TransactionNotFound
+  ReconcileMismatch,
+  TransactionNotFound,
+  adjustmentPayee
 } from "../../domains/transactions/Transaction.ts"
 
 const amounts =
@@ -213,6 +215,13 @@ export const EnterScheduled = Action.command("EnterScheduled", {
   error: ScheduleNotFound
 })
 
+export const ReconcileAccount = Action.command("ReconcileAccount", {
+  description: `Reconcile an open account against the bank: balance is what the bank shows today. When it matches the cleared balance, every cleared transaction up to today is reconciled and locked. When it differs, the call fails with the difference unless adjust is true, which records a "${adjustmentPayee}" for the difference (to Ready to Assign on a budget account) and then reconciles. ${amounts}`,
+  input: { accountId: AccountId, balance: Milliunits, adjust: Schema.optionalKey(Schema.Boolean) },
+  success: Schema.Struct({ on: Day, adjustment: Schema.NullOr(Recorded) }),
+  error: Schema.Union([AccountNotFound, AccountClosed, ReconcileMismatch])
+})
+
 export const TransactionsApi = RpcGroup.make(
   ListPayees.rpc,
   AddPayee.rpc,
@@ -227,7 +236,8 @@ export const TransactionsApi = RpcGroup.make(
   RecordTransfer.rpc,
   ScheduleTransaction.rpc,
   ListScheduled.rpc,
-  EnterScheduled.rpc
+  EnterScheduled.rpc,
+  ReconcileAccount.rpc
 )
 
 export const TransactionsTools = Toolkit.make(
@@ -244,5 +254,6 @@ export const TransactionsTools = Toolkit.make(
   RecordTransfer.tool,
   ScheduleTransaction.tool,
   ListScheduled.tool,
-  EnterScheduled.tool
+  EnterScheduled.tool,
+  ReconcileAccount.tool
 )

@@ -9,6 +9,7 @@ import {
   flagged,
   memoed,
   moved,
+  reconciledIn,
   removed,
   saved,
   toggledCleared,
@@ -93,5 +94,20 @@ describe("how a stored entry reads in the register", () => {
 
   it("a split reads as needing a category until the register shows splits", () => {
     assert.deepStrictEqual(assignmentOf({ _tag: "Split", lines: [] }, null), { _tag: "None" })
+  })
+})
+
+describe("reconciling in the register", () => {
+  it("only the account's cleared entries become reconciled", () => {
+    const mixed = [
+      transaction(1),
+      { ...transaction(2), cleared: "uncleared" as const },
+      { ...transaction(3), accountId: savings }
+    ]
+
+    assert.deepStrictEqual(
+      reconciledIn(mixed, checking).map((entry) => entry.cleared),
+      ["reconciled", "uncleared", "cleared"]
+    )
   })
 })

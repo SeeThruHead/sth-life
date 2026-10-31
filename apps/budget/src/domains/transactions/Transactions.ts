@@ -29,7 +29,17 @@ import type {
   TransferWithinBudget
 } from "./Ledger.ts"
 import { existingPayee } from "./PayeeMatching.ts"
-import { Memo, Payee, PayeeExists, PayeeNotFound, TransactionNotFound } from "./Transaction.ts"
+import {
+  Memo,
+  Payee,
+  PayeeExists,
+  PayeeNotFound,
+  ReconcileMismatch,
+  TransactionNotFound,
+  adjustmentFor,
+  adjustmentPayee,
+  clearedBalance
+} from "./Transaction.ts"
 import type { Cleared, Flag, PayeeEntry, Transaction } from "./Transaction.ts"
 import { TransactionsRepo } from "./TransactionsRepo.ts"
 import type { EntryFilter, Partner, Standing } from "./TransactionsRepo.ts"
@@ -71,6 +81,10 @@ export type Starting = {
 
 type Refused = PayeeNotFound | SplitUnbalanced | TrackedNotBudgeted
 
+export type Reconciling = { readonly accountId: AccountId; readonly balance: Milliunits; readonly adjust: boolean }
+
+export type Reconciled = { readonly on: Day; readonly adjustment: Recorded | null }
+
 export class Transactions extends Context.Service<
   Transactions,
   {
@@ -103,6 +117,12 @@ export class Transactions extends Context.Service<
     standing(userId: UserId, month: Month): Effect.Effect<Standing>
     month(userId: UserId, month: Month): Effect.Effect<BudgetMonth>
     register(userId: UserId): Effect.Effect<ReadonlyArray<Transaction>>
+    reconcile(
+      userId: UserId,
+      reconciling: Reconciling,
+      onBudget: boolean,
+      today: Day
+    ): Effect.Effect<Reconciled, ReconcileMismatch>
     upcoming(userId: UserId): Effect.Effect<ReadonlyArray<Upcoming>>
     schedule(userId: UserId, draft: ScheduleDraft, onBudget: boolean, today: Day): Effect.Effect<Schedule, Refused>
     enterNext(userId: UserId, scheduleId: ScheduledTransactionId, today: Day): Effect.Effect<Recorded, ScheduleNotFound>
@@ -365,7 +385,46 @@ export class Transactions extends Context.Service<
         return { ...entry.transaction, approved: true }
       }, Effect.provideContext(context))
 
+      const reconcile = Effect.fn("Transactions.reconcile")(function* (
+        userId: UserId,
+        reconciling: Reconciling,
+        onBudget: boolean,
+        today: Day
+      ) {
+        const entries = yield* list(userId, { accountId: reconciling.accountId, from: null, through: today })
+        const difference = adjustmentFor(clearedBalance(entries), reconciling.balance)
+        if (difference !== 0 && !reconciling.adjust) return yield* new ReconcileMismatch({ difference })
+        const adjustment: Recorded | null =
+          difference === 0
+            ? null
+            : {
+                id: yield* newId(TransactionId),
+                accountId: reconciling.accountId,
+                date: today,
+                payeeId: (yield* addPayee(userId, Payee.make(adjustmentPayee))).id,
+                amount: difference,
+                memo: Memo.make(""),
+                flag: "none",
+                cleared: "reconciled",
+                approved: true,
+                externalId: null,
+                placement: onBudget ? { _tag: "ReadyToAssign" } : { _tag: "None" }
+              }
+        yield* recorded(
+          userId,
+          events.accountReconciled({
+            accountId: reconciling.accountId,
+            on: today,
+            balance: reconciling.balance,
+            adjustment
+          })
+        )
+
+        return { on: today, adjustment }
+      }, Effect.provideContext(context))
+
       return Transactions.of({
+        reconcile,
         upcoming,
         schedule,
         enterNext,

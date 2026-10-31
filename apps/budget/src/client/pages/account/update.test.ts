@@ -9,7 +9,7 @@ import { TransactionId } from "../../../kernel/Ids.ts"
 import * as SampleAccounts from "../../sample/accounts.ts"
 import * as SampleBudget from "../../sample/budget.ts"
 import { EditorMessage, categoryKey, draftOf, edited, flagFrom, newDraft, submitted } from "./editor.ts"
-import { accountName, editorView, moveTargets, pageFrom, rowsOf, shownFrom } from "./props.ts"
+import { accountName, reconcileView, editorView, moveTargets, pageFrom, rowsOf, shownFrom } from "./props.ts"
 import { Message, OutMessage, initial, update } from "./update.ts"
 import type { Model, Return } from "./update.ts"
 
@@ -26,7 +26,7 @@ const page = {
 }
 
 const rows = rowsOf(page, initial)
-const data = { rows, accounts: SampleAccounts.accounts, today }
+const data = { rows, accounts: SampleAccounts.accounts, today, cleared: dollars(3959.51) }
 
 const run = (messages: ReadonlyArray<Message>, model: Model = initial): Return =>
   messages.reduce<Return>((state, message) => update(state.model, message, data), { model })
@@ -175,7 +175,7 @@ describe("account page", () => {
         .outMessage
     ).toBeUndefined()
     expect(run([Message.Searched({ text: "gro" })]).model.search).toBe("gro")
-    expect(run([Message.PressedReconcile()]).outMessage).toEqual(OutMessage.Reconcile())
+    expect(run([Message.PressedReconcile()]).model.reconciling).toEqual(Option.some({ _tag: "Asking" }))
     expect(run([Message.PressedUndo()]).outMessage).toEqual(OutMessage.Undo())
     expect(run([Message.PressedRedo()]).outMessage).toEqual(OutMessage.Redo())
     expect(run([Message.Stayed(), Message.Focused(), Message.Placed()]).model).toEqual(initial)
@@ -377,5 +377,43 @@ describe("repeating and entering schedules", () => {
     expect(shownFrom({ ...page, scheduled: income }, initial).scheduled).toMatchObject([
       { payee: "—", outflow: "", inflow: "$2,500.00" }
     ])
+  })
+})
+
+describe("reconciling the account", () => {
+  it("a matching balance reconciles at once; otherwise the bank's balance is typed, checked and sent with an adjustment", () => {
+    const asked = run([Message.PressedReconcile()])
+    expect(reconcileView(page, asked.model)).toEqual(Option.some({ _tag: "Asking", cleared: "$3,959.51" }))
+    expect(run([Message.PressedReconcile()], asked.model).model.reconciling).toEqual(Option.none())
+    const yes = run([Message.AnsweredReconcile({ matches: true })], asked.model)
+    expect(yes.outMessage).toEqual(OutMessage.Reconcile({ balance: dollars(3959.51), adjust: false }))
+    expect(yes.model.reconciling).toEqual(Option.none())
+
+    const entering = run([Message.AnsweredReconcile({ matches: false })], asked.model).model
+    const bad = run(
+      [Message.TypedBalance({ text: "abc" }), Message.LeftBalance(), Message.FinishedReconcile()],
+      entering
+    )
+    expect(bad.outMessage).toBeUndefined()
+    expect(reconcileView(page, bad.model)).toMatchObject(Option.some({ _tag: "Entering", adjustment: null }))
+    const typed = run([Message.TypedBalance({ text: "4,000" })], entering).model
+    expect(reconcileView(page, typed)).toMatchObject(Option.some({ _tag: "Entering", adjustment: "$40.49" }))
+    expect(reconcileView(page, run([Message.TypedBalance({ text: "3959.51" })], entering).model)).toMatchObject(
+      Option.some({ adjustment: null })
+    )
+    const finished = run([Message.FinishedReconcile()], typed)
+    expect(finished.outMessage).toEqual(OutMessage.Reconcile({ balance: dollars(4000), adjust: true }))
+    expect(run([Message.ClosedReconcile()], typed).model.reconciling).toEqual(Option.none())
+    expect(
+      run([Message.TypedBalance({ text: "1" }), Message.LeftBalance(), Message.FinishedReconcile()], asked.model).model
+    ).toEqual(asked.model)
+    expect(run([Message.FinishedReconcile(), Message.TypedBalance({ text: "1" })]).model).toEqual(initial)
+  })
+
+  it("a reconciled transaction is locked: pressing its lock changes nothing", () => {
+    const locked =
+      rows.find((row) => row.cleared === "reconciled")?.id ?? TransactionId.make("01900000-0000-7000-8000-0000000000ff")
+
+    expect(run([Message.ToggledCleared({ transactionId: locked })]).outMessage).toBeUndefined()
   })
 })

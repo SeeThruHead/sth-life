@@ -8,7 +8,7 @@ import { dollars } from "../../kernel/Money.ts"
 import { AccountName } from "../../domains/configuration/Account.ts"
 import { BudgetName } from "../../domains/configuration/Budget.ts"
 import { CategoryName, GroupName } from "../../domains/configuration/Category.ts"
-import { Memo, Payee, PayeeExists } from "../../domains/transactions/Transaction.ts"
+import { Memo, Payee, PayeeExists, ReconcileMismatch } from "../../domains/transactions/Transaction.ts"
 import { TransferAmount } from "../../domains/transactions/Ledger.ts"
 import * as Configuration from "../configuration/handlers.ts"
 import * as Transactions from "./handlers.ts"
@@ -598,5 +598,69 @@ describe("scheduled transactions", () => {
       )
       assert.deepStrictEqual(yield* Transactions.listScheduled.run({}).pipe(run), [])
     }).pipe(Effect.provide(TestServices))
+  )
+})
+
+describe("reconciling", () => {
+  it.effect(
+    "a matching balance reconciles the cleared transactions; a different one is refused unless adjusted, which records the difference",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const run = asActor(yield* signedIn)
+        yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+        const chequing = yield* Configuration.openAccount
+          .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
+          .pipe(run)
+        const house = yield* Configuration.openAccount
+          .run({ name: AccountName.make("House"), kind: "other", onBudget: false })
+          .pipe(run)
+        yield* Transactions.recordTransaction
+          .run({
+            accountId: chequing.id,
+            date: day("2026-10-02"),
+            amount: dollars(1000),
+            placement: { _tag: "ReadyToAssign" },
+            cleared: true
+          })
+          .pipe(run)
+        yield* Transactions.recordTransaction
+          .run({
+            accountId: chequing.id,
+            date: day("2026-10-03"),
+            amount: dollars(-50),
+            placement: { _tag: "ReadyToAssign" }
+          })
+          .pipe(run)
+
+        const matched = yield* Transactions.reconcileAccount
+          .run({ accountId: chequing.id, balance: dollars(1000) })
+          .pipe(run)
+        const refused = yield* Transactions.reconcileAccount
+          .run({ accountId: chequing.id, balance: dollars(990) })
+          .pipe(run, Effect.flip)
+        const adjusted = yield* Transactions.reconcileAccount
+          .run({ accountId: chequing.id, balance: dollars(990), adjust: true })
+          .pipe(run)
+        const tracked = yield* Transactions.reconcileAccount
+          .run({ accountId: house.id, balance: dollars(250000), adjust: true })
+          .pipe(run)
+        const entries = yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run)
+
+        assert.deepStrictEqual([matched.on, matched.adjustment], [day("2026-10-24"), null])
+        assert.deepStrictEqual(refused, new ReconcileMismatch({ difference: dollars(-10) }))
+        assert.deepStrictEqual(
+          [adjusted.adjustment?.amount, adjusted.adjustment?.placement, tracked.adjustment?.placement],
+          [dollars(-10), { _tag: "ReadyToAssign" }, { _tag: "None" }]
+        )
+        assert.deepStrictEqual(
+          entries.map((entry) => [entry.amount, entry.cleared]),
+          [
+            [dollars(1000), "reconciled"],
+            [dollars(-50), "uncleared"],
+            [dollars(-10), "reconciled"]
+          ]
+        )
+      }).pipe(Effect.provide(TestServices))
   )
 })

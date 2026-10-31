@@ -237,6 +237,10 @@ const registerCommands = (
   if (out._tag === "Save") return saved(out, budget, at)
   const month = Option.some(budget.month.month)
   switch (out._tag) {
+    case "Reconcile":
+      return at._tag === "Account"
+        ? [Commands.ReconcileAccount({ accountId: at.accountId, balance: out.balance, adjust: out.adjust, month })]
+        : notYet
     case "EnterScheduled":
       return [Commands.EnterScheduled({ scheduleId: out.scheduleId, month })]
     case "Delete":
@@ -260,7 +264,8 @@ const register = (session: Ready, message: AccountUi.Message): Step =>
     const next = AccountUi.update(session.ui.account, message, {
       rows: AccountProps.rowsOf(page, session.ui.account),
       accounts: budget.accounts,
-      today: budget.today
+      today: budget.today,
+      cleared: AccountProps.clearedOf(page)
     })
     const base = withUi(session, (ui) => ({ ...ui, account: next.model }))
 

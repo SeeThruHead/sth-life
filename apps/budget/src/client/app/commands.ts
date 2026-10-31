@@ -163,6 +163,12 @@ export const EnterScheduled = Command.define("EnterScheduled", {
   execute: ({ scheduleId, month }) => changed(TransactionsSteps.enterScheduled({ scheduleId }), month)
 })
 
+export const ReconcileAccount = Command.define("ReconcileAccount", {
+  args: { accountId: AccountId, balance: Milliunits, adjust: Schema.Boolean, month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ month, ...reconciling }) => changed(TransactionsSteps.reconcileAccount(reconciling), month)
+})
+
 export const RecordEntry = Command.define("RecordEntry", {
   args: {
     accountId: AccountId,

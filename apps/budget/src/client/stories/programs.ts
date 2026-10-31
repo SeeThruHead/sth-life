@@ -12,12 +12,13 @@ import {
   memoed,
   moved as movedTo,
   removed,
+  reconciledIn,
   saved,
   withCleared
 } from "../../domains/transactions/Register.ts"
 import * as SampleAccounts from "../sample/accounts.ts"
 import { Account } from "../../domains/configuration/Account.ts"
-import { Memo, Payee, Transaction } from "../../domains/transactions/Transaction.ts"
+import { Memo, Payee, Transaction, adjustmentFor, adjustmentPayee } from "../../domains/transactions/Transaction.ts"
 import { AccountId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
 import { milliunits } from "../../kernel/Money.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
@@ -489,6 +490,31 @@ const enteredFrom = (story: AppStory, scheduleId: ScheduledTransactionId): AppSt
   }
 }
 
+const reconciledStory = (story: AppStory, balance: Milliunits, adjust: boolean): AppStory => {
+  if (story.at._tag !== "Account") return story
+  const accountId = story.at.accountId
+  const adjustment = adjustmentFor(AccountProps.clearedOf(pageOf(story)), balance)
+  const reconciled = reconciledIn(story.transactions, accountId)
+  const extra: ReadonlyArray<Transaction> =
+    adjust && adjustment !== 0
+      ? [
+          {
+            id: newTransactionId(story),
+            accountId,
+            date: today,
+            payee: Payee.make(adjustmentPayee),
+            assignment: { _tag: "ReadyToAssign" },
+            memo: Memo.make(""),
+            amount: adjustment,
+            cleared: "reconciled",
+            flag: "none"
+          }
+        ]
+      : []
+
+  return recorded(story, [...reconciled, ...extra])
+}
+
 const accountApplied = (story: AppStory, out: AccountUi.OutMessage): AppStory =>
   AccountUi.OutMessage.match(out, {
     Save: (save) =>
@@ -509,7 +535,7 @@ const accountApplied = (story: AppStory, out: AccountUi.OutMessage): AppStory =>
     EditMemo: ({ transactionIds, memo }) => recorded(story, memoed(story.transactions, transactionIds, memo)),
     Move: ({ transactionIds, accountId }) => recorded(story, movedTo(story.transactions, transactionIds, accountId)),
     Delete: ({ transactionIds }) => recorded(story, removed(story.transactions, transactionIds)),
-    Reconcile: () => story,
+    Reconcile: ({ balance, adjust }) => reconciledStory(story, balance, adjust),
     Undo: () => {
       const last = story.earlier.at(-1)
       if (last === undefined) return story
@@ -538,6 +564,7 @@ const accountStep = (story: AppStory, message: AccountUi.Message): AppStory => {
   const next = AccountUi.update(story.account, message, {
     rows: AccountProps.rowsOf(pageOf(story), story.account),
     accounts: story.accounts,
+    cleared: AccountProps.clearedOf(pageOf(story)),
     today
   })
   const updated = { ...story, account: next.model }

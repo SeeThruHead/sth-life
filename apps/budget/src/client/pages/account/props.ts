@@ -1,12 +1,22 @@
-import { Option } from "effect"
+import { Option, Schema } from "effect"
+import * as Form from "@sth-life/framework/Form.ts"
+import { SignedMoneyInput } from "../../../kernel/MoneyInput.ts"
+import type { ReconcileView } from "../../components/transactions/AccountHeader.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { categoriesOf } from "../../../domains/configuration/Category.ts"
 import type { CategoryGroup } from "../../../domains/configuration/Category.ts"
 import type { Account } from "../../../domains/configuration/Account.ts"
-import { balancesOf, needsCategory, newestFirst } from "../../../domains/transactions/Transaction.ts"
+import {
+  adjustmentFor,
+  balancesOf,
+  clearedBalance,
+  needsCategory,
+  newestFirst
+} from "../../../domains/transactions/Transaction.ts"
 import type { Assignment, Transaction } from "../../../domains/transactions/Transaction.ts"
 import type { AccountId } from "../../../kernel/Ids.ts"
 import { milliunits } from "../../../kernel/Money.ts"
+import type { Milliunits } from "../../../kernel/Money.ts"
 import type { Checked } from "../../components/controls/Checkbox.ts"
 import type {
   CategoryCell,
@@ -82,6 +92,30 @@ export const rowsOf = (page: Page, ui: Model): ReadonlyArray<Transaction> => {
 
   return newestFirst(own).filter((transaction) => query === "" || matches(page, query, transaction))
 }
+
+export const clearedOf = (page: Page): Milliunits =>
+  Option.match(page.accountId, {
+    onNone: () => milliunits(0),
+    onSome: (accountId) =>
+      clearedBalance(page.transactions.filter((transaction) => transaction.accountId === accountId))
+  })
+
+const adjustmentText = (page: Page, balance: Form.Text): string | null =>
+  Option.match(Schema.decodeOption(SignedMoneyInput)(balance.value), {
+    onNone: () => null,
+    onSome: (value) => {
+      const adjustment = adjustmentFor(clearedOf(page), value)
+
+      return adjustment === 0 ? null : money(adjustment)
+    }
+  })
+
+export const reconcileView = (page: Page, ui: Model): Option.Option<ReconcileView> =>
+  Option.map(ui.reconciling, (step) =>
+    step._tag === "Asking"
+      ? { _tag: "Asking", cleared: money(clearedOf(page)) }
+      : { _tag: "Entering", balance: step.balance, adjustment: adjustmentText(page, step.balance) }
+  )
 
 export const accountName = (page: Page): string =>
   Option.match(page.accountId, {

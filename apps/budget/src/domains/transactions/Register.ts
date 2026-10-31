@@ -71,3 +71,13 @@ export const assignmentOf = (placement: Placement, transferAccount: AccountId | 
 
   return placement
 }
+
+export const reconciledIn = (
+  transactions: ReadonlyArray<Transaction>,
+  accountId: AccountId
+): ReadonlyArray<Transaction> =>
+  transactions.map((transaction) =>
+    transaction.accountId === accountId && transaction.cleared === "cleared"
+      ? { ...transaction, cleared: "reconciled" as const }
+      : transaction
+  )

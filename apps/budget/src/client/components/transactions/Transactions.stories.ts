@@ -50,6 +50,15 @@ export const AccountRegister: StoryObj = {
       within(element(rowOf(register, "Hydro One", "02/01/2026"))).getByRole("button", { name: "Reconciled" })
     )
     await userEvent.click(canvas.getByRole("button", { name: "Reconcile" }))
+    const reconcile = await canvas.findByRole("dialog", { name: "Reconcile" })
+    await expect(reconcile).toHaveTextContent("Is your cleared balance $3,959.51?")
+    await userEvent.click(within(reconcile).getByRole("button", { name: "No" }))
+    await userEvent.type(await within(reconcile).findByRole("textbox", { name: "Current balance" }), "4000")
+    await expect(await within(reconcile).findByText("Adjustment: $40.49")).toBeVisible()
+    await userEvent.click(within(reconcile).getByRole("button", { name: "Create Adjustment & Finish" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: "Reconcile" })).toBeNull())
+    const adjusted = element(rowOf(register, "Reconciliation Balance Adjustment", "02/15/2026"))
+    await expect(within(adjusted).getByRole("button", { name: "Reconciled" })).toBeVisible()
   }
 }
 

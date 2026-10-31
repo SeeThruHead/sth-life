@@ -8,9 +8,12 @@ import {
   Payee,
   PayeeInput,
   PayeeNotFound,
+  ReconcileMismatch,
   TransactionNotFound,
   PayeeExists,
+  adjustmentFor,
   balancesOf,
+  clearedBalance,
   clearedOf,
   needsCategory,
   newestFirst
@@ -89,5 +92,18 @@ describe("payee names", () => {
       new PayeeExists({ payeeId: PayeeId.make("01900000-0000-7000-8000-0000000000d3") }).message,
       "Another payee already has that name"
     )
+  })
+})
+
+describe("reconciling against the bank", () => {
+  it("the cleared balance counts cleared and reconciled entries, and the adjustment is the bank's balance less it", () => {
+    const cleared = clearedBalance([
+      { amount: dollars(1000), cleared: "reconciled" },
+      { amount: dollars(-45.5), cleared: "cleared" },
+      { amount: dollars(-20), cleared: "uncleared" }
+    ])
+
+    assert.deepStrictEqual([cleared, adjustmentFor(cleared, dollars(950))], [dollars(954.5), dollars(-4.5)])
+    assert.match(new ReconcileMismatch({ difference: dollars(-4.5) }).message, /reconcile with an adjustment/)
   })
 })

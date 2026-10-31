@@ -467,6 +467,12 @@ const editing = (model: Model, messages: ReadonlyArray<Editor.EditorMessage>) =>
     Message.GotAccount({ message: AccountUi.Message.SavedEdit({ andAnother: false }) })
   ])
 
+const reconcile = (model: Model) =>
+  run(model, [
+    Message.GotAccount({ message: AccountUi.Message.PressedReconcile() }),
+    Message.GotAccount({ message: AccountUi.Message.AnsweredReconcile({ matches: true }) })
+  ])
+
 describe("saving in the register", () => {
   const started = loadedOn(desk)
   const first = required(Sample.budget.accounts[0])
@@ -492,6 +498,11 @@ describe("saving in the register", () => {
       Message.GotAccount({ message: AccountUi.Message.PressedEnter({ scheduleId: SampleAccounts.scheduleId(1) }) })
     )
     assert.deepStrictEqual([names(repeating), names(entered)], [["ScheduleEntry"], ["EnterScheduled"]])
+    const everywhere = update(started, Message.Navigated({ destination: { _tag: "Accounts" } })).model
+    assert.deepStrictEqual(
+      [names(reconcile(inAccount)), names(reconcile(everywhere))],
+      [["ReconcileAccount"], ["NotYet"]]
+    )
   })
 
   it("an edit is saved, while a transfer or a budget with no open account isn't connected yet", () => {
