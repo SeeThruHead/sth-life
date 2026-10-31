@@ -3,8 +3,8 @@ import * as fc from "fast-check"
 import { CategoryId } from "../../kernel/Ids.ts"
 import { dollars, milliunits } from "../../kernel/Money.ts"
 import { Month, addMonths } from "../../kernel/Month.ts"
-import { monthAt, rollForward, rollup } from "./Rollup.ts"
-import type { MonthEntry } from "./Rollup.ts"
+import { carriedTo, monthAt, rollForward, rollup } from "./Rollup.ts"
+import type { MonthEntry, MonthRollup } from "./Rollup.ts"
 
 const groceries = CategoryId.make("01900000-0000-7000-8000-000000000001")
 const rent = CategoryId.make("01900000-0000-7000-8000-000000000002")
@@ -121,5 +121,41 @@ describe("a month without its own row", () => {
     assert.strictEqual(monthAt(january, first), first)
     assert.strictEqual(monthAt(addMonths(january, -1), first), undefined)
     assert.strictEqual(monthAt(january, undefined), undefined)
+  })
+})
+
+const held = (entry: MonthRollup) =>
+  entry.readyToAssign + entry.categories.reduce((sum, category) => sum + Math.max(category.available, 0), 0)
+
+describe("months with nothing recorded yet", () => {
+  it("carry what is available forward, start overspent categories at zero, and take overspending once from Ready to Assign", () => {
+    const [first] = rollup([month(0, 1000, [line(groceries, 100, -130), line(rent, 200, 0)])])
+    if (first === undefined) return assert.fail("no rollup")
+    const march = carriedTo(first, addMonths(first.month, 2))
+
+    assert.deepStrictEqual(
+      [march.month, march.readyToAssign, march.categories.map((category) => [category.categoryId, category.available])],
+      [
+        addMonths(first.month, 2),
+        dollars(670),
+        [
+          [groceries, dollars(0)],
+          [rent, dollars(200)]
+        ]
+      ]
+    )
+    assert.strictEqual(carriedTo(first, first.month), first)
+    assert.strictEqual(carriedTo(first, addMonths(first.month, -1)), first)
+  })
+
+  it("carrying forward never makes or loses money once overspending is taken from Ready to Assign", () => {
+    fc.assert(
+      fc.property(entries, fc.integer({ min: 1, max: 6 }), (months, gap) => {
+        const last = rollup(months).at(-1)
+        if (last === undefined) return true
+        const later = carriedTo(last, addMonths(last.month, gap))
+        return held(later) === held(last) - last.overspent
+      })
+    )
   })
 })

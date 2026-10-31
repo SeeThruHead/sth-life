@@ -71,6 +71,13 @@ describe("what a screen reads from the person's store", () => {
         })
         .pipe(run)
 
+      const later = Option.getOrThrow(yield* budgetView(Option.some(Month.make("2026-12"))).pipe(run))
+      expect(later.month).toMatchObject({
+        month: "2026-12",
+        leftover: dollars(700),
+        categories: [{ categoryId: groceries.id, assigned: dollars(0), activity: dollars(0), available: dollars(220) }],
+        lastMonth: [{ categoryId: groceries.id, available: dollars(220) }]
+      })
       const today = yield* budgetView(Option.none()).pipe(run)
       const shown = Option.getOrThrow(yield* budgetView(Option.some(october)).pipe(run))
 

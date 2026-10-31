@@ -286,13 +286,13 @@ export class TransactionsRepo extends Context.Service<
           const store = yield* storeOf(userId)
           const months = yield* read(
             store,
-            "SELECT month, inflows, assigned, overspent, ready_carried, ready FROM transactions_months WHERE month = $month",
+            "SELECT month, inflows, assigned, overspent, ready_carried, ready FROM transactions_months WHERE month = (SELECT max(month) FROM transactions_months WHERE month <= $month)",
             { month },
             MonthRows
           )
           const categories = yield* read(
             store,
-            "SELECT category_id, assigned, activity, carried, available FROM transactions_category_months WHERE month = $month",
+            "SELECT category_id, assigned, activity, carried, available FROM transactions_category_months WHERE month = (SELECT max(month) FROM transactions_months WHERE month <= $month)",
             { month },
             RollupRows
           )

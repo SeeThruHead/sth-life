@@ -10,6 +10,7 @@ import type { AccountId, CategoryId, UserId } from "../../kernel/Ids.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
 import { addMonths } from "../../kernel/Month.ts"
 import type { Month } from "../../kernel/Month.ts"
+import { carriedTo } from "./Rollup.ts"
 import { budgetMonthFrom } from "./BudgetMonth.ts"
 import type { BudgetMonth } from "./BudgetMonth.ts"
 import { MoveToItself, sameEnd } from "./Assigning.ts"
@@ -296,8 +297,9 @@ export class Transactions extends Context.Service<
       })
 
       const month = Effect.fn("Transactions.month")(function* (userId: UserId, at: Month) {
-        const current = yield* repo.rollup(userId, at)
-        const previous = yield* repo.rollup(userId, addMonths(at, -1))
+        const before = addMonths(at, -1)
+        const current = Option.map(yield* repo.rollup(userId, at), (latest) => carriedTo(latest, at))
+        const previous = Option.map(yield* repo.rollup(userId, before), (latest) => carriedTo(latest, before))
         const spent = yield* repo.spending(userId, at)
 
         return budgetMonthFrom(at, Option.getOrUndefined(current), Option.getOrUndefined(previous), spent)

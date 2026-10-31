@@ -105,3 +105,14 @@ export const monthAt = (month: Month, latest: MonthRollup | undefined): MonthRol
     nextMonth(latest, { month: addMonths(latest.month, 1), inflows: milliunits(0), categories: [] })
   )
 }
+
+const monthsFrom = (from: Month, to: Month): number =>
+  (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7))
+
+export const carriedTo = (latest: MonthRollup, month: Month): MonthRollup =>
+  Array.from({ length: Math.max(monthsFrom(latest.month, month), 0) }, (_, index) =>
+    addMonths(latest.month, index + 1)
+  ).reduce<MonthRollup>(
+    (done, next) => nextMonth(done, { month: next, inflows: milliunits(0), categories: [] }),
+    latest
+  )
