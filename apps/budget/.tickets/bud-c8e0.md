@@ -17,3 +17,9 @@ Write the Playwright scenario first (playwright-bdd feature in apps/budget/e2e, 
 
 Scenario: Cleared and working balances update; the flag colour shows and can be removed. The scenario passes on desktop and iphone in bun run moon run budget:e2e; budget:check passes with 100% coverage in every suite; screenshots of each state the action touches are read and saved under ~/tmp/ralph/<epic>/<ticket>/.
 
+
+## Notes
+
+**2026-10-31T01:23:55Z**
+
+Found while deleting (bud-hr4m): on the phone the register rows have no checkbox and no menu, so clearing and flagging have no way in. Give the phone a way (the editor or a long-press) as part of this ticket.

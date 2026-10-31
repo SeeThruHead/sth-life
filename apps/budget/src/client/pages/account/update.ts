@@ -68,6 +68,7 @@ export const Message = defineMessageUnion({
   GotEditor: { message: EditorMessage },
   SavedEdit: { andAnother: Schema.Boolean },
   CancelledEdit: {},
+  DeletedEdit: {},
   ToggledCleared: { transactionId: TransactionId },
   Searched: { text: Schema.String },
   PressedEscape: {},
@@ -221,6 +222,18 @@ const clearing = (model: Model, data: Data, id: TransactionId): Return => {
   return { model, outMessage: OutMessage.SetCleared({ transactionIds: [id], cleared: toggledCleared(row.cleared) }) }
 }
 
+const deletedEdit = (model: Model): Return => {
+  const closed = { ...model, editing: Option.none(), selected: [] }
+
+  return Option.match(
+    Option.flatMap(model.editing, (draft) => draft.transactionId),
+    {
+      onNone: () => ({ model: closed }),
+      onSome: (transactionId) => ({ model: closed, outMessage: OutMessage.Delete({ transactionIds: [transactionId] }) })
+    }
+  )
+}
+
 export const update = (model: Model, message: Message, data: Data): Return =>
   Message.match<Return>(message, {
     ClickedRow: ({ transactionId }) => ({ model: clicked(model, data, transactionId) }),
@@ -242,6 +255,7 @@ export const update = (model: Model, message: Message, data: Data): Return =>
     }),
     SavedEdit: ({ andAnother }) => savedEdit(model, data, andAnother),
     CancelledEdit: () => ({ model: { ...model, editing: Option.none() } }),
+    DeletedEdit: () => deletedEdit(model),
     ToggledCleared: ({ transactionId }) => clearing(model, data, transactionId),
     Searched: ({ text }) => ({ model: { ...model, search: text } }),
     PressedEscape: () => ({

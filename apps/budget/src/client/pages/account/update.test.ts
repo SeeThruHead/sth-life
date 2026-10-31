@@ -308,3 +308,20 @@ describe("the register's page from the budget", () => {
     expect(pageFrom(source, { _tag: "Accounts" }).accountId).toEqual(Option.none())
   })
 })
+
+describe("deleting from the editor", () => {
+  it("deletes the transaction being edited and closes the editor, and does nothing while adding", () => {
+    const transactionId = rows[0]?.id ?? TransactionId.make("01900000-0000-7000-8000-0000000000ff")
+    const editing = update(
+      update(initial, Message.ClickedRow({ transactionId }), data).model,
+      Message.ClickedRow({ transactionId }),
+      data
+    ).model
+    const deleted = update(editing, Message.DeletedEdit(), data)
+    const adding = update(update(initial, Message.StartedAdding(), data).model, Message.DeletedEdit(), data)
+
+    expect(deleted.outMessage).toEqual(OutMessage.Delete({ transactionIds: [transactionId] }))
+    expect(Option.isNone(deleted.model.editing)).toBe(true)
+    expect(adding.outMessage).toBeUndefined()
+  })
+})

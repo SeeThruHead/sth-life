@@ -138,6 +138,12 @@ export const EditEntry = Command.define("EditEntry", {
   execute: ({ month, transactionId, ...entry }) => changed(TransactionsSteps.editEntry(transactionId, entry), month)
 })
 
+export const DeleteEntries = Command.define("DeleteEntries", {
+  args: { transactionIds: Schema.NonEmptyArray(TransactionId), month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ transactionIds, month }) => changed(TransactionsSteps.deleteTransactions({ transactionIds }), month)
+})
+
 export const CreateBudget = Command.define("CreateBudget", {
   args: { name: BudgetName },
   messages: [Message.BudgetRead, Message.Failed],

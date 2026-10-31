@@ -222,6 +222,7 @@ export type RegisterMessages<M> = {
     readonly inflow: (text: string) => M
     readonly save: M
     readonly saveAnother: M
+    readonly remove: M
     readonly cancel: M
     readonly focus: MountAction<M>
   }
@@ -452,6 +453,9 @@ const editorFields = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: Edi
 
 const editorActions = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): Html =>
   h.div(sx(h, styles.actions), [
+    ...(editor.adding
+      ? []
+      : [SmallButton(h, { label: "Delete", tone: "danger", onPress: props.messages.editor.remove })]),
     SmallButton(h, { label: "Cancel", tone: "quiet", onPress: props.messages.editor.cancel }),
     SmallButton(h, { label: "Save", tone: "primary", onPress: props.messages.editor.save }),
     ...(editor.adding

@@ -1,4 +1,4 @@
-import { Option } from "effect"
+import { Array, Option } from "effect"
 import * as AdminBackup from "@sth-life/framework/client/AdminBackup.ts"
 import type { Update } from "foldkit"
 import type { OtlpExporter } from "effect/observability"
@@ -214,7 +214,15 @@ const registerCommands = (
   out: AccountUi.OutMessage,
   budget: BudgetData,
   at: Destination
-): Update.Commands<Message, Phone> => (out._tag === "Save" ? saved(out, budget, at) : notYet)
+): Update.Commands<Message, Phone> => {
+  if (out._tag === "Save") return saved(out, budget, at)
+  if (out._tag !== "Delete") return notYet
+
+  return Array.match(out.transactionIds, {
+    onEmpty: () => [],
+    onNonEmpty: (transactionIds) => [Commands.DeleteEntries({ transactionIds, month: Option.some(budget.month.month) })]
+  })
+}
 
 const register = (session: Ready, message: AccountUi.Message): Step =>
   onBudget(session, (budget) => {

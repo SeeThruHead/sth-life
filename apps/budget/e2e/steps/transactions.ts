@@ -93,3 +93,12 @@ When(
     await expect(page.getByRole("row", { name: new RegExp(payee) })).toBeVisible()
   }
 )
+
+When("I delete {string}", async ({ page }, payee: string) => {
+  await openEditor(page, payee)
+  await page.getByRole("button", { name: "Delete", exact: true }).click()
+})
+
+Then("the register has no {string}", async ({ page }, payee: string) => {
+  await expect(page.getByRole("row", { name: new RegExp(payee) })).toHaveCount(0)
+})

@@ -105,6 +105,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
           inflow: (text) => editor(EditorMessage.TypedInflow({ text })),
           save: Message.SavedEdit({ andAnother: false }),
           saveAnother: Message.SavedEdit({ andAnother: true }),
+          remove: Message.DeletedEdit(),
           cancel: Message.CancelledEdit(),
           focus: FocusEditor()
         }

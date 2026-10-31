@@ -424,6 +424,16 @@ describe("the live budget", () => {
     assert.deepStrictEqual(names(clicked), [])
     assert.deepStrictEqual(sessionOf(clicked.model).ui.account.selected, [transactionId])
     assert.deepStrictEqual(names(cleared), ["NotYet"])
+    const removed = update(
+      clicked.model,
+      Message.GotAccount({ message: AccountUi.Message.PressedMenu({ action: { _tag: "Delete" } }) })
+    )
+    assert.deepStrictEqual(names(removed), ["DeleteEntries"])
+    const nothing = update(
+      update(opened.model, Message.GotAccount({ message: AccountUi.Message.PressedEscape() })).model,
+      Message.GotAccount({ message: AccountUi.Message.PressedMenu({ action: { _tag: "Delete" } }) })
+    )
+    assert.deepStrictEqual(names(nothing), [])
   })
 })
 
