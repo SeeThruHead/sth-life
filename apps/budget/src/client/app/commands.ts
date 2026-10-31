@@ -26,7 +26,8 @@ import {
   Flag,
   GroupName,
   Placement,
-  Repeat
+  Repeat,
+  Target
 } from "../../features/transactions/View.ts"
 import * as TransactionsSteps from "../../features/transactions/steps.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
@@ -132,6 +133,12 @@ export const MoveMoney = Command.define("MoveMoney", {
   args: { month: Month, move: Move },
   messages: [Message.BudgetRead, Message.Failed],
   execute: ({ month, move }) => changed(MoneySteps.moveMoney({ month, ...move }), Option.some(month))
+})
+
+export const SetTarget = Command.define("SetTarget", {
+  args: { categoryId: CategoryId, target: Schema.NullOr(Target), month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ categoryId, target, month }) => changed(ConfigurationSteps.setTarget({ categoryId, target }), month)
 })
 
 export const Assign = Command.define("Assign", {

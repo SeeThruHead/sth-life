@@ -38,6 +38,8 @@ const isOverspent = (category: Category): boolean => category.available < 0 && c
 const withTarget = (category: Category, target: Milliunits): Status => {
   if (category.available < 0)
     return { _tag: "MoreNeeded", needed: Math.abs(category.available), by: category.targetDate }
+  if (category.assigned < target)
+    return { _tag: "MoreNeeded", needed: target - category.assigned, by: category.targetDate }
   if (category.spent >= target) return { _tag: "FullySpent" }
 
   return category.spent > 0 ? { _tag: "Spent", spent: category.spent, target } : { _tag: "Funded" }

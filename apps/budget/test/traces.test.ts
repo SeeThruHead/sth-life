@@ -278,6 +278,32 @@ describe("traces", () => {
     }).pipe(Effect.provide(Traced))
   )
 
+  it.effect("setting a target checks the category exists and records the target on the person's store", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+      const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+      const rent = yield* Configuration.addCategory
+        .run({ groupId: bills.id, name: CategoryName.make("Rent") })
+        .pipe(run)
+      const target = { _tag: "Monthly", amount: dollars(1200), dueDay: 1, next: "set_aside" } as const
+
+      assert.deepStrictEqual(yield* traceOf(Configuration.setTarget.run({ categoryId: rent.id, target }).pipe(run)), [
+        ...under(
+          "SetTarget",
+          inTransaction(
+            under("Configuration.setTarget", [
+              ...under("Configuration.requireCategory", storedRead),
+              "ConfigurationRepo.record"
+            ])
+          )
+        ),
+        "SetTarget > LiveStore.commit"
+      ])
+    }).pipe(Effect.provide(Traced))
+  )
+
   it.effect("moving money checks both categories and records the move", () =>
     Effect.gen(function* () {
       yield* atNow

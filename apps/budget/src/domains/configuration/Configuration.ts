@@ -9,7 +9,7 @@ import type { Account, AccountKind, AccountName } from "./Account.ts"
 import { BeforeBudget, BudgetExists, NoBudget, budgets, nextPosition } from "./Budget.ts"
 import type { BudgetName, BudgetSetup, Currency } from "./Budget.ts"
 import { CategoryNotFound, GroupNotFound } from "./Category.ts"
-import type { CategoryEntry, CategoryGroup, CategoryName, GroupEntry, GroupName } from "./Category.ts"
+import type { CategoryEntry, CategoryGroup, CategoryName, GroupEntry, GroupName, Target } from "./Category.ts"
 import { ConfigurationRepo } from "./ConfigurationRepo.ts"
 import type { Stored, StoredBudget } from "./ConfigurationRepo.ts"
 import { events } from "./Events.ts"
@@ -83,6 +83,7 @@ export class Configuration extends Context.Service<
       categoryId: CategoryId,
       hidden: boolean
     ): Effect.Effect<CategoryEntry, CategoryNotFound>
+    setTarget(userId: UserId, categoryId: CategoryId, target: Target | null): Effect.Effect<void, CategoryNotFound>
     requireCategory(userId: UserId, categoryId: CategoryId): Effect.Effect<CategoryEntry, CategoryNotFound>
     requireMonth(userId: UserId, month: Month): Effect.Effect<void, NoBudget | BeforeBudget>
     requireOpenAccount(userId: UserId, accountId: AccountId): Effect.Effect<Account, AccountNotFound | AccountClosed>
@@ -195,6 +196,17 @@ export class Configuration extends Context.Service<
         return { ...category, hidden }
       })
 
+      const setTarget = Effect.fn("Configuration.setTarget")(function* (
+        userId: UserId,
+        categoryId: CategoryId,
+        target: Target | null
+      ) {
+        yield* requireCategory(userId, categoryId)
+        const change =
+          target === null ? events.targetRemoved({ id: categoryId }) : events.targetSet({ id: categoryId, target })
+        yield* repo.record(userId, change).pipe(Effect.orDie)
+      })
+
       const requireMonth = Effect.fn("Configuration.requireMonth")(function* (userId: UserId, month: Month) {
         const { budget } = yield* withBudget(userId)
         if (!budgets(budget.firstMonth, month)) return yield* new BeforeBudget({ month, firstMonth: budget.firstMonth })
@@ -223,6 +235,7 @@ export class Configuration extends Context.Service<
         addCategory,
         renameCategory,
         setCategoryHidden,
+        setTarget,
         requireCategory,
         requireMonth,
         requireOpenAccount

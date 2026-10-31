@@ -16,7 +16,8 @@ import type {
   GetBudget,
   OpenAccount,
   RenameCategory,
-  SetCategoryHidden
+  SetCategoryHidden,
+  SetTarget
 } from "./contract.ts"
 
 export const getBudget = Effect.fnUntraced(function* (input: Action.Input<typeof GetBudget>) {
@@ -95,4 +96,11 @@ export const setCategoryHidden = Effect.fnUntraced(function* (input: Action.Inpu
   const configuration = yield* Configuration
 
   return yield* configuration.setCategoryHidden(actor.userId, input.categoryId, input.hidden)
+})
+
+export const setTarget = Effect.fnUntraced(function* (input: Action.Input<typeof SetTarget>) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+
+  yield* configuration.setTarget(actor.userId, input.categoryId, input.target)
 })

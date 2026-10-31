@@ -45,7 +45,8 @@ describe("Funding", () => {
       spent: dollars(320),
       target: dollars(500)
     })
-    assert.deepStrictEqual(statusOf(category(50, 0, 250)), { _tag: "Funded" })
+    assert.deepStrictEqual(statusOf(category(50, 0, 250)), { _tag: "MoreNeeded", needed: dollars(200), by: null })
+    assert.deepStrictEqual(statusOf(category(250, 0, 250)), { _tag: "Funded" })
   })
 
   it("the bar shows what's left solid, what's spent striped, and overspending striped red, on one scale", () => {

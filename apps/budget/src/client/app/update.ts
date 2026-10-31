@@ -172,6 +172,8 @@ const budgetCommands = (out: BudgetUi.OutMessage, budget: BudgetData): Update.Co
       return [Commands.Assign({ categoryId: out.categoryId, month: budget.month.month, amount: out.amount })]
     case "MoveMoney":
       return [Commands.MoveMoney({ month: budget.month.month, move: out.move })]
+    case "SaveTarget":
+      return [Commands.SetTarget({ categoryId: out.categoryId, target: out.target, month })]
     case "Rename":
       return [Commands.RenameCategory({ categoryId: out.categoryId, name: out.name, month })]
     case "SetHidden":

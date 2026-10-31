@@ -13,7 +13,8 @@ import {
   CategoryNotFound,
   GroupEntry,
   GroupNameInput,
-  GroupNotFound
+  GroupNotFound,
+  Target
 } from "../../domains/configuration/Category.ts"
 
 export const GetBudget = Action.query("GetBudget", {
@@ -74,6 +75,14 @@ export const SetCategoryHidden = Action.command("SetCategoryHidden", {
   error: CategoryNotFound
 })
 
+export const SetTarget = Action.command("SetTarget", {
+  description:
+    'Set what a category needs, replacing any target it had, or remove its target with target null. A target is { _tag: "Weekly", amount, weekday, next }, { _tag: "Monthly", amount, dueDay, next } (dueDay 0 is the last day), { _tag: "Yearly", amount, date, next } or { _tag: "Custom", amount, behavior }; next is "set_aside" or "refill", behavior is "set_aside", "refill" or "balance". Amounts are whole milliunits ($12.34 is 12340).',
+  input: { categoryId: CategoryId, target: Schema.NullOr(Target) },
+  success: Schema.Void,
+  error: CategoryNotFound
+})
+
 export const ConfigurationApi = RpcGroup.make(
   GetBudget.rpc,
   CreateBudget.rpc,
@@ -81,7 +90,8 @@ export const ConfigurationApi = RpcGroup.make(
   AddGroup.rpc,
   AddCategory.rpc,
   RenameCategory.rpc,
-  SetCategoryHidden.rpc
+  SetCategoryHidden.rpc,
+  SetTarget.rpc
 )
 
 export const ConfigurationTools = Toolkit.make(
@@ -91,5 +101,6 @@ export const ConfigurationTools = Toolkit.make(
   AddGroup.tool,
   AddCategory.tool,
   RenameCategory.tool,
-  SetCategoryHidden.tool
+  SetCategoryHidden.tool,
+  SetTarget.tool
 )

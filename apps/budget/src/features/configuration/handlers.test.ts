@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 import { asActor, atNow, signedIn, TestServices } from "../../../test/support.ts"
 import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
 import { Month } from "../../kernel/Month.ts"
@@ -10,6 +10,7 @@ import { Actor } from "@sth-life/kernel/Actor.ts"
 import { dollars } from "../../kernel/Money.ts"
 import { Transactions as TransactionsService } from "../../domains/transactions/Transactions.ts"
 import * as Configuration from "./handlers.ts"
+import { budgetView } from "../transactions/overview.ts"
 
 const missingGroup = CategoryGroupId.make("01900000-0000-7000-8000-0000000000aa")
 const missingCategory = CategoryId.make("01900000-0000-7000-8000-0000000000bb")
@@ -67,6 +68,17 @@ describe("configuration actions", () => {
           .run({ categoryId: rent.id, name: CategoryName.make("Rent and insurance") })
           .pipe(run)
         assert.deepStrictEqual(renamed, { id: rent.id, name: "Rent and insurance", hidden: false })
+        const monthly = { _tag: "Monthly", amount: dollars(1200), dueDay: 1, next: "set_aside" } as const
+        yield* Configuration.setTarget.run({ categoryId: rent.id, target: monthly }).pipe(run)
+        const targeted = Option.getOrThrow(yield* budgetView(Option.none()).pipe(run))
+        yield* Configuration.setTarget.run({ categoryId: rent.id, target: null }).pipe(run)
+        const cleared = Option.getOrThrow(yield* budgetView(Option.none()).pipe(run))
+        assert.deepStrictEqual(
+          [targeted, cleared].map(
+            (setup) => setup.groups[0]?.categories.find((category) => category.id === rent.id)?.target
+          ),
+          [monthly, null]
+        )
         const hidden = yield* Configuration.setCategoryHidden.run({ categoryId: rent.id, hidden: true }).pipe(run)
         const listed = yield* Configuration.getBudget.run({}).pipe(run)
         const shownAgain = yield* Configuration.setCategoryHidden.run({ categoryId: rent.id, hidden: false }).pipe(run)
@@ -82,11 +94,12 @@ describe("configuration actions", () => {
           Configuration.renameCategory
             .run({ categoryId: missingCategory, name: CategoryName.make("Gone") })
             .pipe(run, Effect.flip),
-          Configuration.setCategoryHidden.run({ categoryId: missingCategory, hidden: true }).pipe(run, Effect.flip)
+          Configuration.setCategoryHidden.run({ categoryId: missingCategory, hidden: true }).pipe(run, Effect.flip),
+          Configuration.setTarget.run({ categoryId: missingCategory, target: null }).pipe(run, Effect.flip)
         ])
         assert.deepStrictEqual(
           refused.map((error) => error._tag),
-          ["GroupNotFound", "CategoryNotFound", "CategoryNotFound"]
+          ["GroupNotFound", "CategoryNotFound", "CategoryNotFound", "CategoryNotFound"]
         )
 
         const budget = yield* Configuration.getBudget.run({ withHidden: true }).pipe(run)

@@ -10,7 +10,8 @@ import {
   GetBudget,
   OpenAccount,
   RenameCategory,
-  SetCategoryHidden
+  SetCategoryHidden,
+  SetTarget
 } from "./contract.ts"
 import * as Steps from "./steps.ts"
 
@@ -28,6 +29,8 @@ export const renameCategory = Handler.make(RenameCategory, Steps.renameCategory)
 
 export const setCategoryHidden = Handler.make(SetCategoryHidden, Steps.setCategoryHidden)
 
+export const setTarget = Handler.make(SetTarget, Steps.setTarget)
+
 export const ConfigurationHandlers = ConfigurationApi.toLayer({
   GetBudget: getBudget.run,
   CreateBudget: createBudget.run,
@@ -35,7 +38,8 @@ export const ConfigurationHandlers = ConfigurationApi.toLayer({
   AddGroup: addGroup.run,
   AddCategory: addCategory.run,
   RenameCategory: renameCategory.run,
-  SetCategoryHidden: setCategoryHidden.run
+  SetCategoryHidden: setCategoryHidden.run,
+  SetTarget: setTarget.run
 })
 
 export const ConfigurationToolHandlers = ConfigurationTools.toLayer(
@@ -46,6 +50,7 @@ export const ConfigurationToolHandlers = ConfigurationTools.toLayer(
     AddGroup: Transport.tool(addGroup),
     AddCategory: Transport.tool(addCategory),
     RenameCategory: Transport.tool(renameCategory),
-    SetCategoryHidden: Transport.tool(setCategoryHidden)
+    SetCategoryHidden: Transport.tool(setCategoryHidden),
+    SetTarget: Transport.tool(setTarget)
   })
 )

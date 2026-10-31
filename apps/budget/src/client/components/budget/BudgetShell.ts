@@ -4,7 +4,7 @@ import type { Html, HtmlBuilder } from "foldkit/html"
 import { sx } from "@sth-life/framework/client/theme/sx.ts"
 import { colors, shape } from "@sth-life/framework/client/theme/tokens.stylex.ts"
 
-const wide = "@container (min-width: 1060px)"
+const wide = "@container (min-width: 880px)"
 
 const styles = stylex.create({
   page: {
