@@ -39,9 +39,13 @@ Then(
 )
 
 const openEditor = async (page: Page, payee: string) => {
-  await page.getByRole("row", { name: new RegExp(payee) }).click()
-  await page.getByRole("row", { name: new RegExp(payee) }).click()
-  await expect(page.getByLabel("Transaction being edited").first()).toBeVisible()
+  const editor = page.getByLabel("Transaction being edited").first()
+  const row = page.getByRole("row", { name: new RegExp(payee) }).and(page.locator("[data-transaction]"))
+  await expect(page.getByLabel("Transaction being edited")).toHaveCount(0)
+  await expect(async () => {
+    if ((await editor.count()) === 0) await row.click({ timeout: 2000 })
+    await expect(editor).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 15000 })
 }
 
 const nextMonthStart = (shown: string): string => {

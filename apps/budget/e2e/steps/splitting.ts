@@ -71,8 +71,12 @@ const lineFor = (page: Page, category: string) =>
 When(
   "I change the {string} split to {string} for {string} and {string} for {string}",
   async ({ page }, payee: string, first: string, firstCategory: string, second: string, secondCategory: string) => {
-    await payeeRow(page, payee).click()
-    await payeeRow(page, payee).click()
+    const editor = page.getByLabel("Transaction being edited").first()
+    await expect(page.getByLabel("Transaction being edited")).toHaveCount(0)
+    await expect(async () => {
+      if ((await editor.count()) === 0) await payeeRow(page, payee).click({ timeout: 2000 })
+      await expect(editor).toBeVisible({ timeout: 1000 })
+    }).toPass({ timeout: 15000 })
     if (onPhone(page)) await page.getByRole("button", { name: "Edit split" }).click()
     await lineFor(page, firstCategory).getByRole("textbox", { name: "Outflow" }).fill(first)
     await lineFor(page, secondCategory).getByRole("textbox", { name: "Outflow" }).fill(second)
