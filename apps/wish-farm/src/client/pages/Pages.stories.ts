@@ -491,9 +491,12 @@ export const DeskSettings: StoryObj = {
 
 const travelling = [AppMessages.Message.TravelRead({ travelling: true })]
 
-const travelBannerShown: StoryObj["play"] = async ({ canvas }) => {
+const travelBannerShown: StoryObj["play"] = async ({ canvas, userEvent }) => {
   await expect(await canvas.findByRole("heading", { name: "Plan" })).toBeVisible()
-  await expect(await canvas.findByRole("status")).toHaveAccessibleName(/^Time travel: it's \w+day, \w+ \d+, \d{4}$/)
+  const bar = await canvas.findByRole("region", { name: /^Time travel: it's \w+day, \w+ \d+, \d{4}$/ })
+  await userEvent.click(within(bar).getByRole("button", { name: /Change date/ }))
+  await expect(await within(bar).findByRole("button", { name: "A week" })).toBeVisible()
+  await expect(await within(bar).findByLabelText("Travel to a date")).toBeVisible()
 }
 
 export const PhoneAppTravelling: StoryObj = {
