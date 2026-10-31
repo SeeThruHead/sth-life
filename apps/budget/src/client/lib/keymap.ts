@@ -5,7 +5,7 @@ export const commands: ReadonlyArray<Command> = [
   { id: "redo", title: "Redo", group: "Edit", keys: ["Mod+Shift+z", "Ctrl+y"] },
   { id: "palette", title: "Command palette", group: "Edit", keys: ["Mod+Shift+p"] },
   { id: "help", title: "Keyboard shortcuts", group: "Edit", keys: ["?"] },
-  { id: "new-transaction", title: "New transaction", group: "Transactions", keys: ["Ctrl+a n"] },
+  { id: "new-transaction", title: "New transaction", group: "Transactions", keys: ["Ctrl+a n", "n"] },
   { id: "go.budget", title: "Go to the budget", group: "Go to", keys: ["Ctrl+a g b"] },
   { id: "go.accounts", title: "Go to all accounts", group: "Go to", keys: ["Ctrl+a g a"] },
   { id: "go.reports", title: "Go to reports", group: "Go to", keys: ["Ctrl+a g r"] },

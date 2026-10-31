@@ -34,3 +34,13 @@ Feature: Keyboard
     When I press the keys "ControlOrMeta+Shift+p"
     And I type "chequing" and press Enter
     Then I see "Chequing"
+
+  Scenario: A transaction entered without the mouse
+    When I press the keys "n"
+    Then the cursor is in "Payee"
+    When I type "Corner Store", then "Tab"
+    And I type "ready", then "Tab"
+    And I type "milk money", then "Tab Tab"
+    And I type "12.50", then "Shift+Enter"
+    Then I see "Corner Store"
+    And I see "milk money"

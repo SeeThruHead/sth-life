@@ -154,11 +154,14 @@ const choiceOf = (draft: Draft, key: string): EditorMessage =>
     ? EditorMessage.ChoseCategory({ key })
     : EditorMessage.ChoseLineCategory({ index: draft.picking.line, key })
 
-const firstChosen = (draft: Draft, data: Data, orClose: boolean): Draft =>
-  Option.match(data.firstMatch(draft), {
+const firstChosen = (draft: Draft, data: Data, orClose: boolean): Draft => {
+  if ((draft.picking?.query ?? "") === "") return orClose ? edited(draft, EditorMessage.ClosedPicker()) : draft
+
+  return Option.match(data.firstMatch(draft), {
     onNone: () => (orClose ? edited(draft, EditorMessage.ClosedPicker()) : draft),
     onSome: (key) => edited(draft, choiceOf(draft, key))
   })
+}
 
 const closing = (model: Model, data: Data): Return => {
   if (Option.isNone(data.accountId)) return { model }

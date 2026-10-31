@@ -389,6 +389,15 @@ describe("choosing a category in the editor", () => {
     ).toEqual(Option.some(null))
     expect(Option.map(line.editing, (draft) => draft.lines[0]?.category)).toEqual(Option.some(coffee))
     expect(run([Message.ChoseFirstMatch({ orClose: true })]).model).toEqual(initial)
+    const untyped = run([Message.GotEditor({ message: EditorMessage.OpenedPicker({ line: null }) })], adding).model
+    expect(
+      Option.map(run([Message.ChoseFirstMatch({ orClose: true })], untyped).model.editing, (draft) => [
+        draft.category,
+        draft.picking
+      ])
+    ).toEqual(Option.some(["", null]))
+    expect(run([Message.ChoseFirstMatch({ orClose: false })], untyped).model).toEqual(untyped)
+    expect(run([Message.ChoseFirstMatch({ orClose: true })], adding).model).toEqual(adding)
   })
 
   it("lists every category with what it has this month, narrowed by the search, with Split and transfers", () => {

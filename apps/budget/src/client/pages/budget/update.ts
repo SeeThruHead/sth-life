@@ -334,6 +334,7 @@ const coverPicker = (model: Model, picking: boolean, query: string): Model =>
 
 const firstCover = (model: Model, data: Data, orClose: boolean): Model => {
   if (model.opened._tag !== "Covering") return model
+  if (model.opened.query === "") return orClose ? coverPicker(model, false, "") : model
   const first = coverGroups(data, model.opened.query, chosenSource(data, model.opened.from)?.key ?? "")[0]?.items[0]
   if (first !== undefined) return choseSource(model, first.value)
 

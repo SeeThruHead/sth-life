@@ -614,6 +614,11 @@ describe("covering overspending", () => {
     expect(coverFrom(data, run([Message.ChoseFirstCover({ orClose: true })], picking).model)).toMatchObject(
       Option.some({ shown: "☕ Coffee", open: false })
     )
+    const untyped = run([Message.OpenedCoverPicker()], panel.model).model
+    expect(coverFrom(data, run([Message.ChoseFirstCover({ orClose: true })], untyped).model)).toMatchObject(
+      Option.some({ open: false, chosen: "ReadyToAssign" })
+    )
+    expect(run([Message.ChoseFirstCover({ orClose: false })], untyped).model).toEqual(untyped)
     const nothing = run([Message.SearchedCover({ text: "zzz" })], picking).model
     expect(coverFrom(data, run([Message.ChoseFirstCover({ orClose: false })], nothing).model)).toMatchObject(
       Option.some({ open: true, query: "zzz" })
@@ -678,7 +683,12 @@ describe("covering overspending", () => {
     expect(coverFrom(broke, panel.model)).toMatchObject(
       Option.some({ any: false, shown: "", chosen: "", giving: "$0.00" })
     )
-    expect(update(panel.model, Message.ChoseFirstCover({ orClose: false }), broke).model).toEqual(panel.model)
+    const searchingBroke = update(
+      update(panel.model, Message.OpenedCoverPicker(), broke).model,
+      Message.SearchedCover({ text: "x" }),
+      broke
+    ).model
+    expect(update(searchingBroke, Message.ChoseFirstCover({ orClose: false }), broke).model).toEqual(searchingBroke)
     expect(coverFrom(data, initial)).toEqual(Option.none())
     expect(update(initial, Message.OpenedCoverPicker(), data).model.opened).toEqual({ _tag: "Closed" })
     expect(run([Message.Covered()]).model).toEqual(initial)

@@ -199,7 +199,6 @@ const firstValue = (groups: ReadonlyArray<PickerGroup>): string | undefined => g
 const typedKeys =
   <M>(props: CategoryPickerProps<M>) =>
   (key: string, modifiers: { readonly shiftKey: boolean }): M => {
-    if (!props.open) return props.stay
     if (key === "Escape") return props.onClose
     if (key === "Tab") return props.chooseFirst(true)
     if (key !== "Enter") return props.stay
@@ -221,6 +220,7 @@ const option = <M>(h: HtmlBuilder<M>, props: CategoryPickerProps<M>, item: Picke
       h.Type("button"),
       h.Role("option"),
       h.AriaSelected(item.value === props.chosen),
+      h.Tabindex(-1),
       h.AriaLabel(`${item.label} ${item.available}`),
       h.OnClick(props.onChoose(item.value))
     ],

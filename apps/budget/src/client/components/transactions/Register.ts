@@ -659,12 +659,12 @@ const input = <M>(
 
 const editorKeys =
   <M>(messages: RegisterMessages<M>, editor: EditorView) =>
-  (key: string, modifiers: { readonly shiftKey: boolean }): Option.Option<M> => {
+  (key: string): Option.Option<M> => {
     if (editor.picking !== null) return Option.none()
     if (key === "Escape") return Option.some(messages.editor.cancel)
     if (key !== "Enter") return Option.none()
 
-    return modifiers.shiftKey ? Option.none() : Option.some(messages.editor.save)
+    return Option.some(messages.editor.save)
   }
 
 type EditorFields = {
@@ -894,8 +894,7 @@ const editorFields = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: Edi
       h.AriaLabel("Date"),
       ...(editor.date._tag === "Invalid" ? [h.AriaInvalid(true), h.Title(Form.errors(editor.date).join(" "))] : []),
       h.Value(editor.date.value),
-      h.OnInput(messages.date),
-      h.OnMount(messages.focus)
+      h.OnInput(messages.date)
     ]),
     payee: [
       h.input([
@@ -904,7 +903,8 @@ const editorFields = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: Edi
         h.List(listId),
         h.Value(editor.payee),
         h.Placeholder("Payee"),
-        h.OnInput(messages.payee)
+        h.OnInput(messages.payee),
+        h.OnMount(messages.focus)
       ]),
       h.datalist(
         [h.Id(listId)],

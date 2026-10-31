@@ -33,3 +33,12 @@ When("I type {string} and press Enter", async ({ page }, text: string) => {
   await page.keyboard.press("Enter")
   await expect(page.getByRole("dialog", { name: "Command palette" })).toHaveCount(0)
 })
+
+When("I type {string}, then {string}", async ({ page }, text: string, keys: string) => {
+  await page.keyboard.type(text)
+  await pressed(page, keys.split(" "))
+})
+
+Then("the cursor is in {string}", async ({ page }, field: string) => {
+  await expect(page.getByRole("combobox", { name: field })).toBeFocused()
+})
