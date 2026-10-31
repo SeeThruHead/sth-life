@@ -38,3 +38,23 @@ Then("the register has a cleared {string} of {string}", async ({ page }, payee: 
   await expect(row).toContainText(amount)
   await expect(row.getByLabel("Cleared")).toBeVisible()
 })
+
+When(
+  "I add the {string} account {string} with a balance of {string}",
+  async ({ page }, type: string, name: string, balance: string) => {
+    await showAccounts(page)
+    await page.getByRole("button", { name: "Add Account" }).first().click()
+    await page.getByLabel("Account name").fill(name)
+    await page.getByRole("combobox", { name: "Account type" }).selectOption({ label: type })
+    await page.getByLabel("Current balance").fill(balance)
+    await page.getByRole("dialog").getByRole("button", { name: "Add Account" }).click()
+    await expect(accountButton(page, name)).toBeVisible()
+  }
+)
+
+Then("the account {string} is listed under {string}", async ({ page }, name: string, group: string) => {
+  await showAccounts(page)
+  const heading = page.getByRole("button", { name: new RegExp(`^${group}`, "i") })
+  await expect(heading).toBeVisible()
+  await expect(heading.locator("xpath=..")).toContainText(name)
+})

@@ -1,7 +1,7 @@
 import { Schema } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { Month } from "../../kernel/Month.ts"
-import { Account, AccountName } from "../../domains/configuration/Account.ts"
+import { Account, AccountName, AccountType, openedAs } from "../../domains/configuration/Account.ts"
 import { BudgetName } from "../../domains/configuration/Budget.ts"
 import { CategoryGroup, CategoryName, GroupName } from "../../domains/configuration/Category.ts"
 import { BudgetMonth } from "../../domains/transactions/BudgetMonth.ts"
@@ -19,4 +19,5 @@ export const BudgetView = Schema.Struct({
 })
 export type BudgetView = typeof BudgetView.Type
 
-export { AccountName, BudgetName, CategoryName, Cleared, Flag, GroupName, Placement }
+export { openedAs }
+export { AccountName, AccountType, BudgetName, CategoryName, Cleared, Flag, GroupName, Placement }

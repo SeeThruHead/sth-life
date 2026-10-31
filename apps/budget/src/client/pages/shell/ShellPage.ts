@@ -1,7 +1,7 @@
 import { Option } from "effect"
 import type { Html, HtmlBuilder } from "foldkit/html"
 import { defineView } from "foldkit/submodel"
-import { groupAccounts } from "../../../domains/configuration/Account.ts"
+import { accountTypeFrom, accountTypes, groupAccounts } from "../../../domains/configuration/Account.ts"
 import type { Account } from "../../../domains/configuration/Account.ts"
 import { balancesOf } from "../../../domains/transactions/Transaction.ts"
 import type { Transaction } from "../../../domains/transactions/Transaction.ts"
@@ -70,6 +70,9 @@ const addAccount = (props: ShellProps, h: HtmlBuilder<Message>): ReadonlyArray<H
           AddAccountForm(h, {
             name: draft.name,
             balance: draft.balance,
+            type: draft.type,
+            types: accountTypes,
+            onType: (value) => Message.ChoseType({ type: accountTypeFrom(value) }),
             onName: (text) => Message.ChangedName({ text }),
             onLeaveName: Message.LeftName(),
             onBalance: (text) => Message.ChangedBalance({ text }),

@@ -29,11 +29,14 @@ describe("shell", () => {
         Message.LeftName(),
         Message.ChangedBalance({ text: "-1,200" }),
         Message.LeftBalance(),
+        Message.ChoseType({ type: "credit_card" }),
         Message.SubmittedAccount()
       ],
       blank.model
     )
-    expect(typed.outMessage).toEqual(OutMessage.AddAccount({ name: AccountName.make("Visa"), balance: dollars(-1200) }))
+    expect(typed.outMessage).toEqual(
+      OutMessage.AddAccount({ name: AccountName.make("Visa"), balance: dollars(-1200), type: "credit_card" })
+    )
     expect(typed.model.adding).toEqual(Option.none())
     expect(run([Message.ClosedAddAccount()], open).model).toEqual(initial)
     expect(run([Message.SubmittedAccount(), Message.ChangedName({ text: "x" }), Message.Focused()]).model).toEqual(

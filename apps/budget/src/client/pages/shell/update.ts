@@ -2,7 +2,7 @@ import { Option, Schema } from "effect"
 import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
 import * as Form from "@sth-life/framework/Form.ts"
-import { AccountName, AccountNameInput } from "../../../domains/configuration/Account.ts"
+import { AccountName, AccountNameInput, AccountType } from "../../../domains/configuration/Account.ts"
 import { AccountId } from "../../../kernel/Ids.ts"
 import { Milliunits } from "../../../kernel/Money.ts"
 import { SignedMoneyInput } from "../../../kernel/MoneyInput.ts"
@@ -21,7 +21,7 @@ export type Destination = typeof Destination.Type
 export const AccountGroup = Schema.Literals(["cash", "tracking", "closed"])
 export type AccountGroup = typeof AccountGroup.Type
 
-export const NewAccount = Schema.Struct({ name: Form.Text, balance: Form.Text })
+export const NewAccount = Schema.Struct({ name: Form.Text, balance: Form.Text, type: AccountType })
 export type NewAccount = typeof NewAccount.Type
 
 export const Model = Schema.Struct({
@@ -41,6 +41,7 @@ export const Message = defineMessageUnion({
   LeftName: {},
   ChangedBalance: { text: Schema.String },
   LeftBalance: {},
+  ChoseType: { type: AccountType },
   SubmittedAccount: {},
   Focused: {}
 })
@@ -48,13 +49,13 @@ export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
   Navigate: { destination: Destination },
-  AddAccount: { name: AccountName, balance: Milliunits }
+  AddAccount: { name: AccountName, balance: Milliunits, type: AccountType }
 })
 export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
 
-const blank: NewAccount = { name: Form.blank, balance: Form.filled("0.00") }
+const blank: NewAccount = { name: Form.blank, balance: Form.filled("0.00"), type: "checking" }
 
 const editing = (model: Model, change: (draft: NewAccount) => NewAccount): Return => ({
   model: { ...model, adding: Option.map(model.adding, change) }
@@ -70,7 +71,7 @@ const submitted = (model: Model): Return =>
         onNone: () => ({ model: { ...model, adding: Option.some(checked.draft) } }),
         onSome: ({ name, balance }) => ({
           model: { ...model, adding: Option.none() },
-          outMessage: OutMessage.AddAccount({ name, balance })
+          outMessage: OutMessage.AddAccount({ name, balance, type: draft.type })
         })
       })
     }
@@ -93,6 +94,7 @@ export const update = (model: Model, message: Message): Return =>
     LeftName: () => editing(model, (draft) => accountForm.leave(draft, "name")),
     ChangedBalance: ({ text }) => editing(model, (draft) => accountForm.edit(draft, "balance", text)),
     LeftBalance: () => editing(model, (draft) => accountForm.leave(draft, "balance")),
+    ChoseType: ({ type }) => editing(model, (draft) => ({ ...draft, type })),
     SubmittedAccount: () => submitted(model),
     Focused: () => ({ model })
   })

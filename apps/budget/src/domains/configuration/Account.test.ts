@@ -1,7 +1,16 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
 import { AccountId } from "../../kernel/Ids.ts"
-import { AccountClosed, AccountName, AccountNameInput, AccountNotFound, groupAccounts } from "./Account.ts"
+import {
+  AccountClosed,
+  AccountName,
+  AccountNameInput,
+  AccountNotFound,
+  accountTypeFrom,
+  accountTypes,
+  groupAccounts,
+  openedAs
+} from "./Account.ts"
 
 const account = (index: number, onBudget: boolean, closed: boolean) => ({
   id: AccountId.make(`01900000-0000-7000-8000-00000000000${index}`),
@@ -30,5 +39,24 @@ describe("Account", () => {
     const accountId = AccountId.make("01900000-0000-7000-8000-000000000009")
     assert.strictEqual(new AccountNotFound({ accountId }).message, "That account doesn't exist")
     assert.strictEqual(new AccountClosed({ accountId }).message, "That account is closed; reopen it first")
+  })
+})
+
+describe("opening an account by its type", () => {
+  it("a tracking account sits off the budget, every other type on it as its own kind", () => {
+    assert.deepStrictEqual(
+      accountTypes.map(([type]) => openedAs(type)),
+      [
+        { kind: "checking", onBudget: true },
+        { kind: "savings", onBudget: true },
+        { kind: "cash", onBudget: true },
+        { kind: "credit_card", onBudget: true },
+        { kind: "other", onBudget: false }
+      ]
+    )
+  })
+
+  it("reads a chosen type, and anything unknown as checking", () => {
+    assert.deepStrictEqual([accountTypeFrom("tracking"), accountTypeFrom("boat")], ["tracking", "checking"])
   })
 })

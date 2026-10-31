@@ -13,6 +13,22 @@ export const AccountNameInput = Schema.Trim.pipe(Schema.decodeTo(AccountName))
 export const AccountKind = Schema.Literals(["checking", "savings", "credit_card", "cash", "other"])
 export type AccountKind = typeof AccountKind.Type
 
+export const AccountType = Schema.Literals(["checking", "savings", "cash", "credit_card", "tracking"])
+export type AccountType = typeof AccountType.Type
+
+export const accountTypes: ReadonlyArray<readonly [AccountType, string]> = [
+  ["checking", "Checking"],
+  ["savings", "Savings"],
+  ["cash", "Cash"],
+  ["credit_card", "Credit card"],
+  ["tracking", "Tracking"]
+]
+
+export const accountTypeFrom = (value: string): AccountType => (Schema.is(AccountType)(value) ? value : "checking")
+
+export const openedAs = (type: AccountType): { readonly kind: AccountKind; readonly onBudget: boolean } =>
+  type === "tracking" ? { kind: "other", onBudget: false } : { kind: type, onBudget: true }
+
 export const Account = Schema.Struct({
   id: AccountId,
   name: AccountName,

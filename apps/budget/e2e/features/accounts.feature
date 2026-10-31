@@ -13,3 +13,11 @@ Feature: Accounts
     Then the register has a cleared "Starting Balance" of "$1,250.00"
     When I reload the page
     Then Ready to Assign is "$1,250.00"
+
+  Scenario: A tracking account holds its balance outside the budget
+    Given I have a budget
+    When I add the "Tracking" account "House" with a balance of "500000.00"
+    Then the account "House" shows "$500,000.00"
+    And the account "House" is listed under "Tracking"
+    And Ready to Assign is "$0.00"
+    And the server stores the phone's "v1.AccountOpened"

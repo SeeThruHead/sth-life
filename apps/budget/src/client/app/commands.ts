@@ -18,7 +18,9 @@ import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Month } from "../../kernel/Month.ts"
 import {
   AccountName,
+  AccountType,
   BudgetName,
+  openedAs,
   CategoryName,
   Cleared,
   Flag,
@@ -82,10 +84,10 @@ export const ReadBudget = Command.define("ReadBudget", {
 })
 
 export const OpenAccount = Command.define("OpenAccount", {
-  args: { name: AccountName, balance: Milliunits, month: Schema.Option(Month) },
+  args: { name: AccountName, balance: Milliunits, type: AccountType, month: Schema.Option(Month) },
   messages: [Message.BudgetRead, Message.Failed],
-  execute: ({ name, balance, month }) =>
-    asUser(ConfigurationSteps.openAccount({ name, kind: "checking", onBudget: true, balance })).pipe(
+  execute: ({ name, balance, type, month }) =>
+    asUser(ConfigurationSteps.openAccount({ name, ...openedAs(type), balance })).pipe(
       Effect.andThen(budgetRead(month)),
       Effect.map((budget) => Message.BudgetRead({ budget })),
       Effect.catch(failed)
