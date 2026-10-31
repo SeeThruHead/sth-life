@@ -1,5 +1,5 @@
 import { Day } from "@sth-life/kernel/Day.ts"
-import { CategoryName, GroupName } from "../../domains/configuration/Category.ts"
+import { CategoryName, GroupName, withCategoryHidden } from "../../domains/configuration/Category.ts"
 import type { Category, CategoryGroup, Target } from "../../domains/configuration/Category.ts"
 import type { BudgetMonth, CategoryMonth } from "../../domains/transactions/BudgetMonth.ts"
 import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
@@ -141,3 +141,5 @@ export const emptyMonth: BudgetMonth = {
   lastMonth: [],
   spending: []
 }
+
+export const withHidden: ReadonlyArray<CategoryGroup> = withCategoryHidden(groups, categoryId(7), true)

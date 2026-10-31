@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import * as Private from "@sth-life/framework/Private.ts"
 import { Month } from "../../kernel/Month.ts"
 import { Account } from "./Account.ts"
-import { GroupEntry } from "./Category.ts"
+import { GroupEntry, shownGroups } from "./Category.ts"
 
 export const BudgetName = Schema.String.check(
   Schema.isNonEmpty({ message: "Name the budget" }),
@@ -53,9 +53,7 @@ export const shown = (setup: BudgetSetup, withHidden: boolean): BudgetSetup =>
     : {
         ...setup,
         accounts: setup.accounts.filter((account) => !account.closed),
-        groups: setup.groups
-          .filter((group) => !group.hidden)
-          .map((group) => ({ ...group, categories: group.categories.filter((category) => !category.hidden) }))
+        groups: shownGroups(setup.groups)
       }
 
 export const budgets = (firstMonth: Month, month: Month): boolean => month >= firstMonth

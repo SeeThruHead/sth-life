@@ -66,13 +66,22 @@ export const RenameCategory = Action.command("RenameCategory", {
   error: CategoryNotFound
 })
 
+export const SetCategoryHidden = Action.command("SetCategoryHidden", {
+  description:
+    "Hide a category from the budget (hidden: true) or show it again (hidden: false). Its money, activity and history stay as they are.",
+  input: { categoryId: CategoryId, hidden: Schema.Boolean },
+  success: CategoryEntry,
+  error: CategoryNotFound
+})
+
 export const ConfigurationApi = RpcGroup.make(
   GetBudget.rpc,
   CreateBudget.rpc,
   OpenAccount.rpc,
   AddGroup.rpc,
   AddCategory.rpc,
-  RenameCategory.rpc
+  RenameCategory.rpc,
+  SetCategoryHidden.rpc
 )
 
 export const ConfigurationTools = Toolkit.make(
@@ -81,5 +90,6 @@ export const ConfigurationTools = Toolkit.make(
   OpenAccount.tool,
   AddGroup.tool,
   AddCategory.tool,
-  RenameCategory.tool
+  RenameCategory.tool,
+  SetCategoryHidden.tool
 )

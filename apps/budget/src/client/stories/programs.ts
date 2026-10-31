@@ -58,6 +58,7 @@ import {
   added,
   movedCategory,
   movedGroup,
+  withCategoryHidden,
   noted,
   renamed,
   targeted,
@@ -179,6 +180,8 @@ const applied = (story: BudgetStory, out: BudgetUi.OutMessage): BudgetStory =>
       changed(story, { ...snapshot(story), month: assign(story.month, categoryId, amount) }),
     Rename: ({ categoryId, name }) =>
       changed(story, { ...snapshot(story), groups: renamed(story.groups, categoryId, name) }),
+    SetHidden: ({ categoryId, hidden }) =>
+      changed(story, { ...snapshot(story), groups: withCategoryHidden(story.groups, categoryId, hidden) }),
     AddCategory: ({ groupId, name }) =>
       changed(story, {
         ...snapshot(story),
@@ -308,6 +311,12 @@ export const budgetScreen = (
     month,
     ui
   )
+
+export const hiddenOpen = (appearance: Appearance) =>
+  budgetScreen(appearance, "hidden-open", SampleBudget.withHidden, SampleBudget.february, {
+    ...BudgetUi.initial,
+    showingHidden: true
+  })
 
 export const phoneBudget = (
   appearance: Appearance,

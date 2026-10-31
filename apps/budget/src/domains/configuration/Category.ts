@@ -73,6 +73,24 @@ export type CategoryGroup = typeof CategoryGroup.Type
 export const categoriesOf = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<Category> =>
   groups.flatMap((group) => group.categories)
 
+type Hideable = { readonly hidden: boolean; readonly categories: ReadonlyArray<{ readonly hidden: boolean }> }
+
+export const shownGroups = <G extends Hideable>(groups: ReadonlyArray<G>): ReadonlyArray<G> =>
+  groups
+    .filter((group) => !group.hidden)
+    .map((group) => ({ ...group, categories: group.categories.filter((category) => !category.hidden) }))
+
+export type HiddenCategory = { readonly id: CategoryId; readonly name: CategoryName; readonly group: GroupName }
+
+export const hiddenCategories = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<HiddenCategory> =>
+  groups
+    .filter((group) => !group.hidden)
+    .flatMap((group) =>
+      group.categories
+        .filter((category) => category.hidden)
+        .map((category) => ({ id: category.id, name: category.name, group: group.name }))
+    )
+
 const inEveryGroup = (
   groups: ReadonlyArray<CategoryGroup>,
   change: (category: Category) => Category
@@ -84,6 +102,13 @@ export const renamed = (
   name: CategoryName
 ): ReadonlyArray<CategoryGroup> =>
   inEveryGroup(groups, (category) => (category.id === categoryId ? { ...category, name } : category))
+
+export const withCategoryHidden = (
+  groups: ReadonlyArray<CategoryGroup>,
+  categoryId: CategoryId,
+  hidden: boolean
+): ReadonlyArray<CategoryGroup> =>
+  inEveryGroup(groups, (category) => (category.id === categoryId ? { ...category, hidden } : category))
 
 export const added = (
   groups: ReadonlyArray<CategoryGroup>,

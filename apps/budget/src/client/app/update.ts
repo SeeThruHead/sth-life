@@ -168,6 +168,10 @@ const budgetCommands = (out: BudgetUi.OutMessage, budget: BudgetData): Update.Co
       return [Commands.AddCategory({ groupId: out.groupId, name: out.name, month })]
     case "Assign":
       return [Commands.Assign({ categoryId: out.categoryId, month: budget.month.month, amount: out.amount })]
+    case "Rename":
+      return [Commands.RenameCategory({ categoryId: out.categoryId, name: out.name, month })]
+    case "SetHidden":
+      return [Commands.SetCategoryHidden({ categoryId: out.categoryId, hidden: out.hidden, month })]
     default:
       return notYet
   }

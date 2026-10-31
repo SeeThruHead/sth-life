@@ -68,6 +68,22 @@ const styles = stylex.create({
     ":hover": { backgroundColor: colors.railHover }
   },
   spacer: { display: "inline-block", width: "20px" },
+  popoverActions: { display: "flex", justifyContent: "flex-start", paddingTop: "8px" },
+  hide: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: "6px",
+    height: "28px",
+    paddingInline: "10px",
+    borderRadius: shape.radiusControl,
+    borderWidth: 0,
+    backgroundColor: { default: colors.empty, ":hover": colors.railHover },
+    color: colors.inkSoft,
+    fontFamily: shape.fontBody,
+    fontSize: "13px",
+    fontWeight: 650,
+    cursor: "pointer"
+  },
   groupRow: {
     height: rowHeight,
     backgroundColor: colors.bg,
@@ -120,6 +136,7 @@ const styles = stylex.create({
     }
   },
   nameCell: { paddingLeft: "4px", paddingRight: "12px", overflow: "hidden" },
+  nameCellOpen: { overflow: "visible", position: "relative", zIndex: 21 },
   nameStack: { display: "flex", flexDirection: "column", gap: "5px", justifyContent: "center" },
   nameLine: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", minWidth: 0 },
   nameStart: { display: "flex", alignItems: "center", gap: "6px", flex: "0 1 auto", minWidth: 0, maxWidth: "65%" },
@@ -227,6 +244,7 @@ export type GroupLine = {
 }
 
 export type TableMessages<M> = {
+  readonly hide: (id: string) => M
   readonly toggleAll: M
   readonly checkAll: M
   readonly toggleGroup: (id: string) => M
@@ -421,7 +439,18 @@ const renaming = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableMessa
               onCancel: messages.cancel,
               focus: messages.focus
             }),
-            ...fieldErrors(h, line.opened.errors)
+            ...fieldErrors(h, line.opened.errors),
+            h.div(sx(h, styles.popoverActions), [
+              h.button(
+                [
+                  ...sx(h, styles.hide),
+                  h.Type("button"),
+                  h.AriaLabel(`Hide ${line.name}`),
+                  h.OnClick(messages.hide(line.id), { propagation: "Stop" })
+                ],
+                [Icon(h, { name: "eyeOff", size: 14 }), "Hide"]
+              )
+            ])
           ]
         : []
   })
@@ -442,7 +471,7 @@ const showsStatus = (line: CategoryLine, compact: boolean): boolean => {
 const nameCell = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableMessages<M>, compact: boolean): Html => {
   const quiet = line.opened._tag === "Renaming"
 
-  return h.td(sx(h, styles.nameCell), [
+  return h.td(sx(h, styles.nameCell, line.opened._tag === "Renaming" && styles.nameCellOpen), [
     h.div(sx(h, styles.nameStack), [
       h.div(sx(h, styles.nameLine), [
         h.div(sx(h, styles.nameStart, compact && styles.nameAlone), [

@@ -67,6 +67,13 @@ describe("configuration actions", () => {
           .run({ categoryId: rent.id, name: CategoryName.make("Rent and insurance") })
           .pipe(run)
         assert.deepStrictEqual(renamed, { id: rent.id, name: "Rent and insurance", hidden: false })
+        const hidden = yield* Configuration.setCategoryHidden.run({ categoryId: rent.id, hidden: true }).pipe(run)
+        const listed = yield* Configuration.getBudget.run({}).pipe(run)
+        const shownAgain = yield* Configuration.setCategoryHidden.run({ categoryId: rent.id, hidden: false }).pipe(run)
+        assert.deepStrictEqual(
+          [hidden.hidden, listed.groups[0]?.categories.map((category) => category.name), shownAgain.hidden],
+          [true, ["Hydro"], false]
+        )
 
         const refused = yield* Effect.all([
           Configuration.addCategory
@@ -74,11 +81,12 @@ describe("configuration actions", () => {
             .pipe(run, Effect.flip),
           Configuration.renameCategory
             .run({ categoryId: missingCategory, name: CategoryName.make("Gone") })
-            .pipe(run, Effect.flip)
+            .pipe(run, Effect.flip),
+          Configuration.setCategoryHidden.run({ categoryId: missingCategory, hidden: true }).pipe(run, Effect.flip)
         ])
         assert.deepStrictEqual(
           refused.map((error) => error._tag),
-          ["GroupNotFound", "CategoryNotFound"]
+          ["GroupNotFound", "CategoryNotFound", "CategoryNotFound"]
         )
 
         const budget = yield* Configuration.getBudget.run({ withHidden: true }).pipe(run)

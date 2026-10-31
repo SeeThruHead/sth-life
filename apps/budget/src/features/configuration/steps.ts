@@ -9,7 +9,15 @@ import type { Month } from "../../kernel/Month.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
 import { Currency, shown } from "../../domains/configuration/Budget.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
-import type { AddCategory, AddGroup, CreateBudget, GetBudget, OpenAccount, RenameCategory } from "./contract.ts"
+import type {
+  AddCategory,
+  AddGroup,
+  CreateBudget,
+  GetBudget,
+  OpenAccount,
+  RenameCategory,
+  SetCategoryHidden
+} from "./contract.ts"
 
 export const getBudget = Effect.fnUntraced(function* (input: Action.Input<typeof GetBudget>) {
   const actor = yield* Actor
@@ -80,4 +88,11 @@ export const renameCategory = Effect.fnUntraced(function* (input: Action.Input<t
   const configuration = yield* Configuration
 
   return yield* configuration.renameCategory(actor.userId, input.categoryId, input.name)
+})
+
+export const setCategoryHidden = Effect.fnUntraced(function* (input: Action.Input<typeof SetCategoryHidden>) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+
+  return yield* configuration.setCategoryHidden(actor.userId, input.categoryId, input.hidden)
 })

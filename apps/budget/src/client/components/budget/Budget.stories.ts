@@ -123,6 +123,35 @@ export const Selecting: StoryObj = {
   }
 }
 
+export const Hiding: StoryObj = {
+  name: "Budget screen, hiding a category and showing it again",
+  render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "hiding"),
+  play: async ({ canvas, userEvent }) => {
+    await expect(canvas.queryByRole("region", { name: "Hidden categories" })).toBeNull()
+    await userEvent.click(await canvas.findByRole("button", { name: "Rename ☕ Coffee" }))
+    await userEvent.click(await canvas.findByRole("button", { name: "Hide ☕ Coffee" }))
+    await waitFor(() => expect(canvas.queryByRole("button", { name: "Rename ☕ Coffee" })).toBeNull())
+    const toggle = await canvas.findByRole("button", { name: "Hidden categories (1)" })
+    await expect(toggle).toHaveAttribute("aria-expanded", "false")
+    await userEvent.click(toggle)
+    const show = await canvas.findByRole("button", { name: "Show ☕ Coffee" })
+    const hidden = canvas.getByRole("region", { name: "Hidden categories" })
+    await expect(within(hidden).getByText("☕ Coffee")).toBeVisible()
+    await userEvent.click(show)
+    await expect(await canvas.findByRole("button", { name: "Rename ☕ Coffee" })).toBeVisible()
+    await waitFor(() => expect(canvas.queryByRole("region", { name: "Hidden categories" })).toBeNull())
+  }
+}
+
+export const HiddenOpen: StoryObj = {
+  name: "Budget screen, hidden categories open",
+  render: (_args, { globals }: Context) => Programs.hiddenOpen(appearanceOf(globals)),
+  play: async ({ canvas }) => {
+    const hidden = await canvas.findByRole("region", { name: "Hidden categories" })
+    await expect(within(hidden).getByRole("button", { name: "Show ☕ Coffee" })).toBeVisible()
+  }
+}
+
 export const Popovers: StoryObj = {
   name: "Budget table, renaming, adding, activity and moving money",
   render: (_args, { globals }: Context) => Programs.budgetTable(appearanceOf(globals), "popovers"),

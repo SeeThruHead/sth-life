@@ -48,3 +48,44 @@ Then(
     await expect(table.getByLabel(`Available in ${name}: ${available}`)).toBeVisible()
   }
 )
+
+const budgetTable = (page: Page) => page.getByRole("table", { name: "Budget" })
+
+When("I rename the category {string} to {string}", async ({ page }, name: string, renamed: string) => {
+  await onBudget(page)
+  await budgetTable(page)
+    .getByRole("button", { name: `Rename ${name}` })
+    .click()
+  await page.getByRole("textbox", { name: "Category name" }).fill(renamed)
+  await page.getByRole("textbox", { name: "Category name" }).press("Enter")
+  await expect(budgetTable(page).getByRole("button", { name: `Rename ${renamed}` })).toBeVisible()
+})
+
+When("I hide the category {string}", async ({ page }, name: string) => {
+  await onBudget(page)
+  await budgetTable(page)
+    .getByRole("button", { name: `Rename ${name}` })
+    .click()
+  await page.getByRole("button", { name: `Hide ${name}` }).click()
+})
+
+Then("the budget has no {string}", async ({ page }, name: string) => {
+  await onBudget(page)
+  await expect(budgetTable(page).getByRole("button", { name: `Rename ${name}` })).toHaveCount(0)
+})
+
+const hiddenList = async (page: Page) => {
+  await onBudget(page)
+  const toggle = page.getByRole("button", { name: /^Hidden categories/ })
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click()
+
+  return page.getByRole("region", { name: "Hidden categories" })
+}
+
+Then("{string} is among the hidden categories", async ({ page }, name: string) => {
+  await expect((await hiddenList(page)).getByText(name, { exact: true })).toBeVisible()
+})
+
+When("I show the hidden category {string}", async ({ page }, name: string) => {
+  await (await hiddenList(page)).getByRole("button", { name: `Show ${name}` }).click()
+})

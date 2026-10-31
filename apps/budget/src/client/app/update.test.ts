@@ -372,7 +372,7 @@ describe("the live budget", () => {
     assert.deepStrictEqual(names(added), ["OpenAccount"])
   })
 
-  it("stepping the month reads the next one, groups and categories are added, and the other actions aren't connected yet", () => {
+  it("stepping the month reads the next one, categories are added, assigned, renamed and hidden, and the other actions aren't connected yet", () => {
     const stepped = update(started, Message.GotBudget({ message: BudgetUi.Message.SteppedMonth({ step: 1 }) }))
     const undone = update(started, Message.GotBudget({ message: BudgetUi.Message.PressedUndo() }))
     const looked = update(started, Message.GotBudget({ message: BudgetUi.Message.ToggledBreakdown() }))
@@ -398,6 +398,13 @@ describe("the live budget", () => {
       Message.GotBudget({ message: BudgetUi.Message.Saved() })
     ])
     assert.deepStrictEqual(names(assigned), ["Assign"])
+    const renamedCategory = run(started, [
+      Message.GotBudget({ message: BudgetUi.Message.StartedRenaming({ categoryId }) }),
+      Message.GotBudget({ message: BudgetUi.Message.Typed({ text: "Rent" }) }),
+      Message.GotBudget({ message: BudgetUi.Message.Saved() })
+    ])
+    const hiddenCategory = update(started, Message.GotBudget({ message: BudgetUi.Message.PressedHide({ categoryId }) }))
+    assert.deepStrictEqual([names(renamedCategory), names(hiddenCategory)], [["RenameCategory"], ["SetCategoryHidden"]])
     assert.deepStrictEqual(names(looked), [])
     assert.strictEqual(budgetOf(looked.model).month.month, Sample.budget.month.month)
     assert.deepStrictEqual(

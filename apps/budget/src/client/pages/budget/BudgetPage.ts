@@ -3,6 +3,8 @@ import { defineView } from "foldkit/submodel"
 import type { Look } from "@sth-life/framework/client/theme/themes.ts"
 import { Option } from "effect"
 import { BudgetTable } from "../../components/budget/BudgetTable.ts"
+import { HiddenCategories } from "../../components/budget/HiddenCategories.ts"
+import { hiddenCategories } from "../../../domains/configuration/Category.ts"
 import { CategoryBar, QuickFilters } from "../../components/budget/FilterBar.ts"
 import { MonthHeader } from "../../components/budget/MonthHeader.ts"
 import type { AssignOption } from "../../components/budget/MonthHeader.ts"
@@ -21,7 +23,7 @@ import { TargetMessage } from "./target.ts"
 import type { TargetDraft } from "./target.ts"
 import type { AutoAssign } from "../../../domains/transactions/BudgetMonth.ts"
 import type { Scope } from "./update.ts"
-import { Message } from "./update.ts"
+import { Message, shownData } from "./update.ts"
 import type { Data, Model } from "./update.ts"
 
 const category = (id: string) => CategoryId.make(id)
@@ -29,6 +31,7 @@ const category = (id: string) => CategoryId.make(id)
 const group = (id: string) => CategoryGroupId.make(id)
 
 const messages: TableMessages<Message> = {
+  hide: (id) => Message.PressedHide({ categoryId: category(id) }),
   toggleAll: Message.ToggledAllGroups(),
   checkAll: Message.CheckedAll(),
   toggleGroup: (id) => Message.ToggledGroup({ groupId: group(id) }),
@@ -66,7 +69,15 @@ export type ScreenProps = {
 }
 
 export const table = (props: ScreenProps, h: HtmlBuilder<Message>): Html =>
-  BudgetTable(h, { ...tableFrom(props.data, props.ui), compact: props.phone === true, messages })
+  BudgetTable(h, { ...tableFrom(shownData(props.data), props.ui), compact: props.phone === true, messages })
+
+const hidden = (props: ScreenProps, h: HtmlBuilder<Message>): ReadonlyArray<Html> =>
+  HiddenCategories(h, {
+    open: props.ui.showingHidden,
+    categories: hiddenCategories(props.data.groups),
+    onToggle: Message.ToggledHidden(),
+    onShow: (id) => Message.PressedShow({ categoryId: category(id) })
+  })
 
 const choice = (label: string, amount: string, onPress: Option.Option<Message>): AssignOption<Message> => ({
   label,
@@ -152,17 +163,21 @@ const categoryBar = (props: ScreenProps, h: HtmlBuilder<Message>): Html =>
     }))
   })
 
-export const screen = (props: ScreenProps, h: HtmlBuilder<Message>): Html =>
-  BudgetShell(h, {
+export const screen = (everything: ScreenProps, h: HtmlBuilder<Message>): Html => {
+  const props = { ...everything, data: shownData(everything.data) }
+
+  return BudgetShell(h, {
     header: header(props, h),
     filters: filters(props, h),
     bar: categoryBar(props, h),
     table: props.loading === true ? BudgetSkeleton(h) : table(props, h),
+    below: props.loading === true ? [] : hidden(everything, h),
     inspector: inspector(props, h),
     phone: props.phone === true,
     selecting: inspectorFrom(props.data, props.ui)._tag === "Selection",
     onEscape: escapeClears(props.ui) ? Option.some(Message.ClosedInspector()) : Option.none()
   })
+}
 
 const target = (message: TargetMessage) => Message.GotTarget({ message })
 

@@ -119,6 +119,22 @@ describe("budget page", () => {
     })
   })
 
+  it("hiding from the rename popover closes it, unselects the category and sends it hidden; the hidden list opens and shows one again", () => {
+    const hidden = run([
+      Message.ClickedRow({ categoryId: coffee }),
+      Message.StartedRenaming({ categoryId: coffee }),
+      Message.PressedHide({ categoryId: coffee })
+    ])
+    expect(hidden.outMessage).toEqual(OutMessage.SetHidden({ categoryId: coffee, hidden: true }))
+    expect([hidden.model.opened._tag, hidden.model.selected]).toEqual(["Closed", []])
+    const toggled = run([Message.ToggledHidden()], hidden.model)
+    expect(toggled.model.showingHidden).toBe(true)
+    expect(run([Message.ToggledHidden()], toggled.model).model.showingHidden).toBe(false)
+    expect(run([Message.PressedShow({ categoryId: coffee })], toggled.model).outMessage).toEqual(
+      OutMessage.SetHidden({ categoryId: coffee, hidden: false })
+    )
+  })
+
   it("adding a category to a group sends its name", () => {
     const added = run([
       Message.StartedAdding({ groupId: flexible }),

@@ -113,6 +113,19 @@ export const AddCategory = Command.define("AddCategory", {
   execute: ({ groupId, name, month }) => changed(ConfigurationSteps.addCategory({ groupId, name }), month)
 })
 
+export const RenameCategory = Command.define("RenameCategory", {
+  args: { categoryId: CategoryId, name: CategoryName, month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ categoryId, name, month }) => changed(ConfigurationSteps.renameCategory({ categoryId, name }), month)
+})
+
+export const SetCategoryHidden = Command.define("SetCategoryHidden", {
+  args: { categoryId: CategoryId, hidden: Schema.Boolean, month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ categoryId, hidden, month }) =>
+    changed(ConfigurationSteps.setCategoryHidden({ categoryId, hidden }), month)
+})
+
 export const Assign = Command.define("Assign", {
   args: { categoryId: CategoryId, month: Month, amount: Milliunits },
   messages: [Message.BudgetRead, Message.Failed],

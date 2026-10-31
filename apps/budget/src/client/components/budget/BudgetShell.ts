@@ -43,6 +43,7 @@ export type BudgetShellProps<M> = {
   readonly filters: Html
   readonly bar: Html
   readonly table: Html
+  readonly below: ReadonlyArray<Html>
   readonly inspector: Html
   readonly phone: boolean
   readonly selecting: boolean
@@ -74,6 +75,9 @@ export const BudgetShell = <M>(h: HtmlBuilder<M>, props: BudgetShellProps<M>): H
     [...sx(h, styles.page), ...escaping(h, props.onEscape)],
     [
       h.div(sx(h, styles.top), [props.header, props.filters]),
-      h.div(sx(h, styles.body), [h.div(sx(h, styles.main), [props.bar, props.table]), ...side(h, props)])
+      h.div(sx(h, styles.body), [
+        h.div(sx(h, styles.main), [props.bar, props.table, ...props.below]),
+        ...side(h, props)
+      ])
     ]
   )

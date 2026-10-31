@@ -248,6 +248,34 @@ describe("traces", () => {
     }).pipe(Effect.provide(Traced))
   )
 
+  it.effect("hiding a category checks it exists and records it hidden on the person's store", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+      const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+      const rent = yield* Configuration.addCategory
+        .run({ groupId: bills.id, name: CategoryName.make("Rent") })
+        .pipe(run)
+
+      assert.deepStrictEqual(
+        yield* traceOf(Configuration.setCategoryHidden.run({ categoryId: rent.id, hidden: true }).pipe(run)),
+        [
+          ...under(
+            "SetCategoryHidden",
+            inTransaction(
+              under("Configuration.setCategoryHidden", [
+                ...under("Configuration.requireCategory", storedRead),
+                "ConfigurationRepo.record"
+              ])
+            )
+          ),
+          "SetCategoryHidden > LiveStore.commit"
+        ]
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
   it.effect("moving money checks both categories and records the move", () =>
     Effect.gen(function* () {
       yield* atNow

@@ -78,6 +78,11 @@ export class Configuration extends Context.Service<
       categoryId: CategoryId,
       name: CategoryName
     ): Effect.Effect<CategoryEntry, CategoryNotFound>
+    setCategoryHidden(
+      userId: UserId,
+      categoryId: CategoryId,
+      hidden: boolean
+    ): Effect.Effect<CategoryEntry, CategoryNotFound>
     requireCategory(userId: UserId, categoryId: CategoryId): Effect.Effect<CategoryEntry, CategoryNotFound>
     requireMonth(userId: UserId, month: Month): Effect.Effect<void, NoBudget | BeforeBudget>
     requireOpenAccount(userId: UserId, accountId: AccountId): Effect.Effect<Account, AccountNotFound | AccountClosed>
@@ -178,6 +183,18 @@ export class Configuration extends Context.Service<
         return { ...category, name }
       })
 
+      const setCategoryHidden = Effect.fn("Configuration.setCategoryHidden")(function* (
+        userId: UserId,
+        categoryId: CategoryId,
+        hidden: boolean
+      ) {
+        const category = yield* requireCategory(userId, categoryId)
+        const changed = hidden ? events.categoryHidden({ id: categoryId }) : events.categoryShown({ id: categoryId })
+        yield* repo.record(userId, changed).pipe(Effect.orDie)
+
+        return { ...category, hidden }
+      })
+
       const requireMonth = Effect.fn("Configuration.requireMonth")(function* (userId: UserId, month: Month) {
         const { budget } = yield* withBudget(userId)
         if (!budgets(budget.firstMonth, month)) return yield* new BeforeBudget({ month, firstMonth: budget.firstMonth })
@@ -205,6 +222,7 @@ export class Configuration extends Context.Service<
         addGroup,
         addCategory,
         renameCategory,
+        setCategoryHidden,
         requireCategory,
         requireMonth,
         requireOpenAccount

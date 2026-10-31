@@ -7,7 +7,8 @@ import {
   CategoryNameInput,
   GroupName,
   GroupNameInput,
-  categoriesOf
+  categoriesOf,
+  shownGroups
 } from "../../../domains/configuration/Category.ts"
 import type { CategoryGroup } from "../../../domains/configuration/Category.ts"
 import { assignedFrom, typedAmount } from "../../../domains/transactions/Assigning.ts"
@@ -77,7 +78,8 @@ export const Model = Schema.Struct({
   search: Schema.String,
   inspector: Inspector,
   dragging: Schema.Option(Drag),
-  over: Schema.Option(Drop)
+  over: Schema.Option(Drop),
+  showingHidden: Schema.Boolean
 })
 export type Model = typeof Model.Type
 
@@ -90,7 +92,8 @@ export const initial: Model = {
   search: "",
   inspector: freshInspector,
   dragging: Option.none(),
-  over: Option.none()
+  over: Option.none(),
+  showingHidden: false
 }
 
 export const Message = defineMessageUnion({
@@ -108,6 +111,9 @@ export const Message = defineMessageUnion({
   Typed: { text: Schema.String },
   Saved: {},
   Cancelled: {},
+  PressedHide: { categoryId: CategoryId },
+  ToggledHidden: {},
+  PressedShow: { categoryId: CategoryId },
   Stayed: {},
   HeldShift: { held: Schema.Boolean },
   Focused: {},
@@ -141,6 +147,7 @@ export type Message = typeof Message.Type
 export const OutMessage = defineMessageUnion({
   Assign: { categoryId: CategoryId, amount: Milliunits },
   Rename: { categoryId: CategoryId, name: CategoryName },
+  SetHidden: { categoryId: CategoryId, hidden: Schema.Boolean },
   AddCategory: { groupId: CategoryGroupId, name: CategoryName },
   AddGroup: { name: GroupName },
   StepMonth: { step: Schema.Literals([-1, 1]) },
@@ -374,8 +381,10 @@ const dropped = (model: Model, data: Data): Return => {
 const sameDrop = (left: Option.Option<Drop>, right: Drop): boolean =>
   Option.exists(left, (drop) => dropEquivalence(drop, right))
 
+export const shownData = <D extends Data>(data: D): D => ({ ...data, groups: shownGroups(data.groups) })
+
 export const update = (model: Model, message: Message, data: Data): Return =>
-  selecting(model, respond(model, message, data))
+  selecting(model, respond(model, message, shownData(data)))
 
 const respond = (model: Model, message: Message, data: Data): Return =>
   Message.match<Return>(message, {
@@ -393,6 +402,12 @@ const respond = (model: Model, message: Message, data: Data): Return =>
     Typed: ({ text }) => ({ model: typed(model, text) }),
     Saved: () => saved(model, data),
     Cancelled: () => ({ model: opening(model, closed) }),
+    PressedHide: ({ categoryId }) => ({
+      model: { ...opening(model, closed), selected: model.selected.filter((id) => id !== categoryId) },
+      outMessage: OutMessage.SetHidden({ categoryId, hidden: true })
+    }),
+    ToggledHidden: () => ({ model: { ...model, showingHidden: !model.showingHidden } }),
+    PressedShow: ({ categoryId }) => ({ model, outMessage: OutMessage.SetHidden({ categoryId, hidden: false }) }),
     Stayed: () => ({ model }),
     HeldShift: ({ held }) => ({ model: { ...model, shift: held } }),
     Focused: () => ({ model }),

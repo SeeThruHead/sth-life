@@ -12,10 +12,13 @@ import {
   added,
   categoriesOf,
   groupOf,
+  hiddenCategories,
+  withCategoryHidden,
   movedCategory,
   movedGroup,
   noted,
   renamed,
+  shownGroups,
   targetDate,
   targeted,
   withGroup
@@ -46,6 +49,20 @@ describe("Category", () => {
     assert.isFalse(Schema.is(CategoryNameInput)(""))
     assert.throws(() => Schema.decodeSync(GroupNameInput)("   "))
     assert.throws(() => Schema.decodeSync(GroupNameInput)("x".repeat(51)))
+  })
+
+  it("a hidden category leaves the shown groups and is listed with its group, unless its whole group is hidden", () => {
+    const groups = withCategoryHidden(
+      [group(1, [category(1), category(2)]), { ...group(2, [category(3)]), hidden: true }],
+      category(2).id,
+      true
+    )
+
+    assert.deepStrictEqual(layout(shownGroups(groups)), [["C1"]])
+    assert.deepStrictEqual(hiddenCategories(groups), [
+      { id: category(2).id, name: category(2).name, group: GroupName.make("G1") }
+    ])
+    assert.deepStrictEqual(hiddenCategories(withCategoryHidden(groups, category(2).id, false)), [])
   })
 
   it("a target's date must be picked", () => {
