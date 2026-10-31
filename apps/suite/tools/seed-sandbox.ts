@@ -8,7 +8,11 @@ import { Month } from "budget/kernel/Month.ts"
 
 const origin = process.argv[2] ?? "http://localhost:3303"
 
-const person = { username: "sandbox", password: "sandbox", displayName: "Sandbox" }
+const person = {
+  username: process.env["SANDBOX_USER"] ?? "shane",
+  password: process.env["SANDBOX_PASSWORD"] ?? "sandbox",
+  displayName: "Shane"
+}
 
 const up = HttpClient.get(`${origin}/healthz`).pipe(
   Effect.flatMap(HttpClientResponse.filterStatusOk),
@@ -45,8 +49,8 @@ const seed = Effect.gen(function* () {
   if (!fresh) return yield* Console.log("sandbox: the sandbox person exists already; nothing seeded")
   const api = yield* rpcAs(cookie)
   yield* api.ConnectYnab({ token: Schema.decodeSync(YnabTokenInput)("fake-token") })
-  yield* api.StartYnabCopy({ start: Month.make("2026-09") })
-  yield* Console.log("sandbox: seeded the fake plan; log in as sandbox / sandbox")
+  yield* api.StartYnabCopy({ start: Month.make(process.env["SANDBOX_START"] ?? "2026-09") })
+  yield* Console.log(`sandbox: seeded the plan; log in as ${person.username} / ${person.password}`)
 }).pipe(Effect.scoped, Effect.provide(FetchHttpClient.layer))
 
 BunRuntime.runMain(seed)

@@ -1,0 +1,235 @@
+{
+  "planName": "Sample household",
+  "today": "2026-10-31",
+  "start": "2026-08",
+  "readyToAssign": 1000,
+  "accounts": [
+    {
+      "name": "Bank Chequing",
+      "type": "checking",
+      "onBudget": true,
+      "balance": 3500
+    },
+    {
+      "name": "Bank Savings",
+      "type": "savings",
+      "onBudget": true,
+      "balance": 5000
+    },
+    {
+      "name": "Bank FHSA",
+      "type": "savings",
+      "onBudget": true,
+      "balance": 4000
+    },
+    {
+      "name": "Bank TFSA",
+      "type": "otherAsset",
+      "onBudget": false,
+      "balance": 12000
+    }
+  ],
+  "pay": {
+    "payee": "Acme Payroll",
+    "account": "Bank Chequing",
+    "amount": 3000,
+    "days": [15, 0]
+  },
+  "moves": [
+    {
+      "from": "Bank Chequing",
+      "to": "Bank Savings",
+      "amount": 1200,
+      "day": 16
+    },
+    {
+      "from": "Bank Chequing",
+      "to": "Bank FHSA",
+      "amount": 900,
+      "day": 16
+    }
+  ],
+  "groups": [
+    {
+      "name": "Home",
+      "categories": [
+        {
+          "name": "Rent",
+          "monthly": 1500,
+          "bill": {
+            "payee": "Sample Property Co",
+            "account": "Bank Chequing",
+            "day": 1
+          }
+        },
+        {
+          "name": "Electricity",
+          "monthly": 90,
+          "bill": {
+            "payee": "Sample Power",
+            "account": "Bank Chequing",
+            "day": 18,
+            "varies": true
+          }
+        },
+        {
+          "name": "Gas",
+          "monthly": 60,
+          "bill": {
+            "payee": "Sample Gas Co",
+            "account": "Bank Chequing",
+            "day": 20,
+            "varies": true
+          }
+        },
+        {
+          "name": "Water",
+          "monthly": 40,
+          "bill": {
+            "payee": "Sample City Water",
+            "account": "Bank Chequing",
+            "day": 25,
+            "varies": true
+          }
+        },
+        {
+          "name": "Tenant Insurance",
+          "monthly": 20,
+          "bill": {
+            "payee": "Sample Insurance Co",
+            "account": "Bank Chequing",
+            "day": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bills",
+      "categories": [
+        {
+          "name": "Phone & Internet",
+          "monthly": 80,
+          "bill": {
+            "payee": "Sample Telecom",
+            "account": "Bank Chequing",
+            "day": 12
+          }
+        },
+        {
+          "name": "Subscriptions",
+          "monthly": 40,
+          "spend": {
+            "payees": ["Sample Streaming", "Sample Music", "Sample Video", "Sample Cloud"],
+            "account": "Bank Chequing",
+            "count": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "Everyday",
+      "categories": [
+        {
+          "name": "Groceries",
+          "monthly": 400,
+          "spend": {
+            "payees": ["Corner Grocer", "Fresh Market", "Bulk Foods", "Farm Stand"],
+            "account": "Bank Chequing",
+            "count": 7
+          }
+        },
+        {
+          "name": "Takeout",
+          "monthly": 100,
+          "over": true,
+          "spend": {
+            "payees": ["Noodle Bar", "Pizza Place"],
+            "account": "Bank Chequing",
+            "count": 3
+          }
+        },
+        {
+          "name": "Transit & Rides",
+          "monthly": 80,
+          "spend": {
+            "payees": ["City Transit", "Ride Share", "Regional Train"],
+            "account": "Bank Chequing",
+            "count": 5
+          }
+        },
+        {
+          "name": "Household",
+          "monthly": 50,
+          "spend": {
+            "payees": ["Hardware Store", "Online Store", "Dollar Store"],
+            "account": "Bank Chequing",
+            "count": 3
+          }
+        },
+        {
+          "name": "Personal Care",
+          "monthly": 30,
+          "spend": {
+            "payees": ["Pharmacy"],
+            "account": "Bank Chequing",
+            "count": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fun",
+      "categories": [
+        {
+          "name": "Tech & Gadgets",
+          "monthly": 120,
+          "spend": {
+            "payees": ["Online Store", "Electronics Store"],
+            "account": "Bank Chequing",
+            "count": 2
+          }
+        },
+        {
+          "name": "Entertainment",
+          "monthly": 50,
+          "spend": {
+            "payees": ["Cinema", "Game Store"],
+            "account": "Bank Chequing",
+            "count": 2
+          }
+        },
+        {
+          "name": "Gifts",
+          "monthly": 30,
+          "spend": {
+            "payees": ["Online Store", "Bookshop"],
+            "account": "Bank Chequing",
+            "count": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "Goals",
+      "categories": [
+        {
+          "name": "House",
+          "holds": ["Bank Savings", "Bank FHSA"],
+          "goal": 50000
+        },
+        {
+          "name": "TFSA",
+          "monthly": 900,
+          "saving": {
+            "to": "Bank TFSA",
+            "day": 16
+          }
+        },
+        {
+          "name": "Emergency Fund",
+          "buffer": true
+        }
+      ]
+    }
+  ]
+}

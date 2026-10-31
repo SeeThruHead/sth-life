@@ -23,8 +23,12 @@ export YNAB_WRITE_ANSWERS=../../packages/ynab/fixtures
 export YNAB_TOKEN_KEY="$key"
 export WISH_FARM_BUDGET_TOKEN_KEY="$key"
 if [ "${1:-}" = "--fake" ]; then
-  export YNAB_FIXTURES=../../packages/ynab/fixtures
-  echo "sandbox: YNAB answers from the fake plan in packages/ynab/fixtures"
+  plan_spec="${SANDBOX_PLAN:-$HOME/.config/sth-life/sandbox-plan.json}"
+  [ -f "$plan_spec" ] || plan_spec=../../packages/ynab/tools/sample-plan.json
+  bun ../../packages/ynab/tools/sample-plan.ts "$plan_spec" "$data/ynab-plan"
+  export YNAB_FIXTURES="$data/ynab-plan"
+  export SANDBOX_START="$(bun -e "console.log((await Bun.file('$plan_spec').json()).start)")"
+  echo "sandbox: YNAB answers from the plan in $plan_spec"
 fi
 
 trap 'kill 0' EXIT INT TERM

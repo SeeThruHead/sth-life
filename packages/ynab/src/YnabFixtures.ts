@@ -12,6 +12,7 @@ type Files = {
   readonly scheduled: unknown
   readonly transactions: unknown
   readonly payees: unknown
+  readonly byMonth: ReadonlyMap<string, unknown>
 }
 
 type Route = { readonly pattern: RegExp; readonly body: (match: ReadonlyArray<string>, sent: unknown) => unknown }
@@ -37,7 +38,7 @@ const reads = (files: Files): ReadonlyArray<Route> => [
   { pattern: /^\/plans\/[^/]+\/categories$/, body: () => files.categories },
   { pattern: /^\/plans\/[^/]+\/accounts$/, body: () => files.accounts },
   { pattern: /^\/plans\/[^/]+\/months$/, body: () => files.months },
-  { pattern: /^\/plans\/[^/]+\/months\/[^/]+$/, body: () => files.month },
+  { pattern: /^\/plans\/[^/]+\/months\/([^/]+)$/, body: (match) => files.byMonth.get(String(match[1])) ?? files.month },
   { pattern: /^\/plans\/[^/]+\/scheduled_transactions$/, body: () => files.scheduled },
   { pattern: /^\/plans\/[^/]+\/transactions$/, body: () => files.transactions },
   { pattern: /^\/plans\/[^/]+\/payees$/, body: () => files.payees },
@@ -106,7 +107,26 @@ const load = (folder: string) =>
       ].map((name) => read(folder, name))
     )
 
-    return { plans, categories, accounts, month, months, scheduled, transactions, payees }
+    const listed = [at(at(months, "data"), "months")].flat().map((entry) => String(at(entry, "month")))
+    const found = await Promise.all(
+      listed.map(async (key) => {
+        const file = Bun.file(`${folder}/month-${key}.json`)
+
+        return (await file.exists()) ? [[key, await file.json()] as const] : []
+      })
+    )
+
+    return {
+      plans,
+      categories,
+      accounts,
+      month,
+      months,
+      scheduled,
+      transactions,
+      payees,
+      byMonth: new Map(found.flat())
+    }
   })
 
 export const http = (folder: string): Layer.Layer<HttpClient.HttpClient> =>

@@ -1,3 +1,5 @@
+import { cp, mkdtemp, readdir } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { assert, describe, it } from "@effect/vitest"
 import { ConfigProvider, Effect, Layer, Option, Ref } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http"
@@ -66,6 +68,33 @@ describe("YNAB sample fixtures", () => {
       const ynab = yield* YnabClient
       assert.isFunction(ynab.plans)
     }).pipe(Effect.provide(YnabFixtures.clientFromConfig.pipe(Layer.provide(FetchHttpClient.layer))))
+  )
+
+  it.effect("a month with its own file answers from it, and every other month from the current one", () =>
+    Effect.gen(function* () {
+      const folder = yield* Effect.promise(async () => {
+        const source = new URL("../fixtures", import.meta.url).pathname
+        const target = await mkdtemp(`${tmpdir()}/ynab-months-`)
+        await cp(source, target, { recursive: true })
+        const current = await Bun.file(`${source}/month-current.json`).json()
+        await Bun.write(
+          `${target}/month-2026-08-01.json`,
+          JSON.stringify({ data: { month: { ...current.data.month, month: "2026-08-01", note: "its own" } } })
+        )
+
+        return target
+      })
+      const months = yield* Effect.gen(function* () {
+        const ynab = yield* YnabClient
+        const own = yield* ynab.month(token, "plan", "2026-08-01")
+        const other = yield* ynab.month(token, "plan", "2024-11-01")
+
+        return [own.month, other.month]
+      }).pipe(Effect.provide(YnabClient.layer.pipe(Layer.provide(YnabFixtures.http(folder)))))
+
+      assert.strictEqual(months[0], "2026-08-01")
+      assert.notStrictEqual(months[1], "2026-08-01")
+    })
   )
 
   it.effect("read-only sends every read to YNAB and answers every write itself", () =>
