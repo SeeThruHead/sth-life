@@ -12,6 +12,7 @@ import type { Crypto } from "effect"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import type { Today } from "@sth-life/kernel/Today.ts"
 import type { TimeTravel } from "@sth-life/framework/client/api/TimeTravel.ts"
+import type { History } from "@sth-life/framework/client/api/History.ts"
 import { pickedDay } from "@sth-life/framework/TimeTravelContract.ts"
 import { addMonths } from "../../kernel/Month.ts"
 import { milliunits } from "../../kernel/Money.ts"
@@ -48,6 +49,7 @@ export type Phone =
   | Transactions
   | Today
   | TimeTravel
+  | History
 
 export type Return = Update.Return<Model, Message, Phone>
 
@@ -191,6 +193,10 @@ const budgetCommands = (out: BudgetUi.OutMessage, budget: BudgetData): Update.Co
       return [Commands.RenameCategory({ categoryId: out.categoryId, name: out.name, month })]
     case "SetHidden":
       return [Commands.SetCategoryHidden({ categoryId: out.categoryId, hidden: out.hidden, month })]
+    case "Undo":
+      return [Commands.Undo({ month })]
+    case "Redo":
+      return [Commands.Redo({ month })]
     default:
       return notYet
   }
@@ -301,6 +307,10 @@ const registerCommands = (
       return forEach(out.transactionIds, (transactionIds) =>
         Commands.FlagEntries({ transactionIds, flag: out.flag, month })
       )
+    case "Undo":
+      return [Commands.Undo({ month })]
+    case "Redo":
+      return [Commands.Redo({ month })]
     default:
       return notYet
   }
@@ -371,6 +381,15 @@ export const update = (model: Model, message: Message): Return =>
     DismissedNotice: () => ({ model: { ...model, notice: Option.none() } }),
     Navigated: ({ destination }) => onReady(model, (session) => ({ session: navigated(session, destination) })),
     BudgetRead: ({ budget }) => onReady(model, (session) => budgetRead(session, budget)),
+    Changed: ({ budget, history }) => {
+      const read = onReady(model, (session) => budgetRead(session, budget))
+
+      return { ...read, model: { ...read.model, history } }
+    },
+    PressedUndo: () =>
+      onReady(model, (session) => ({ session, commands: [Commands.Undo({ month: shownMonth(session) })] })),
+    PressedRedo: () =>
+      onReady(model, (session) => ({ session, commands: [Commands.Redo({ month: shownMonth(session) })] })),
     StoreChanged: () =>
       onReady(model, (session) => ({
         session,

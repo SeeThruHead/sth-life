@@ -52,6 +52,9 @@ export const initialUi: Ui = {
   report: "balances"
 }
 
+export const History = Schema.Struct({ canUndo: Schema.Boolean, canRedo: Schema.Boolean })
+export type History = typeof History.Type
+
 export const Session = Schema.Union([
   Schema.TaggedStruct("Loading", {}),
   Schema.TaggedStruct("SignedOut", { auth: Auth.Model }),
@@ -70,7 +73,8 @@ export const Model = Schema.Struct({
   offline: Schema.Boolean,
   demo: Schema.Boolean,
   travelling: Schema.Boolean,
-  travelOpen: Schema.Boolean
+  travelOpen: Schema.Boolean,
+  history: History
 })
 export type Model = typeof Model.Type
 
@@ -85,7 +89,8 @@ export const initial = (width: number, origin: string, pocketId: boolean, demo =
   notice: Option.none(),
   offline: false,
   travelling: false,
-  travelOpen: false
+  travelOpen: false,
+  history: { canUndo: false, canRedo: false }
 })
 
 export const ready = (data: Data): Ready => ({ _tag: "Ready", data, at: { _tag: "Budget" }, ui: initialUi })

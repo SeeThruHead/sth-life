@@ -13,6 +13,7 @@ import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import { TimeTravel } from "@sth-life/framework/client/api/TimeTravel.ts"
 import { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
+import { History } from "@sth-life/framework/client/api/History.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
@@ -87,83 +88,97 @@ export const ReadBudget = Command.define("ReadBudget", {
     )
 })
 
-export const OpenAccount = Command.define("OpenAccount", {
-  args: { name: AccountName, balance: Milliunits, type: AccountType, month: Schema.Option(Month) },
-  messages: [Message.BudgetRead, Message.Failed],
-  execute: ({ name, balance, type, month }) =>
-    asUser(ConfigurationSteps.openAccount({ name, ...openedAs(type), balance })).pipe(
-      Effect.andThen(budgetRead(month)),
-      Effect.map((budget) => Message.BudgetRead({ budget })),
-      Effect.catch(failed)
-    )
-})
+const afterwards = (month: Option.Option<Month>) =>
+  Effect.all({ budget: budgetRead(month), history: Effect.flatMap(History, (history) => history.standing) }).pipe(
+    Effect.map(Message.Changed)
+  )
 
 const changed = <A, E, R>(change: Effect.Effect<A, E, R>, month: Option.Option<Month>) =>
-  asUser(change).pipe(
-    Effect.andThen(budgetRead(month)),
-    Effect.map((budget) => Message.BudgetRead({ budget })),
+  Effect.flatMap(History, (history) => history.record(asUser(change))).pipe(
+    Effect.andThen(afterwards(month)),
     Effect.catch(failed)
   )
 
+export const OpenAccount = Command.define("OpenAccount", {
+  args: { name: AccountName, balance: Milliunits, type: AccountType, month: Schema.Option(Month) },
+  messages: [Message.Changed, Message.Failed],
+  execute: ({ name, balance, type, month }) =>
+    changed(ConfigurationSteps.openAccount({ name, ...openedAs(type), balance }), month)
+})
+
+export const Undo = Command.define("Undo", {
+  args: { month: Schema.Option(Month) },
+  messages: [Message.Changed, Message.Failed],
+  execute: ({ month }) =>
+    Effect.flatMap(History, (history) => history.undo).pipe(Effect.andThen(afterwards(month)), Effect.catch(failed))
+})
+
+export const Redo = Command.define("Redo", {
+  args: { month: Schema.Option(Month) },
+  messages: [Message.Changed, Message.Failed],
+  execute: ({ month }) =>
+    Effect.flatMap(History, (history) => history.redo).pipe(Effect.andThen(afterwards(month)), Effect.catch(failed))
+})
+
 export const AddGroup = Command.define("AddGroup", {
   args: { name: GroupName, month: Schema.Option(Month) },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ name, month }) => changed(ConfigurationSteps.addGroup({ name }), month)
 })
 
 export const AddCategory = Command.define("AddCategory", {
   args: { groupId: CategoryGroupId, name: CategoryName, month: Schema.Option(Month) },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ groupId, name, month }) => changed(ConfigurationSteps.addCategory({ groupId, name }), month)
 })
 
 export const RenameCategory = Command.define("RenameCategory", {
   args: { categoryId: CategoryId, name: CategoryName, month: Schema.Option(Month) },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ categoryId, name, month }) => changed(ConfigurationSteps.renameCategory({ categoryId, name }), month)
 })
 
 export const CloseAccount = Command.define("CloseAccount", {
   args: { accountId: AccountId, month: Schema.Option(Month) },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ accountId, month }) => changed(ConfigurationSteps.closeAccount({ accountId }), month)
 })
 
 export const ReopenAccount = Command.define("ReopenAccount", {
   args: { accountId: AccountId, month: Schema.Option(Month) },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ accountId, month }) => changed(ConfigurationSteps.reopenAccount({ accountId }), month)
 })
 
 export const SetCategoryHidden = Command.define("SetCategoryHidden", {
   args: { categoryId: CategoryId, hidden: Schema.Boolean, month: Schema.Option(Month) },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ categoryId, hidden, month }) =>
     changed(ConfigurationSteps.setCategoryHidden({ categoryId, hidden }), month)
 })
 
 export const MoveMoney = Command.define("MoveMoney", {
   args: { month: Month, move: Move },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ month, move }) => changed(MoneySteps.moveMoney({ month, ...move }), Option.some(month))
 })
 
 export const AutoAssign = Command.define("AutoAssign", {
   args: { month: Month, kind: AutoAssignKind, categoryIds: Schema.Array(CategoryId) },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ month, kind, categoryIds }) =>
     changed(TransactionsSteps.autoAssign({ month, kind, categoryIds }), Option.some(month))
 })
 
 export const SetTarget = Command.define("SetTarget", {
   args: { categoryId: CategoryId, target: Schema.NullOr(Target), month: Schema.Option(Month) },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ categoryId, target, month }) => changed(ConfigurationSteps.setTarget({ categoryId, target }), month)
 })
 
 export const Assign = Command.define("Assign", {
   args: { categoryId: CategoryId, month: Month, amount: Milliunits },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ categoryId, month, amount }) =>
     changed(MoneySteps.assignMoney({ categoryId, month, amount }), Option.some(month))
 })
@@ -180,19 +195,19 @@ export const ScheduleEntry = Command.define("ScheduleEntry", {
     repeat: Repeat,
     month: Schema.Option(Month)
   },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ month, repeat, ...entry }) => changed(TransactionsSteps.scheduleEntry(entry, repeat), month)
 })
 
 export const EnterScheduled = Command.define("EnterScheduled", {
   args: { scheduleId: ScheduledTransactionId, month: Schema.Option(Month) },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ scheduleId, month }) => changed(TransactionsSteps.enterScheduled({ scheduleId }), month)
 })
 
 export const ReconcileAccount = Command.define("ReconcileAccount", {
   args: { accountId: AccountId, balance: Milliunits, adjust: Schema.Boolean, month: Schema.Option(Month) },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ month, ...reconciling }) => changed(TransactionsSteps.reconcileAccount(reconciling), month)
 })
 
@@ -206,7 +221,7 @@ export const TransferEntry = Command.define("TransferEntry", {
     categoryId: Schema.NullOr(CategoryId),
     month: Schema.Option(Month)
   },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ month, ...entry }) => changed(TransactionsSteps.transferEntry(entry), month)
 })
 
@@ -221,7 +236,7 @@ export const RecordEntry = Command.define("RecordEntry", {
     flag: Flag,
     month: Schema.Option(Month)
   },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ month, ...entry }) => changed(TransactionsSteps.recordEntry(entry), month)
 })
 
@@ -236,26 +251,26 @@ export const EditEntry = Command.define("EditEntry", {
     flag: Flag,
     month: Schema.Option(Month)
   },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ month, transactionId, ...entry }) => changed(TransactionsSteps.editEntry(transactionId, entry), month)
 })
 
 export const DeleteEntries = Command.define("DeleteEntries", {
   args: { transactionIds: Schema.NonEmptyArray(TransactionId), month: Schema.Option(Month) },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ transactionIds, month }) => changed(TransactionsSteps.deleteTransactions({ transactionIds }), month)
 })
 
 export const SetCleared = Command.define("SetCleared", {
   args: { transactionIds: Schema.NonEmptyArray(TransactionId), cleared: Cleared, month: Schema.Option(Month) },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ transactionIds, cleared, month }) =>
     changed(TransactionsSteps.clearTransactions({ transactionIds, cleared: cleared !== "uncleared" }), month)
 })
 
 export const FlagEntries = Command.define("FlagEntries", {
   args: { transactionIds: Schema.NonEmptyArray(TransactionId), flag: Flag, month: Schema.Option(Month) },
-  messages: [Message.BudgetRead, Message.Failed],
+  messages: [Message.Changed, Message.Failed],
   execute: ({ transactionIds, flag, month }) =>
     changed(TransactionsSteps.flagTransactions({ transactionIds, flag }), month)
 })

@@ -74,6 +74,7 @@ export const events = {
     schema: Schema.Struct({ ...account, name: AccountName })
   }),
   accountNoted: Events.synced({ name: "v1.AccountNoted", schema: Schema.Struct({ ...account, note: Schema.String }) }),
+  accountRemoved: Events.synced({ name: "v1.AccountRemoved", schema: Schema.Struct(account) }),
   accountClosed: Events.synced({ name: "v1.AccountClosed", schema: Schema.Struct(account) }),
   accountReopened: Events.synced({ name: "v1.AccountReopened", schema: Schema.Struct(account) }),
   accountMoved: Events.synced({ name: "v1.AccountMoved", schema: Schema.Struct({ ...account, position: Position }) }),
@@ -109,7 +110,8 @@ export const events = {
   categoryDeleted: Events.synced({
     name: "v1.CategoryDeleted",
     schema: Schema.Struct({ ...category, replacement: CategoryId })
-  })
+  }),
+  categoryRestored: Events.synced({ name: "v1.CategoryRestored", schema: Schema.Struct(category) })
 }
 
 const targetJson = Schema.encodeSync(Schema.fromJsonString(Target))
@@ -124,6 +126,7 @@ export const materializers = State.SQLite.materializers(events, {
     tables.accounts.insert({ id, name, kind, on_budget: flag(onBudget), position }).onConflict("id", "ignore"),
   "v1.AccountRenamed": ({ id, name }) => tables.accounts.update({ name }).where({ id }),
   "v1.AccountNoted": ({ id, note }) => tables.accounts.update({ note }).where({ id }),
+  "v1.AccountRemoved": ({ id }) => tables.accounts.delete().where({ id }),
   "v1.AccountClosed": ({ id }) => tables.accounts.update({ closed: 1 }).where({ id }),
   "v1.AccountReopened": ({ id }) => tables.accounts.update({ closed: 0 }).where({ id }),
   "v1.AccountMoved": ({ id, position }) => tables.accounts.update({ position }).where({ id }),
@@ -146,5 +149,6 @@ export const materializers = State.SQLite.materializers(events, {
     tables.categories.update({ group_id: groupId, position }).where({ id }),
   "v1.TargetSet": ({ id, target }) => tables.categories.update({ target: targetJson(target) }).where({ id }),
   "v1.TargetRemoved": ({ id }) => tables.categories.update({ target: null }).where({ id }),
-  "v1.CategoryDeleted": ({ id }) => tables.categories.update({ deleted: 1 }).where({ id })
+  "v1.CategoryDeleted": ({ id }) => tables.categories.update({ deleted: 1 }).where({ id }),
+  "v1.CategoryRestored": ({ id }) => tables.categories.update({ deleted: 0 }).where({ id })
 })

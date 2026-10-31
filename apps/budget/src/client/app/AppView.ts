@@ -59,7 +59,13 @@ const shell = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData, phon
     toParentMessage: (message) => Message.GotShell({ message })
   })
 
-const budgetScreen = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData, phone: boolean): Html =>
+const budgetScreen = (
+  h: HtmlBuilder<Message>,
+  model: Model,
+  session: Ready,
+  budget: BudgetData,
+  phone: boolean
+): Html =>
   h.submodel({
     slotId: phone ? "budget-phone" : "budget",
     view: BudgetPage.screenView,
@@ -67,20 +73,20 @@ const budgetScreen = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetDat
       look: session.data.profile.profile.preferences.appearance.look,
       data: budget,
       ui: session.ui.budget,
-      history: Option.none(),
+      history: Option.some(model.history),
       phone
     },
     toParentMessage: (message) => Message.GotBudget({ message })
   })
 
-const register = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData, phone: boolean): Html =>
+const register = (h: HtmlBuilder<Message>, model: Model, session: Ready, budget: BudgetData, phone: boolean): Html =>
   h.submodel({
     slotId: phone ? "account-phone" : "account",
     view: AccountPage.view,
     model: {
       page: AccountProps.pageFrom(budget, session.at),
       ui: session.ui.account,
-      history: { canUndo: false, canRedo: false },
+      history: model.history,
       phone
     },
     toParentMessage: (message) => Message.GotAccount({ message })
@@ -130,7 +136,7 @@ const reports = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData): H
 const main = (h: HtmlBuilder<Message>, model: Model, session: Ready, budget: BudgetData, phone: boolean): Html => {
   switch (session.at._tag) {
     case "Budget":
-      return budgetScreen(h, session, budget, phone)
+      return budgetScreen(h, model, session, budget, phone)
     case "Settings":
       return phone
         ? settings(h, model, session, false)
@@ -140,7 +146,7 @@ const main = (h: HtmlBuilder<Message>, model: Model, session: Ready, budget: Bud
     case "Reports":
       return phone ? reports(h, session, budget) : Screen(h, { roomy: true, children: [reports(h, session, budget)] })
     default:
-      return register(h, session, budget, phone)
+      return register(h, model, session, budget, phone)
   }
 }
 

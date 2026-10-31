@@ -19,6 +19,8 @@ import { title, view } from "./app/AppView.ts"
 import { Message } from "./app/messages.ts"
 import { Model, initial } from "./app/model.ts"
 import * as LocalDays from "./api/LocalDays.ts"
+import * as UndoHistory from "./api/History.ts"
+import { stepOf, typingTags } from "./lib/undoKeys.ts"
 import { Configuration } from "../domains/configuration/Configuration.ts"
 import { Transactions } from "../domains/transactions/Transactions.ts"
 import type { Model as AppModel } from "./app/model.ts"
@@ -40,7 +42,34 @@ const signedIn = (model: AppModel): { readonly userId: UserId | null } => ({
 const whenSignedIn = <A>(userId: UserId | null, stream: (userId: UserId) => Stream.Stream<A, never, Phone>) =>
   userId === null ? Stream.empty : stream(userId)
 
+const typingIn = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement && (target.isContentEditable || typingTags.has(target.tagName))
+
+const stepPressed = (event: KeyboardEvent) =>
+  stepOf({
+    key: event.key,
+    metaKey: event.metaKey,
+    ctrlKey: event.ctrlKey,
+    shiftKey: event.shiftKey,
+    altKey: event.altKey,
+    typing: typingIn(event.target)
+  })
+
+const undoKeys = Stream.fromEventListener<KeyboardEvent>(document, "keydown").pipe(
+  Stream.map((event) => ({ event, step: stepPressed(event) })),
+  Stream.filter(({ step }) => step !== undefined),
+  Stream.tap(({ event }) => Effect.sync(() => event.preventDefault())),
+  Stream.map(({ step }) => (step === "redo" ? Message.PressedRedo() : Message.PressedUndo()))
+)
+
 const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => ({
+  undo: entry(
+    { userId: Schema.NullOr(UserId) },
+    {
+      modelToDependencies: signedIn,
+      dependenciesToStream: ({ userId }) => whenSignedIn(userId, () => undoKeys)
+    }
+  ),
   connection: entry(
     { userId: Schema.NullOr(UserId) },
     {
@@ -125,6 +154,7 @@ Runtime.run(
       AuthClient.layer(origin),
       AppVersion.layer(origin),
       TimeTravel.withClock(origin),
+      UndoHistory.layer,
       Phone,
       Telemetry.layer(origin, "budget-web")
     )

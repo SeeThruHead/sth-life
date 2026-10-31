@@ -1,10 +1,12 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Exit, Schema } from "effect"
-import { events, freshStore } from "../test/live.ts"
-import { afterSuccess, commit, read } from "./Live.ts"
+import { events, freshStore, reverseNotes } from "../test/live.ts"
+import { afterSuccess, commit, read, reversed, reversible } from "./Live.ts"
 
 const notes = (store: Effect.Success<typeof freshStore>) =>
-  read(store, "SELECT id FROM notes", {}, Schema.Array(Schema.Struct({ id: Schema.String })))
+  read(store, "SELECT id FROM notes ORDER BY id", {}, Schema.Array(Schema.Struct({ id: Schema.String })))
+
+const nothingThere = () => []
 
 describe("Live", () => {
   it.effect("a query that fails, or rows that don't match the schema, are LiveErrors", () =>
@@ -37,6 +39,60 @@ describe("Live", () => {
       assert.lengthOf(before, 0)
       assert.lengthOf(waited, 0)
       assert.lengthOf(yield* notes(store), 1)
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("a reversible change records what puts each event back, newest first, and reversing records the redo", () =>
+    Effect.gen(function* () {
+      const store = yield* freshStore
+      yield* commit(store, events.noteAdded({ id: "kept", text: "already" }))
+
+      const done = yield* reversible(
+        reverseNotes,
+        Effect.andThen(
+          commit(store, events.noteAdded({ id: "n1", text: "one" }), events.noteAdded({ id: "kept", text: "again" })),
+          commit(store, events.noteRemoved({ id: "kept" }))
+        )
+      )
+      const afterDoing = yield* notes(store)
+      const redo = yield* reversed(reverseNotes, done.reversals)
+      const afterUndoing = yield* notes(store)
+      yield* reversed(reverseNotes, redo)
+
+      assert.deepStrictEqual(
+        done.reversals.map((reversal) => reversal.events.map((event) => event.name)),
+        [["v1.NoteAdded"], ["v1.NoteRemoved"]]
+      )
+      assert.deepStrictEqual(afterDoing, [{ id: "n1" }])
+      assert.deepStrictEqual(afterUndoing, [{ id: "kept" }])
+      assert.deepStrictEqual(yield* notes(store), [{ id: "n1" }])
+    }).pipe(Effect.scoped)
+  )
+
+  it("an event whose details don't read, or that no reverser knows, reverses to nothing", () => {
+    assert.deepStrictEqual(reverseNotes(nothingThere, { name: "v1.NoteAdded", args: { id: 7 } }), [])
+    assert.deepStrictEqual(reverseNotes(nothingThere, { name: "v1.Unknown", args: {} }), [])
+  })
+
+  it.effect("a change whose events reverse to nothing leaves nothing to undo", () =>
+    Effect.gen(function* () {
+      const store = yield* freshStore
+      yield* commit(store, events.noteAdded({ id: "n1", text: "one" }))
+
+      const done = yield* reversible(reverseNotes, commit(store, events.noteAdded({ id: "n1", text: "same" })))
+
+      assert.deepStrictEqual(done.reversals, [])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("a reversible commit to a store that has shut down is a LiveError", () =>
+    Effect.gen(function* () {
+      const store = yield* freshStore
+      yield* store.shutdown()
+
+      const refused = yield* reversible(reverseNotes, commit(store, events.noteRemoved({ id: "n1" }))).pipe(Effect.flip)
+
+      assert.strictEqual(refused._tag, "LiveError")
     }).pipe(Effect.scoped)
   )
 

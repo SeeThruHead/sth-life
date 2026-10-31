@@ -86,7 +86,8 @@ const styles = stylex.create({
     fontSize: "13px",
     "::placeholder": { color: colors.inkFaint }
   },
-  grow: { flex: 1 }
+  grow: { flex: 1 },
+  fixed: { display: "flex", alignItems: "center", gap: "4px", flexShrink: 0 }
 })
 
 export type QuickFilter = "all" | "overspent" | "underfunded" | "available"
@@ -197,30 +198,35 @@ export const CategoryBar = <M>(h: HtmlBuilder<M>, props: CategoryBarProps<M>): H
         h.OnInput(props.onSearch)
       ])
     ]),
-    Popover(h, {
-      label: "New category group",
-      open: Option.isSome(props.adding),
-      onClose: props.cancel,
-      stay: props.stay,
-      place: props.place,
-      width: 260,
-      target: SmallButton(h, { label: "Category Group", icon: "plus", tone: "link", onPress: props.onAddGroup }),
-      children: Option.match(props.adding, {
-        onNone: () => [],
-        onSome: (adding) => [
-          NameForm(h, {
-            label: "New category group name",
-            placeholder: "New category group",
-            text: adding.text,
-            errors: adding.errors,
-            onInput: props.typed,
-            onSave: props.save,
-            onCancel: props.cancel,
-            focus: props.focus
-          })
-        ]
+    h.div(sx(h, styles.fixed), [
+      Popover(h, {
+        label: "New category group",
+        open: Option.isSome(props.adding),
+        onClose: props.cancel,
+        stay: props.stay,
+        place: props.place,
+        width: 260,
+        target: SmallButton(h, { label: "Category Group", icon: "plus", tone: "link", onPress: props.onAddGroup }),
+        children: Option.match(props.adding, {
+          onNone: () => [],
+          onSome: (adding) => [
+            NameForm(h, {
+              label: "New category group name",
+              placeholder: "New category group",
+              text: adding.text,
+              errors: adding.errors,
+              onInput: props.typed,
+              onSave: props.save,
+              onCancel: props.cancel,
+              focus: props.focus
+            })
+          ]
+        })
       })
-    }),
+    ]),
     h.div(sx(h, styles.grow), []),
-    ...Option.match(props.history, { onNone: () => [], onSome: (history) => historyButtons(h, history) })
+    ...Option.match(props.history, {
+      onNone: () => [],
+      onSome: (history) => [h.div(sx(h, styles.fixed), historyButtons(h, history))]
+    })
   ])

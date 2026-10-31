@@ -1,6 +1,6 @@
 ---
 id: bud-k7jp
-status: in_progress
+status: closed
 deps: []
 links: []
 created: 2026-10-31T17:41:49Z
@@ -22,3 +22,7 @@ Story and e2e: an assignment changed, Cmd+Z puts it back, Cmd+Shift+Z redoes it,
 **2026-10-31T17:52:53Z**
 
 Shane (2026-10-31): unlimited undo and redo is a must; Cmd+Z and Cmd+Shift+Z. The Undo/Redo buttons on the budget and in the registers are drawn but do nothing yet; build the history itself (each action recorded with what reverses it), then the keys.
+
+**2026-10-31T19:14:21Z**
+
+Design (Shane 2026-10-31: event sourced, so undo comes from the events; only my own actions, only from the client; add split events for merges). Each client action runs inside Live.reversible: before each event commits, the app's reverse reads the store and gives the events that put it back (prior value, or the opposite event). Undo commits those, recording their reverse as the redo. New events where nothing existing reverses: AccountRemoved, CategoryRestored, TransactionsRestored, TransactionUnapproved, ReconcileReverted, CategorySplit, PayeesSplit, ScheduledUnentered.

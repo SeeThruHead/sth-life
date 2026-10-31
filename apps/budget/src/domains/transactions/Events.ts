@@ -101,6 +101,9 @@ const TransactionIds = Schema.Array(TransactionId)
 
 const Side = Schema.Struct({ id: TransactionId, accountId: AccountId, placement: Placement })
 
+export const Restored = Schema.Struct({ ...Recorded.fields, transferId: Schema.NullOr(TransactionId) })
+export type Restored = typeof Restored.Type
+
 export const Changes = Schema.Struct({
   date: Schema.optionalKey(Day),
   payeeId: Schema.optionalKey(Schema.NullOr(PayeeId)),
@@ -174,6 +177,40 @@ export const events = {
   payeesMerged: Events.synced({
     name: "v1.PayeesMerged",
     schema: Schema.Struct({ into: PayeeId, merged: Schema.Array(PayeeId) })
+  }),
+  transactionsRestored: Events.synced({
+    name: "v1.TransactionsRestored",
+    schema: Schema.Struct({ entries: Schema.Array(Restored) })
+  }),
+  transactionUnapproved: Events.synced({
+    name: "v1.TransactionUnapproved",
+    schema: Schema.Struct({ ids: TransactionIds })
+  }),
+  reconcileReverted: Events.synced({
+    name: "v1.ReconcileReverted",
+    schema: Schema.Struct({
+      accountId: AccountId,
+      on: Day,
+      balance: Milliunits,
+      ids: TransactionIds,
+      adjustment: Schema.NullOr(Recorded)
+    })
+  }),
+  categorySplit: Events.synced({
+    name: "v1.CategorySplit",
+    schema: Schema.Struct({
+      categories: Schema.Array(Schema.Struct({ id: CategoryId, into: Schema.NullOr(CategoryId) }))
+    })
+  }),
+  payeesSplit: Events.synced({
+    name: "v1.PayeesSplit",
+    schema: Schema.Struct({
+      payees: Schema.Array(Schema.Struct({ id: PayeeId, mergedInto: Schema.NullOr(PayeeId) }))
+    })
+  }),
+  scheduledUnentered: Events.synced({
+    name: "v1.ScheduledUnentered",
+    schema: Schema.Struct({ scheduleId: ScheduledTransactionId, on: Day, transactionId: TransactionId })
   })
 }
 
@@ -490,6 +527,22 @@ const recording = (query: MaterializerContextQuery, transaction: Recorded) => {
   ]
 }
 
+const restoring = (query: MaterializerContextQuery, entries: ReadonlyArray<Restored>) => {
+  const entered = entries
+    .filter((entry) => entryOf(query, entry.id) === undefined)
+    .map((entry) => entering(query, entry))
+
+  return [
+    ...entered.flatMap((entry) => entry.writes),
+    ...rollupWrites(query, { months: [], removed: [], added: entered.flatMap((entry) => entry.lines) }),
+    ...accountWrites(
+      query,
+      [],
+      entered.map((entry) => entry.account)
+    )
+  ]
+}
+
 const withPartners = (query: MaterializerContextQuery, given: ReadonlyArray<TransactionId>): ReadonlyArray<Entry> => {
   const found = [
     ...query(tables.entries.where({ id: { op: "IN", value: given } })),
@@ -770,5 +823,24 @@ export const materializers = State.SQLite.materializers(events, {
       tables.payees.update({ merged_into: into }).where({ merged_into: { op: "IN", value: others } }),
       tables.entries.update({ payee_id: into }).where({ payee_id: { op: "IN", value: others } })
     ]
-  }
+  },
+  "v1.TransactionsRestored": ({ entries }, { query }) => restoring(query, entries),
+  "v1.TransactionUnapproved": ({ ids }) =>
+    tables.entries.update({ approved: 0 }).where({ id: { op: "IN", value: ids } }),
+  "v1.ReconcileReverted": ({ ids, adjustment }, { query }) => [
+    tables.entries.update({ cleared: "cleared" }).where({ id: { op: "IN", value: ids }, cleared: "reconciled" }),
+    ...(adjustment === null ? [] : deleting(query, [adjustment.id]))
+  ],
+  "v1.CategorySplit": ({ categories }) =>
+    categories.map((category) =>
+      category.into === null
+        ? tables.merged.delete().where({ id: category.id })
+        : tables.merged.insert({ id: category.id, into: category.into }).onConflict("id", "replace")
+    ),
+  "v1.PayeesSplit": ({ payees }) =>
+    payees.map((payee) => tables.payees.update({ merged_into: payee.mergedInto }).where({ id: payee.id })),
+  "v1.ScheduledUnentered": ({ scheduleId, on, transactionId }, { query }) => [
+    tables.entered.delete().where({ id: `${scheduleId}:${on}` }),
+    ...deleting(query, [transactionId])
+  ]
 })

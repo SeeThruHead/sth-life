@@ -1,7 +1,9 @@
-import type { LiveStoreSchema, Store } from "@livestore/livestore"
-import type { LiveStoreEvent } from "@livestore/common/schema"
+import type { Store } from "@livestore/livestore"
 import { Context, Effect, Option, Ref, Schema } from "effect"
+import type { Event, Reverse } from "./Reversal.ts"
 import { Stores } from "./Stores.ts"
+
+export type { Event } from "./Reversal.ts"
 
 export type Bind = { readonly [key: string]: string | number | null }
 
@@ -27,19 +29,51 @@ export const read = <S extends Schema.Top>(
     Effect.withSpan("LiveStore.query")
   )
 
-export type Event = LiveStoreEvent.Input.ForSchema<LiveStoreSchema.Any>
-
 type Deferred = { readonly store: Store; readonly events: ReadonlyArray<Event> }
+
+export type Reversal = { readonly store: Store; readonly events: ReadonlyArray<Event> }
+
+type Recorder = { readonly reverse: Reverse; readonly reversals: Ref.Ref<ReadonlyArray<Reversal>> }
 
 const Pending = Context.Reference<Option.Option<Ref.Ref<ReadonlyArray<Deferred>>>>("sth-life/framework/Live/Pending", {
   defaultValue: () => Option.none()
 })
 
+const Recording = Context.Reference<Option.Option<Recorder>>("sth-life/framework/Live/Recording", {
+  defaultValue: () => Option.none()
+})
+
+const reversedThenCommitted = (store: Store, reverse: Reverse, event: Event): ReadonlyArray<Event> => {
+  const opposite = reverse((query, bindValues) => store.query({ query, bindValues }), event)
+  store.commit(event)
+
+  return opposite
+}
+
+const recorded = (store: Store, events: ReadonlyArray<Event>, recorder: Recorder) =>
+  Effect.forEach(events, (event) =>
+    Effect.try({
+      try: () => reversedThenCommitted(store, recorder.reverse, event),
+      catch: (cause) => new LiveError({ cause })
+    })
+  ).pipe(
+    Effect.flatMap((opposites) =>
+      Ref.update(recorder.reversals, (all) => [{ store, events: opposites.toReversed().flat() }, ...all])
+    )
+  )
+
 const commitNow = (store: Store, events: ReadonlyArray<Event>): Effect.Effect<void, LiveError> =>
-  Effect.try({
-    try: () => store.commit(...events),
-    catch: (cause) => new LiveError({ cause })
-  }).pipe(Effect.withSpan("LiveStore.commit"))
+  Effect.flatMap(
+    Recording,
+    Option.match({
+      onNone: () =>
+        Effect.try({
+          try: () => store.commit(...events),
+          catch: (cause) => new LiveError({ cause })
+        }),
+      onSome: (recorder) => recorded(store, events, recorder)
+    })
+  ).pipe(Effect.withSpan("LiveStore.commit"))
 
 export const commit = (store: Store, ...events: ReadonlyArray<Event>): Effect.Effect<void, LiveError> =>
   Effect.flatMap(
@@ -59,6 +93,22 @@ export const afterSuccess = Effect.fnUntraced(function* <A, E, R>(effect: Effect
 
   return result
 })
+
+export const reversible = Effect.fnUntraced(function* <A, E, R>(reverse: Reverse, effect: Effect.Effect<A, E, R>) {
+  const reversals = yield* Ref.make<ReadonlyArray<Reversal>>([])
+  const result = yield* Effect.provideService(effect, Recording, Option.some({ reverse, reversals }))
+
+  return { result, reversals: (yield* Ref.get(reversals)).filter((reversal) => reversal.events.length > 0) }
+})
+
+export const reversed = (reverse: Reverse, reversals: ReadonlyArray<Reversal>) =>
+  Effect.map(
+    reversible(
+      reverse,
+      Effect.forEach(reversals, (reversal) => commit(reversal.store, ...reversal.events), { discard: true })
+    ),
+    (done) => done.reversals
+  )
 
 export type Encoded = { readonly name: string; readonly args: unknown }
 

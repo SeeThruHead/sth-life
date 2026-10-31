@@ -423,13 +423,57 @@ describe("the live budget", () => {
     assert.deepStrictEqual(names(added), ["OpenAccount"])
   })
 
+  it("Cmd+Z, Cmd+Shift+Z and the Undo and Redo buttons step through the history, and each change brings back where it stands", () => {
+    const account = { _tag: "Account" as const, accountId: required(Sample.budget.accounts[0]).id }
+    const inRegister = update(started, Message.Navigated({ destination: account })).model
+    const changed = update(
+      started,
+      Message.Changed({ budget: Option.some(Sample.budget), history: { canUndo: true, canRedo: false } })
+    )
+
+    assert.deepStrictEqual(names(update(started, Message.PressedUndo())), ["Undo"])
+    assert.deepStrictEqual(names(update(started, Message.PressedRedo())), ["Redo"])
+    assert.deepStrictEqual(names(update(phone, Message.PressedUndo())), [])
+    assert.deepStrictEqual(names(update(started, Message.GotBudget({ message: BudgetUi.Message.PressedRedo() }))), [
+      "Redo"
+    ])
+    assert.deepStrictEqual(
+      names(update(inRegister, Message.GotAccount({ message: AccountUi.Message.PressedUndo() }))),
+      ["Undo"]
+    )
+    assert.deepStrictEqual(
+      names(update(inRegister, Message.GotAccount({ message: AccountUi.Message.PressedRedo() }))),
+      ["Redo"]
+    )
+    assert.deepStrictEqual(changed.model.history, { canUndo: true, canRedo: false })
+    assert.deepStrictEqual(sessionOf(changed.model).data.budget, Option.some(Sample.budget))
+    assert.deepStrictEqual(
+      update(phone, Message.Changed({ budget: Option.none(), history: { canUndo: false, canRedo: true } })).model
+        .history,
+      {
+        canUndo: false,
+        canRedo: true
+      }
+    )
+  })
+
   it("stepping the month reads the next one, categories are added, assigned, renamed and hidden, and the other actions aren't connected yet", () => {
     const stepped = update(started, Message.GotBudget({ message: BudgetUi.Message.SteppedMonth({ step: 1 }) }))
     const undone = update(started, Message.GotBudget({ message: BudgetUi.Message.PressedUndo() }))
     const looked = update(started, Message.GotBudget({ message: BudgetUi.Message.ToggledBreakdown() }))
+    const noted = run(
+      started,
+      [
+        BudgetUi.Message.CheckedRow({ categoryId: required(Sample.budget.groups[0]?.categories[0]).id }),
+        BudgetUi.Message.ToggledSection({ section: "notes" }),
+        BudgetUi.Message.TypedNote({ text: "Mom" }),
+        BudgetUi.Message.LeftNote()
+      ].map((message) => Message.GotBudget({ message }))
+    )
 
     assert.deepStrictEqual(names(stepped), ["ReadBudget"])
-    assert.deepStrictEqual(names(undone), ["NotYet"])
+    assert.deepStrictEqual(names(undone), ["Undo"])
+    assert.deepStrictEqual(names(noted), ["NotYet"])
     const groupId = required(Sample.budget.groups[0]).id
     const grouped = run(started, [
       Message.GotBudget({ message: BudgetUi.Message.StartedAddingGroup() }),
