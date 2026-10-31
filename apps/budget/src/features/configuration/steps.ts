@@ -2,7 +2,11 @@ import { Effect } from "effect"
 import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Today } from "@sth-life/kernel/Today.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
+import { milliunits } from "../../kernel/Money.ts"
 import { monthOf } from "../../kernel/Month.ts"
+import type { Month } from "../../kernel/Month.ts"
+import { Transactions } from "../../domains/transactions/Transactions.ts"
 import { Currency, shown } from "../../domains/configuration/Budget.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
 import type { AddCategory, AddGroup, CreateBudget, GetBudget, OpenAccount, RenameCategory } from "./contract.ts"
@@ -28,11 +32,33 @@ export const createBudget = Effect.fnUntraced(function* (input: Action.Input<typ
   })
 })
 
+const startingDay = (today: Day, firstMonth: Month): Day => {
+  const first = Day.make(`${firstMonth}-01`)
+
+  return today < first ? first : today
+}
+
 export const openAccount = Effect.fnUntraced(function* (input: Action.Input<typeof OpenAccount>) {
   const actor = yield* Actor
   const configuration = yield* Configuration
+  const transactions = yield* Transactions
+  const account = yield* configuration.openAccount(actor.userId, {
+    name: input.name,
+    kind: input.kind,
+    onBudget: input.onBudget
+  })
+  const balance = input.balance ?? 0
+  if (balance === 0) return account
+  const setup = yield* configuration.setup(actor.userId)
+  const today = yield* (yield* Today).of(actor.userId)
+  yield* transactions.startingBalance(actor.userId, {
+    accountId: account.id,
+    onBudget: input.onBudget,
+    date: startingDay(today, setup.firstMonth),
+    amount: milliunits(balance)
+  })
 
-  return yield* configuration.openAccount(actor.userId, input)
+  return account
 })
 
 export const addGroup = Effect.fnUntraced(function* (input: Action.Input<typeof AddGroup>) {

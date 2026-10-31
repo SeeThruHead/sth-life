@@ -16,7 +16,8 @@ import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Month } from "../../kernel/Month.ts"
-import { BudgetName } from "../../features/transactions/View.ts"
+import { AccountName, BudgetName } from "../../features/transactions/View.ts"
+import { Milliunits } from "../../kernel/Money.ts"
 import * as ConfigurationSteps from "../../features/configuration/steps.ts"
 import * as Overview from "../../features/transactions/overview.ts"
 import { Message } from "./messages.ts"
@@ -63,6 +64,17 @@ export const ReadBudget = Command.define("ReadBudget", {
   messages: [Message.BudgetRead, Message.Failed],
   execute: ({ month }) =>
     budgetRead(month).pipe(
+      Effect.map((budget) => Message.BudgetRead({ budget })),
+      Effect.catch(failed)
+    )
+})
+
+export const OpenAccount = Command.define("OpenAccount", {
+  args: { name: AccountName, balance: Milliunits, month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ name, balance, month }) =>
+    asUser(ConfigurationSteps.openAccount({ name, kind: "checking", onBudget: true, balance })).pipe(
+      Effect.andThen(budgetRead(month)),
       Effect.map((budget) => Message.BudgetRead({ budget })),
       Effect.catch(failed)
     )

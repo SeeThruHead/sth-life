@@ -1,4 +1,4 @@
-import { assert, describe, it } from "@effect/vitest"
+import { assert, describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { asActor, atNow, signedIn, TestServices } from "../../../test/support.ts"
 import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
@@ -6,6 +6,9 @@ import { Month } from "../../kernel/Month.ts"
 import { AccountName } from "../../domains/configuration/Account.ts"
 import { BudgetName, Currency } from "../../domains/configuration/Budget.ts"
 import { CategoryName, GroupName } from "../../domains/configuration/Category.ts"
+import { Actor } from "@sth-life/kernel/Actor.ts"
+import { dollars } from "../../kernel/Money.ts"
+import { Transactions as TransactionsService } from "../../domains/transactions/Transactions.ts"
 import * as Configuration from "./handlers.ts"
 
 const missingGroup = CategoryGroupId.make("01900000-0000-7000-8000-0000000000aa")
@@ -95,5 +98,63 @@ describe("configuration actions", () => {
         )
         assert.deepStrictEqual(yield* Configuration.getBudget.run({}).pipe(run), budget)
       }).pipe(Effect.provide(TestServices))
+  )
+})
+
+describe("opening an account with what it holds today", () => {
+  const registerOf = Effect.fnUntraced(function* () {
+    const transactions = yield* TransactionsService
+    const actor = yield* Actor
+
+    return yield* transactions.register(actor.userId)
+  })
+
+  it.effect(
+    "records a cleared Starting Balance: to Ready to Assign on the budget, uncategorised when only tracked",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const actor = yield* signedIn
+        const run = asActor(actor)
+        yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+        yield* Configuration.openAccount
+          .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true, balance: dollars(1250) })
+          .pipe(run)
+        yield* Configuration.openAccount
+          .run({ name: AccountName.make("RRSP"), kind: "other", onBudget: false, balance: dollars(9000) })
+          .pipe(run)
+        yield* Configuration.openAccount
+          .run({ name: AccountName.make("Cash"), kind: "cash", onBudget: true, balance: dollars(0) })
+          .pipe(run)
+
+        expect(
+          (yield* registerOf().pipe(run)).map((entry) => [
+            entry.payee,
+            entry.amount,
+            entry.assignment._tag,
+            entry.cleared,
+            entry.date
+          ])
+        ).toEqual([
+          ["Starting Balance", dollars(1250), "ReadyToAssign", "cleared", "2026-10-24"],
+          ["Starting Balance", dollars(9000), "None", "cleared", "2026-10-24"]
+        ])
+      }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("dates the balance on the budget's first day when the budget starts later", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const actor = yield* signedIn
+      const run = asActor(actor)
+      yield* Configuration.createBudget
+        .run({ name: BudgetName.make("Home"), firstMonth: Month.make("2026-11") })
+        .pipe(run)
+      yield* Configuration.openAccount
+        .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true, balance: dollars(100) })
+        .pipe(run)
+
+      expect((yield* registerOf().pipe(run)).map((entry) => entry.date)).toEqual(["2026-11-01"])
+    }).pipe(Effect.provide(TestServices))
   )
 })

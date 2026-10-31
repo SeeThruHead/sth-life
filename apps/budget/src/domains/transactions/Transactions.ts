@@ -27,8 +27,8 @@ import type {
   TransferWithinBudget
 } from "./Ledger.ts"
 import { existingPayee } from "./PayeeMatching.ts"
-import { PayeeExists, PayeeNotFound, TransactionNotFound } from "./Transaction.ts"
-import type { Cleared, Flag, Memo, Payee, PayeeEntry, Transaction } from "./Transaction.ts"
+import { Memo, Payee, PayeeExists, PayeeNotFound, TransactionNotFound } from "./Transaction.ts"
+import type { Cleared, Flag, PayeeEntry, Transaction } from "./Transaction.ts"
 import { TransactionsRepo } from "./TransactionsRepo.ts"
 import type { EntryFilter, Partner, Standing } from "./TransactionsRepo.ts"
 
@@ -60,6 +60,13 @@ export type Transfer = {
 
 export type Transferred = { readonly out: TransactionId; readonly in: TransactionId }
 
+export type Starting = {
+  readonly accountId: AccountId
+  readonly onBudget: boolean
+  readonly date: Day
+  readonly amount: Milliunits
+}
+
 type Refused = PayeeNotFound | SplitUnbalanced | TrackedNotBudgeted
 
 export class Transactions extends Context.Service<
@@ -90,6 +97,7 @@ export class Transactions extends Context.Service<
     approve(userId: UserId, ids: ReadonlyArray<TransactionId>): Effect.Effect<void, TransactionNotFound>
     flag(userId: UserId, ids: ReadonlyArray<TransactionId>, flag: Flag): Effect.Effect<void, TransactionNotFound>
     transfer(userId: UserId, transfer: Transfer): Effect.Effect<Transferred>
+    startingBalance(userId: UserId, starting: Starting): Effect.Effect<Recorded>
     standing(userId: UserId, month: Month): Effect.Effect<Standing>
     month(userId: UserId, month: Month): Effect.Effect<BudgetMonth>
     register(userId: UserId): Effect.Effect<ReadonlyArray<Transaction>>
@@ -270,6 +278,32 @@ export class Transactions extends Context.Service<
         return budgetMonthFrom(at, Option.getOrUndefined(current), Option.getOrUndefined(previous), spent)
       }, Effect.orDie)
 
+      const startingBalance = Effect.fn("Transactions.startingBalance")(function* (userId: UserId, starting: Starting) {
+        const name = Payee.make("Starting Balance")
+        const found = existingPayee(yield* payees(userId), name, null)
+        const payeeId = Option.isSome(found) ? found.value.id : yield* newId(PayeeId)
+        const transaction: Recorded = {
+          id: yield* newId(TransactionId),
+          accountId: starting.accountId,
+          date: starting.date,
+          payeeId,
+          amount: starting.amount,
+          memo: Memo.make(""),
+          flag: "none",
+          cleared: "cleared",
+          approved: true,
+          externalId: null,
+          placement: starting.onBudget ? { _tag: "ReadyToAssign" } : { _tag: "None" }
+        }
+        yield* recorded(
+          userId,
+          ...(Option.isSome(found) ? [] : [events.payeeAdded({ id: payeeId, name })]),
+          events.transactionRecorded({ transaction })
+        )
+
+        return transaction
+      }, Effect.provideContext(context))
+
       const register = Effect.fn("Transactions.register")(function* (userId: UserId) {
         return yield* repo.register(userId).pipe(Effect.orDie)
       })
@@ -291,6 +325,7 @@ export class Transactions extends Context.Service<
         flag,
         transfer,
         standing,
+        startingBalance,
         month,
         register
       })

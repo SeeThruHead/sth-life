@@ -355,7 +355,7 @@ describe("the live budget", () => {
     assert.deepStrictEqual(names(update(phone, Message.StoreChanged())), [])
   })
 
-  it("the shell moves between places, and an action that isn't connected yet says so", () => {
+  it("the shell moves between places and opens an account", () => {
     const toAccount = update(
       started,
       Message.GotShell({ message: ShellUi.Message.Chose({ destination: { _tag: "AccountList" } }) })
@@ -368,7 +368,7 @@ describe("the live budget", () => {
 
     assert.deepStrictEqual(sessionOf(toAccount.model).at, { _tag: "AccountList" })
     assert.deepStrictEqual(names(adding), [])
-    assert.deepStrictEqual(names(added), ["NotYet"])
+    assert.deepStrictEqual(names(added), ["OpenAccount"])
   })
 
   it("stepping the month reads the next one, and the budget screen's other actions aren't connected yet", () => {

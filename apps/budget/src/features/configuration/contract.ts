@@ -3,6 +3,7 @@ import { Toolkit } from "effect/ai"
 import { RpcGroup } from "effect/rpc"
 import * as Action from "@sth-life/framework/Action.ts"
 import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
+import { Milliunits } from "../../kernel/Money.ts"
 import { Month } from "../../kernel/Month.ts"
 import { Account, AccountKind, AccountNameInput } from "../../domains/configuration/Account.ts"
 import { BudgetExists, BudgetNameInput, BudgetSetup, Currency, NoBudget } from "../../domains/configuration/Budget.ts"
@@ -33,8 +34,13 @@ export const CreateBudget = Action.command("CreateBudget", {
 
 export const OpenAccount = Action.command("OpenAccount", {
   description:
-    "Open an account. kind is checking, savings, credit_card, cash or other. onBudget says whether its money is budgeted (true for everyday accounts) or only tracked (false, for investments and loans).",
-  input: { name: AccountNameInput, kind: AccountKind, onBudget: Schema.Boolean },
+    "Open an account. kind is checking, savings, credit_card, cash or other. onBudget says whether its money is budgeted (true for everyday accounts) or only tracked (false, for investments and loans). balance (milliunits, $12.34 is 12340) is what it holds today: it is recorded as a cleared Starting Balance, to Ready to Assign on the budget and uncategorised on a tracking account.",
+  input: {
+    name: AccountNameInput,
+    kind: AccountKind,
+    onBudget: Schema.Boolean,
+    balance: Schema.optionalKey(Milliunits)
+  },
   success: Account,
   error: NoBudget
 })

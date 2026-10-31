@@ -144,7 +144,10 @@ const shell = (session: Ready, message: ShellUi.Message): Step => {
 
   return ShellUi.OutMessage.match<Step>(next.outMessage, {
     Navigate: ({ destination }) => ({ session: navigated(base, destination) }),
-    AddAccount: () => ({ session: base, commands: notYet })
+    AddAccount: ({ name, balance }) => ({
+      session: base,
+      commands: [Commands.OpenAccount({ name, balance, month: shownMonth(base) })]
+    })
   })
 }
 
