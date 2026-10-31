@@ -8,6 +8,7 @@ import * as Subscription from "foldkit/subscription"
 import { ApiClient } from "./api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
+import { TimeTravel } from "@sth-life/framework/client/api/TimeTravel.ts"
 import * as Demo from "@sth-life/framework/client/Demo.ts"
 import { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
 import * as BrowserStore from "./api/LocalStore.browser.ts"
@@ -123,6 +124,7 @@ Runtime.run(
       ApiClient.layer(origin),
       AuthClient.layer(origin),
       AppVersion.layer(origin),
+      TimeTravel.withClock(origin),
       Phone,
       Telemetry.layer(origin, "budget-web")
     )

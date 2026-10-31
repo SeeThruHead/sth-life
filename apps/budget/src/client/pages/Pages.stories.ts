@@ -7,6 +7,7 @@ import * as SampleAccounts from "../sample/accounts.ts"
 import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
 import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
 import * as Programs from "../stories/programs.ts"
+import { longDate } from "../lib/format.ts"
 
 const meta: Meta = { title: "Pages", parameters: { layout: "centered" } }
 
@@ -265,6 +266,33 @@ export const DeskApp: StoryObj = {
     await userEvent.click(canvas.getByRole("button", { name: "Settings" }))
     await expect(await canvas.findByRole("group", { name: "Palette" })).toBeVisible()
   }
+}
+
+const travelPlay: StoryObj["play"] = async ({ canvas, userEvent }) => {
+  await expect(await canvas.findByRole("status")).toHaveTextContent(
+    `Time travel: it's ${longDate(Sample.budget.today)}`
+  )
+  await userEvent.click(canvas.getAllByRole("button", { name: "Settings" })[0] ?? canvas.getByText("Settings"))
+  await expect(await canvas.findByText(`It's ${longDate(Sample.budget.today)} in this sandbox`)).toBeVisible()
+  await expect(canvas.getByRole("button", { name: "A day" })).toBeVisible()
+  await expect(canvas.getByRole("button", { name: "A week" })).toBeVisible()
+  await expect(canvas.getByRole("button", { name: "Next month" })).toBeVisible()
+  await userEvent.click(canvas.getByRole("button", { name: "A week" }))
+}
+
+export const PhoneTravelling: StoryObj = {
+  name: "App on a phone, time travelling",
+  render: (_args, { globals }: Context) =>
+    Programs.app(appearanceOf(globals), 390, false, Option.some(Sample.budget), true),
+  play: travelPlay
+}
+
+export const DesktopTravelling: StoryObj = {
+  name: "App on a desktop, time travelling",
+  parameters: { layout: "fullscreen" },
+  render: (_args, { globals }: Context) =>
+    Programs.app(appearanceOf(globals), 1400, false, Option.some(Sample.budget), true),
+  play: travelPlay
 }
 
 export const StartApp: StoryObj = {

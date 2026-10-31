@@ -11,6 +11,7 @@ import { ApiTokenId, ScheduledTransactionId } from "../../kernel/Ids.ts"
 import { ApiClient } from "../api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
+import { TimeTravel } from "@sth-life/framework/client/api/TimeTravel.ts"
 import { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as Settings from "../pages/settings/update.ts"
@@ -329,6 +330,22 @@ export const FlushAndUpdate = Command.define("FlushAndUpdate", {
 export const CheckVersion = Command.define("CheckVersion", {
   messages: [Message.VersionChecked],
   execute: Effect.flatMap(AppVersion, (version) => version.check).pipe(Effect.as(Message.VersionChecked()))
+})
+
+export const ReadTravel = Command.define("ReadTravel", {
+  messages: [Message.TravelRead],
+  execute: Effect.map(TimeTravel, (travel) => Message.TravelRead({ travelling: travel.travelling }))
+})
+
+export const TravelTo = Command.define("TravelTo", {
+  args: { to: Day },
+  messages: [Message.Failed],
+  execute: ({ to }) =>
+    Effect.flatMap(TimeTravel, (travel) => travel.travelTo(to)).pipe(
+      Effect.andThen(Effect.sync(() => globalThis.location.reload())),
+      Effect.andThen(Effect.never),
+      Effect.catchCause(() => Effect.succeed(Message.Failed({ error: "That didn't travel. Try again." })))
+    )
 })
 
 const toAdmin = (message: AdminBackup.Message) => Message.GotSettings({ message: Settings.Message.Admin({ message }) })

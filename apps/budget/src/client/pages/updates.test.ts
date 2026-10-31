@@ -3,6 +3,8 @@ import { Option } from "effect"
 import * as Form from "@sth-life/framework/Form.ts"
 import * as Settings from "./settings/update.ts"
 import * as SettingsProps from "./settings/props.ts"
+import { travelChoices } from "./settings/travel.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { data } from "../sample/sample.ts"
 import { defaultPreferences } from "@sth-life/framework/identity/Preferences.ts"
 
@@ -77,5 +79,28 @@ describe("settings props", () => {
     expect(props.tokens.map((token) => token.name)).toEqual(["Claude Code"])
     expect(props.origin).toBe("https://budget.example")
     expect(props.ui).toBe(Settings.initial)
+    expect(props.travelDay).toBeNull()
+  })
+
+  it("shows the travelled day only while the suite is time travelling", () => {
+    const loaded = data()
+    const travelling = SettingsProps.propsFrom(loaded, Settings.initial, "https://budget.example", false, true)
+
+    expect(travelling.travelDay).toBe(Option.getOrThrow(loaded.budget).today)
+  })
+})
+
+describe("time travel choices", () => {
+  it("offers a day, a week, the end of the month and the next month, without the month's end on its last day", () => {
+    const middle = travelChoices(Day.make("2026-11-15")).map((choice) => [choice.label, choice.to])
+    const last = travelChoices(Day.make("2026-11-30")).map((choice) => choice.label)
+
+    expect(middle).toEqual([
+      ["A day", "2026-11-16"],
+      ["A week", "2026-11-22"],
+      ["End of the month", "2026-11-30"],
+      ["Next month", "2026-12-01"]
+    ])
+    expect(last).toEqual(["A day", "A week", "Next month"])
   })
 })

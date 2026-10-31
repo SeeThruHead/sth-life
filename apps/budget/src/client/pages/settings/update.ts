@@ -9,6 +9,7 @@ import { PreferencesPatch } from "@sth-life/framework/identity/Preferences.ts"
 import type { Preferences } from "@sth-life/framework/identity/Preferences.ts"
 import { ApiTokenId } from "../../../kernel/Ids.ts"
 import { YnabTokenInput } from "../../../domains/ynab/Plan.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 
 const tokenForm = Form.make({ tokenName: ApiTokenNameInput })
 
@@ -50,7 +51,8 @@ export const Message = defineMessageUnion({
   PressedConnectYnab: {},
   PressedStartCopy: {},
   PressedSyncNow: {},
-  YnabSettled: {}
+  YnabSettled: {},
+  ChoseTravelDay: { to: Day }
 })
 export type Message = typeof Message.Type
 
@@ -63,7 +65,8 @@ export const OutMessage = defineMessageUnion({
   Admin: { request: AdminBackup.Request },
   ConnectYnab: { token: Schema.String },
   StartYnabCopy: {},
-  SyncFromYnab: {}
+  SyncFromYnab: {},
+  TravelTo: { to: Day }
 })
 export type OutMessage = typeof OutMessage.Type
 
@@ -131,5 +134,6 @@ export const update = (model: Model, message: Message, preferences: Preferences)
     PressedConnectYnab: () => connectYnab(model),
     PressedStartCopy: () => working(model, OutMessage.StartYnabCopy()),
     PressedSyncNow: () => working(model, OutMessage.SyncFromYnab()),
-    YnabSettled: () => ({ model: { ...model, ynabWorking: false } })
+    YnabSettled: () => ({ model: { ...model, ynabWorking: false } }),
+    ChoseTravelDay: ({ to }) => ({ model, outMessage: OutMessage.TravelTo({ to }) })
   })

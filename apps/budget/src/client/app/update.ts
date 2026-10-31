@@ -11,6 +11,7 @@ import type { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
 import type { Crypto } from "effect"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import type { Today } from "@sth-life/kernel/Today.ts"
+import type { TimeTravel } from "@sth-life/framework/client/api/TimeTravel.ts"
 import { addMonths } from "../../kernel/Month.ts"
 import { milliunits } from "../../kernel/Money.ts"
 import { repeatOf, splitLineOf } from "../../features/transactions/View.ts"
@@ -45,6 +46,7 @@ export type Phone =
   | Configuration
   | Transactions
   | Today
+  | TimeTravel
 
 export type Return = Update.Return<Model, Message, Phone>
 
@@ -123,6 +125,7 @@ const settings = (session: Ready, message: Settings.Message): Step => {
     ChoseDemoMode: ({ on }) => ({ session: base, commands: [Commands.RememberDemoMode({ on })] }),
     ConnectYnab: ({ token }) => ({ session: base, commands: [Commands.ConnectYnab({ token })] }),
     StartYnabCopy: () => ({ session: base, commands: [Commands.StartYnabCopy()] }),
+    TravelTo: ({ to }) => ({ session: base, commands: [Commands.TravelTo({ to })] }),
     SyncFromYnab: () => ({ session: base, commands: [Commands.SyncFromYnab()] })
   })
 }
@@ -339,6 +342,7 @@ export const update = (model: Model, message: Message): Return =>
       commands: [Commands.CheckVersion(), ...(model.session._tag === "Ready" ? [Commands.LoadAll()] : [])]
     }),
     VersionChecked: () => ({ model }),
+    TravelRead: ({ travelling }) => ({ model: { ...model, travelling } }),
     DemoModeChanged: ({ on }) => ({ model: { ...model, demo: on } }),
     Authenticated: () => ({ model: { ...model, session: { _tag: "Loading" } }, commands: [Commands.LoadAll()] }),
     Failed: ({ error }) => {
@@ -407,4 +411,4 @@ export const update = (model: Model, message: Message): Return =>
       )
   })
 
-export const init = (model: Model): Return => ({ model, commands: [Commands.LoadAll()] })
+export const init = (model: Model): Return => ({ model, commands: [Commands.LoadAll(), Commands.ReadTravel()] })

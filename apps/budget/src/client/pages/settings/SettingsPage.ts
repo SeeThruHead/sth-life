@@ -21,7 +21,9 @@ import { looks, palettes } from "@sth-life/framework/client/theme/themes.ts"
 import { Toggle } from "@sth-life/framework/client/components/controls/Toggle.ts"
 import type { Difference } from "../../../domains/ynab/Plan.ts"
 import type { YnabCopy } from "../../../features/ynab/contract.ts"
-import { momentText, monthTitle, money as moneyText } from "../../lib/format.ts"
+import { longDate, momentText, monthTitle, money as moneyText } from "../../lib/format.ts"
+import { travelChoices } from "./travel.ts"
+import type { Day } from "@sth-life/kernel/Day.ts"
 import { Message } from "./update.ts"
 import type { Model } from "./update.ts"
 
@@ -34,6 +36,7 @@ export type Props = {
   readonly origin: string
   readonly demo: boolean
   readonly ynab: YnabCopy
+  readonly travelDay: Day | null
 }
 
 const group = (h: HtmlBuilder<Message>, props: Props, title: string, rows: ReadonlyArray<Html>): Html =>
@@ -308,6 +311,32 @@ const ynabRows = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> =>
 
 const ynab = (h: HtmlBuilder<Message>, props: Props): Html => group(h, props, "YNAB", ynabRows(h, props))
 
+const timeTravel = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> => {
+  if (props.travelDay === null) return []
+
+  return [
+    group(h, props, "Time travel", [
+      SettingRow(h, {
+        first: true,
+        stacked: true,
+        children: [
+          SettingText(h, {
+            label: `It's ${longDate(props.travelDay)} in this sandbox`,
+            hint: "Every app in the sandbox moves together, and whatever was due in between runs. Time only goes forward."
+          }),
+          Stack(h, {
+            direction: "row",
+            gap: 8,
+            children: travelChoices(props.travelDay).map((choice) =>
+              Button(h, { label: choice.label, onPress: Message.ChoseTravelDay({ to: choice.to }), tone: "quiet" })
+            )
+          })
+        ]
+      })
+    ])
+  ]
+}
+
 const adminMessage = (message: AdminBackup.Message) => Message.Admin({ message })
 
 const admin = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> => {
@@ -327,6 +356,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
   Screen(h, {
     children: [
       PageHeader(h, { look: props.preferences.appearance.look, title: "Settings" }),
+      ...timeTravel(h, props),
       ynab(h, props),
       appearance(h, props),
       demoMode(h, props),
@@ -350,7 +380,7 @@ export const deskPage = (props: Props, h: HtmlBuilder<Message>): Html =>
             gap: 0,
             children: [appearance(h, props), demoMode(h, props), agents(h, props), ...admin(h, props)]
           }),
-          Stack(h, { gap: 0, children: [ynab(h, props), money(h, props), account(h, props)] })
+          Stack(h, { gap: 0, children: [...timeTravel(h, props), ynab(h, props), money(h, props), account(h, props)] })
         ]
       })
     ]

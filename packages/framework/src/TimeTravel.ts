@@ -2,6 +2,7 @@ import { Clock, Context, DateTime, Duration, Effect, FileSystem, Layer, Option, 
 import type { Scope } from "effect"
 import { daysBetween, dayOf } from "@sth-life/kernel/Day.ts"
 import type { Day, DayClock } from "@sth-life/kernel/Day.ts"
+import { travelledClock } from "./TimeTravelContract.ts"
 
 export class TravelledBackwards extends Schema.TaggedError<TravelledBackwards, { readonly brand: unique symbol }>()(
   "TravelledBackwards",
@@ -16,18 +17,6 @@ export const Travelled = Schema.Struct({ offsetMillis: Schema.Int.check(Schema.i
 export type Travelled = typeof Travelled.Type
 
 const TravelledJson = Schema.fromJsonString(Travelled)
-
-const nanosPerMilli = BigInt(1_000_000)
-
-export const travelledClock = (base: Clock.Clock, offsetMillis: () => number): Clock.Clock => ({
-  currentTimeMillisUnsafe: () => base.currentTimeMillisUnsafe() + offsetMillis(),
-  currentTimeMillis: Effect.sync(() => base.currentTimeMillisUnsafe() + offsetMillis()),
-  currentTimeNanosUnsafe: () => base.currentTimeNanosUnsafe() + BigInt(offsetMillis()) * nanosPerMilli,
-  currentTimeNanos: Effect.sync(() => base.currentTimeNanosUnsafe() + BigInt(offsetMillis()) * nanosPerMilli),
-  monotonicTimeNanosUnsafe: () => base.monotonicTimeNanosUnsafe(),
-  monotonicTimeNanos: base.monotonicTimeNanos,
-  sleep: (duration) => base.sleep(duration)
-})
 
 export const durationUntil = (now: DateTime.Utc, clock: DayClock, to: Day): Duration.Duration => {
   const days = daysBetween(dayOf(now, clock), to)

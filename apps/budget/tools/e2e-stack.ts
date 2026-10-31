@@ -10,6 +10,7 @@ import * as Life from "@sth-life/framework/Life.ts"
 import * as Database from "@sth-life/framework/Database.ts"
 import * as Snapshot from "@sth-life/framework/Snapshot.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
+import { TimeTravel } from "@sth-life/framework/TimeTravel.ts"
 
 const ignored = HttpServerResponse.jsonUnsafe({})
 
@@ -42,38 +43,45 @@ const Collector = (batches: Ref.Ref<ReadonlyArray<unknown>>) =>
 const addressOf = (context: Context.Context<HttpServer.HttpServer>) =>
   HttpServer.formatAddress(Context.get(context, HttpServer.HttpServer).address)
 
+const budgetIn = (dataDir: string, collectorUrl: URL) =>
+  Life.assemble(declaration, {
+    cookie: { secure: false },
+    clientRoot: Option.some("dist/client"),
+    oidc: Option.none(),
+    collector: Option.some(collectorUrl)
+  }).pipe(
+    Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" })),
+    Layer.provide(
+      Snapshot.layer("budget", Effect.void).pipe(
+        Layer.provideMerge(Database.layer({ filename: `${dataDir}/budget.db`, migrations }))
+      )
+    ),
+    Layer.provide([BunCrypto.layer, FetchHttpClient.layer]),
+    Layer.provide(
+      Observability.layer({
+        endpoint: Option.some(collectorUrl),
+        serviceName: "budget",
+        serviceVersion: version,
+        tracerExportInterval: "200 millis"
+      })
+    )
+  )
+
 const Stack = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const dataDir = yield* fs.makeTempDirectoryScoped({ prefix: "budget-e2e-" })
   const batches = yield* Ref.make<ReadonlyArray<unknown>>([])
   const collectorUrl = new URL(addressOf(yield* Layer.build(Collector(batches))))
 
-  const app = yield* Layer.build(
-    Life.assemble(declaration, {
-      cookie: { secure: false },
-      clientRoot: Option.some("dist/client"),
-      oidc: Option.none(),
-      collector: Option.some(collectorUrl)
-    }).pipe(
-      Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" })),
-      Layer.provide(
-        Snapshot.layer("budget", Effect.void).pipe(
-          Layer.provideMerge(Database.layer({ filename: `${dataDir}/budget.db`, migrations }))
-        )
-      ),
-      Layer.provide([BunCrypto.layer, FetchHttpClient.layer]),
-      Layer.provide(
-        Observability.layer({
-          endpoint: Option.some(collectorUrl),
-          serviceName: "budget",
-          serviceVersion: version,
-          tracerExportInterval: "200 millis"
-        })
-      )
-    )
+  const app = yield* Layer.build(budgetIn(dataDir, collectorUrl))
+  const travelDir = yield* fs.makeTempDirectoryScoped({ prefix: "budget-e2e-travel-" })
+  const travelling = yield* Layer.build(
+    budgetIn(travelDir, collectorUrl).pipe(Layer.provide(TimeTravel.travelling(`${travelDir}/time-travel.json`)))
   )
 
-  yield* Console.log(JSON.stringify({ baseUrl: addressOf(app), collectorUrl: collectorUrl.href }))
+  yield* Console.log(
+    JSON.stringify({ baseUrl: addressOf(app), travelUrl: addressOf(travelling), collectorUrl: collectorUrl.href })
+  )
 
   return yield* Effect.never
 })

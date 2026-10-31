@@ -35,6 +35,17 @@ export const monthTitle = (month: Month): string => `${monthName(Number(month.sl
 export const shortDate = (day: Day): string =>
   `${monthName(Number(day.slice(5, 7)) - 1).slice(0, 3)} ${Number(day.slice(8, 10))}`
 
+const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+const weekdayOf = (day: Day): string =>
+  weekdays
+    .slice(DateTime.getPartUtc(DateTime.makeUnsafe(`${day}T00:00:00Z`), "weekDay"))
+    .slice(0, 1)
+    .join("")
+
+export const longDate = (day: Day): string =>
+  `${weekdayOf(day)}, ${monthName(Number(day.slice(5, 7)) - 1)} ${Number(day.slice(8, 10))}, ${day.slice(0, 4)}`
+
 export const slashDate = (day: Day): string => `${day.slice(5, 7)}/${day.slice(8, 10)}/${day.slice(0, 4)}`
 
 export const statusText = (status: Status): string => {

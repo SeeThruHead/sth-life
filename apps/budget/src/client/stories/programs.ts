@@ -118,10 +118,11 @@ export const app = (
   appearance: Appearance,
   width: number,
   demo = false,
-  budget: Option.Option<AppModel.BudgetData> = Option.some(Sample.budget)
+  budget: Option.Option<AppModel.BudgetData> = Option.some(Sample.budget),
+  travelling = false
 ) => {
   const loaded = AppUpdate.update(
-    AppModel.initial(width, "https://budget.example", false, demo),
+    { ...AppModel.initial(width, "https://budget.example", false, demo), travelling },
     AppMessages.Message.Loaded({ data: Sample.data(appearance, Sample.copying, budget) })
   ).model
 
@@ -130,11 +131,11 @@ export const app = (
       Model: AppModel.Model,
       model: loaded,
       update: (model, message) => ({ model: AppUpdate.update(model, message).model }),
-      view: (model, h) => AppView.shown(model, AppView.body(model, h))
+      view: (model, h) => AppView.shown(model, h.div([], [AppView.body(model, h), ...AppView.travelBanner(h, model)]))
     },
     appearance,
     width >= AppModel.wideAt ? "wide" : "phone",
-    id(appearance, `app-${width}${demo ? "-demo" : ""}`)
+    id(appearance, `app-${width}${demo ? "-demo" : ""}${travelling ? "-travelling" : ""}`)
   )
 }
 

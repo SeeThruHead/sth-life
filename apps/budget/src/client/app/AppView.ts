@@ -5,6 +5,8 @@ import { Centered } from "@sth-life/framework/client/components/layout/Centered.
 import { Screen } from "@sth-life/framework/client/components/layout/Screen.ts"
 import { BudgetLayout } from "../components/layout/BudgetLayout.ts"
 import { Notice } from "@sth-life/framework/client/components/layout/Notice.ts"
+import { TravelBanner } from "@sth-life/framework/client/components/layout/TravelBanner.ts"
+import { longDate } from "../lib/format.ts"
 import { PhoneShell } from "../components/layout/PhoneShell.ts"
 import { Themed } from "@sth-life/framework/client/components/layout/Themed.ts"
 import * as SignInPage from "@sth-life/framework/client/signin/SignInPage.ts"
@@ -37,7 +39,7 @@ const settings = (h: HtmlBuilder<Message>, model: Model, session: Ready, wide: b
   h.submodel({
     slotId: wide ? "settings-desk" : "settings",
     view: wide ? SettingsPage.deskView : SettingsPage.view,
-    model: SettingsProps.propsFrom(session.data, session.ui.settings, model.origin, model.demo),
+    model: SettingsProps.propsFrom(session.data, session.ui.settings, model.origin, model.demo, model.travelling),
     toParentMessage: (message) => Message.GotSettings({ message })
   })
 
@@ -167,7 +169,18 @@ const ready = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
 
 const offlineNote = "You're offline. Changes are kept on this device and sent when you're back online."
 
+const travelledDay = (model: Model): ReadonlyArray<string> => {
+  if (!model.travelling) return []
+  if (model.session._tag !== "Ready") return []
+
+  return Option.toArray(Option.map(model.session.data.budget, (budget) => longDate(budget.today)))
+}
+
+export const travelBanner = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> =>
+  travelledDay(model).map((day) => TravelBanner(h, { day }))
+
 const notice = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> => [
+  ...travelBanner(h, model),
   ...(model.offline ? [Notice(h, { text: offlineNote, onDismiss: Message.DismissedOffline() })] : []),
   ...Option.match(model.notice, {
     onNone: () => [],

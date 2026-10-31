@@ -6,6 +6,7 @@ import { Effect, Layer, Option } from "effect"
 import { OtlpExporter } from "effect/observability"
 import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
 import { ApiTokenId } from "../../kernel/Ids.ts"
+import { Day } from "@sth-life/kernel/Day.ts"
 import { ApiClient } from "../api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
@@ -64,7 +65,18 @@ const settingsMessage = (message: Settings.Message) => Message.GotSettings({ mes
 
 describe("loading", () => {
   it("starts by loading everything", () => {
-    assert.deepStrictEqual(names(init(phone)), ["LoadAll"])
+    assert.deepStrictEqual(names(init(phone)), ["LoadAll", "ReadTravel"])
+  })
+
+  it("remembers whether the suite is time travelling, and a chosen day travels there", () => {
+    const travelling = update(loadedOn(phone), Message.TravelRead({ travelling: true }))
+    const chosen = update(
+      travelling.model,
+      settingsMessage(Settings.Message.ChoseTravelDay({ to: Day.make("2026-11-30") }))
+    )
+
+    assert.isTrue(travelling.model.travelling)
+    assert.deepStrictEqual(names(chosen), ["TravelTo"])
   })
 
   it("opens the budget on a phone and on a desktop", () => {
