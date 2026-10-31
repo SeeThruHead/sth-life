@@ -2,7 +2,7 @@ import "@fontsource-variable/nunito"
 import "@fontsource-variable/inter"
 import "@fontsource-variable/fraunces"
 import "./base.css"
-import { Effect, Layer, Schema, Stream } from "effect"
+import { Duration, Effect, Layer, Schema, Stream } from "effect"
 import { Runtime } from "foldkit"
 import * as Subscription from "foldkit/subscription"
 import { ApiClient } from "./api/ApiClient.ts"
@@ -90,6 +90,7 @@ const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => (
       dependenciesToStream: ({ userId }) =>
         whenSignedIn(userId, (user) =>
           Stream.unwrap(Effect.map(LocalStore, (local) => local.changes(user))).pipe(
+            Stream.debounce(Duration.millis(150)),
             Stream.map(() => Message.StoreChanged())
           )
         )
