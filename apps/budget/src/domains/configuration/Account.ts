@@ -1,6 +1,7 @@
 import { Schema } from "effect"
 import * as Private from "@sth-life/framework/Private.ts"
 import { AccountId } from "../../kernel/Ids.ts"
+import { Milliunits } from "../../kernel/Money.ts"
 
 export const AccountName = Schema.String.check(
   Schema.isNonEmpty({ message: "Name the account" }),
@@ -66,5 +67,14 @@ export class AccountClosed extends Schema.TaggedError<AccountClosed, { readonly 
 ) {
   override get message() {
     return "That account is closed; reopen it first"
+  }
+}
+
+export class AccountNotEmpty extends Schema.TaggedError<AccountNotEmpty, { readonly brand: unique symbol }>()(
+  "AccountNotEmpty",
+  { accountId: AccountId, balance: Milliunits }
+) {
+  override get message() {
+    return "That account still holds money; bring it to $0.00 before closing it"
   }
 }

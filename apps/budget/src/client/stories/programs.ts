@@ -422,6 +422,11 @@ const accountProps = (story: AppStory) => ({
 const newTransactionId = (story: AppStory, offset = 0) =>
   TransactionId.make(`01900000-0000-7000-8000-${String(820000000000 + story.transactions.length + offset)}`)
 
+const closedStory = (story: AppStory, accountId: AccountId, closed: boolean): AppStory => ({
+  ...story,
+  accounts: story.accounts.map((account) => (account.id === accountId ? { ...account, closed } : account))
+})
+
 const recorded = (story: AppStory, transactions: ReadonlyArray<Transaction>): AppStory => ({
   ...story,
   transactions,
@@ -543,6 +548,8 @@ const accountApplied = (story: AppStory, out: AccountUi.OutMessage): AppStory =>
     Move: ({ transactionIds, accountId }) => recorded(story, movedTo(story.transactions, transactionIds, accountId)),
     Delete: ({ transactionIds }) => recorded(story, removed(story.transactions, transactionIds)),
     Reconcile: ({ balance, adjust }) => reconciledStory(story, balance, adjust),
+    CloseAccount: ({ accountId }) => closedStory(story, accountId, true),
+    ReopenAccount: ({ accountId }) => closedStory(story, accountId, false),
     Undo: () => {
       const last = story.earlier.at(-1)
       if (last === undefined) return story
@@ -572,6 +579,8 @@ const accountStep = (story: AppStory, message: AccountUi.Message): AppStory => {
     rows: AccountProps.rowsOf(pageOf(story), story.account),
     accounts: story.accounts,
     cleared: AccountProps.clearedOf(pageOf(story)),
+    working: AccountProps.workingOf(pageOf(story)),
+    accountId: pageOf(story).accountId,
     today
   })
   const updated = { ...story, account: next.model }

@@ -122,6 +122,18 @@ export const RenameCategory = Command.define("RenameCategory", {
   execute: ({ categoryId, name, month }) => changed(ConfigurationSteps.renameCategory({ categoryId, name }), month)
 })
 
+export const CloseAccount = Command.define("CloseAccount", {
+  args: { accountId: AccountId, month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ accountId, month }) => changed(ConfigurationSteps.closeAccount({ accountId }), month)
+})
+
+export const ReopenAccount = Command.define("ReopenAccount", {
+  args: { accountId: AccountId, month: Schema.Option(Month) },
+  messages: [Message.BudgetRead, Message.Failed],
+  execute: ({ accountId, month }) => changed(ConfigurationSteps.reopenAccount({ accountId }), month)
+})
+
 export const SetCategoryHidden = Command.define("SetCategoryHidden", {
   args: { categoryId: CategoryId, hidden: Schema.Boolean, month: Schema.Option(Month) },
   messages: [Message.BudgetRead, Message.Failed],

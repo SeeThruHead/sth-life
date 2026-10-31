@@ -452,6 +452,41 @@ describe("traces", () => {
       }).pipe(Effect.provide(Traced))
   )
 
+  it.effect("closing checks the account and its balance, then records it; reopening records it", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+      const savings = yield* Configuration.openAccount
+        .run({ name: AccountName.make("Savings"), kind: "savings", onBudget: true })
+        .pipe(run)
+
+      assert.deepStrictEqual(yield* traceOf(Configuration.closeAccount.run({ accountId: savings.id }).pipe(run)), [
+        ...under(
+          "CloseAccount",
+          inTransaction([
+            ...under("Configuration.requireOpenAccount", storedRead),
+            ...under("Transactions.working", [
+              ...under("Transactions.register", [
+                "TransactionsRepo.register",
+                "TransactionsRepo.register > LiveStore.query"
+              ])
+            ]),
+            ...under("Configuration.setAccountClosed", [...storedRead, "ConfigurationRepo.record"])
+          ])
+        ),
+        "CloseAccount > LiveStore.commit"
+      ])
+      assert.deepStrictEqual(yield* traceOf(Configuration.reopenAccount.run({ accountId: savings.id }).pipe(run)), [
+        ...under(
+          "ReopenAccount",
+          inTransaction([...under("Configuration.setAccountClosed", [...storedRead, "ConfigurationRepo.record"])])
+        ),
+        "ReopenAccount > LiveStore.commit"
+      ])
+    }).pipe(Effect.provide(Traced))
+  )
+
   it.effect("reconciling checks the account, reads the person's day and the account's entries, then records it", () =>
     Effect.gen(function* () {
       yield* atNow

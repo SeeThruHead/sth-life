@@ -9,13 +9,16 @@ import type { Month } from "../../kernel/Month.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
 import { Currency, shown } from "../../domains/configuration/Budget.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
+import { AccountNotEmpty } from "../../domains/configuration/Account.ts"
 import type {
   AddCategory,
   AddGroup,
+  CloseAccount,
   CreateBudget,
   GetBudget,
   OpenAccount,
   RenameCategory,
+  ReopenAccount,
   SetCategoryHidden,
   SetTarget
 } from "./contract.ts"
@@ -68,6 +71,24 @@ export const openAccount = Effect.fnUntraced(function* (input: Action.Input<type
   })
 
   return account
+})
+
+export const closeAccount = Effect.fnUntraced(function* (input: Action.Input<typeof CloseAccount>) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+  const transactions = yield* Transactions
+  yield* configuration.requireOpenAccount(actor.userId, input.accountId)
+  const balance = yield* transactions.working(actor.userId, input.accountId)
+  if (balance !== 0) return yield* new AccountNotEmpty({ accountId: input.accountId, balance })
+
+  return yield* configuration.setAccountClosed(actor.userId, input.accountId, true)
+})
+
+export const reopenAccount = Effect.fnUntraced(function* (input: Action.Input<typeof ReopenAccount>) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+
+  return yield* configuration.setAccountClosed(actor.userId, input.accountId, false)
 })
 
 export const addGroup = Effect.fnUntraced(function* (input: Action.Input<typeof AddGroup>) {

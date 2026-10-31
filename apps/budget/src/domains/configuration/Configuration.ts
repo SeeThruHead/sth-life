@@ -87,6 +87,7 @@ export class Configuration extends Context.Service<
     requireCategory(userId: UserId, categoryId: CategoryId): Effect.Effect<CategoryEntry, CategoryNotFound>
     requireMonth(userId: UserId, month: Month): Effect.Effect<void, NoBudget | BeforeBudget>
     requireOpenAccount(userId: UserId, accountId: AccountId): Effect.Effect<Account, AccountNotFound | AccountClosed>
+    setAccountClosed(userId: UserId, accountId: AccountId, closed: boolean): Effect.Effect<Account, AccountNotFound>
   }
 >()("budget/domains/configuration/Configuration") {
   static readonly layerNoDeps: Layer.Layer<Configuration, never, ConfigurationRepo | Crypto.Crypto> = Layer.effect(
@@ -226,6 +227,22 @@ export class Configuration extends Context.Service<
         return accountOf(account)
       })
 
+      const setAccountClosed = Effect.fn("Configuration.setAccountClosed")(function* (
+        userId: UserId,
+        accountId: AccountId,
+        closed: boolean
+      ) {
+        const current = yield* stored(userId)
+        const account = yield* Effect.fromOption(
+          Array.findFirst(current.accounts, (entry) => entry.id === accountId),
+          () => new AccountNotFound({ accountId })
+        )
+        const changed = closed ? events.accountClosed({ id: accountId }) : events.accountReopened({ id: accountId })
+        yield* repo.record(userId, changed).pipe(Effect.orDie)
+
+        return { ...accountOf(account), closed }
+      })
+
       return Configuration.of({
         setup,
         groups,
@@ -238,7 +255,8 @@ export class Configuration extends Context.Service<
         setTarget,
         requireCategory,
         requireMonth,
-        requireOpenAccount
+        requireOpenAccount,
+        setAccountClosed
       })
     })
   )

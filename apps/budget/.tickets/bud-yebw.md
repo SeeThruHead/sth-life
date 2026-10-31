@@ -1,6 +1,6 @@
 ---
 id: bud-yebw
-status: open
+status: closed
 deps: [bud-ar64, bud-8ldl]
 links: []
 created: 2026-10-31T00:17:27Z
@@ -17,3 +17,9 @@ Write the Playwright scenario first (playwright-bdd feature in apps/budget/e2e, 
 
 Scenario: A zero-balance account can be closed, leaves the sidebar's open list, and shows under closed accounts; needs the action if missing. The scenario passes on desktop and iphone in bun run moon run budget:e2e; budget:check passes with 100% coverage in every suite; screenshots of each state the action touches are read and saved under ~/tmp/ralph/<epic>/<ticket>/.
 
+
+## Notes
+
+**2026-10-31T05:47:27Z**
+
+Proof. (1) budget:check green, 100% in every suite. New actions CloseAccount and ReopenAccount (RPC and MCP, traces in test/traces.test.ts, handler tests): closing checks the account is open and that its working balance (Transactions.working) is $0.00, then records v1.AccountClosed; AccountNotEmpty refuses one holding money, AccountClosed and AccountNotFound the rest; reopening records v1.AccountReopened. The account header has Close Account beside Reconcile; on a closed account it shows Reopen Account only, and the page hides Add Transaction. Pressing Close on an account holding money says '<name> holds $X. Bring it to $0.00 before closing it.' without sending anything. Stories: closing and reopening, and the refusal. (2) e2e 80 passed on desktop and iphone, including 'A zero-balance account is closed, kept under Closed, and reopened' (leaves Cash, listed under Closed, takes no new transactions, survives a reload, v1.AccountClosed and v1.AccountReopened reach the server) and 'An account that holds money can't be closed'. (3) Screenshots read: ~/tmp/ralph/bud-27dj/bud-yebw/{desktop,phone}-{1-refused,2-closed}.png and phone-3-accounts-list.png.

@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { asActor, atNow, signedIn, TestServices } from "../../../test/support.ts"
-import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
+import { AccountId, CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
 import { Month } from "../../kernel/Month.ts"
 import { AccountName } from "../../domains/configuration/Account.ts"
 import { BudgetName, Currency } from "../../domains/configuration/Budget.ts"
@@ -177,5 +177,45 @@ describe("opening an account with what it holds today", () => {
 
       expect((yield* registerOf().pipe(run)).map((entry) => entry.date)).toEqual(["2026-11-01"])
     }).pipe(Effect.provide(TestServices))
+  )
+})
+
+describe("closing an account", () => {
+  it.effect(
+    "an account at $0.00 closes and reopens; one holding money, a closed one and a missing one are refused",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const run = asActor(yield* signedIn)
+        yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+        const chequing = yield* Configuration.openAccount
+          .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true, balance: dollars(100) })
+          .pipe(run)
+        const savings = yield* Configuration.openAccount
+          .run({ name: AccountName.make("Savings"), kind: "savings", onBudget: true })
+          .pipe(run)
+        const missing = AccountId.make("01900000-0000-7000-8000-0000000000cc")
+
+        const closed = yield* Configuration.closeAccount.run({ accountId: savings.id }).pipe(run)
+        const refused = yield* Effect.all([
+          Configuration.closeAccount.run({ accountId: chequing.id }).pipe(run, Effect.flip),
+          Configuration.closeAccount.run({ accountId: savings.id }).pipe(run, Effect.flip),
+          Configuration.closeAccount.run({ accountId: missing }).pipe(run, Effect.flip),
+          Configuration.reopenAccount.run({ accountId: missing }).pipe(run, Effect.flip)
+        ])
+        const open = yield* Configuration.getBudget.run({}).pipe(run)
+        const reopened = yield* Configuration.reopenAccount.run({ accountId: savings.id }).pipe(run)
+        const after = yield* Configuration.getBudget.run({}).pipe(run)
+
+        assert.deepStrictEqual([closed.closed, reopened.closed], [true, false])
+        assert.deepStrictEqual(
+          refused.map((error) => error._tag),
+          ["AccountNotEmpty", "AccountClosed", "AccountNotFound", "AccountNotFound"]
+        )
+        assert.deepStrictEqual(
+          [open.accounts.map((account) => account.name), after.accounts.map((account) => account.name)],
+          [["Chequing"], ["Chequing", "Savings"]]
+        )
+      }).pipe(Effect.provide(TestServices))
   )
 })

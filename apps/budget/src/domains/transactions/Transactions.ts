@@ -48,6 +48,7 @@ import {
   TransactionNotFound,
   adjustmentFor,
   adjustmentPayee,
+  balancesOf,
   clearedBalance
 } from "./Transaction.ts"
 import type { Cleared, Flag, PayeeEntry, Transaction } from "./Transaction.ts"
@@ -127,6 +128,7 @@ export class Transactions extends Context.Service<
     standing(userId: UserId, month: Month): Effect.Effect<Standing>
     month(userId: UserId, month: Month): Effect.Effect<BudgetMonth>
     register(userId: UserId): Effect.Effect<ReadonlyArray<Transaction>>
+    working(userId: UserId, accountId: AccountId): Effect.Effect<Milliunits>
     reconcile(
       userId: UserId,
       reconciling: Reconciling,
@@ -350,6 +352,10 @@ export class Transactions extends Context.Service<
         return yield* repo.register(userId).pipe(Effect.orDie)
       })
 
+      const working = Effect.fn("Transactions.working")(function* (userId: UserId, accountId: AccountId) {
+        return balancesOf(yield* register(userId), accountId).working
+      })
+
       const upcoming = Effect.fn("Transactions.upcoming")(function* (userId: UserId) {
         return upcomingOf(yield* repo.schedules(userId).pipe(Effect.orDie))
       })
@@ -472,7 +478,8 @@ export class Transactions extends Context.Service<
         standing,
         startingBalance,
         month,
-        register
+        register,
+        working
       })
     })
   )

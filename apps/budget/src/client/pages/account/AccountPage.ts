@@ -63,6 +63,12 @@ const menu = (props: Props, h: HtmlBuilder<Message>): ReadonlyArray<Html> =>
       })
   })
 
+const addable = (shown: ReturnType<typeof shownFrom>): boolean => {
+  if (Option.isSome(shown.adding)) return false
+
+  return !Option.exists(shown.closing, (closing) => closing.closed)
+}
+
 export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
   const shown = shownFrom(props.page, props.ui)
 
@@ -74,6 +80,9 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
       uncleared: shown.uncleared,
       working: shown.working,
       onReconcile: Message.PressedReconcile(),
+      closing: shown.closing,
+      onCloseAccount: Message.PressedCloseAccount(),
+      onReopenAccount: Message.PressedReopenAccount(),
       reconcile: reconcileView(props.page, props.ui),
       reconcileMessages: {
         yes: Message.AnsweredReconcile({ matches: true }),
@@ -90,7 +99,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html => {
       accountName: shown.name,
       search: props.ui.search,
       onSearch: (text) => Message.Searched({ text }),
-      onAdd: Option.isSome(shown.adding) ? Option.none() : Option.some(Message.StartedAdding()),
+      onAdd: addable(shown) ? Option.some(Message.StartedAdding()) : Option.none(),
       history: { ...props.history, undo: Message.PressedUndo(), redo: Message.PressedRedo() }
     }),
     register: Register(h, {

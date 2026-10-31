@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
 import { AccountId } from "../../kernel/Ids.ts"
+import { dollars } from "../../kernel/Money.ts"
 import {
   AccountClosed,
   AccountName,
@@ -9,7 +10,8 @@ import {
   accountTypeFrom,
   accountTypes,
   groupAccounts,
-  openedAs
+  openedAs,
+  AccountNotEmpty
 } from "./Account.ts"
 
 const account = (index: number, onBudget: boolean, closed: boolean) => ({
@@ -58,5 +60,16 @@ describe("opening an account by its type", () => {
 
   it("reads a chosen type, and anything unknown as checking", () => {
     assert.deepStrictEqual([accountTypeFrom("tracking"), accountTypeFrom("boat")], ["tracking", "checking"])
+  })
+})
+
+describe("closing an account", () => {
+  it("an account that still holds money says to bring it to $0.00 first", () => {
+    const accountId = AccountId.make("01900000-0000-7000-8000-a00000000001")
+
+    assert.strictEqual(
+      new AccountNotEmpty({ accountId, balance: dollars(10) }).message,
+      "That account still holds money; bring it to $0.00 before closing it"
+    )
   })
 })

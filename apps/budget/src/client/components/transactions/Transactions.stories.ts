@@ -329,6 +329,35 @@ export const SplitStopped: StoryObj = {
   }
 }
 
+export const ClosingAccounts: StoryObj = {
+  name: "Closing and reopening an account",
+  render: (_args, { globals }: Context) =>
+    Programs.appLayout(appearanceOf(globals), "closing", SampleAccounts.accounts, {
+      _tag: "Account",
+      accountId: SampleAccounts.accountId(5)
+    }),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Reopen Account" }))
+    await expect(await canvas.findByRole("button", { name: "Add Transaction" })).toBeVisible()
+    await userEvent.click(await canvas.findByRole("button", { name: "Close Account" }))
+    await expect(await canvas.findByRole("button", { name: "Reopen Account" })).toBeVisible()
+    await expect(canvas.queryByRole("button", { name: "Add Transaction" })).toBeNull()
+    await expect(canvas.queryByRole("button", { name: "Reconcile" })).toBeNull()
+  }
+}
+
+export const ClosingRefused: StoryObj = {
+  name: "Closing an account that still holds money",
+  render: (_args, { globals }: Context) =>
+    Programs.appLayout(appearanceOf(globals), "closing-refused", SampleAccounts.accounts, checking),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Close Account" }))
+    await expect(await canvas.findByRole("alert")).toHaveTextContent(
+      /^Main Checking holds \$[\d,.]+\. Bring it to \$0\.00 before closing it\.$/
+    )
+  }
+}
+
 export const Menu: StoryObj = {
   name: "Right-click menu",
   render: (_args, { globals }: Context) =>

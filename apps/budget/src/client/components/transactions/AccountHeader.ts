@@ -39,7 +39,9 @@ const styles = stylex.create({
   note: { margin: 0, fontSize: "12px", color: colors.inkSoft },
   adjustment: { margin: 0, fontSize: "13px", color: colors.ink, fontWeight: 650 },
   panel: { display: "flex", flexDirection: "column", gap: "10px" },
-  actions: { display: "flex", justifyContent: "flex-end", gap: "6px" }
+  actions: { display: "flex", justifyContent: "flex-end", gap: "6px" },
+  tools: { display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap", justifyContent: "flex-end" },
+  refused: { margin: 0, paddingTop: "8px", fontSize: "13px", fontWeight: 600, color: colors.clay }
 })
 
 export type ReconcileView =
@@ -57,6 +59,8 @@ export type ReconcileMessages<M> = {
   readonly place: MountAction<M>
 }
 
+export type ClosingView = { readonly closed: boolean; readonly refused: string | null }
+
 export type AccountHeaderProps<M> = {
   readonly name: string
   readonly cleared: string
@@ -65,6 +69,9 @@ export type AccountHeaderProps<M> = {
   readonly onReconcile: M
   readonly reconcile: Option.Option<ReconcileView>
   readonly reconcileMessages: ReconcileMessages<M>
+  readonly closing: Option.Option<ClosingView>
+  readonly onCloseAccount: M
+  readonly onReopenAccount: M
 }
 
 const asking = <M>(h: HtmlBuilder<M>, cleared: string, messages: ReconcileMessages<M>): ReadonlyArray<Html> => [
@@ -123,9 +130,29 @@ const reconcileButton = <M>(h: HtmlBuilder<M>, props: AccountHeaderProps<M>): Ht
     })
   })
 
+const closeButton = <M>(h: HtmlBuilder<M>, props: AccountHeaderProps<M>, view: ClosingView): Html =>
+  view.closed
+    ? SmallButton(h, { label: "Reopen Account", icon: "refresh", tone: "link", onPress: props.onReopenAccount })
+    : SmallButton(h, { label: "Close Account", icon: "lock", tone: "link", onPress: props.onCloseAccount })
+
+const tools = <M>(h: HtmlBuilder<M>, props: AccountHeaderProps<M>): ReadonlyArray<Html> =>
+  Option.match(props.closing, {
+    onNone: () => [reconcileButton(h, props)],
+    onSome: (view) => [...(view.closed ? [] : [reconcileButton(h, props)]), closeButton(h, props, view)]
+  })
+
+const refusal = <M>(h: HtmlBuilder<M>, props: AccountHeaderProps<M>): ReadonlyArray<Html> =>
+  Option.match(
+    Option.flatMap(props.closing, (view) => Option.fromNullishOr(view.refused)),
+    {
+      onNone: () => [],
+      onSome: (text) => [h.p([...sx(h, styles.refused), h.Role("alert")], [text])]
+    }
+  )
+
 export const AccountHeader = <M>(h: HtmlBuilder<M>, props: AccountHeaderProps<M>): Html =>
   h.header(sx(h, styles.header), [
-    h.div(sx(h, styles.top), [h.h1(sx(h, styles.name), [props.name]), reconcileButton(h, props)]),
+    h.div(sx(h, styles.top), [h.h1(sx(h, styles.name), [props.name]), h.div(sx(h, styles.tools), tools(h, props))]),
     h.div(sx(h, styles.sums), [
       h.span(sx(h, styles.sum), [
         h.span(sx(h, styles.cleared), [Icon(h, { name: "circleCheck", size: 15 })]),
@@ -143,5 +170,6 @@ export const AccountHeader = <M>(h: HtmlBuilder<M>, props: AccountHeaderProps<M>
         h.span(sx(h, styles.amount, styles.working), [props.working]),
         h.span(sx(h, styles.label), ["Working Balance"])
       ])
-    ])
+    ]),
+    ...refusal(h, props)
   ])

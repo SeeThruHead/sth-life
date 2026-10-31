@@ -2,10 +2,17 @@ import { Schema } from "effect"
 import { Toolkit } from "effect/ai"
 import { RpcGroup } from "effect/rpc"
 import * as Action from "@sth-life/framework/Action.ts"
-import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
+import { AccountId, CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
 import { Milliunits } from "../../kernel/Money.ts"
 import { Month } from "../../kernel/Month.ts"
-import { Account, AccountKind, AccountNameInput } from "../../domains/configuration/Account.ts"
+import {
+  Account,
+  AccountClosed,
+  AccountKind,
+  AccountNameInput,
+  AccountNotEmpty,
+  AccountNotFound
+} from "../../domains/configuration/Account.ts"
 import { BudgetExists, BudgetNameInput, BudgetSetup, Currency, NoBudget } from "../../domains/configuration/Budget.ts"
 import {
   CategoryEntry,
@@ -44,6 +51,21 @@ export const OpenAccount = Action.command("OpenAccount", {
   },
   success: Account,
   error: NoBudget
+})
+
+export const CloseAccount = Action.command("CloseAccount", {
+  description:
+    "Close an account that holds nothing (its working balance is $0.00). It leaves the open accounts, keeps its history, takes no new transactions and can be reopened.",
+  input: { accountId: AccountId },
+  success: Account,
+  error: Schema.Union([AccountNotFound, AccountClosed, AccountNotEmpty])
+})
+
+export const ReopenAccount = Action.command("ReopenAccount", {
+  description: "Reopen a closed account so it takes transactions again.",
+  input: { accountId: AccountId },
+  success: Account,
+  error: AccountNotFound
 })
 
 export const AddGroup = Action.command("AddGroup", {
@@ -87,6 +109,8 @@ export const ConfigurationApi = RpcGroup.make(
   GetBudget.rpc,
   CreateBudget.rpc,
   OpenAccount.rpc,
+  CloseAccount.rpc,
+  ReopenAccount.rpc,
   AddGroup.rpc,
   AddCategory.rpc,
   RenameCategory.rpc,
@@ -98,6 +122,8 @@ export const ConfigurationTools = Toolkit.make(
   GetBudget.tool,
   CreateBudget.tool,
   OpenAccount.tool,
+  CloseAccount.tool,
+  ReopenAccount.tool,
   AddGroup.tool,
   AddCategory.tool,
   RenameCategory.tool,

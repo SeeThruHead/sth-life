@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect"
 import * as Form from "@sth-life/framework/Form.ts"
 import { SignedMoneyInput } from "../../../kernel/MoneyInput.ts"
-import type { ReconcileView } from "../../components/transactions/AccountHeader.ts"
+import type { ClosingView, ReconcileView } from "../../components/transactions/AccountHeader.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { categoriesOf } from "../../../domains/configuration/Category.ts"
 import type { CategoryGroup } from "../../../domains/configuration/Category.ts"
@@ -89,6 +89,8 @@ export const rowsOf = (page: Page, ui: Model): ReadonlyArray<Transaction> => {
 
   return newestFirst(own).filter((transaction) => query === "" || matches(page, query, transaction))
 }
+
+export const workingOf = (page: Page): Milliunits => balanceOf(page).working
 
 export const clearedOf = (page: Page): Milliunits =>
   Option.match(page.accountId, {
@@ -248,7 +250,19 @@ export type Shown = {
   readonly adding: Option.Option<EditorView>
   readonly lines: ReadonlyArray<Line>
   readonly scheduled: ReadonlyArray<ScheduledView>
+  readonly closing: Option.Option<ClosingView>
 }
+
+const closingOf = (page: Page, ui: Model, name: string): Option.Option<ClosingView> =>
+  Option.flatMap(page.accountId, (accountId) =>
+    Option.map(Option.fromNullishOr(page.accounts.find((account) => account.id === accountId)), (account) => ({
+      closed: account.closed,
+      refused:
+        ui.closeRefused === null
+          ? null
+          : `${name} holds ${money(ui.closeRefused)}. Bring it to $0.00 before closing it.`
+    }))
+  )
 
 const balanceOf = (page: Page) => {
   const ids = Option.match(page.accountId, {
@@ -279,7 +293,8 @@ export const shownFrom = (page: Page, ui: Model): Shown => {
       Option.isNone(draft.transactionId) ? Option.some(editorView(page, draft)) : Option.none()
     ),
     lines: rows.map((transaction) => lineOf(page, ui, transaction)),
-    scheduled: scheduledOf(page).map((upcoming) => scheduledView(page, upcoming))
+    scheduled: scheduledOf(page).map((upcoming) => scheduledView(page, upcoming)),
+    closing: closingOf(page, ui, accountName(page))
   }
 }
 

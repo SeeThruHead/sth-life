@@ -4,12 +4,14 @@ import * as Transport from "@sth-life/framework/Transport.ts"
 import {
   AddCategory,
   AddGroup,
+  CloseAccount,
   ConfigurationApi,
   ConfigurationTools,
   CreateBudget,
   GetBudget,
   OpenAccount,
   RenameCategory,
+  ReopenAccount,
   SetCategoryHidden,
   SetTarget
 } from "./contract.ts"
@@ -20,6 +22,10 @@ export const getBudget = Handler.make(GetBudget, Steps.getBudget)
 export const createBudget = Handler.make(CreateBudget, Steps.createBudget)
 
 export const openAccount = Handler.make(OpenAccount, Steps.openAccount)
+
+export const closeAccount = Handler.make(CloseAccount, Steps.closeAccount)
+
+export const reopenAccount = Handler.make(ReopenAccount, Steps.reopenAccount)
 
 export const addGroup = Handler.make(AddGroup, Steps.addGroup)
 
@@ -35,6 +41,8 @@ export const ConfigurationHandlers = ConfigurationApi.toLayer({
   GetBudget: getBudget.run,
   CreateBudget: createBudget.run,
   OpenAccount: openAccount.run,
+  CloseAccount: closeAccount.run,
+  ReopenAccount: reopenAccount.run,
   AddGroup: addGroup.run,
   AddCategory: addCategory.run,
   RenameCategory: renameCategory.run,
@@ -47,6 +55,8 @@ export const ConfigurationToolHandlers = ConfigurationTools.toLayer(
     GetBudget: Transport.tool(getBudget),
     CreateBudget: Transport.tool(createBudget),
     OpenAccount: Transport.tool(openAccount),
+    CloseAccount: Transport.tool(closeAccount),
+    ReopenAccount: Transport.tool(reopenAccount),
     AddGroup: Transport.tool(addGroup),
     AddCategory: Transport.tool(addCategory),
     RenameCategory: Transport.tool(renameCategory),

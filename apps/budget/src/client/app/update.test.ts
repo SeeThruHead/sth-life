@@ -520,6 +520,19 @@ describe("saving in the register", () => {
       [names(reconcile(inAccount)), names(reconcile(everywhere))],
       [["ReconcileAccount"], ["NotYet"]]
     )
+    const oldChequing = update(
+      started,
+      Message.Navigated({ destination: { _tag: "Account", accountId: SampleAccounts.accountId(5) } })
+    ).model
+    const pressed = (model: Model, message: AccountUi.Message) => names(update(model, Message.GotAccount({ message })))
+    assert.deepStrictEqual(
+      [
+        pressed(oldChequing, AccountUi.Message.PressedReopenAccount()),
+        pressed(oldChequing, AccountUi.Message.PressedCloseAccount()),
+        pressed(inAccount, AccountUi.Message.PressedCloseAccount())
+      ],
+      [["ReopenAccount"], ["CloseAccount"], []]
+    )
   })
 
   it("a split is recorded with each of its lines", () => {

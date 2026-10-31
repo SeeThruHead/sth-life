@@ -39,7 +39,8 @@ export const Model = Schema.Struct({
   editing: Schema.Option(Draft),
   menu: Schema.Option(Menu),
   search: Schema.String,
-  reconciling: Schema.Option(Reconciling)
+  reconciling: Schema.Option(Reconciling),
+  closeRefused: Schema.NullOr(Milliunits)
 })
 export type Model = typeof Model.Type
 
@@ -51,7 +52,8 @@ export const initial: Model = {
   editing: Option.none(),
   menu: Option.none(),
   search: "",
-  reconciling: Option.none()
+  reconciling: Option.none(),
+  closeRefused: null
 }
 
 const balanceForm = Form.make({ balance: SignedMoneyInput })
@@ -87,6 +89,8 @@ export const Message = defineMessageUnion({
   Searched: { text: Schema.String },
   PressedEscape: {},
   PressedReconcile: {},
+  PressedCloseAccount: {},
+  PressedReopenAccount: {},
   PressedUndo: {},
   PressedRedo: {},
   Stayed: {},
@@ -122,6 +126,8 @@ export const OutMessage = defineMessageUnion({
   Move: { transactionIds: Schema.Array(TransactionId), accountId: AccountId },
   Delete: { transactionIds: Schema.Array(TransactionId) },
   Reconcile: { balance: Milliunits, adjust: Schema.Boolean },
+  CloseAccount: { accountId: AccountId },
+  ReopenAccount: { accountId: AccountId },
   Undo: {},
   Redo: {}
 })
@@ -134,6 +140,18 @@ export type Data = {
   readonly accounts: ReadonlyArray<Account>
   readonly today: Day
   readonly cleared: Milliunits
+  readonly working: Milliunits
+  readonly accountId: Option.Option<AccountId>
+}
+
+const closing = (model: Model, data: Data): Return => {
+  if (Option.isNone(data.accountId)) return { model }
+  if (data.working !== 0) return { model: { ...model, closeRefused: data.working } }
+
+  return {
+    model: { ...model, closeRefused: null },
+    outMessage: OutMessage.CloseAccount({ accountId: data.accountId.value })
+  }
 }
 
 const toggled = <A>(list: ReadonlyArray<A>, item: A): ReadonlyArray<A> =>
@@ -315,6 +333,15 @@ export const update = (model: Model, message: Message, data: Data): Return =>
     PressedEscape: () => ({
       model: { ...model, selected: [], anchor: Option.none(), editing: Option.none(), menu: Option.none() }
     }),
+    PressedCloseAccount: () => closing(model, data),
+    PressedReopenAccount: () =>
+      Option.match(data.accountId, {
+        onNone: () => ({ model }),
+        onSome: (accountId) => ({
+          model: { ...model, closeRefused: null },
+          outMessage: OutMessage.ReopenAccount({ accountId })
+        })
+      }),
     PressedReconcile: () => ({
       model: {
         ...model,

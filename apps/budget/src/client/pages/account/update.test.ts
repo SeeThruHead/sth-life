@@ -26,7 +26,14 @@ const page = {
 }
 
 const rows = rowsOf(page, initial)
-const data = { rows, accounts: SampleAccounts.accounts, today, cleared: dollars(3959.51) }
+const data = {
+  rows,
+  accounts: SampleAccounts.accounts,
+  today,
+  cleared: dollars(3959.51),
+  working: dollars(3959.51),
+  accountId: Option.some(checking)
+}
 
 const run = (messages: ReadonlyArray<Message>, model: Model = initial): Return =>
   messages.reduce<Return>((state, message) => update(state.model, message, data), { model })
@@ -573,5 +580,40 @@ describe("splitting in the editor", () => {
       { category: "ready", memo: "", outflow: "5.99", inflow: "" },
       { category: `category:${SampleBudget.categoryId(999)}`, memo: "", outflow: "", inflow: "" }
     ])
+  })
+})
+
+describe("closing an account", () => {
+  const empty = { ...data, working: dollars(0) }
+  const everywhere = { ...data, accountId: Option.none() }
+
+  it("an account at $0.00 is closed, one holding money is refused with what it holds, and a closed one reopens", () => {
+    const refused = update(initial, Message.PressedCloseAccount(), data)
+    expect([refused.outMessage, refused.model.closeRefused]).toEqual([undefined, dollars(3959.51)])
+    expect(Option.map(shownFrom(page, refused.model).closing, (closing) => closing.refused)).toEqual(
+      Option.some("Main Checking holds $3,959.51. Bring it to $0.00 before closing it.")
+    )
+    const closed = update(refused.model, Message.PressedCloseAccount(), empty)
+    expect([closed.outMessage, closed.model.closeRefused]).toEqual([
+      OutMessage.CloseAccount({ accountId: checking }),
+      null
+    ])
+    expect(update(refused.model, Message.PressedReopenAccount(), data)).toEqual({
+      model: initial,
+      outMessage: OutMessage.ReopenAccount({ accountId: checking })
+    })
+  })
+
+  it("All Accounts has nothing to close, and the header knows whether the account is closed", () => {
+    expect(update(initial, Message.PressedCloseAccount(), everywhere)).toEqual({ model: initial })
+    expect(update(initial, Message.PressedReopenAccount(), everywhere)).toEqual({ model: initial })
+    expect(shownFrom({ ...page, accountId: Option.none() }, initial).closing).toEqual(Option.none())
+    expect(shownFrom(page, initial).closing).toEqual(Option.some({ closed: false, refused: null }))
+    expect(shownFrom({ ...page, accountId: Option.some(SampleAccounts.accountId(5)) }, initial).closing).toEqual(
+      Option.some({ closed: true, refused: null })
+    )
+    expect(shownFrom({ ...page, accountId: Option.some(SampleAccounts.accountId(99)) }, initial).closing).toEqual(
+      Option.none()
+    )
   })
 })
