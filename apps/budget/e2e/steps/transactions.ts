@@ -79,3 +79,17 @@ When("I go to the next month", async ({ page }) => {
   await page.getByRole("button", { name: "Budget", exact: true }).first().click()
   await page.getByRole("button", { name: "Next month" }).click()
 })
+
+When(
+  "I record {string} income {string} to {string} on {string}",
+  async ({ page }, payee: string, amount: string, category: string, account: string) => {
+    await openAccount(page, account)
+    await page.getByRole("button", { name: "Add Transaction" }).click()
+    const editor = page.getByLabel("Transaction being edited")
+    await editor.getByRole("combobox", { name: "Payee" }).fill(payee)
+    await editor.getByRole("combobox", { name: "Category" }).selectOption({ label: category })
+    await editor.getByRole("textbox", { name: "Inflow" }).fill(amount)
+    await page.getByRole("button", { name: "Save", exact: true }).click()
+    await expect(page.getByRole("row", { name: new RegExp(payee) })).toBeVisible()
+  }
+)

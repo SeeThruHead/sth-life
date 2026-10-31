@@ -41,6 +41,7 @@ When("I start the budget {string}", async ({ page }, name: string) => {
 })
 
 Then("Ready to Assign is {string}", async ({ page }, amount: string) => {
+  await page.getByRole("button", { name: "Budget", exact: true }).first().click()
   await expect(page.getByRole("button", { name: `${amount} Ready to Assign` })).toBeVisible()
 })
 

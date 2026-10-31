@@ -1,6 +1,6 @@
 ---
 id: bud-f3ed
-status: open
+status: closed
 deps: [bud-ar64, bud-8ldl]
 links: []
 created: 2026-10-31T00:17:26Z
@@ -17,3 +17,9 @@ Write the Playwright scenario first (playwright-bdd feature in apps/budget/e2e, 
 
 Scenario: An inflow categorised Ready to Assign raises the account balance and Ready to Assign. The scenario passes on desktop and iphone in bun run moon run budget:e2e; budget:check passes with 100% coverage in every suite; screenshots of each state the action touches are read and saved under ~/tmp/ralph/<epic>/<ticket>/.
 
+
+## Notes
+
+**2026-10-31T01:16:47Z**
+
+Proof. (1) Checks: bun run moon run budget:check passed, 100% coverage (no new code: income already went through RecordEntry with the ReadyToAssign placement; this ticket adds its scenario). (2) Real behaviour: bun run test:e2e, 28 scenarios passed on desktop and iphone, including 'Recording income to Ready to Assign' (Employer $2,000.00 inflow, Chequing $3,000.00, Ready to Assign $2,700.00 with $300.00 already assigned, server stores v1.TransactionRecorded). Drove the stack with ~/tmp/ralph/bud-27dj/bud-f3ed/drive.ts. (3) Screenshots read: ~/tmp/ralph/bud-27dj/bud-f3ed/{desktop,phone}-{1-entering,2-register,3-ready}.png. Fixed in the e2e steps: 'Ready to Assign is' now opens the budget first, so it reads the right screen on desktop.

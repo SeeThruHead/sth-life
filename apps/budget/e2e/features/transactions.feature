@@ -18,3 +18,10 @@ Feature: Recording transactions
     And the server stores the phone's "v1.TransactionRecorded"
     When I reload the page
     Then "Groceries" in "Bills" has "$300.00" assigned, "-$45.50" activity and "$254.50" available
+
+  Scenario: Recording income to Ready to Assign
+    When I record "Employer" income "2000.00" to "Inflow: Ready to Assign" on "Chequing"
+    Then the register has an uncleared "Employer" of "$2,000.00" in "Inflow: Ready to Assign" with the memo ""
+    And the account "Chequing" shows "$3,000.00"
+    And Ready to Assign is "$2,700.00"
+    And the server stores the phone's "v1.TransactionRecorded"
