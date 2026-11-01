@@ -21,7 +21,8 @@ const styles = stylex.create({
     overflow: "hidden",
     boxShadow: "0 0 0 10px #111, 0 24px 60px rgba(0, 0, 0, 0.25)",
     flexShrink: 0,
-    position: "relative"
+    position: "relative",
+    transform: "translateZ(0)"
   },
   fold: { borderRadius: "28px" },
   tablet: { borderRadius: "24px" },

@@ -491,3 +491,119 @@ export const SettingsDemoMode: StoryObj = {
     await expect(await canvas.findByRole("switch", { name: "Demo mode" })).toHaveAttribute("aria-checked", "true")
   }
 }
+
+const openEntry = async (
+  canvas: Parameters<NonNullable<StoryObj["play"]>>[0]["canvas"],
+  userEvent: Parameters<NonNullable<StoryObj["play"]>>[0]["userEvent"]
+) => {
+  await userEvent.click(await canvas.findByRole("button", { name: "New transaction" }))
+
+  return within(await canvas.findByRole("dialog", { name: "New transaction" }))
+}
+
+export const QuickEntry: StoryObj = {
+  name: "Quick entry on a phone, the payee grid",
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390),
+  play: async ({ canvas, userEvent }) => {
+    const grid = await openEntry(canvas, userEvent)
+    await expect(await grid.findByRole("button", { name: /^Loblaws\b/ })).toBeVisible()
+    await userEvent.type(grid.getByRole("searchbox", { name: "Who did you pay?" }), "lob")
+    await expect(
+      within(await grid.findByRole("group", { name: "Matching payees" })).getByRole("button", { name: /^Loblaws\b/ })
+    ).toBeVisible()
+    await userEvent.keyboard("{Enter}")
+    await expect(await canvas.findByRole("dialog", { name: "New transaction for Loblaws" })).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Back to payees" }))
+    const back = within(await canvas.findByRole("dialog", { name: "New transaction" }))
+    await userEvent.type(back.getByRole("searchbox", { name: "Who did you pay?" }), "loblaws")
+    await waitFor(() =>
+      expect(within(back.getByRole("group", { name: "Matching payees" })).getAllByRole("button")).toHaveLength(1)
+    )
+    await userEvent.keyboard("{Escape}")
+    await expect(await canvas.findByRole("button", { name: "New transaction" })).toBeVisible()
+  }
+}
+
+export const QuickEntryKnownPayee: StoryObj = {
+  name: "Quick entry on a phone, a payee it knows",
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390),
+  play: async ({ canvas, userEvent }) => {
+    const grid = await openEntry(canvas, userEvent)
+    await userEvent.click(await grid.findByRole("button", { name: /^Loblaws\b/ }))
+    const form = within(await canvas.findByRole("dialog", { name: "New transaction for Loblaws" }))
+    await userEvent.type(form.getByRole("textbox", { name: "Amount" }), "42.18")
+    await userEvent.type(form.getByRole("textbox", { name: "Memo" }), "weekly shop")
+    await userEvent.click(form.getByRole("button", { name: "Received" }))
+    await userEvent.click(form.getByRole("button", { name: "Spent" }))
+    const cleared = form.getByRole("switch", { name: "Cleared" }).getAttribute("aria-checked")
+    await userEvent.click(form.getByRole("switch", { name: "Cleared" }))
+    await waitFor(() =>
+      expect(form.getByRole("switch", { name: "Cleared" })).not.toHaveAttribute("aria-checked", cleared ?? "")
+    )
+    await userEvent.click(form.getByRole("button", { name: "Back to payees" }))
+    await expect(await canvas.findByRole("dialog", { name: "New transaction" })).toBeVisible()
+  }
+}
+
+export const QuickEntryNewPayee: StoryObj = {
+  name: "Quick entry on a phone, a new payee and what it still needs",
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390),
+  play: async ({ canvas, userEvent }) => {
+    const grid = await openEntry(canvas, userEvent)
+    await userEvent.type(grid.getByRole("searchbox", { name: "Who did you pay?" }), "Night Market")
+    await expect(await grid.findByRole("button", { name: "Night Market New payee" })).toBeVisible()
+    await userEvent.keyboard("{Enter}")
+    const form = within(await canvas.findByRole("dialog", { name: "New transaction for Night Market" }))
+    await userEvent.click(form.getByRole("button", { name: "Save" }))
+    await expect(await form.findByRole("alert")).toHaveTextContent("Enter an amount like 12.50")
+    await userEvent.type(form.getByRole("textbox", { name: "Amount" }), "6.50{Enter}")
+    await waitFor(() => expect(form.getByRole("alert")).toHaveTextContent("Choose a category"))
+    await userEvent.click(form.getByRole("button", { name: "Category" }))
+    const picker = within(await canvas.findByRole("dialog", { name: "Choose category" }))
+    await userEvent.type(picker.getByRole("searchbox", { name: "Search categories" }), "groc{Enter}")
+    await expect(await form.findByRole("button", { name: /^Category: / })).toBeVisible()
+    const account = form.getByRole("combobox", { name: "Account" })
+    await userEvent.selectOptions(account, within(account).getAllByRole("option")[1] ?? "")
+    await userEvent.clear(form.getByLabelText("Date"))
+    await userEvent.type(form.getByLabelText("Date"), "2026-02-14")
+    await userEvent.click(form.getByRole("button", { name: "Save" }))
+    await expect(await canvas.findByRole("button", { name: "New transaction" })).toBeVisible()
+  }
+}
+
+export const QuickEntryEditing: StoryObj = {
+  name: "Quick entry on a phone, pinning payees and choosing icons",
+  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390),
+  play: async ({ canvas, userEvent }) => {
+    const grid = await openEntry(canvas, userEvent)
+    await userEvent.click(await grid.findByRole("button", { name: "Edit" }))
+    await expect(await grid.findByText("Pin payees and choose their icons")).toBeVisible()
+    await userEvent.click(await grid.findByRole("button", { name: "Icon for Loblaws" }))
+    const editor = within(await canvas.findByRole("dialog", { name: "Icon for Loblaws" }))
+    await expect(editor.getByRole("group", { name: "Emojis" })).toBeVisible()
+    await userEvent.clear(editor.getByRole("textbox", { name: "Website" }))
+    await userEvent.type(editor.getByRole("textbox", { name: "Website" }), "loblaws.ca")
+    await userEvent.tab()
+    await userEvent.click(editor.getByRole("button", { name: "Use" }))
+    await userEvent.click(await grid.findByRole("button", { name: "Icon for Costco" }))
+    await userEvent.click(
+      within(await canvas.findByRole("dialog", { name: "Icon for Costco" })).getByRole("button", { name: "Use 🛒" })
+    )
+    await userEvent.click(await grid.findByRole("button", { name: "Icon for Netflix" }))
+    await userEvent.click(
+      within(await canvas.findByRole("dialog", { name: "Icon for Netflix" })).getByRole("button", {
+        name: "Use the default"
+      })
+    )
+    await userEvent.click(await grid.findByRole("button", { name: "Icon for Walmart" }))
+    await userEvent.click(
+      within(await canvas.findByRole("dialog", { name: "Icon for Walmart" })).getByRole("button", {
+        name: "Back to payees"
+      })
+    )
+    await userEvent.click(await grid.findByRole("button", { name: "Pin ACME Corp" }))
+    await userEvent.click(await grid.findByRole("button", { name: "Unpin Tim Hortons" }))
+    await userEvent.click(await grid.findByRole("button", { name: /^Find missing icons/ }))
+    await expect(await canvas.findByRole("button", { name: "Done" })).toBeVisible()
+  }
+}

@@ -18,9 +18,14 @@ import {
   ScheduleTransaction,
   ReconcileAccount,
   AutoAssign,
+  FetchSiteIcons,
+  PinPayee,
+  SetPayeeIcon,
+  UnpinPayee,
   TransactionsApi,
   TransactionsTools
 } from "./contract.ts"
+import * as Icons from "./icons.ts"
 import * as Steps from "./steps.ts"
 
 export const listPayees = Handler.make(ListPayees, Steps.listPayees)
@@ -55,6 +60,14 @@ export const recordTransfer = Handler.make(RecordTransfer, Steps.recordTransfer)
 
 export const autoAssign = Handler.make(AutoAssign, Steps.autoAssign)
 
+export const pinPayee = Handler.make(PinPayee, Steps.pinPayee)
+
+export const unpinPayee = Handler.make(UnpinPayee, Steps.unpinPayee)
+
+export const setPayeeIcon = Handler.make(SetPayeeIcon, Steps.setPayeeIcon)
+
+export const fetchSiteIcons = Handler.make(FetchSiteIcons, Icons.fetchSiteIcons)
+
 export const TransactionsHandlers = TransactionsApi.toLayer({
   ListPayees: listPayees.run,
   AddPayee: addPayee.run,
@@ -71,7 +84,11 @@ export const TransactionsHandlers = TransactionsApi.toLayer({
   ApproveTransactions: approveTransactions.run,
   FlagTransactions: flagTransactions.run,
   RecordTransfer: recordTransfer.run,
-  AutoAssign: autoAssign.run
+  AutoAssign: autoAssign.run,
+  PinPayee: pinPayee.run,
+  UnpinPayee: unpinPayee.run,
+  SetPayeeIcon: setPayeeIcon.run,
+  FetchSiteIcons: fetchSiteIcons.run
 })
 
 export const TransactionsToolHandlers = TransactionsTools.toLayer(
@@ -91,6 +108,10 @@ export const TransactionsToolHandlers = TransactionsTools.toLayer(
     ApproveTransactions: Transport.tool(approveTransactions),
     FlagTransactions: Transport.tool(flagTransactions),
     RecordTransfer: Transport.tool(recordTransfer),
-    AutoAssign: Transport.tool(autoAssign)
+    AutoAssign: Transport.tool(autoAssign),
+    PinPayee: Transport.tool(pinPayee),
+    UnpinPayee: Transport.tool(unpinPayee),
+    SetPayeeIcon: Transport.tool(setPayeeIcon),
+    FetchSiteIcons: Transport.tool(fetchSiteIcons)
   })
 )

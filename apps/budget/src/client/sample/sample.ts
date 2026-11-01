@@ -9,6 +9,7 @@ import { BudgetName } from "../../domains/configuration/Budget.ts"
 import type { BudgetData, Data } from "../app/model.ts"
 import * as SampleAccounts from "./accounts.ts"
 import * as SampleBudget from "./budget.ts"
+import * as SamplePayees from "./payees.ts"
 import type { YnabCopy } from "../../features/ynab/contract.ts"
 import { Month } from "../../kernel/Month.ts"
 
@@ -69,10 +70,13 @@ export const budget: BudgetData = {
   accounts: SampleAccounts.accounts,
   groups: SampleBudget.groups,
   month: SampleBudget.february,
+  ahead: SampleBudget.ahead,
   transactions: SampleAccounts.transactions,
   scheduled: SampleAccounts.scheduled,
   balances: [],
-  activity: []
+  activity: [],
+  payees: SamplePayees.payees,
+  siteIcons: SamplePayees.siteIcons
 }
 
 export const data = (

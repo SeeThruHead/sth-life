@@ -6,6 +6,7 @@ import { YnabCopy } from "../../features/ynab/contract.ts"
 import { BudgetView } from "../../features/transactions/View.ts"
 import * as AccountUi from "../pages/account/update.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
+import * as EntryUi from "../pages/entry/update.ts"
 import * as BalancesUi from "../pages/balances/update.ts"
 import * as SpendingUi from "../pages/spending/update.ts"
 import * as NetWorthUi from "../pages/networth/update.ts"
@@ -35,7 +36,8 @@ export const Ui = Schema.Struct({
   spending: SpendingUi.Model,
   netWorth: NetWorthUi.Model,
   incomeExpense: IncomeExpenseUi.Model,
-  report: Schema.Literals(["balances", "netWorth", "spending", "incomeExpense"])
+  report: Schema.Literals(["balances", "netWorth", "spending", "incomeExpense"]),
+  entry: Schema.Option(EntryUi.Model)
 })
 export type Ui = typeof Ui.Type
 
@@ -49,7 +51,8 @@ export const initialUi: Ui = {
   spending: SpendingUi.initial,
   netWorth: NetWorthUi.initial,
   incomeExpense: IncomeExpenseUi.initial,
-  report: "balances"
+  report: "balances",
+  entry: Option.none()
 }
 
 export const History = Schema.Struct({ canUndo: Schema.Boolean, canRedo: Schema.Boolean })

@@ -1,4 +1,4 @@
-import { Layer } from "effect"
+import { Effect, Layer } from "effect"
 import { Toolkit } from "effect/ai"
 import { AccountTools } from "@sth-life/framework/account/contract.ts"
 import { AccountHandlers, AccountToolHandlers } from "@sth-life/framework/account/handlers.ts"
@@ -19,6 +19,7 @@ import { YnabTools } from "../features/ynab/contract.ts"
 import { YnabHandlers, YnabToolHandlers } from "../features/ynab/handlers.ts"
 import { scheduledSync, syncing } from "../features/ynab/scheduled.ts"
 import { scheduledEntering } from "../features/transactions/entering.ts"
+import { iconFetching } from "../features/transactions/icons.ts"
 import { Api } from "./Api.ts"
 import { schema } from "./LiveSchema.ts"
 import { migrations } from "./migrations.ts"
@@ -49,7 +50,7 @@ export const declaration = {
     YnabToolHandlers
   ),
   domains: Layer.mergeAll(Configuration.layer, Transactions.layer, Ynab.layer),
-  deliverers: syncing,
+  deliverers: Effect.zipWith(syncing, iconFetching, (ynab, icons) => [...ynab, ...icons]),
   jobs: Layer.mergeAll(scheduledSync, scheduledEntering),
   newUserPreferences: Life.standardPreferences
 }

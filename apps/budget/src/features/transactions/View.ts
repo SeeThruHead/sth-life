@@ -27,6 +27,25 @@ import {
   splitProblem
 } from "../../domains/transactions/Ledger.ts"
 import type { Budgeted, DraftSplitLine, SplitLine } from "../../domains/transactions/Ledger.ts"
+import {
+  Domain,
+  DomainInput,
+  Emoji,
+  PayeeIcon,
+  QuickPayee,
+  SiteIcon,
+  SiteImage,
+  guessedSite,
+  hueOf,
+  initials,
+  latestOf,
+  lookOf,
+  searched as searchedPayees,
+  tilesOf
+} from "../../domains/transactions/QuickEntry.ts"
+import type { Look, Tile } from "../../domains/transactions/QuickEntry.ts"
+
+import { Held } from "../../domains/transactions/Assigning.ts"
 
 export const BudgetView = Schema.Struct({
   name: BudgetName,
@@ -36,10 +55,13 @@ export const BudgetView = Schema.Struct({
   accounts: Schema.Array(Account),
   groups: Schema.Array(CategoryGroup),
   month: BudgetMonth,
+  ahead: Schema.Array(Held),
   transactions: Schema.Array(Transaction),
   scheduled: Schema.Array(Upcoming),
   balances: Schema.Array(AccountMonth),
-  activity: Schema.Array(CategoryActivity)
+  activity: Schema.Array(CategoryActivity),
+  payees: Schema.Array(QuickPayee),
+  siteIcons: Schema.Array(SiteIcon)
 })
 export type BudgetView = typeof BudgetView.Type
 
@@ -58,7 +80,23 @@ export {
   splitLinesOf,
   splitProblem
 }
-export type { Budgeted, DraftSplitLine, SplitLine }
+export type { Budgeted, DraftSplitLine, Look, SplitLine, Tile }
+export {
+  Domain,
+  DomainInput,
+  Emoji,
+  PayeeIcon,
+  QuickPayee,
+  SiteIcon,
+  SiteImage,
+  guessedSite,
+  hueOf,
+  initials,
+  latestOf,
+  lookOf,
+  searchedPayees,
+  tilesOf
+}
 export {
   AccountName,
   AccountType,

@@ -27,7 +27,7 @@ const Storage = Layer.mergeAll(Life.live(schema), Snapshot.layer("budget", Effec
 
 export const Infrastructure = Layer.mergeAll(Storage, Crypto)
 
-const NoOutsideCalls = Layer.succeed(HttpClient.HttpClient)(
+export const NoOutsideCalls = Layer.succeed(HttpClient.HttpClient)(
   HttpClient.make((request) => Effect.die(`a test tried to call ${request.url}`))
 )
 

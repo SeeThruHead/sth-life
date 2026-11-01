@@ -36,6 +36,7 @@ import { ReportShelf } from "../components/reports/ReportShelf.ts"
 import * as ShellPage from "../pages/shell/ShellPage.ts"
 import * as StartPage from "../pages/start/StartPage.ts"
 import * as SettingsPage from "../pages/settings/SettingsPage.ts"
+import * as EntryPage from "../pages/entry/EntryPage.ts"
 import * as SettingsProps from "../pages/settings/props.ts"
 import { defaultAppearance } from "@sth-life/framework/client/theme/themes.ts"
 import { Message } from "./messages.ts"
@@ -193,6 +194,7 @@ const started = (h: HtmlBuilder<Message>, model: Model, session: Ready, budget: 
         tabs: phoneTabs,
         active: tabOf(session.at),
         onChoose: (tab: Tab) => Message.Navigated({ destination: destinationOf(tab) }),
+        add: { label: "New transaction", onPress: Message.OpenedEntry() },
         children: [main(h, model, session, budget, true)],
         ...travelBar(h, model, budget)
       })
@@ -243,6 +245,23 @@ const palette = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> => 
   ]
 }
 
+const entry = (h: HtmlBuilder<Message>, session: Ready): ReadonlyArray<Html> =>
+  Option.match(Option.all({ ui: session.ui.entry, budget: session.data.budget }), {
+    onNone: () => [],
+    onSome: ({ ui, budget }) => [
+      h.submodel({
+        slotId: "entry",
+        view: EntryPage.view,
+        model: {
+          ui,
+          budget,
+          accountId: session.at._tag === "Account" ? Option.some(session.at.accountId) : Option.none()
+        },
+        toParentMessage: (message) => Message.GotEntry({ message })
+      })
+    ]
+  })
+
 const help = (h: HtmlBuilder<Message>, model: Model, session: Ready): ReadonlyArray<Html> =>
   model.help
     ? [
@@ -257,7 +276,7 @@ const help = (h: HtmlBuilder<Message>, model: Model, session: Ready): ReadonlyAr
 const ready = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
   WithKeyHint(h, {
     hint: keyHint(model, session),
-    overlays: [...palette(h, model), ...help(h, model, session)],
+    overlays: [...entry(h, session), ...palette(h, model), ...help(h, model, session)],
     child: Option.match(session.data.budget, {
       onNone: () => startPage(h, session),
       onSome: (budget) => started(h, model, session, budget)

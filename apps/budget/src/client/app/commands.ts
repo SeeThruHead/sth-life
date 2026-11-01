@@ -7,7 +7,8 @@ import * as Demo from "@sth-life/framework/client/Demo.ts"
 import * as SnapshotFormat from "@sth-life/framework/SnapshotFormat.ts"
 import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
 import { PreferencesPatch } from "@sth-life/framework/identity/Preferences.ts"
-import { ApiTokenId, ScheduledTransactionId } from "../../kernel/Ids.ts"
+import { ApiTokenId, PayeeId, ScheduledTransactionId } from "../../kernel/Ids.ts"
+import { Domain, PayeeIcon } from "../../features/transactions/View.ts"
 import { ApiClient } from "../api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
@@ -182,9 +183,10 @@ export const SetEnteredCleared = Command.define("SetEnteredCleared", {
 })
 
 export const MoveMoney = Command.define("MoveMoney", {
-  args: { month: Month, move: Move },
+  args: { month: Month, move: Move, fromMonth: Schema.NullOr(Month) },
   messages: [Message.Changed, Message.Failed],
-  execute: ({ month, move }) => changed(MoneySteps.moveMoney({ month, ...move }), Option.some(month))
+  execute: ({ month, move, fromMonth }) =>
+    changed(MoneySteps.moveMoney({ month, ...move, ...(fromMonth === null ? {} : { fromMonth }) }), Option.some(month))
 })
 
 export const AutoAssign = Command.define("AutoAssign", {
@@ -258,10 +260,41 @@ export const RecordEntry = Command.define("RecordEntry", {
     memo: Schema.String,
     amount: Milliunits,
     flag: Flag,
+    cleared: Schema.optionalKey(Schema.Boolean),
     month: Schema.Option(Month)
   },
   messages: [Message.Changed, Message.Failed],
   execute: ({ month, ...entry }) => changed(TransactionsSteps.recordEntry(entry), month)
+})
+
+export const PinPayee = Command.define("PinPayee", {
+  args: { payeeId: PayeeId, month: Schema.Option(Month) },
+  messages: [Message.Changed, Message.Failed],
+  execute: ({ payeeId, month }) => changed(TransactionsSteps.pinPayee({ payeeId }), month)
+})
+
+export const UnpinPayee = Command.define("UnpinPayee", {
+  args: { payeeId: PayeeId, month: Schema.Option(Month) },
+  messages: [Message.Changed, Message.Failed],
+  execute: ({ payeeId, month }) => changed(TransactionsSteps.unpinPayee({ payeeId }), month)
+})
+
+export const SetPayeeIcon = Command.define("SetPayeeIcon", {
+  args: { payeeId: PayeeId, icon: Schema.NullOr(PayeeIcon), month: Schema.Option(Month) },
+  messages: [Message.Changed, Message.Failed],
+  execute: ({ payeeId, icon, month }) =>
+    changed(TransactionsSteps.setPayeeIcon({ payeeId, icon }), month).pipe(
+      Effect.tap(() => (icon?._tag === "Site" ? fetchIcons([icon.domain]) : Effect.void))
+    )
+})
+
+const fetchIcons = (domains: ReadonlyArray<Domain>) =>
+  Effect.flatMap(ApiClient, (api) => api.FetchSiteIcons({ domains })).pipe(Effect.ignore)
+
+export const FetchSiteIcons = Command.define("FetchSiteIcons", {
+  args: { domains: Schema.Array(Domain) },
+  messages: [Message.IconsAsked],
+  execute: ({ domains }) => fetchIcons(domains).pipe(Effect.as(Message.IconsAsked()))
 })
 
 export const EditEntry = Command.define("EditEntry", {

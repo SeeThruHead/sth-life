@@ -22,6 +22,8 @@ import * as NetWorthUi from "../pages/networth/update.ts"
 import * as IncomeExpenseUi from "../pages/reports/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
 import * as Start from "../pages/start/update.ts"
+import * as EntryUi from "../pages/entry/update.ts"
+import * as SamplePayees from "../sample/payees.ts"
 import * as Sample from "../sample/sample.ts"
 import * as SampleAccounts from "../sample/accounts.ts"
 import { Message } from "./messages.ts"
@@ -249,6 +251,71 @@ describe("the shell", () => {
     assert.isFalse(budget?.enteredCleared)
   })
 
+  it("quick entry opens from the tab bar and what it hands back becomes the commands that record, pin and fetch", () => {
+    const loaded = loadedOn(phone)
+    const opened = update(loaded, Message.OpenedEntry())
+    const loblaws = required(SamplePayees.payees.find((payee) => payee.name === "Loblaws")).id
+    const pinned = run(opened.model, [
+      toEntry(EntryUi.Message.ToggledEditing()),
+      toEntry(EntryUi.Message.Pinned({ payeeId: loblaws }))
+    ])
+    const unpinned = update(opened.model, toEntry(EntryUi.Message.Unpinned({ payeeId: loblaws })))
+    const iconed = run(opened.model, [
+      toEntry(EntryUi.Message.EditedIcon({ payeeId: loblaws })),
+      toEntry(EntryUi.Message.UsedEmoji({ emoji: "🛒" }))
+    ])
+    const found = update(opened.model, toEntry(EntryUi.Message.FoundIcons()))
+    const saved = run(opened.model, [
+      toEntry(EntryUi.Message.Chose({ payeeId: loblaws })),
+      toEntry(EntryUi.Message.TypedAmount({ text: "12" })),
+      toEntry(EntryUi.Message.Saved())
+    ])
+    const closed = update(opened.model, toEntry(EntryUi.Message.Closed()))
+    const typed = update(opened.model, toEntry(EntryUi.Message.Searched({ text: "lob" })))
+
+    assert.isTrue(Option.isSome(sessionOf(opened.model).ui.entry))
+    assert.deepStrictEqual([pinned, unpinned, iconed, found, saved].map(names), [
+      ["PinPayee"],
+      ["UnpinPayee"],
+      ["SetPayeeIcon"],
+      ["FetchSiteIcons"],
+      ["RecordEntry"]
+    ])
+    const known = run(opened.model, [
+      toEntry(
+        EntryUi.Message.Chose({
+          payeeId: required(SamplePayees.payees.find((payee) => payee.name === "Canadian Tire")).id
+        })
+      ),
+      toEntry(EntryUi.Message.TypedAmount({ text: "12" })),
+      toEntry(EntryUi.Message.ChoseCategory({ key: "ready" })),
+      toEntry(EntryUi.Message.Saved())
+    ])
+    const unknown = run(opened.model, [
+      toEntry(EntryUi.Message.Searched({ text: "Corner Bakery" })),
+      toEntry(EntryUi.Message.ChoseTyped()),
+      toEntry(EntryUi.Message.TypedAmount({ text: "4" })),
+      toEntry(EntryUi.Message.ChoseCategory({ key: "ready" })),
+      toEntry(EntryUi.Message.Saved())
+    ])
+    assert.deepStrictEqual([names(known), names(unknown)], [["FetchSiteIcons", "RecordEntry"], ["RecordEntry"]])
+    assert.isTrue([saved, closed].every((done) => Option.isNone(sessionOf(done.model).ui.entry)))
+    assert.deepStrictEqual(names(typed), [])
+    assert.deepStrictEqual(update(loaded, toEntry(EntryUi.Message.Closed())).model, loaded)
+    assert.deepStrictEqual(update(loaded, Message.IconsAsked()).model, loaded)
+    const savings = required(Sample.budget.accounts[1]).id
+    const fromRegister = run(loaded, [
+      Message.Navigated({ destination: { _tag: "Account", accountId: savings } }),
+      Message.OpenedEntry(),
+      toEntry(EntryUi.Message.Searched({ text: "Corner Bakery" })),
+      toEntry(EntryUi.Message.ChoseTyped()),
+      toEntry(EntryUi.Message.TypedAmount({ text: "4" })),
+      toEntry(EntryUi.Message.ChoseCategory({ key: "ready" })),
+      toEntry(EntryUi.Message.Saved())
+    ])
+    assert.deepStrictEqual(sent(fromRegister).at(-1)?.args, { ...sent(fromRegister).at(-1)?.args, accountId: savings })
+  })
+
   it("Demo mode chosen in Settings is remembered in this browser, then hides every amount the app draws", () => {
     const chosen = update(loadedOn(phone), settingsMessage(Settings.Message.ChoseDemoMode({ on: true })))
     const on = update(chosen.model, Message.DemoModeChanged({ on: true })).model
@@ -267,6 +334,8 @@ describe("the shell", () => {
     }).pipe(Effect.provide(clients))
   )
 })
+
+const toEntry = (message: EntryUi.Message) => Message.GotEntry({ message })
 
 const sent = (result: Return) => (result.commands ?? []).map((command) => ({ name: command.name, args: command.args }))
 

@@ -16,8 +16,8 @@ import type { History } from "@sth-life/framework/client/api/History.ts"
 import { pickedDay } from "@sth-life/framework/TimeTravelContract.ts"
 import { addMonths } from "../../kernel/Month.ts"
 import { milliunits } from "../../kernel/Money.ts"
-import { repeatOf, splitLineOf } from "../../features/transactions/View.ts"
-import type { Placement } from "../../features/transactions/View.ts"
+import { guessedSite, repeatOf, splitLineOf } from "../../features/transactions/View.ts"
+import type { Domain, Placement } from "../../features/transactions/View.ts"
 import { AccountId } from "../../kernel/Ids.ts"
 import type { TransactionId } from "../../kernel/Ids.ts"
 import { shownEntries } from "./palette.ts"
@@ -28,6 +28,7 @@ import type { Transactions } from "../../domains/transactions/Transactions.ts"
 import * as AccountProps from "../pages/account/props.ts"
 import * as AccountUi from "../pages/account/update.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
+import * as EntryUi from "../pages/entry/update.ts"
 import * as Settings from "../pages/settings/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
 import * as BalancesUi from "../pages/balances/update.ts"
@@ -154,6 +155,59 @@ const withUi = (session: Ready, change: (ui: Ready["ui"]) => Ready["ui"]): Ready
 
 const notYet: Update.Commands<Message, Phone> = [Commands.NotYet()]
 
+const accountShown = (session: Ready): Option.Option<AccountId> =>
+  session.at._tag === "Account" ? Option.some(session.at.accountId) : Option.none()
+
+const withEntry = (session: Ready, next: Option.Option<EntryUi.Model>): Ready =>
+  withUi(session, (ui) => ({ ...ui, entry: next }))
+
+const iconsToFetch = (budget: BudgetData, payee: string): ReadonlyArray<Domain> =>
+  Option.toArray(guessedSite(payee)).filter((domain) => !budget.siteIcons.some((icon) => icon.domain === domain))
+
+const fetchingFor = (budget: BudgetData, payee: string) => {
+  const domains = iconsToFetch(budget, payee)
+
+  return domains.length === 0 ? [] : [Commands.FetchSiteIcons({ domains })]
+}
+
+const entryOut = (session: Ready, out: EntryUi.OutMessage, budget: BudgetData, month: Option.Option<Month>): Step =>
+  EntryUi.OutMessage.match<Step>(out, {
+    Record: (recorded) => ({
+      session: withEntry(session, Option.none()),
+      commands: [
+        ...fetchingFor(budget, recorded.payee),
+        Commands.RecordEntry({
+          accountId: recorded.accountId,
+          date: recorded.date,
+          payee: recorded.payee,
+          placement: recorded.placement,
+          memo: recorded.memo,
+          amount: recorded.amount,
+          cleared: recorded.cleared,
+          flag: "none",
+          month
+        })
+      ]
+    }),
+    Pin: ({ payeeId }) => ({ session, commands: [Commands.PinPayee({ payeeId, month })] }),
+    Unpin: ({ payeeId }) => ({ session, commands: [Commands.UnpinPayee({ payeeId, month })] }),
+    SetIcon: ({ payeeId, icon }) => ({ session, commands: [Commands.SetPayeeIcon({ payeeId, icon, month })] }),
+    FetchIcons: ({ domains }) => ({ session, commands: [Commands.FetchSiteIcons({ domains })] }),
+    Close: () => ({ session: withEntry(session, Option.none()) })
+  })
+
+const entryStep = (session: Ready, message: EntryUi.Message): Step => {
+  const open = Option.all({ ui: session.ui.entry, budget: session.data.budget })
+  if (Option.isNone(open)) return { session }
+  const { ui, budget } = open.value
+  const next = EntryUi.update(ui, message, { budget, accountId: accountShown(session) })
+  const moved = withEntry(session, Option.some(next.model))
+
+  return next.outMessage === undefined
+    ? { session: moved }
+    : entryOut(moved, next.outMessage, budget, Option.some(budget.month.month))
+}
+
 const navigated = (session: Ready, destination: Destination): Ready => ({
   ...withUi(session, (ui) => ({ ...ui, account: AccountUi.initial })),
   at: destination
@@ -196,11 +250,11 @@ const budgetCommands = (out: BudgetUi.OutMessage, budget: BudgetData): Update.Co
     case "Assign":
       return [Commands.Assign({ categoryId: out.categoryId, month: budget.month.month, amount: out.amount })]
     case "MoveMoney":
-      return [Commands.MoveMoney({ month: budget.month.month, move: out.move })]
+      return [Commands.MoveMoney({ month: budget.month.month, move: out.move, fromMonth: null })]
     case "AutoAssign":
       return [Commands.AutoAssign({ month: budget.month.month, kind: out.kind, categoryIds: out.categoryIds })]
     case "Cover":
-      return out.moves.map((move) => Commands.MoveMoney({ month: budget.month.month, move }))
+      return out.moves.map((move) => Commands.MoveMoney({ month: budget.month.month, move, fromMonth: out.fromMonth }))
     case "SaveTarget":
       return [Commands.SetTarget({ categoryId: out.categoryId, target: out.target, month })]
     case "Rename":
@@ -544,6 +598,12 @@ export const update = (model: Model, message: Message): Return =>
         return settings(withToken, Settings.Message.ReceivedSecret({ secret }))
       }),
     TokenRevoked: () => ({ model }),
+    IconsAsked: () => ({ model }),
+    OpenedEntry: () =>
+      onReady(model, (session) => ({
+        session: withUi(session, (ui) => ({ ...ui, entry: Option.some(EntryUi.picking) }))
+      })),
+    GotEntry: ({ message: child }) => onReady(model, (session) => entryStep(session, child)),
     YnabLoaded: ({ ynab }) =>
       onReady(model, (session) =>
         settings(

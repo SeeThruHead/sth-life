@@ -38,6 +38,7 @@ import {
   TransactionNotFound,
   adjustmentPayee
 } from "../../domains/transactions/Transaction.ts"
+import { Domain, PayeeIcon } from "../../domains/transactions/QuickEntry.ts"
 
 const amounts =
   "Amounts are whole milliunits: $12.34 is 12340; money out of an account is negative, money in is positive. Dates are YYYY-MM-DD."
@@ -238,6 +239,38 @@ export const AutoAssign = Action.command("AutoAssign", {
   error: Schema.Union([NoBudget, BeforeBudget])
 })
 
+export const PinPayee = Action.command("PinPayee", {
+  description:
+    "Pin a payee to the front of the quick entry grid on the phone. position orders the pinned payees (smaller first); without it the payee goes after the last pinned one. Pinning a pinned payee moves it.",
+  input: { payeeId: PayeeId, position: Schema.optionalKey(Schema.Finite) },
+  success: Schema.Void,
+  error: PayeeNotFound
+})
+
+export const UnpinPayee = Action.command("UnpinPayee", {
+  description:
+    "Take a payee off the front of the quick entry grid; it still shows there while it's one of the most used.",
+  input: { payeeId: PayeeId },
+  success: Schema.Void,
+  error: PayeeNotFound
+})
+
+export const SetPayeeIcon = Action.command("SetPayeeIcon", {
+  description:
+    'Choose how a payee looks in the quick entry grid: { _tag: "Site", domain } shows that website\'s own icon once fetched (FetchSiteIcons), { _tag: "Emoji", emoji } shows an emoji, and null goes back to the default (a known site\'s icon for well known payees, otherwise initials).',
+  input: { payeeId: PayeeId, icon: Schema.NullOr(PayeeIcon) },
+  success: Schema.Void,
+  error: PayeeNotFound
+})
+
+export const FetchSiteIcons = Action.command("FetchSiteIcons", {
+  description:
+    "Fetch each website's own icon (only that website is contacted) and keep it for the payees that use it. Sites whose icon is already kept are skipped; the icons arrive in the background.",
+  input: { domains: Schema.Array(Domain) },
+  success: Schema.Void,
+  error: Schema.Never
+})
+
 export const TransactionsApi = RpcGroup.make(
   ListPayees.rpc,
   AddPayee.rpc,
@@ -254,7 +287,11 @@ export const TransactionsApi = RpcGroup.make(
   ListScheduled.rpc,
   EnterScheduled.rpc,
   ReconcileAccount.rpc,
-  AutoAssign.rpc
+  AutoAssign.rpc,
+  PinPayee.rpc,
+  UnpinPayee.rpc,
+  SetPayeeIcon.rpc,
+  FetchSiteIcons.rpc
 )
 
 export const TransactionsTools = Toolkit.make(
@@ -273,5 +310,9 @@ export const TransactionsTools = Toolkit.make(
   ListScheduled.tool,
   EnterScheduled.tool,
   ReconcileAccount.tool,
-  AutoAssign.tool
+  AutoAssign.tool,
+  PinPayee.tool,
+  UnpinPayee.tool,
+  SetPayeeIcon.tool,
+  FetchSiteIcons.tool
 )

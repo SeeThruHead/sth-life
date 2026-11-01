@@ -16,7 +16,7 @@ import {
   transferPlacementFor,
   transferPlacements
 } from "../../domains/transactions/Ledger.ts"
-import type { Placement, Recorded } from "../../domains/transactions/Ledger.ts"
+import type { Placement, Recorded, TransferEnd } from "../../domains/transactions/Ledger.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { searched } from "../../domains/transactions/PayeeMatching.ts"
 import { Memo, Payee, clearedOf } from "../../domains/transactions/Transaction.ts"
@@ -24,6 +24,9 @@ import type { Flag } from "../../domains/transactions/Transaction.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
 import { autoAssignments } from "../../domains/transactions/BudgetMonth.ts"
 import type {
+  PinPayee,
+  SetPayeeIcon,
+  UnpinPayee,
   AddPayee,
   ApproveTransactions,
   ClearTransactions,
@@ -41,6 +44,27 @@ import type {
   AutoAssign,
   ScheduleTransaction
 } from "./contract.ts"
+
+export const pinPayee = Effect.fnUntraced(function* (input: Action.Input<typeof PinPayee>) {
+  const actor = yield* Actor
+  const transactions = yield* Transactions
+
+  yield* transactions.pinPayee(actor.userId, input.payeeId, input.position ?? null)
+})
+
+export const unpinPayee = Effect.fnUntraced(function* (input: Action.Input<typeof UnpinPayee>) {
+  const actor = yield* Actor
+  const transactions = yield* Transactions
+
+  yield* transactions.unpinPayee(actor.userId, input.payeeId)
+})
+
+export const setPayeeIcon = Effect.fnUntraced(function* (input: Action.Input<typeof SetPayeeIcon>) {
+  const actor = yield* Actor
+  const transactions = yield* Transactions
+
+  yield* transactions.setPayeeIcon(actor.userId, input.payeeId, input.icon)
+})
 
 export const listPayees = Effect.fnUntraced(function* (input: Action.Input<typeof ListPayees>) {
   const actor = yield* Actor
@@ -213,6 +237,14 @@ export const flagTransactions = Effect.fnUntraced(function* (input: Action.Input
   yield* transactions.flag(actor.userId, input.transactionIds, input.flag)
 })
 
+type CardLinks = ReadonlyArray<{ readonly card: AccountId; readonly payment: CategoryId }>
+
+const endOf = (account: { readonly id: AccountId; readonly onBudget: boolean }, cards: CardLinks): TransferEnd => {
+  const payment = cards.find((link) => link.card === account.id)?.payment
+
+  return { accountId: account.id, onBudget: account.onBudget, ...(payment === undefined ? {} : { payment }) }
+}
+
 export const recordTransfer = Effect.fnUntraced(function* (input: Action.Input<typeof RecordTransfer>) {
   const actor = yield* Actor
   const configuration = yield* Configuration
@@ -221,12 +253,9 @@ export const recordTransfer = Effect.fnUntraced(function* (input: Action.Input<t
   yield* configuration.requireMonth(actor.userId, monthOf(input.date))
   const from = yield* configuration.requireOpenAccount(actor.userId, input.from)
   const to = yield* configuration.requireOpenAccount(actor.userId, input.to)
+  const cards = yield* transactions.cards(actor.userId)
   const placements = yield* Result.match(
-    transferPlacements(
-      { accountId: from.id, onBudget: from.onBudget },
-      { accountId: to.id, onBudget: to.onBudget },
-      input.placement ?? null
-    ),
+    transferPlacements(endOf(from, cards), endOf(to, cards), input.placement ?? null),
     { onFailure: Effect.fail, onSuccess: Effect.succeed }
   )
   yield* placementChecked(actor.userId, placements.out)
@@ -250,6 +279,7 @@ export type Entry = {
   readonly memo: string
   readonly amount: Milliunits
   readonly flag: Flag
+  readonly cleared?: boolean
 }
 
 const flagged = Effect.fnUntraced(function* (recorded: Recorded, flag: Flag) {
@@ -273,7 +303,8 @@ export const recordEntry = Effect.fnUntraced(function* (entry: Entry) {
     amount: entry.amount,
     placement: entry.placement,
     memo: Memo.make(entry.memo.trim()),
-    ...Option.match(payee, { onNone: () => ({}), onSome: (payeeId) => ({ payeeId }) })
+    ...Option.match(payee, { onNone: () => ({}), onSome: (payeeId) => ({ payeeId }) }),
+    ...(entry.cleared === undefined ? {} : { cleared: entry.cleared })
   })
 
   return yield* flagged(recorded, entry.flag)

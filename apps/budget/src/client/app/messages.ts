@@ -8,6 +8,7 @@ import * as Settings from "../pages/settings/update.ts"
 import { YnabCopy } from "../../features/ynab/contract.ts"
 import * as AccountUi from "../pages/account/update.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
+import * as EntryUi from "../pages/entry/update.ts"
 import * as ShellUi from "../pages/shell/update.ts"
 import * as BalancesUi from "../pages/balances/update.ts"
 import * as SpendingUi from "../pages/spending/update.ts"
@@ -22,6 +23,7 @@ export const Message = defineMessageUnion({
   SignedOut: {},
   Authenticated: {},
   Failed: { error: Schema.String },
+  IconsAsked: {},
   Hidden: {},
   Resumed: {},
   VersionChecked: {},
@@ -59,6 +61,8 @@ export const Message = defineMessageUnion({
   GotIncomeExpense: { message: IncomeExpenseUi.Message },
   ChoseReport: { report: Schema.Literals(["balances", "netWorth", "spending", "incomeExpense"]) },
   GotBudget: { message: BudgetUi.Message },
-  GotAccount: { message: AccountUi.Message }
+  GotAccount: { message: AccountUi.Message },
+  OpenedEntry: {},
+  GotEntry: { message: EntryUi.Message }
 })
 export type Message = typeof Message.Type
