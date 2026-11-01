@@ -7,11 +7,14 @@ import { Milliunits, milliunits } from "../../kernel/Money.ts"
 import { Month, addMonths, monthOf } from "../../kernel/Month.ts"
 import { Budgeted, Placement, Recorded, accountsRecalculated, linesOf, recalculated, redirected } from "./Ledger.ts"
 import type { AccountLine, AccountMonth, Assigned, Line } from "./Ledger.ts"
+import type { CardLink } from "./Rollup.ts"
+import { fromStored } from "./Rollup.ts"
 import type { MonthRollup } from "./Rollup.ts"
+import { PayeeIcon, Domain, SiteImage } from "./QuickEntry.ts"
 import { Schedule } from "./Schedule.ts"
 import { Flag, Memo, Payee } from "./Transaction.ts"
 
-const { integer, text } = State.SQLite
+const { integer, real, text } = State.SQLite
 
 export const tables = {
   entries: State.SQLite.table({
@@ -55,7 +58,8 @@ export const tables = {
       assigned: integer(),
       activity: integer(),
       carried: integer(),
-      available: integer()
+      available: integer(),
+      credit_overspent: integer({ default: 0 })
     }
   }),
   months: State.SQLite.table({
@@ -71,7 +75,21 @@ export const tables = {
   }),
   payees: State.SQLite.table({
     name: "transactions_payees",
-    columns: { id: text({ primaryKey: true }), name: text(), merged_into: text({ nullable: true }) }
+    columns: {
+      id: text({ primaryKey: true }),
+      name: text(),
+      merged_into: text({ nullable: true }),
+      pinned: real({ nullable: true }),
+      icon: text({ nullable: true })
+    }
+  }),
+  cards: State.SQLite.table({
+    name: "transactions_cards",
+    columns: { account_id: text({ primaryKey: true }), payment_category: text() }
+  }),
+  siteIcons: State.SQLite.table({
+    name: "transactions_site_icons",
+    columns: { domain: text({ primaryKey: true }), image: text() }
   }),
   merged: State.SQLite.table({
     name: "transactions_merged_categories",
@@ -211,8 +229,28 @@ export const events = {
   scheduledUnentered: Events.synced({
     name: "v1.ScheduledUnentered",
     schema: Schema.Struct({ scheduleId: ScheduledTransactionId, on: Day, transactionId: TransactionId })
+  }),
+  payeePinned: Events.synced({
+    name: "v1.PayeePinned",
+    schema: Schema.Struct({ id: PayeeId, position: Schema.Finite })
+  }),
+  payeeUnpinned: Events.synced({ name: "v1.PayeeUnpinned", schema: Schema.Struct({ id: PayeeId }) }),
+  payeeIconSet: Events.synced({
+    name: "v1.PayeeIconSet",
+    schema: Schema.Struct({ id: PayeeId, icon: Schema.NullOr(PayeeIcon) })
+  }),
+  cardOpened: Events.synced({
+    name: "v1.CardOpened",
+    schema: Schema.Struct({ accountId: AccountId, paymentCategoryId: CategoryId })
+  }),
+  cardRemoved: Events.synced({ name: "v1.CardRemoved", schema: Schema.Struct({ accountId: AccountId }) }),
+  siteIconFetched: Events.synced({
+    name: "v1.SiteIconFetched",
+    schema: Schema.Struct({ domain: Domain, image: SiteImage })
   })
 }
+
+const iconJson = Schema.encodeSync(Schema.fromJsonString(PayeeIcon))
 
 type Entry = typeof tables.entries.Type
 
@@ -220,7 +258,13 @@ const scheduleJson = Schema.encodeSync(Schema.fromJsonString(Schedule))
 const placementJson = Schema.encodeSync(Schema.fromJsonString(Placement))
 const placementOf = Schema.decodeSync(Schema.fromJsonString(Placement))
 
-const LineRow = Schema.Struct({ month: Month, category_id: Schema.NullOr(CategoryId), amount: Milliunits })
+const LineRow = Schema.Struct({
+  month: Month,
+  category_id: Schema.NullOr(CategoryId),
+  account: Schema.NullOr(AccountId),
+  amount: Milliunits
+})
+const CardRow = Schema.Struct({ account_id: AccountId, payment_category: CategoryId })
 const AssignedRow = Schema.Struct({ month: Month, category_id: CategoryId, amount: Milliunits })
 const MonthRow = Schema.Struct({
   month: Month,
@@ -235,7 +279,8 @@ const CategoryMonthRow = Schema.Struct({
   assigned: Milliunits,
   activity: Milliunits,
   carried: Milliunits,
-  available: Milliunits
+  available: Milliunits,
+  credit_overspent: Milliunits
 })
 const Latest = Schema.Struct({ month: Schema.NullOr(Month) })
 
@@ -244,11 +289,26 @@ const decoded =
   (rows: ReadonlyArray<unknown>): ReadonlyArray<A> =>
     Schema.decodeSync(Schema.Array(schema))(rows)
 
-const toLine = (row: typeof LineRow.Type): Line => ({
-  month: row.month,
-  categoryId: row.category_id,
-  amount: row.amount
-})
+const toLine =
+  (cards: ReadonlyArray<CardLink>) =>
+  (row: typeof LineRow.Type): Line => {
+    const card = cards.find((link) => link.card === row.account)?.card
+
+    return {
+      month: row.month,
+      categoryId: row.category_id,
+      amount: row.amount,
+      ...(card === undefined ? {} : { card })
+    }
+  }
+
+const cardsOf = (query: MaterializerContextQuery): ReadonlyArray<CardLink> =>
+  decoded(CardRow)(
+    query({ query: "SELECT account_id, payment_category FROM transactions_cards ORDER BY rowid", bindValues: {} })
+  ).map((row) => ({ card: row.account_id, payment: row.payment_category }))
+
+const cardOf = (query: MaterializerContextQuery, accountId: string): AccountId | undefined =>
+  cardsOf(query).find((link) => link.card === accountId)?.card
 
 const seedOf = (query: MaterializerContextQuery, month: Month): MonthRollup | undefined => {
   const found = decoded(MonthRow)(
@@ -258,7 +318,7 @@ const seedOf = (query: MaterializerContextQuery, month: Month): MonthRollup | un
   const categories = decoded(CategoryMonthRow)(
     query({
       query:
-        "SELECT category_id, assigned, activity, carried, available FROM transactions_category_months WHERE month = $month ORDER BY rowid",
+        "SELECT category_id, assigned, activity, carried, available, credit_overspent FROM transactions_category_months WHERE month = $month ORDER BY rowid",
       bindValues: { month }
     })
   )
@@ -270,24 +330,31 @@ const seedOf = (query: MaterializerContextQuery, month: Month): MonthRollup | un
     overspent: found.overspent,
     readyCarried: found.ready_carried,
     readyToAssign: found.ready,
-    categories: categories.map((row) => ({
-      categoryId: row.category_id,
-      assigned: row.assigned,
-      activity: row.activity,
-      carried: row.carried,
-      available: row.available
-    }))
+    categories: categories.map((row) =>
+      fromStored({
+        categoryId: row.category_id,
+        assigned: row.assigned,
+        activity: row.activity,
+        carried: row.carried,
+        available: row.available,
+        creditOverspent: row.credit_overspent
+      })
+    )
   }
 }
 
-const storedLines = (query: MaterializerContextQuery, from: Month): ReadonlyArray<Line> =>
+const storedLines = (
+  query: MaterializerContextQuery,
+  from: Month,
+  cards: ReadonlyArray<CardLink>
+): ReadonlyArray<Line> =>
   decoded(LineRow)(
     query({
       query:
-        "SELECT month, category_id, SUM(amount) AS amount FROM transactions_lines WHERE month >= $from GROUP BY month, category_id ORDER BY month, MIN(rowid)",
+        "SELECT l.month, l.category_id, e.account_id AS account, SUM(l.amount) AS amount FROM transactions_lines l LEFT JOIN transactions_entries e ON e.id = l.transaction_id WHERE l.month >= $from GROUP BY l.month, l.category_id, e.account_id ORDER BY l.month, MIN(l.rowid)",
       bindValues: { from }
     })
-  ).map(toLine)
+  ).map(toLine(cards))
 
 const storedAssigned = (query: MaterializerContextQuery, from: Month): ReadonlyArray<Assigned> =>
   decoded(AssignedRow)(
@@ -296,6 +363,22 @@ const storedAssigned = (query: MaterializerContextQuery, from: Month): ReadonlyA
       bindValues: { from }
     })
   ).map((row) => ({ month: row.month, categoryId: row.category_id, amount: row.amount }))
+
+const firstStored = (query: MaterializerContextQuery): Month | undefined =>
+  decoded(Latest)(query({ query: "SELECT MIN(month) AS month FROM transactions_months", bindValues: {} }))[0]?.month ??
+  undefined
+
+const everyMonthAgain = (
+  query: MaterializerContextQuery,
+  cards: (stored: ReadonlyArray<CardLink>) => ReadonlyArray<CardLink>
+) => {
+  const first = firstStored(query)
+
+  return first === undefined ? [] : rollupWrites(query, { months: [first], removed: [], added: [], cards })
+}
+
+const withoutCard = (accountId: AccountId) => (stored: ReadonlyArray<CardLink>) =>
+  stored.filter((link) => link.card !== accountId)
 
 const lastStored = (query: MaterializerContextQuery): Month | undefined =>
   decoded(Latest)(query({ query: "SELECT MAX(month) AS month FROM transactions_months", bindValues: {} }))[0]?.month ??
@@ -306,6 +389,7 @@ type Rewrite = {
   readonly removed: ReadonlyArray<Line>
   readonly added: ReadonlyArray<Line>
   readonly assigned?: (stored: ReadonlyArray<Assigned>) => ReadonlyArray<Assigned>
+  readonly cards?: (stored: ReadonlyArray<CardLink>) => ReadonlyArray<CardLink>
 }
 
 const earliest = (months: ReadonlyArray<Month>): Month =>
@@ -327,14 +411,16 @@ const rollupWrites = (query: MaterializerContextQuery, rewrite: Rewrite) => {
   if (touched.length === 0) return []
   const from = startOf(earliest(touched), lastStored(query))
   const stored = storedAssigned(query, from)
+  const cards = rewrite.cards === undefined ? cardsOf(query) : rewrite.cards(cardsOf(query))
   const months = recalculated({
     from,
     seed: seedOf(query, addMonths(from, -1)),
-    stored: storedLines(query, from),
+    stored: storedLines(query, from, cards),
     removed: rewrite.removed,
     added: rewrite.added,
     assigned: rewrite.assigned === undefined ? stored : rewrite.assigned(stored),
-    lastStored: lastStored(query)
+    lastStored: lastStored(query),
+    cards
   })
 
   return [
@@ -357,7 +443,8 @@ const rollupWrites = (query: MaterializerContextQuery, rewrite: Rewrite) => {
           assigned: category.assigned,
           activity: category.activity,
           carried: category.carried,
-          available: category.available
+          available: category.available,
+          credit_overspent: category.creditOverspent
         })
       )
     ])
@@ -438,8 +525,15 @@ const accountWrites = (
 const entryOf = (query: MaterializerContextQuery, id: TransactionId): Entry | undefined =>
   query(tables.entries.where({ id }))[0]
 
-const linesOfEntry = (entry: Entry): ReadonlyArray<Line> =>
-  linesOf(Day.make(entry.date), milliunits(entry.amount), placementOf(entry.placement))
+const linesOfEntry =
+  (query: MaterializerContextQuery) =>
+  (entry: Entry): ReadonlyArray<Line> =>
+    linesOf(
+      Day.make(entry.date),
+      milliunits(entry.amount),
+      placementOf(entry.placement),
+      cardOf(query, entry.account_id)
+    )
 
 const lineWrites = (id: TransactionId, lines: ReadonlyArray<Line>) => [
   tables.lines.delete().where({ transaction_id: id }),
@@ -485,7 +579,7 @@ type Entering = {
 
 const entering = (query: MaterializerContextQuery, entry: Entering) => {
   const placement = redirected(entry.placement, redirectFor(query))
-  const lines = linesOf(entry.date, entry.amount, placement)
+  const lines = linesOf(entry.date, entry.amount, placement, cardOf(query, entry.accountId))
 
   return {
     lines,
@@ -560,7 +654,7 @@ const deleting = (query: MaterializerContextQuery, given: ReadonlyArray<Transact
       tables.entries.delete().where({ id: entry.id }),
       tables.lines.delete().where({ transaction_id: entry.id })
     ]),
-    ...rollupWrites(query, { months: [], removed: doomed.flatMap(linesOfEntry), added: [] }),
+    ...rollupWrites(query, { months: [], removed: doomed.flatMap(linesOfEntry(query)), added: [] }),
     ...accountWrites(query, doomed.map(accountLineOf), [])
   ]
 }
@@ -605,12 +699,12 @@ const editing = (query: MaterializerContextQuery, id: TransactionId, changes: Ed
           placement: after.placement
         })
         .where({ id: after.id }),
-      ...lineWrites(TransactionId.make(after.id), linesOfEntry(after))
+      ...lineWrites(TransactionId.make(after.id), linesOfEntry(query)(after))
     ]),
     ...rollupWrites(query, {
       months: [],
-      removed: pairs.flatMap(({ before }) => linesOfEntry(before)),
-      added: pairs.flatMap(({ after }) => linesOfEntry(after))
+      removed: pairs.flatMap(({ before }) => linesOfEntry(query)(before)),
+      added: pairs.flatMap(({ after }) => linesOfEntry(query)(after))
     }),
     ...accountWrites(
       query,
@@ -718,7 +812,7 @@ const merging = (query: MaterializerContextQuery, from: CategoryId, into: Catego
     tables.merged.update({ into }).where({ into: from }),
     ...changed.flatMap(({ after }) => [
       tables.entries.update({ placement: after.placement }).where({ id: after.id }),
-      ...lineWrites(TransactionId.make(after.id), linesOfEntry(after))
+      ...lineWrites(TransactionId.make(after.id), linesOfEntry(query)(after))
     ]),
     tables.assigned.delete().where({ category_id: from }),
     ...sums.map((sum) =>
@@ -728,8 +822,8 @@ const merging = (query: MaterializerContextQuery, from: CategoryId, into: Catego
     ),
     ...rollupWrites(query, {
       months: sums.map((sum) => sum.month),
-      removed: changed.flatMap(({ before }) => linesOfEntry(before)),
-      added: changed.flatMap(({ after }) => linesOfEntry(after)),
+      removed: changed.flatMap(({ before }) => linesOfEntry(query)(before)),
+      added: changed.flatMap(({ after }) => linesOfEntry(query)(after)),
       assigned: combined
     })
   ]
@@ -842,5 +936,24 @@ export const materializers = State.SQLite.materializers(events, {
   "v1.ScheduledUnentered": ({ scheduleId, on, transactionId }, { query }) => [
     tables.entered.delete().where({ id: `${scheduleId}:${on}` }),
     ...deleting(query, [transactionId])
-  ]
+  ],
+  "v1.PayeePinned": ({ id, position }) => tables.payees.update({ pinned: position }).where({ id }),
+  "v1.PayeeUnpinned": ({ id }) => tables.payees.update({ pinned: null }).where({ id }),
+  "v1.PayeeIconSet": ({ id, icon }) =>
+    tables.payees.update({ icon: icon === null ? null : iconJson(icon) }).where({ id }),
+  "v1.CardOpened": ({ accountId, paymentCategoryId }, { query }) => [
+    tables.cards
+      .insert({ account_id: accountId, payment_category: paymentCategoryId })
+      .onConflict("account_id", "replace"),
+    ...everyMonthAgain(query, (stored) => [
+      ...withoutCard(accountId)(stored),
+      { card: accountId, payment: paymentCategoryId }
+    ])
+  ],
+  "v1.CardRemoved": ({ accountId }, { query }) => [
+    tables.cards.delete().where({ account_id: accountId }),
+    ...everyMonthAgain(query, withoutCard(accountId))
+  ],
+  "v1.SiteIconFetched": ({ domain, image }) =>
+    tables.siteIcons.insert({ domain, image }).onConflict("domain", "replace")
 })

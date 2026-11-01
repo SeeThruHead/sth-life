@@ -12,6 +12,7 @@ import type { Budgeted, Placement, Recorded } from "./Ledger.ts"
 import { rollup } from "./Rollup.ts"
 import { Every } from "./Schedule.ts"
 import type { Schedule } from "./Schedule.ts"
+import { Domain, Emoji, SiteImage } from "./QuickEntry.ts"
 import { Memo, Payee } from "./Transaction.ts"
 
 const checking = AccountId.make("01900000-0000-7000-8000-a00000000001")
@@ -382,6 +383,38 @@ describe("transactions events", () => {
       })
   )
 
+  it.effect("a payee is pinned, moved, unpinned and given an icon, and a site's icon is kept once per site", () =>
+    Effect.gen(function* () {
+      const store = yield* freshStore
+      const image = SiteImage.make("data:image/png;base64,iVBORw0KGgo=")
+      store.commit(
+        events.payeeAdded({ id: tims, name: Payee.make("Tim Hortons") }),
+        events.payeeAdded({ id: timHortons, name: Payee.make("Loblaws") }),
+        events.payeePinned({ id: tims, position: 1 }),
+        events.payeePinned({ id: timHortons, position: 2 }),
+        events.payeePinned({ id: tims, position: 3 }),
+        events.payeeUnpinned({ id: timHortons }),
+        events.payeeIconSet({ id: tims, icon: { _tag: "Emoji", emoji: Emoji.make("☕") } }),
+        events.payeeIconSet({ id: timHortons, icon: { _tag: "Site", domain: Domain.make("loblaws.ca") } }),
+        events.siteIconFetched({ domain: Domain.make("loblaws.ca"), image }),
+        events.siteIconFetched({ domain: Domain.make("loblaws.ca"), image })
+      )
+      const before = rows(store, "SELECT name, pinned, icon FROM transactions_payees ORDER BY name")
+      store.commit(events.payeeIconSet({ id: tims, icon: null }))
+
+      assert.deepStrictEqual(before, [
+        { name: "Loblaws", pinned: null, icon: '{"_tag":"Site","domain":"loblaws.ca"}' },
+        { name: "Tim Hortons", pinned: 3, icon: '{"_tag":"Emoji","emoji":"☕"}' }
+      ])
+      assert.deepStrictEqual(rows(store, "SELECT icon FROM transactions_payees WHERE name = 'Tim Hortons'"), [
+        { icon: null }
+      ])
+      assert.deepStrictEqual(rows(store, "SELECT domain, image FROM transactions_site_icons"), [
+        { domain: "loblaws.ca", image }
+      ])
+    })
+  )
+
   it.effect("each account keeps its cleared and working balance at the end of every month", () =>
     Effect.gen(function* () {
       const store = yield* freshStore
@@ -563,5 +596,88 @@ describe("transactions events", () => {
         assert.isTrue(linesOf(Day.make("2026-02-01"), dollars(1), ready).length === 1)
       }),
     30_000
+  )
+})
+
+describe("credit card events", () => {
+  const visa = AccountId.make("01900000-0000-7000-8000-a000000000c1")
+  const visaPayment = CategoryId.make("01900000-0000-7000-8000-c000000000c1")
+  const cardMonths = (store: Effect.Success<typeof freshStore>) =>
+    rows(
+      store,
+      "SELECT month, category_id, activity, available, credit_overspent FROM transactions_category_months ORDER BY month, category_id"
+    ).filter((row) => row["category_id"] === groceries || row["category_id"] === visaPayment)
+
+  it.effect("spending on a card moves what its category covers into the payment category, and the rest is debt", () =>
+    Effect.gen(function* () {
+      const store = yield* freshStore
+      store.commit(
+        events.cardOpened({ accountId: visa, paymentCategoryId: visaPayment }),
+        recorded(1, "2026-02-01", 1000, ready),
+        events.moneyAssigned({ categoryId: groceries, month: february, amount: dollars(100) }),
+        recorded(2, "2026-02-05", -60, category(groceries), { accountId: visa }),
+        recorded(3, "2026-02-12", -70, category(groceries), { accountId: visa }),
+        recorded(4, "2026-03-02", 0, ready)
+      )
+
+      assert.deepStrictEqual(cardMonths(store), [
+        {
+          month: february,
+          category_id: groceries,
+          activity: dollars(-130),
+          available: dollars(-30),
+          credit_overspent: dollars(30)
+        },
+        {
+          month: february,
+          category_id: visaPayment,
+          activity: dollars(100),
+          available: dollars(100),
+          credit_overspent: 0
+        },
+        { month: march, category_id: groceries, activity: 0, available: 0, credit_overspent: 0 },
+        { month: march, category_id: visaPayment, activity: 0, available: dollars(100), credit_overspent: 0 }
+      ])
+      assert.deepStrictEqual(rows(store, "SELECT month, overspent, ready FROM transactions_months ORDER BY month"), [
+        { month: february, overspent: 0, ready: dollars(900) },
+        { month: march, overspent: 0, ready: dollars(900) }
+      ])
+    })
+  )
+
+  it.effect("a card opened after its spending was recorded takes that spending in, and removing it gives it back", () =>
+    Effect.gen(function* () {
+      const store = yield* freshStore
+      store.commit(
+        recorded(1, "2026-02-01", 1000, ready),
+        events.moneyAssigned({ categoryId: groceries, month: february, amount: dollars(100) }),
+        recorded(2, "2026-02-05", -60, category(groceries), { accountId: visa })
+      )
+      const before = cardMonths(store)
+      store.commit(events.cardOpened({ accountId: visa, paymentCategoryId: visaPayment }))
+      const opened = cardMonths(store)
+      store.commit(events.cardRemoved({ accountId: visa }))
+
+      assert.deepStrictEqual(before, [
+        { month: february, category_id: groceries, activity: dollars(-60), available: dollars(40), credit_overspent: 0 }
+      ])
+      assert.deepStrictEqual(opened, [
+        {
+          month: february,
+          category_id: groceries,
+          activity: dollars(-60),
+          available: dollars(40),
+          credit_overspent: 0
+        },
+        {
+          month: february,
+          category_id: visaPayment,
+          activity: dollars(60),
+          available: dollars(60),
+          credit_overspent: 0
+        }
+      ])
+      assert.deepStrictEqual(cardMonths(store), before)
+    })
   )
 })

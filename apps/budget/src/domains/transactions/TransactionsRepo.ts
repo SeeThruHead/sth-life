@@ -11,8 +11,12 @@ import { ExternalId, Placement } from "./Ledger.ts"
 import type { AccountMonth, CategoryActivity, Recorded } from "./Ledger.ts"
 import { Cleared, Flag, Memo, Payee } from "./Transaction.ts"
 import type { PayeeEntry, Transaction } from "./Transaction.ts"
-import type { MonthRollup } from "./Rollup.ts"
+import { PayeeIcon, SiteIcon } from "./QuickEntry.ts"
+import type { QuickPayee } from "./QuickEntry.ts"
+import { fromStored } from "./Rollup.ts"
+import type { CardLink, MonthRollup } from "./Rollup.ts"
 import type { Spending } from "./BudgetMonth.ts"
+import type { LaterLine } from "./Assigning.ts"
 import { assignmentOf } from "./Register.ts"
 import { Schedule } from "./Schedule.ts"
 import type { StoredSchedule } from "./Schedule.ts"
@@ -25,6 +29,25 @@ export class TransactionsRepoError extends Schema.TaggedError<
 const repoError = Effect.mapError((cause: LiveError) => new TransactionsRepoError({ cause }))
 
 const PayeeRows = Schema.Array(Schema.Struct({ id: PayeeId, name: Payee }))
+
+const QuickRows = Schema.Array(
+  Schema.Struct({
+    id: PayeeId,
+    name: Payee,
+    pinned: Schema.NullOr(Schema.Finite),
+    icon: Schema.NullOr(Schema.fromJsonString(PayeeIcon))
+  })
+)
+
+const SiteRows = Schema.Array(SiteIcon)
+
+const LaterRows = Schema.Array(Schema.Struct({ ready: Milliunits }))
+
+const AheadRows = Schema.Array(
+  Schema.Struct({ month: Month, category_id: CategoryId, assigned: Milliunits, available: Milliunits })
+)
+
+const CardRows = Schema.Array(Schema.Struct({ account_id: AccountId, payment_category: CategoryId }))
 
 const EntryRows = Schema.Array(
   Schema.Struct({
@@ -101,7 +124,8 @@ const RollupRows = Schema.Array(
     assigned: Milliunits,
     activity: Milliunits,
     carried: Milliunits,
-    available: Milliunits
+    available: Milliunits,
+    credit_overspent: Milliunits
   })
 )
 
@@ -157,6 +181,11 @@ export class TransactionsRepo extends Context.Service<
   {
     record(userId: UserId, ...changes: ReadonlyArray<Event>): Effect.Effect<void, TransactionsRepoError>
     payees(userId: UserId): Effect.Effect<ReadonlyArray<PayeeEntry>, TransactionsRepoError>
+    quickPayees(userId: UserId): Effect.Effect<ReadonlyArray<QuickPayee>, TransactionsRepoError>
+    siteIcons(userId: UserId): Effect.Effect<ReadonlyArray<SiteIcon>, TransactionsRepoError>
+    cards(userId: UserId): Effect.Effect<ReadonlyArray<CardLink>, TransactionsRepoError>
+    readyAfter(userId: UserId, month: Month): Effect.Effect<ReadonlyArray<Milliunits>, TransactionsRepoError>
+    ahead(userId: UserId, month: Month): Effect.Effect<ReadonlyArray<LaterLine>, TransactionsRepoError>
     entries(userId: UserId, filter: EntryFilter): Effect.Effect<ReadonlyArray<Recorded>, TransactionsRepoError>
     entry(userId: UserId, id: TransactionId): Effect.Effect<Option.Option<Recorded>, TransactionsRepoError>
     partner(userId: UserId, id: TransactionId): Effect.Effect<Option.Option<Partner>, TransactionsRepoError>
@@ -194,6 +223,84 @@ export class TransactionsRepo extends Context.Service<
             {},
             PayeeRows
           )
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const quickPayees = Effect.fn("TransactionsRepo.quickPayees")(
+        function* (userId: UserId) {
+          const store = yield* storeOf(userId)
+
+          return yield* read(
+            store,
+            "SELECT id, name, pinned, icon FROM transactions_payees WHERE merged_into IS NULL ORDER BY name COLLATE NOCASE",
+            {},
+            QuickRows
+          )
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const readyAfter = Effect.fn("TransactionsRepo.readyAfter")(
+        function* (userId: UserId, month: Month) {
+          const store = yield* storeOf(userId)
+          const rows = yield* read(
+            store,
+            "SELECT ready FROM transactions_months WHERE month > $month ORDER BY month",
+            { month },
+            LaterRows
+          )
+
+          return rows.map((row) => row.ready)
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const ahead = Effect.fn("TransactionsRepo.ahead")(
+        function* (userId: UserId, month: Month) {
+          const store = yield* storeOf(userId)
+          const rows = yield* read(
+            store,
+            "SELECT month, category_id, assigned, available FROM transactions_category_months WHERE month > $month ORDER BY month, rowid",
+            { month },
+            AheadRows
+          )
+
+          return rows.map((row) => ({
+            month: row.month,
+            categoryId: row.category_id,
+            assigned: row.assigned,
+            available: row.available
+          }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const cards = Effect.fn("TransactionsRepo.cards")(
+        function* (userId: UserId) {
+          const store = yield* storeOf(userId)
+          const rows = yield* read(
+            store,
+            "SELECT account_id, payment_category FROM transactions_cards ORDER BY rowid",
+            {},
+            CardRows
+          )
+
+          return rows.map((row) => ({ card: row.account_id, payment: row.payment_category }))
+        },
+        repoError,
+        Effect.provideContext(context)
+      )
+
+      const siteIcons = Effect.fn("TransactionsRepo.siteIcons")(
+        function* (userId: UserId) {
+          const store = yield* storeOf(userId)
+
+          return yield* read(store, "SELECT domain, image FROM transactions_site_icons ORDER BY domain", {}, SiteRows)
         },
         repoError,
         Effect.provideContext(context)
@@ -300,7 +407,7 @@ export class TransactionsRepo extends Context.Service<
           )
           const categories = yield* read(
             store,
-            "SELECT category_id, assigned, activity, carried, available FROM transactions_category_months WHERE month = (SELECT max(month) FROM transactions_months WHERE month <= $month)",
+            "SELECT category_id, assigned, activity, carried, available, credit_overspent FROM transactions_category_months WHERE month = (SELECT max(month) FROM transactions_months WHERE month <= $month)",
             { month },
             RollupRows
           )
@@ -312,13 +419,16 @@ export class TransactionsRepo extends Context.Service<
             overspent: row.overspent,
             readyCarried: row.ready_carried,
             readyToAssign: row.ready,
-            categories: categories.map((line) => ({
-              categoryId: line.category_id,
-              assigned: line.assigned,
-              activity: line.activity,
-              carried: line.carried,
-              available: line.available
-            }))
+            categories: categories.map((line) =>
+              fromStored({
+                categoryId: line.category_id,
+                assigned: line.assigned,
+                activity: line.activity,
+                carried: line.carried,
+                available: line.available,
+                creditOverspent: line.credit_overspent
+              })
+            )
           }))
         },
         repoError,
@@ -423,6 +533,11 @@ export class TransactionsRepo extends Context.Service<
       return TransactionsRepo.of({
         record,
         payees,
+        quickPayees,
+        siteIcons,
+        cards,
+        readyAfter,
+        ahead,
         entries,
         entry,
         partner,

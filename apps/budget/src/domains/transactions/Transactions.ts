@@ -15,16 +15,19 @@ import {
   upcomingOf
 } from "./Schedule.ts"
 import type { Schedule, ScheduleDraft, Upcoming } from "./Schedule.ts"
-import type { AccountId, CategoryId, UserId } from "../../kernel/Ids.ts"
+import { UserId } from "../../kernel/Ids.ts"
+import type { AccountId, CategoryId } from "../../kernel/Ids.ts"
+import { milliunits } from "../../kernel/Money.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
 import { addMonths } from "../../kernel/Month.ts"
 import type { Month } from "../../kernel/Month.ts"
-import { carriedTo } from "./Rollup.ts"
-import { budgetMonthFrom } from "./BudgetMonth.ts"
+import { carriedTo, neededLater } from "./Rollup.ts"
+import type { CardLink } from "./Rollup.ts"
+import { budgetMonthFrom, monthOf } from "./BudgetMonth.ts"
 import type { Assignment } from "./BudgetMonth.ts"
 import type { BudgetMonth } from "./BudgetMonth.ts"
-import { MoveToItself, sameEnd } from "./Assigning.ts"
-import type { MovedAmount } from "./Assigning.ts"
+import { MoveToItself, heldAhead, sameEnd } from "./Assigning.ts"
+import type { Held, MovedAmount } from "./Assigning.ts"
 import { events } from "./Events.ts"
 import { edited, offBudget, transferEditRefused, unbalanced } from "./Ledger.ts"
 import type { AccountMonth, CategoryActivity } from "./Ledger.ts"
@@ -41,6 +44,8 @@ import type {
   TransferWithinBudget
 } from "./Ledger.ts"
 import { existingPayee } from "./PayeeMatching.ts"
+import { nextPin } from "./QuickEntry.ts"
+import type { PayeeIcon, QuickPayee, SiteIcon } from "./QuickEntry.ts"
 import {
   Memo,
   Payee,
@@ -89,11 +94,20 @@ export type Transferred = { readonly out: TransactionId; readonly in: Transactio
 export type Starting = {
   readonly accountId: AccountId
   readonly onBudget: boolean
+  readonly card: boolean
   readonly date: Day
   readonly amount: Milliunits
 }
 
 type Refused = PayeeNotFound | SplitUnbalanced | TrackedNotBudgeted
+
+export type MoveAcross = {
+  readonly fromMonth: Month
+  readonly from: CategoryId
+  readonly toMonth: Month
+  readonly to: CategoryId
+  readonly amount: Milliunits
+}
 
 export type Reconciling = { readonly accountId: AccountId; readonly balance: Milliunits; readonly adjust: boolean }
 
@@ -104,8 +118,17 @@ export class Transactions extends Context.Service<
   {
     assign(userId: UserId, categoryId: CategoryId, month: Month, amount: Milliunits): Effect.Effect<void>
     move(userId: UserId, move: Move): Effect.Effect<void, MoveToItself>
+    moveAcross(userId: UserId, move: MoveAcross): Effect.Effect<void, MoveToItself>
     applyAssignments(userId: UserId, month: Month, amounts: ReadonlyArray<Assignment>): Effect.Effect<void>
     payees(userId: UserId): Effect.Effect<ReadonlyArray<PayeeEntry>>
+    quickPayees(userId: UserId): Effect.Effect<ReadonlyArray<QuickPayee>>
+    siteIcons(userId: UserId): Effect.Effect<ReadonlyArray<SiteIcon>>
+    cards(userId: UserId): Effect.Effect<ReadonlyArray<CardLink>>
+    pinPayee(userId: UserId, payeeId: PayeeId, position: number | null): Effect.Effect<void, PayeeNotFound>
+    unpinPayee(userId: UserId, payeeId: PayeeId): Effect.Effect<void, PayeeNotFound>
+    setPayeeIcon(userId: UserId, payeeId: PayeeId, icon: PayeeIcon | null): Effect.Effect<void, PayeeNotFound>
+    keepSiteIcon(userId: UserId, icon: SiteIcon): Effect.Effect<void>
+    openCard(userId: UserId, accountId: AccountId, paymentCategoryId: CategoryId): Effect.Effect<void>
     addPayee(userId: UserId, name: Payee): Effect.Effect<PayeeEntry>
     renamePayee(userId: UserId, payeeId: PayeeId, name: Payee): Effect.Effect<PayeeEntry, PayeeNotFound | PayeeExists>
     record(userId: UserId, draft: Draft, onBudget: boolean): Effect.Effect<Recorded, Refused>
@@ -131,6 +154,7 @@ export class Transactions extends Context.Service<
     startingBalance(userId: UserId, starting: Starting): Effect.Effect<Recorded>
     standing(userId: UserId, month: Month): Effect.Effect<Standing>
     month(userId: UserId, month: Month): Effect.Effect<BudgetMonth>
+    ahead(userId: UserId, month: Month): Effect.Effect<ReadonlyArray<Held>>
     register(userId: UserId): Effect.Effect<ReadonlyArray<Transaction>>
     working(userId: UserId, accountId: AccountId): Effect.Effect<Milliunits>
     balances(userId: UserId): Effect.Effect<ReadonlyArray<AccountMonth>>
@@ -168,6 +192,26 @@ export class Transactions extends Context.Service<
         amount: Milliunits
       ) {
         yield* recorded(userId, events.moneyAssigned({ categoryId, month, amount }))
+      })
+
+      const moveAcross = Effect.fn("Transactions.moveAcross")(function* (userId: UserId, change: MoveAcross) {
+        const source = yield* month(userId, change.fromMonth)
+        const target = yield* month(userId, change.toMonth)
+        yield* recorded(
+          userId,
+          events.assignmentsApplied({
+            month: change.fromMonth,
+            amounts: [
+              { categoryId: change.from, amount: milliunits(monthOf(source, change.from).assigned - change.amount) }
+            ]
+          }),
+          events.assignmentsApplied({
+            month: change.toMonth,
+            amounts: [
+              { categoryId: change.to, amount: milliunits(monthOf(target, change.to).assigned + change.amount) }
+            ]
+          })
+        )
       })
 
       const applyAssignments = Effect.fn("Transactions.applyAssignments")(function* (
@@ -218,6 +262,54 @@ export class Transactions extends Context.Service<
         yield* recorded(userId, events.payeeRenamed({ id: payeeId, name }))
 
         return { id: payeeId, name }
+      })
+
+      const quickPayees = Effect.fn("Transactions.quickPayees")(function* (userId: UserId) {
+        return yield* repo.quickPayees(userId).pipe(Effect.orDie)
+      })
+
+      const cards = Effect.fn("Transactions.cards")(function* (userId: UserId) {
+        return yield* repo.cards(userId).pipe(Effect.orDie)
+      })
+
+      const siteIcons = Effect.fn("Transactions.siteIcons")(function* (userId: UserId) {
+        return yield* repo.siteIcons(userId).pipe(Effect.orDie)
+      })
+
+      const pinPayee = Effect.fn("Transactions.pinPayee")(function* (
+        userId: UserId,
+        payeeId: PayeeId,
+        position: number | null
+      ) {
+        yield* findPayee(userId, payeeId)
+        const at = position ?? nextPin(yield* quickPayees(userId))
+        yield* recorded(userId, events.payeePinned({ id: payeeId, position: at }))
+      })
+
+      const unpinPayee = Effect.fn("Transactions.unpinPayee")(function* (userId: UserId, payeeId: PayeeId) {
+        yield* findPayee(userId, payeeId)
+        yield* recorded(userId, events.payeeUnpinned({ id: payeeId }))
+      })
+
+      const setPayeeIcon = Effect.fn("Transactions.setPayeeIcon")(function* (
+        userId: UserId,
+        payeeId: PayeeId,
+        icon: PayeeIcon | null
+      ) {
+        yield* findPayee(userId, payeeId)
+        yield* recorded(userId, events.payeeIconSet({ id: payeeId, icon }))
+      })
+
+      const keepSiteIcon = Effect.fn("Transactions.keepSiteIcon")(function* (userId: UserId, icon: SiteIcon) {
+        yield* recorded(userId, events.siteIconFetched(icon))
+      })
+
+      const openCard = Effect.fn("Transactions.openCard")(function* (
+        userId: UserId,
+        accountId: AccountId,
+        paymentCategoryId: CategoryId
+      ) {
+        yield* recorded(userId, events.cardOpened({ accountId, paymentCategoryId }))
       })
 
       const allowed = Effect.fnUntraced(function* (userId: UserId, transaction: Recorded, onBudget: boolean) {
@@ -333,8 +425,20 @@ export class Transactions extends Context.Service<
         const current = Option.map(yield* repo.rollup(userId, at), (latest) => carriedTo(latest, at))
         const previous = Option.map(yield* repo.rollup(userId, before), (latest) => carriedTo(latest, before))
         const spent = yield* repo.spending(userId, at)
+        const later = yield* repo.readyAfter(userId, at)
+        const own = Option.match(current, { onNone: () => 0, onSome: (rolled) => rolled.readyToAssign })
 
-        return budgetMonthFrom(at, Option.getOrUndefined(current), Option.getOrUndefined(previous), spent)
+        return budgetMonthFrom(
+          at,
+          Option.getOrUndefined(current),
+          Option.getOrUndefined(previous),
+          spent,
+          neededLater(own, later)
+        )
+      }, Effect.orDie)
+
+      const ahead = Effect.fn("Transactions.ahead")(function* (userId: UserId, at: Month) {
+        return heldAhead(yield* repo.ahead(userId, at))
       }, Effect.orDie)
 
       const startingBalance = Effect.fn("Transactions.startingBalance")(function* (userId: UserId, starting: Starting) {
@@ -352,7 +456,7 @@ export class Transactions extends Context.Service<
           cleared: "cleared",
           approved: true,
           externalId: null,
-          placement: starting.onBudget ? { _tag: "ReadyToAssign" } : { _tag: "None" }
+          placement: starting.onBudget && !starting.card ? { _tag: "ReadyToAssign" } : { _tag: "None" }
         }
         yield* recorded(
           userId,
@@ -485,8 +589,17 @@ export class Transactions extends Context.Service<
         enterNext,
         assign,
         move,
+        moveAcross,
         applyAssignments,
         payees,
+        quickPayees,
+        siteIcons,
+        cards,
+        pinPayee,
+        unpinPayee,
+        setPayeeIcon,
+        keepSiteIcon,
+        openCard,
         addPayee,
         renamePayee,
         record,
@@ -502,6 +615,7 @@ export class Transactions extends Context.Service<
         standing,
         startingBalance,
         month,
+        ahead,
         register,
         working,
         balances,

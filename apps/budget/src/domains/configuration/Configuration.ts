@@ -6,7 +6,7 @@ import type { UserId } from "../../kernel/Ids.ts"
 import type { Month } from "../../kernel/Month.ts"
 import { AccountClosed, AccountNotFound } from "./Account.ts"
 import type { Account, AccountKind, AccountName } from "./Account.ts"
-import { BeforeBudget, BudgetExists, NoBudget, budgets, nextPosition } from "./Budget.ts"
+import { BeforeBudget, BudgetExists, NoBudget, Position, budgets, nextPosition } from "./Budget.ts"
 import type { BudgetName, BudgetSetup, Currency } from "./Budget.ts"
 import { CategoryNotFound, GroupNotFound } from "./Category.ts"
 import type { CategoryEntry, CategoryGroup, CategoryName, GroupEntry, GroupName, Target } from "./Category.ts"
@@ -74,6 +74,7 @@ export class Configuration extends Context.Service<
       groupId: CategoryGroupId,
       name: CategoryName
     ): Effect.Effect<CategoryEntry, NoBudget | GroupNotFound>
+    addInGroupNamed(userId: UserId, group: GroupName, name: CategoryName): Effect.Effect<CategoryEntry, NoBudget>
     renameCategory(
       userId: UserId,
       categoryId: CategoryId,
@@ -164,6 +165,30 @@ export class Configuration extends Context.Service<
           current.categories.filter((category) => category.groupId === groupId).map((category) => category.position)
         )
         yield* repo.record(userId, events.categoryAdded({ id, groupId, name, position })).pipe(Effect.orDie)
+
+        return { id, name, hidden: false }
+      }, Effect.provideContext(context))
+
+      const addInGroupNamed = Effect.fn("Configuration.addInGroupNamed")(function* (
+        userId: UserId,
+        group: GroupName,
+        name: CategoryName
+      ) {
+        const { current } = yield* withBudget(userId)
+        const existing = current.groups.find((entry) => entry.name === group)
+        const groupId = existing === undefined ? yield* newId(CategoryGroupId) : existing.id
+        const id = yield* newId(CategoryId)
+        const position = nextPosition(
+          current.categories.filter((category) => category.groupId === groupId).map((category) => category.position)
+        )
+        const first = Position.make(Math.min(0, ...current.groups.map((entry) => entry.position)) - 1)
+        yield* repo
+          .record(
+            userId,
+            ...(existing === undefined ? [events.groupAdded({ id: groupId, name: group, position: first })] : []),
+            events.categoryAdded({ id, groupId, name, position })
+          )
+          .pipe(Effect.orDie)
 
         return { id, name, hidden: false }
       }, Effect.provideContext(context))
@@ -262,6 +287,7 @@ export class Configuration extends Context.Service<
         openAccount,
         addGroup,
         addCategory,
+        addInGroupNamed,
         renameCategory,
         setCategoryHidden,
         setTarget,

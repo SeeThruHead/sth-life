@@ -10,6 +10,8 @@ import { Transactions } from "../../domains/transactions/Transactions.ts"
 import { Currency, shown } from "../../domains/configuration/Budget.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
 import { AccountNotEmpty } from "../../domains/configuration/Account.ts"
+import type { Account } from "../../domains/configuration/Account.ts"
+import { CategoryName, GroupName } from "../../domains/configuration/Category.ts"
 import type {
   AddCategory,
   AddGroup,
@@ -58,6 +60,20 @@ const startingDay = (today: Day, firstMonth: Month): Day => {
   return today < first ? first : today
 }
 
+export const cardPaymentsGroup = GroupName.make("Credit Card Payments")
+
+const paymentCategoryFor = Effect.fnUntraced(function* (account: Account) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+  const transactions = yield* Transactions
+  const category = yield* configuration.addInGroupNamed(
+    actor.userId,
+    cardPaymentsGroup,
+    CategoryName.make(account.name.slice(0, 50))
+  )
+  yield* transactions.openCard(actor.userId, account.id, category.id)
+})
+
 export const openAccount = Effect.fnUntraced(function* (input: Action.Input<typeof OpenAccount>) {
   const actor = yield* Actor
   const configuration = yield* Configuration
@@ -67,6 +83,8 @@ export const openAccount = Effect.fnUntraced(function* (input: Action.Input<type
     kind: input.kind,
     onBudget: input.onBudget
   })
+  const card = input.kind === "credit_card" && input.onBudget
+  if (card) yield* paymentCategoryFor(account)
   const balance = input.balance ?? 0
   if (balance === 0) return account
   const setup = yield* configuration.setup(actor.userId)
@@ -74,6 +92,7 @@ export const openAccount = Effect.fnUntraced(function* (input: Action.Input<type
   yield* transactions.startingBalance(actor.userId, {
     accountId: account.id,
     onBudget: input.onBudget,
+    card,
     date: startingDay(today, setup.firstMonth),
     amount: milliunits(balance)
   })

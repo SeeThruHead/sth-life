@@ -21,6 +21,7 @@ import * as Money from "../src/features/money/handlers.ts"
 import * as TransactionActions from "../src/features/transactions/handlers.ts"
 import { AccountName } from "../src/domains/configuration/Account.ts"
 import { Payee } from "../src/domains/transactions/Transaction.ts"
+import { Domain } from "../src/domains/transactions/QuickEntry.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 
 const Traced = TestServices.pipe(Layer.provideMerge(Traces.layer))
@@ -357,6 +358,47 @@ describe("traces", () => {
           "MoveMoney > LiveStore.commit"
         ]
       )
+      const across = yield* traceOf(
+        Money.moveMoney
+          .run({
+            month: Month.make("2026-10"),
+            fromMonth: Month.make("2026-11"),
+            from: { _tag: "Category", categoryId: rent.id },
+            to: { _tag: "Category", categoryId: hydro.id },
+            amount: MovedAmount.make(dollars(50))
+          })
+          .pipe(run)
+      )
+      assert.deepStrictEqual(
+        across.filter((span) => !span.includes("LiveStore.query") && !span.includes("ConfigurationRepo.stored")),
+        [
+          ...under(
+            "MoveMoney",
+            inTransaction([
+              "Configuration.requireMonth",
+              "Configuration.requireCategory",
+              "Configuration.requireCategory",
+              "Configuration.requireMonth",
+              ...under("Transactions.moveAcross", [
+                ...under("Transactions.month", [
+                  "TransactionsRepo.rollup",
+                  "TransactionsRepo.rollup",
+                  "TransactionsRepo.spending",
+                  "TransactionsRepo.readyAfter"
+                ]),
+                ...under("Transactions.month", [
+                  "TransactionsRepo.rollup",
+                  "TransactionsRepo.rollup",
+                  "TransactionsRepo.spending",
+                  "TransactionsRepo.readyAfter"
+                ]),
+                "TransactionsRepo.record"
+              ])
+            ])
+          ),
+          "MoveMoney > LiveStore.commit"
+        ]
+      )
     }).pipe(Effect.provide(Traced))
   )
 
@@ -499,7 +541,9 @@ describe("traces", () => {
                 ...rollup,
                 ...rollup,
                 "TransactionsRepo.spending",
-                "TransactionsRepo.spending > LiveStore.query"
+                "TransactionsRepo.spending > LiveStore.query",
+                "TransactionsRepo.readyAfter",
+                "TransactionsRepo.readyAfter > LiveStore.query"
               ]),
               ...under("Transactions.applyAssignments", ["TransactionsRepo.record"])
             ])
@@ -581,6 +625,70 @@ describe("traces", () => {
     }).pipe(Effect.provide(Traced))
   )
 
+  it.effect(
+    "pinning a payee finds it, reads the pins and records the pin; fetching icons queues one job per site",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const run = yield* signedUp
+        yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+        const loblaws = yield* TransactionActions.addPayee.run({ name: Payee.make("Loblaws") }).pipe(run)
+
+        assert.deepStrictEqual(yield* traceOf(TransactionActions.pinPayee.run({ payeeId: loblaws.id }).pipe(run)), [
+          ...under(
+            "PinPayee",
+            inTransaction(
+              under("Transactions.pinPayee", [
+                ...under("Transactions.payees", under("TransactionsRepo.payees", ["LiveStore.query"])),
+                ...under("Transactions.quickPayees", under("TransactionsRepo.quickPayees", ["LiveStore.query"])),
+                "TransactionsRepo.record"
+              ])
+            )
+          ),
+          "PinPayee > LiveStore.commit"
+        ])
+        assert.deepStrictEqual(
+          yield* traceOf(TransactionActions.fetchSiteIcons.run({ domains: [Domain.make("loblaws.ca")] }).pipe(run)),
+          under(
+            "FetchSiteIcons",
+            inTransaction([
+              ...under("Transactions.siteIcons", under("TransactionsRepo.siteIcons", ["LiveStore.query"])),
+              ...under("Outbox.enqueue", under("OutboxRepo.insert", ["sqlite"]))
+            ])
+          )
+        )
+      }).pipe(Effect.provide(Traced))
+  )
+
+  it.effect("opening a credit card adds its payment category and links the card to it", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
+      assert.deepStrictEqual(
+        yield* traceOf(
+          Configuration.openAccount
+            .run({ name: AccountName.make("Visa"), kind: "credit_card", onBudget: true })
+            .pipe(run)
+        ),
+        [
+          ...under(
+            "OpenAccount",
+            inTransaction([
+              ...under("Configuration.openAccount", [...storedRead, "ConfigurationRepo.record"]),
+              ...under("Configuration.addInGroupNamed", [...storedRead, "ConfigurationRepo.record"]),
+              ...under("Transactions.openCard", ["TransactionsRepo.record"])
+            ])
+          ),
+          "OpenAccount > LiveStore.commit",
+          "OpenAccount > LiveStore.commit",
+          "OpenAccount > LiveStore.commit"
+        ]
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
   it.effect("a transfer checks the month and both accounts, then records the linked pair", () =>
     Effect.gen(function* () {
       yield* atNow
@@ -611,6 +719,7 @@ describe("traces", () => {
               ...under("Configuration.requireMonth", storedRead),
               ...under("Configuration.requireOpenAccount", storedRead),
               ...under("Configuration.requireOpenAccount", storedRead),
+              ...under("Transactions.cards", under("TransactionsRepo.cards", ["LiveStore.query"])),
               ...under("Transactions.transfer", ["TransactionsRepo.record"])
             ])
           ),

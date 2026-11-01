@@ -10,6 +10,7 @@ import type { Placement, Recorded } from "./Ledger.ts"
 import { reverse } from "./Reversal.ts"
 import { Every } from "./Schedule.ts"
 import type { Schedule } from "./Schedule.ts"
+import { Domain, Emoji, SiteImage } from "./QuickEntry.ts"
 import { Memo, Payee } from "./Transaction.ts"
 
 const checking = AccountId.make("01900000-0000-7000-8000-a00000000001")
@@ -253,6 +254,42 @@ describe("undoing transactions events", () => {
       [events.payeeAdded({ id: tims, name: Payee.make("TIMS #1234") })],
       [events.payeeRenamed({ id: tims, name: Payee.make("Tim Hortons") })]
     ).pipe(Effect.scoped)
+  )
+
+  it.effect("a pin, an unpin, an icon and a fetched site icon each go back to what they were", () =>
+    Effect.gen(function* () {
+      const added = [events.payeeAdded({ id: tims, name: Payee.make("Tim Hortons") })]
+      const pinned = [...added, events.payeePinned({ id: tims, position: 2 })]
+      const site = Domain.make("timhortons.ca")
+      const image = SiteImage.make("data:image/png;base64,iVBORw0KGgo=")
+      const fetched = [...added, events.siteIconFetched({ domain: site, image })]
+      yield* roundTrip(added, [events.payeePinned({ id: tims, position: 1 })])
+      yield* roundTrip(pinned, [events.payeePinned({ id: tims, position: 5 })])
+      yield* roundTrip(pinned, [events.payeeUnpinned({ id: tims })])
+      yield* roundTrip(added, [events.payeeIconSet({ id: tims, icon: { _tag: "Emoji", emoji: Emoji.make("☕") } })])
+      yield* roundTrip(
+        [...added, events.payeeIconSet({ id: tims, icon: { _tag: "Site", domain: site } })],
+        [events.payeeIconSet({ id: tims, icon: null })]
+      )
+      yield* roundTrip(fetched, [
+        events.siteIconFetched({ domain: site, image: SiteImage.make("data:image/png;base64,AAAA") })
+      ])
+      yield* nothingToUndo(added, [events.payeeUnpinned({ id: tims })])
+      yield* nothingToUndo(added, [events.siteIconFetched({ domain: site, image })])
+    }).pipe(Effect.scoped)
+  )
+
+  it.effect("a card opened, moved to another payment category or removed goes back to what it was", () =>
+    Effect.gen(function* () {
+      const visa = AccountId.make("01900000-0000-7000-8000-0000000000c1")
+      const visaPayment = CategoryId.make("01900000-0000-7000-8000-0000000000c2")
+      const other = CategoryId.make("01900000-0000-7000-8000-0000000000c3")
+      const opened = [...budgeted, events.cardOpened({ accountId: visa, paymentCategoryId: visaPayment })]
+      yield* roundTrip(budgeted, [events.cardOpened({ accountId: visa, paymentCategoryId: visaPayment })])
+      yield* roundTrip(opened, [events.cardOpened({ accountId: visa, paymentCategoryId: other })])
+      yield* roundTrip(opened, [events.cardRemoved({ accountId: visa })])
+      yield* nothingToUndo(budgeted, [events.cardRemoved({ accountId: visa })])
+    }).pipe(Effect.scoped)
   )
 
   it.effect("a schedule saved, changed, removed or entered goes back to what it was", () =>

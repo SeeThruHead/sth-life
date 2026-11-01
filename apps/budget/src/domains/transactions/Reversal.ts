@@ -9,6 +9,7 @@ import { events } from "./Events.ts"
 import type { Changes, Restored } from "./Events.ts"
 import { ExternalId, Placement } from "./Ledger.ts"
 import type { Recorded } from "./Ledger.ts"
+import { PayeeIcon, SiteImage } from "./QuickEntry.ts"
 import { Schedule } from "./Schedule.ts"
 import { Cleared, Flag, Memo, Payee } from "./Transaction.ts"
 
@@ -141,6 +142,30 @@ const splitFrom = (ask: Ask, from: CategoryId, into: CategoryId): ReadonlyArray<
 const PayeeRow = Schema.Struct({ id: PayeeId, name: Payee, merged_into: Schema.NullOr(PayeeId) })
 const payeeRows = rowsOf(PayeeRow)
 
+const QuickRow = Schema.Struct({
+  pinned: Schema.NullOr(Schema.Finite),
+  icon: Schema.NullOr(Schema.fromJsonString(PayeeIcon))
+})
+const quickRows = (ask: Ask, id: PayeeId) =>
+  rowsOf(QuickRow)(ask, "SELECT pinned, icon FROM transactions_payees WHERE id = $id", { id })
+
+const pinnedBack = (id: PayeeId, pinned: number | null): Event =>
+  pinned === null ? events.payeeUnpinned({ id }) : events.payeePinned({ id, position: pinned })
+
+const SiteRow = Schema.Struct({ image: SiteImage })
+
+const CardRow = Schema.Struct({ payment_category: CategoryId })
+const cardRows = (ask: Ask, accountId: AccountId) =>
+  rowsOf(CardRow)(ask, "SELECT payment_category FROM transactions_cards WHERE account_id = $id", { id: accountId })
+
+const cardBack = (ask: Ask, accountId: AccountId): ReadonlyArray<Event> => {
+  const prior = cardRows(ask, accountId)[0]
+
+  return prior === undefined
+    ? [events.cardRemoved({ accountId })]
+    : [events.cardOpened({ accountId, paymentCategoryId: prior.payment_category })]
+}
+
 const payeesWhere = (ask: Ask, where: string, ids: ReadonlyArray<PayeeId>) =>
   payeeRows(ask, `SELECT id, name, merged_into FROM transactions_payees WHERE ${where} ORDER BY rowid`, listed(ids))
 
@@ -264,6 +289,22 @@ export const reverse = reversing([
       )
     })
   ]),
+  on(events.payeePinned, (ask, { id }) => quickRows(ask, id).map((row) => pinnedBack(id, row.pinned))),
+  on(events.payeeUnpinned, (ask, { id }) =>
+    quickRows(ask, id).flatMap((row) => (row.pinned === null ? [] : [pinnedBack(id, row.pinned)]))
+  ),
+  on(events.payeeIconSet, (ask, { id }) =>
+    quickRows(ask, id).map((row) => events.payeeIconSet({ id, icon: row.icon }))
+  ),
+  on(events.siteIconFetched, (ask, { domain }) =>
+    rowsOf(SiteRow)(ask, "SELECT image FROM transactions_site_icons WHERE domain = $domain", { domain }).map((row) =>
+      events.siteIconFetched({ domain, image: row.image })
+    )
+  ),
+  on(events.cardOpened, (ask, { accountId }) => cardBack(ask, accountId)),
+  on(events.cardRemoved, (ask, { accountId }) =>
+    cardRows(ask, accountId).length === 0 ? [] : cardBack(ask, accountId)
+  ),
   on(events.payeeRenamed, (ask, { id }) =>
     payeesWhere(ask, `id ${inList}`, [id]).map((row) => events.payeeRenamed({ id, name: row.name }))
   ),

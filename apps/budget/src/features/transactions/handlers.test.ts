@@ -355,7 +355,7 @@ describe("changing transactions", () => {
       assert.deepStrictEqual(
         listed.map((entry) => [entry.id, entry.accountId, entry.amount, entry.placement._tag]),
         [
-          [payment.out, chequing.id, dollars(-200), "None"],
+          [payment.out, chequing.id, dollars(-200), "Category"],
           [payment.in, visa.id, dollars(200), "None"],
           [saved.out, chequing.id, dollars(-500), "Category"],
           [saved.in, rrsp.id, dollars(500), "None"]
@@ -396,46 +396,48 @@ describe("changing transactions", () => {
 })
 
 describe("editing transfers", () => {
-  it.effect("one side of a transfer keeps its direction, and a transfer inside the budget stays uncategorised", () =>
-    Effect.gen(function* () {
-      const { run, chequing, visa, rrsp, groceries, home } = yield* withBudget
-      const inside = yield* Transactions.recordTransfer
-        .run({ from: chequing.id, to: visa.id, date: day("2026-10-21"), amount: TransferAmount.make(dollars(30)) })
-        .pipe(run)
-      const out = yield* Transactions.recordTransfer
-        .run({
-          from: chequing.id,
-          to: rrsp.id,
-          date: day("2026-10-21"),
-          amount: TransferAmount.make(dollars(50)),
-          placement: { _tag: "Category", categoryId: groceries.id }
-        })
-        .pipe(run)
+  it.effect(
+    "one side of a transfer keeps its direction, and a transfer inside the budget takes no category but a card payment keeps its payment category",
+    () =>
+      Effect.gen(function* () {
+        const { run, chequing, visa, rrsp, groceries, home } = yield* withBudget
+        const inside = yield* Transactions.recordTransfer
+          .run({ from: chequing.id, to: visa.id, date: day("2026-10-21"), amount: TransferAmount.make(dollars(30)) })
+          .pipe(run)
+        const out = yield* Transactions.recordTransfer
+          .run({
+            from: chequing.id,
+            to: rrsp.id,
+            date: day("2026-10-21"),
+            amount: TransferAmount.make(dollars(50)),
+            placement: { _tag: "Category", categoryId: groceries.id }
+          })
+          .pipe(run)
 
-      const refused = yield* Effect.all([
-        Transactions.editTransaction
-          .run({ transactionId: inside.out, placement: { _tag: "Category", categoryId: groceries.id } })
-          .pipe(run, Effect.flip),
-        Transactions.editTransaction
-          .run({ transactionId: inside.in, placement: { _tag: "ReadyToAssign" } })
-          .pipe(run, Effect.flip),
-        Transactions.editTransaction.run({ transactionId: inside.out, amount: dollars(0) }).pipe(run, Effect.flip),
-        Transactions.editTransaction.run({ transactionId: inside.out, amount: dollars(30) }).pipe(run, Effect.flip)
-      ])
-      assert.deepStrictEqual(
-        refused.map((error) => error._tag),
-        ["TransferWithinBudget", "TransferWithinBudget", "TransferSideChanged", "TransferSideChanged"]
-      )
+        const larger = yield* Transactions.editTransaction
+          .run({ transactionId: inside.out, amount: dollars(-45), memo: Memo.make("card payment") })
+          .pipe(run)
+        assert.deepInclude(larger, { amount: dollars(-45), memo: Memo.make("card payment") })
+        const recategorised = yield* Transactions.editTransaction
+          .run({ transactionId: out.out, placement: { _tag: "Category", categoryId: home.id } })
+          .pipe(run)
+        assert.deepStrictEqual(recategorised.placement, { _tag: "Category", categoryId: home.id })
 
-      const larger = yield* Transactions.editTransaction
-        .run({ transactionId: inside.out, amount: dollars(-45), memo: Memo.make("card payment") })
-        .pipe(run)
-      assert.deepInclude(larger, { amount: dollars(-45), memo: Memo.make("card payment") })
-      const recategorised = yield* Transactions.editTransaction
-        .run({ transactionId: out.out, placement: { _tag: "Category", categoryId: home.id } })
-        .pipe(run)
-      assert.deepStrictEqual(recategorised.placement, { _tag: "Category", categoryId: home.id })
-    }).pipe(Effect.provide(TestServices))
+        const refused = yield* Effect.all([
+          Transactions.editTransaction
+            .run({ transactionId: inside.out, placement: { _tag: "Category", categoryId: groceries.id } })
+            .pipe(run, Effect.flip),
+          Transactions.editTransaction
+            .run({ transactionId: inside.in, placement: { _tag: "ReadyToAssign" } })
+            .pipe(run, Effect.flip),
+          Transactions.editTransaction.run({ transactionId: inside.out, amount: dollars(0) }).pipe(run, Effect.flip),
+          Transactions.editTransaction.run({ transactionId: inside.out, amount: dollars(30) }).pipe(run, Effect.flip)
+        ])
+        assert.deepStrictEqual(
+          refused.map((error) => error._tag),
+          ["TransferWithinBudget", "TransferWithinBudget", "TransferSideChanged", "TransferSideChanged"]
+        )
+      }).pipe(Effect.provide(TestServices))
   )
 })
 
@@ -459,10 +461,14 @@ describe("recording from the register", () => {
         placement: { _tag: "ReadyToAssign" },
         memo: "",
         amount: dollars(100),
-        flag: "none"
+        flag: "none",
+        cleared: false
       }).pipe(run)
 
-      assert.deepStrictEqual([named.payeeId, named.memo, named.flag, blank.payeeId], [costco.id, "weekly", "red", null])
+      assert.deepStrictEqual(
+        [named.payeeId, named.memo, named.flag, named.cleared, blank.payeeId, blank.cleared],
+        [costco.id, "weekly", "red", "cleared", null, "uncleared"]
+      )
       const edited = yield* editEntry(named.id, {
         date: day("2026-10-22"),
         payee: "",

@@ -32,7 +32,7 @@ import {
 import { Result } from "effect"
 import { PayeeId, TransactionId } from "../../kernel/Ids.ts"
 import { Option } from "effect"
-import type { Line } from "./Ledger.ts"
+import type { Line, Placement } from "./Ledger.ts"
 import { Memo } from "./Transaction.ts"
 
 const groceries = CategoryId.make("01900000-0000-7000-8000-000000000001")
@@ -90,6 +90,33 @@ describe("Ledger", () => {
         month: Month.make("2026-04"),
         inflows: dollars(0),
         categories: [{ categoryId: rent, assigned: dollars(0), activity: dollars(-1800) }]
+      }
+    ])
+  })
+
+  it("lines spent on a card are summed per card, and every month knows each card's payment category", () => {
+    const visa = AccountId.make("01900000-0000-7000-8000-0000000000a1")
+    const visaPayment = CategoryId.make("01900000-0000-7000-8000-0000000000b1")
+    const cards = [{ card: visa, payment: visaPayment }]
+    const lines: ReadonlyArray<Line> = [
+      ...linesOf(Day.make("2026-02-03"), dollars(-40), { _tag: "Category", categoryId: groceries }, visa),
+      ...linesOf(Day.make("2026-02-09"), dollars(-15), { _tag: "Category", categoryId: groceries }, visa),
+      ...linesOf(Day.make("2026-02-10"), dollars(-5), { _tag: "Category", categoryId: groceries })
+    ]
+
+    assert.deepStrictEqual(monthEntries(lines, [], february, february, cards), [
+      {
+        month: february,
+        inflows: dollars(0),
+        categories: [
+          {
+            categoryId: groceries,
+            assigned: dollars(0),
+            activity: dollars(-60),
+            onCards: [{ card: visa, amount: dollars(-55) }]
+          }
+        ],
+        cards
       }
     ])
   })
@@ -236,6 +263,26 @@ describe("edits and transfers", () => {
     assert.deepStrictEqual(edited(transaction, {}), transaction)
   })
 
+  it("paying a card from a budget account comes out of its payment category; a cash advance puts money back there", () => {
+    const visa = AccountId.make("01900000-0000-7000-8000-0000000000a1")
+    const visaPayment = CategoryId.make("01900000-0000-7000-8000-0000000000b1")
+    const card = { accountId: visa, onBudget: true, payment: visaPayment }
+    const toPayment: Placement = { _tag: "Category", categoryId: visaPayment }
+
+    assert.deepStrictEqual(
+      transferPlacements(budget(chequing), card, null),
+      Result.succeed({ out: toPayment, in: none })
+    )
+    assert.deepStrictEqual(
+      transferPlacements(card, budget(chequing), null),
+      Result.succeed({ out: none, in: toPayment })
+    )
+    assert.deepStrictEqual(
+      transferPlacements(card, { accountId: savings, onBudget: true, payment: groceries }, null),
+      Result.succeed({ out: none, in: none })
+    )
+  })
+
   it("a transfer between budget and tracking budgets the budget side; within one side it takes no placement", () => {
     assert.deepStrictEqual(
       transferPlacements(budget(chequing), tracked(loan), toCar),
@@ -300,6 +347,16 @@ describe("editing a transfer side", () => {
       Option.some(new TransferWithinBudget())
     )
     assert.deepStrictEqual(transferEditRefused(side, { ...side, placement: food }, false, true), Option.none())
+    const payment = { ...side, placement: food }
+    const other = { _tag: "Category" as const, categoryId: CategoryId.make("01900000-0000-7000-8000-0000000000fa") }
+    assert.deepStrictEqual(
+      [
+        transferEditRefused(payment, { ...payment, amount: dollars(-50) }, true, true),
+        transferEditRefused(payment, { ...payment, placement: other }, true, true),
+        transferEditRefused(payment, { ...payment, placement: { _tag: "ReadyToAssign" } }, true, true)
+      ],
+      [Option.none(), Option.some(new TransferWithinBudget()), Option.some(new TransferWithinBudget())]
+    )
     assert.strictEqual(
       new TransferSideChanged().message,
       "A transfer keeps its direction and can't be zero; delete it and record a new transfer instead"
