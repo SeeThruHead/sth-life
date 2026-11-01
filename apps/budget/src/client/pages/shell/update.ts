@@ -56,7 +56,7 @@ export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
 
-const blank: NewAccount = { name: Form.blank, balance: Form.filled("0.00"), type: "checking" }
+const blank: NewAccount = { name: Form.blank, balance: Form.blank, type: "checking" }
 
 const editing = (model: Model, change: (draft: NewAccount) => NewAccount): Return => ({
   model: { ...model, adding: Option.map(model.adding, change) }

@@ -426,10 +426,16 @@ describe("the live budget", () => {
       Message.GotShell({ message: ShellUi.Message.OpenedAddAccount() }),
       Message.GotShell({ message: ShellUi.Message.ChangedName({ text: "Chequing" }) })
     ])
-    const added = update(adding.model, Message.GotShell({ message: ShellUi.Message.SubmittedAccount() }))
+    const unbalanced = update(adding.model, Message.GotShell({ message: ShellUi.Message.SubmittedAccount() }))
+    const balanced = update(
+      adding.model,
+      Message.GotShell({ message: ShellUi.Message.ChangedBalance({ text: "2450" }) })
+    )
+    const added = update(balanced.model, Message.GotShell({ message: ShellUi.Message.SubmittedAccount() }))
 
     assert.deepStrictEqual(sessionOf(toAccount.model).at, { _tag: "AccountList" })
     assert.deepStrictEqual(names(adding), [])
+    assert.deepStrictEqual(names(unbalanced), [])
     assert.deepStrictEqual(names(added), ["OpenAccount"])
   })
 

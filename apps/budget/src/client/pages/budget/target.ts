@@ -33,7 +33,7 @@ const datedForm = Form.make({ amount: TargetAmountInput, date: TargetDateInput }
 
 const blank: TargetDraft = {
   kind: "Monthly",
-  amount: Form.filled("0.00"),
+  amount: Form.blank,
   weekday: 6,
   dueDay: 0,
   date: Form.blank,

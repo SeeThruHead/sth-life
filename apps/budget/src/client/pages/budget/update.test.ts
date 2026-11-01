@@ -513,11 +513,13 @@ describe("target editor", () => {
     })
     expect(draftOf({ _tag: "Custom", amount: dollars(50), behavior: "balance" })).toMatchObject({ behavior: "balance" })
 
-    const weekly = submitted({ ...draftOf(null), kind: "Weekly", weekday: 2 })
+    const typed = { ...draftOf(null), amount: Form.filled("0") }
+    expect(submitted(draftOf(null)).target).toEqual(Option.none())
+    const weekly = submitted({ ...typed, kind: "Weekly", weekday: 2 })
     expect(weekly.target).toEqual(Option.some({ _tag: "Weekly", amount: dollars(0), weekday: 2, next: "set_aside" }))
-    const custom = submitted({ ...draftOf(null), kind: "Custom", behavior: "refill" })
+    const custom = submitted({ ...typed, kind: "Custom", behavior: "refill" })
     expect(custom.target).toEqual(Option.some({ _tag: "Custom", amount: dollars(0), behavior: "refill" }))
-    expect(submitted(draftOf(null)).target).toEqual(
+    expect(submitted(typed).target).toEqual(
       Option.some({ _tag: "Monthly", amount: dollars(0), dueDay: 0, next: "set_aside" })
     )
     const undated = submitted({ ...draftOf(null), kind: "Yearly" })

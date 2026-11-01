@@ -92,6 +92,7 @@ const amount = <M, N, B>(h: HtmlBuilder<M>, props: TargetEditorProps<M, N, B>, t
     h.input([
       ...sx(h, styles.input, props.amount._tag === "Invalid" && styles.invalid),
       h.AriaLabel("Target amount"),
+      h.Placeholder("0.00"),
       h.Value(props.amount.value),
       h.OnInput(props.messages.amount),
       h.OnBlur(props.messages.leftAmount)
