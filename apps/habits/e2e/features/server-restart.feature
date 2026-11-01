@@ -19,7 +19,10 @@ Feature: A server restart goes unnoticed
     And I come back to the page
     Then the page never reloaded or left Today
 
-  Scenario: A deploy with a new build loads as soon as I come back to the page
+  Scenario: A deploy with a new build loads while the page is hidden, never in front of me
     When a new build is deployed
-    And I come back to the page after a deploy
+    And I keep watching the page
+    And I come back to the page
+    Then the page never reloaded or left Today
+    When I leave the page after a deploy
     Then the page runs the new build
