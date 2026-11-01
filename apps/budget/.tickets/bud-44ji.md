@@ -1,6 +1,6 @@
 ---
 id: bud-44ji
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-11-01T15:21:35Z
