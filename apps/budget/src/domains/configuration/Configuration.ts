@@ -66,6 +66,7 @@ export class Configuration extends Context.Service<
     setup(userId: UserId): Effect.Effect<BudgetSetup, NoBudget>
     groups(userId: UserId): Effect.Effect<ReadonlyArray<CategoryGroup>>
     createBudget(userId: UserId, budget: NewBudget): Effect.Effect<BudgetSetup, BudgetExists>
+    setEnteredCleared(userId: UserId, cleared: boolean): Effect.Effect<void, NoBudget>
     openAccount(userId: UserId, account: NewAccount): Effect.Effect<Account, NoBudget>
     addGroup(userId: UserId, name: GroupName): Effect.Effect<GroupEntry, NoBudget>
     addCategory(
@@ -85,7 +86,7 @@ export class Configuration extends Context.Service<
     ): Effect.Effect<CategoryEntry, CategoryNotFound>
     setTarget(userId: UserId, categoryId: CategoryId, target: Target | null): Effect.Effect<void, CategoryNotFound>
     requireCategory(userId: UserId, categoryId: CategoryId): Effect.Effect<CategoryEntry, CategoryNotFound>
-    requireMonth(userId: UserId, month: Month): Effect.Effect<void, NoBudget | BeforeBudget>
+    requireMonth(userId: UserId, month: Month): Effect.Effect<StoredBudget, NoBudget | BeforeBudget>
     requireOpenAccount(userId: UserId, accountId: AccountId): Effect.Effect<Account, AccountNotFound | AccountClosed>
     setAccountClosed(userId: UserId, accountId: AccountId, closed: boolean): Effect.Effect<Account, AccountNotFound>
   }
@@ -122,7 +123,15 @@ export class Configuration extends Context.Service<
         if (Option.isSome(current.budget)) return yield* new BudgetExists()
         yield* repo.record(userId, events.budgetCreated(budget)).pipe(Effect.orDie)
 
-        return setupOf(budget, current)
+        return setupOf({ ...budget, enteredCleared: true }, current)
+      })
+
+      const setEnteredCleared = Effect.fn("Configuration.setEnteredCleared")(function* (
+        userId: UserId,
+        cleared: boolean
+      ) {
+        yield* withBudget(userId)
+        yield* repo.record(userId, events.enteredClearedSet({ cleared })).pipe(Effect.orDie)
       })
 
       const openAccount = Effect.fn("Configuration.openAccount")(function* (userId: UserId, account: NewAccount) {
@@ -211,6 +220,8 @@ export class Configuration extends Context.Service<
       const requireMonth = Effect.fn("Configuration.requireMonth")(function* (userId: UserId, month: Month) {
         const { budget } = yield* withBudget(userId)
         if (!budgets(budget.firstMonth, month)) return yield* new BeforeBudget({ month, firstMonth: budget.firstMonth })
+
+        return budget
       })
 
       const requireOpenAccount = Effect.fn("Configuration.requireOpenAccount")(function* (
@@ -247,6 +258,7 @@ export class Configuration extends Context.Service<
         setup,
         groups,
         createBudget,
+        setEnteredCleared,
         openAccount,
         addGroup,
         addCategory,

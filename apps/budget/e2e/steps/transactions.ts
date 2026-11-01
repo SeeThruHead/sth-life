@@ -28,15 +28,28 @@ When(
   }
 )
 
+const registerHas = async (
+  page: Page,
+  shown: { readonly payee: string; readonly amount: string; readonly category: string; readonly memo: string },
+  cleared: "Cleared" | "Uncleared"
+) => {
+  const row = page.getByRole("row", { name: new RegExp(shown.payee) }).and(page.locator("[data-transaction]"))
+  await expect(row).toContainText(shown.amount)
+  await expect(row).toContainText(shown.category)
+  if (!onPhone(page)) await expect(row).toContainText(shown.memo)
+  await expect(row.getByLabel(cleared, { exact: true })).toBeVisible()
+}
+
 Then(
   "the register has an uncleared {string} of {string} in {string} with the memo {string}",
-  async ({ page }, payee: string, amount: string, category: string, memo: string) => {
-    const row = page.getByRole("row", { name: new RegExp(payee) }).and(page.locator("[data-transaction]"))
-    await expect(row).toContainText(amount)
-    await expect(row).toContainText(category)
-    if (!onPhone(page)) await expect(row).toContainText(memo)
-    await expect(row.getByLabel("Uncleared")).toBeVisible()
-  }
+  async ({ page }, payee: string, amount: string, category: string, memo: string) =>
+    registerHas(page, { payee, amount, category, memo }, "Uncleared")
+)
+
+Then(
+  "the register has a cleared {string} of {string} in {string} with the memo {string}",
+  async ({ page }, payee: string, amount: string, category: string, memo: string) =>
+    registerHas(page, { payee, amount, category, memo }, "Cleared")
 )
 
 const openEditor = async (page: Page, payee: string) => {

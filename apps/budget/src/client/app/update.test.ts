@@ -241,6 +241,14 @@ describe("the shell", () => {
     assert.deepStrictEqual(names(update(phone, Message.VersionChecked())), [])
   })
 
+  it("the default for new transactions shows at once and is set on the budget for the month on screen", () => {
+    const chosen = update(loadedOn(phone), settingsMessage(Settings.Message.ChoseEnteredCleared({ on: false })))
+    const budget = Option.getOrUndefined(sessionOf(chosen.model).data.budget)
+
+    assert.deepStrictEqual(names(chosen), ["SetEnteredCleared"])
+    assert.isFalse(budget?.enteredCleared)
+  })
+
   it("Demo mode chosen in Settings is remembered in this browser, then hides every amount the app draws", () => {
     const chosen = update(loadedOn(phone), settingsMessage(Settings.Message.ChoseDemoMode({ on: true })))
     const on = update(chosen.model, Message.DemoModeChanged({ on: true })).model

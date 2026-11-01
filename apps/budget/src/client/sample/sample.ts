@@ -64,6 +64,7 @@ export const drifting: YnabCopy = {
 export const budget: BudgetData = {
   name: BudgetName.make("My Budget"),
   firstMonth: Month.make("2026-01"),
+  enteredCleared: true,
   today: Day.make("2026-02-15"),
   accounts: SampleAccounts.accounts,
   groups: SampleBudget.groups,

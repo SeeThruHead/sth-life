@@ -62,6 +62,7 @@ describe("budget setup", () => {
       name: BudgetName.make("Home"),
       currency: Currency.make("CAD"),
       firstMonth: Month.make("2026-10"),
+      enteredCleared: true,
       accounts: [account(1, false), account(2, true)],
       groups: [group(3, false), group(4, true)]
     }

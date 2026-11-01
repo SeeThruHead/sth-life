@@ -68,7 +68,7 @@ export const RenamePayee = Action.command("RenamePayee", {
 })
 
 export const RecordTransaction = Action.command("RecordTransaction", {
-  description: `Record a transaction in an open account (a tracking account takes only placement None), approved, uncleared unless cleared is true. payeeId is optional (use AddPayee or ListPayees first). ${placements} ${amounts}`,
+  description: `Record a transaction in an open account (a tracking account takes only placement None), approved; cleared says whether it has cleared the bank, and without it the budget's default for entered transactions applies (cleared unless SetEnteredCleared changed it). payeeId is optional (use AddPayee or ListPayees first). ${placements} ${amounts}`,
   input: {
     accountId: AccountId,
     date: Day,

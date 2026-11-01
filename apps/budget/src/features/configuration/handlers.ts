@@ -13,6 +13,7 @@ import {
   RenameCategory,
   ReopenAccount,
   SetCategoryHidden,
+  SetEnteredCleared,
   SetTarget
 } from "./contract.ts"
 import * as Steps from "./steps.ts"
@@ -20,6 +21,8 @@ import * as Steps from "./steps.ts"
 export const getBudget = Handler.make(GetBudget, Steps.getBudget)
 
 export const createBudget = Handler.make(CreateBudget, Steps.createBudget)
+
+export const setEnteredCleared = Handler.make(SetEnteredCleared, Steps.setEnteredCleared)
 
 export const openAccount = Handler.make(OpenAccount, Steps.openAccount)
 
@@ -40,6 +43,7 @@ export const setTarget = Handler.make(SetTarget, Steps.setTarget)
 export const ConfigurationHandlers = ConfigurationApi.toLayer({
   GetBudget: getBudget.run,
   CreateBudget: createBudget.run,
+  SetEnteredCleared: setEnteredCleared.run,
   OpenAccount: openAccount.run,
   CloseAccount: closeAccount.run,
   ReopenAccount: reopenAccount.run,
@@ -54,6 +58,7 @@ export const ConfigurationToolHandlers = ConfigurationTools.toLayer(
   Effect.all({
     GetBudget: Transport.tool(getBudget),
     CreateBudget: Transport.tool(createBudget),
+    SetEnteredCleared: Transport.tool(setEnteredCleared),
     OpenAccount: Transport.tool(openAccount),
     CloseAccount: Transport.tool(closeAccount),
     ReopenAccount: Transport.tool(reopenAccount),

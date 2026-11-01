@@ -12,8 +12,9 @@ const byId =
   (ask: Ask, query: string, id: string): ReadonlyArray<A> =>
     rowsOf(schema)(ask, query, { id })
 
-const BudgetRow = Schema.Struct({ name: BudgetName })
-const budgetRows = (ask: Ask) => byId(BudgetRow)(ask, "SELECT name FROM configuration_budget WHERE key = $id", "budget")
+const BudgetRow = Schema.Struct({ name: BudgetName, entered_cleared: Schema.Int })
+const budgetRows = (ask: Ask) =>
+  byId(BudgetRow)(ask, "SELECT name, entered_cleared FROM configuration_budget WHERE key = $id", "budget")
 
 const AccountRow = Schema.Struct({
   id: AccountId,
@@ -79,6 +80,9 @@ const targetBack = (row: typeof CategoryRow.Type): Event =>
 
 export const reverse = reversing([
   on(events.budgetRenamed, (ask) => budgetRows(ask).map((row) => events.budgetRenamed({ name: row.name }))),
+  on(events.enteredClearedSet, (ask) =>
+    budgetRows(ask).map((row) => events.enteredClearedSet({ cleared: row.entered_cleared === 1 }))
+  ),
   on(events.accountOpened, (ask, { id }) => (accountRows(ask, id).length === 0 ? [events.accountRemoved({ id })] : [])),
   on(events.accountRemoved, (ask, { id }) => accountRows(ask, id).flatMap(openedAgain)),
   on(events.accountRenamed, (ask, { id }) =>

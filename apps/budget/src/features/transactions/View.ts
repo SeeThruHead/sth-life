@@ -31,6 +31,7 @@ import type { Budgeted, DraftSplitLine, SplitLine } from "../../domains/transact
 export const BudgetView = Schema.Struct({
   name: BudgetName,
   firstMonth: Month,
+  enteredCleared: Schema.Boolean,
   today: Day,
   accounts: Schema.Array(Account),
   groups: Schema.Array(CategoryGroup),

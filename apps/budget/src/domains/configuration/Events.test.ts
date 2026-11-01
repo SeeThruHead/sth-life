@@ -34,10 +34,13 @@ describe("configuration events", () => {
         }),
         events.budgetRenamed({ name: BudgetName.make("Household") })
       )
+      const before = rows(store, "SELECT name, currency, first_month, entered_cleared FROM configuration_budget")
+      store.commit(events.enteredClearedSet({ cleared: false }))
 
-      assert.deepStrictEqual(rows(store, "SELECT name, currency, first_month FROM configuration_budget"), [
-        { name: "Household", currency: "CAD", first_month: "2026-02" }
+      assert.deepStrictEqual(before, [
+        { name: "Household", currency: "CAD", first_month: "2026-02", entered_cleared: 1 }
       ])
+      assert.deepStrictEqual(rows(store, "SELECT entered_cleared FROM configuration_budget"), [{ entered_cleared: 0 }])
     })
   )
 

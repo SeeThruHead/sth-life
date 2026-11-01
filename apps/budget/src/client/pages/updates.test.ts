@@ -39,6 +39,13 @@ describe("settings", () => {
     expect(chosen.model).toBe(Settings.initial)
   })
 
+  it("the default for new transactions is handed to the app to set on the budget", () => {
+    const chosen = settingsAfter(Settings.initial, Settings.Message.ChoseEnteredCleared({ on: false }))
+
+    expect(chosen.outMessage).toEqual(Settings.OutMessage.SetEnteredCleared({ cleared: false }))
+    expect(chosen.model).toBe(Settings.initial)
+  })
+
   it("hides amounts and names from agents, or shows them again", () => {
     expect(patchFor(Settings.Message.ChoseHideFromAgents({ on: true }))).toMatchObject({
       patch: { hideFromAgents: true }

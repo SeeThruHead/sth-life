@@ -45,6 +45,16 @@ describe("undoing configuration events", () => {
     roundTrip(setUp, [events.budgetRenamed({ name: BudgetName.make("Household") })]).pipe(Effect.scoped)
   )
 
+  it.effect("the earlier default for entered transactions comes back, cleared or not", () =>
+    Effect.gen(function* () {
+      yield* roundTrip(setUp, [events.enteredClearedSet({ cleared: false })])
+      yield* roundTrip(
+        [...setUp, events.enteredClearedSet({ cleared: false })],
+        [events.enteredClearedSet({ cleared: true })]
+      )
+    }).pipe(Effect.scoped)
+  )
+
   it.effect("an opened account is removed again, and a removed one comes back closed and noted as it was", () =>
     Effect.gen(function* () {
       yield* roundTrip(setUp, [

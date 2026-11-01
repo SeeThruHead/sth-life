@@ -16,7 +16,7 @@ Feature: Renaming and hiding categories
     Then "Food" in "Bills" has "$300.00" assigned, "-$45.50" activity and "$254.50" available
     And the server stores the phone's "v1.CategoryRenamed"
     When I open the account "Chequing"
-    Then the register has an uncleared "Corner Store" of "$45.50" in "Food" with the memo "weekly shop"
+    Then the register has a cleared "Corner Store" of "$45.50" in "Food" with the memo "weekly shop"
     When I reload the page
     Then "Food" in "Bills" has "$300.00" assigned, "-$45.50" activity and "$254.50" available
 

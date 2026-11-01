@@ -43,6 +43,7 @@ describe("configuration actions", () => {
           name: BudgetName.make("Home"),
           currency: Currency.make("CAD"),
           firstMonth: Month.make("2026-10"),
+          enteredCleared: true,
           accounts: [],
           groups: []
         })

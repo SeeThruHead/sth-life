@@ -278,6 +278,22 @@ describe("traces", () => {
     }).pipe(Effect.provide(Traced))
   )
 
+  it.effect("choosing the default for entered transactions reads the budget and records the choice", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
+      assert.deepStrictEqual(yield* traceOf(Configuration.setEnteredCleared.run({ cleared: false }).pipe(run)), [
+        ...under(
+          "SetEnteredCleared",
+          inTransaction(under("Configuration.setEnteredCleared", [...storedRead, "ConfigurationRepo.record"]))
+        ),
+        "SetEnteredCleared > LiveStore.commit"
+      ])
+    }).pipe(Effect.provide(Traced))
+  )
+
   it.effect("setting a target checks the category exists and records the target on the person's store", () =>
     Effect.gen(function* () {
       yield* atNow

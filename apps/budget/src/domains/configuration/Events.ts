@@ -11,7 +11,13 @@ const { integer, real, text } = State.SQLite
 export const tables = {
   budget: State.SQLite.table({
     name: "configuration_budget",
-    columns: { key: text({ primaryKey: true }), name: text(), currency: text(), first_month: text() }
+    columns: {
+      key: text({ primaryKey: true }),
+      name: text(),
+      currency: text(),
+      first_month: text(),
+      entered_cleared: integer({ default: 1 })
+    }
   }),
   accounts: State.SQLite.table({
     name: "configuration_accounts",
@@ -59,6 +65,10 @@ export const events = {
     schema: Schema.Struct({ name: BudgetName, currency: Currency, firstMonth: Month })
   }),
   budgetRenamed: Events.synced({ name: "v1.BudgetRenamed", schema: Schema.Struct({ name: BudgetName }) }),
+  enteredClearedSet: Events.synced({
+    name: "v1.EnteredClearedSet",
+    schema: Schema.Struct({ cleared: Schema.Boolean })
+  }),
   accountOpened: Events.synced({
     name: "v1.AccountOpened",
     schema: Schema.Struct({
@@ -122,6 +132,8 @@ export const materializers = State.SQLite.materializers(events, {
   "v1.BudgetCreated": ({ name, currency, firstMonth }) =>
     tables.budget.insert({ key: "budget", name, currency, first_month: firstMonth }).onConflict("key", "ignore"),
   "v1.BudgetRenamed": ({ name }) => tables.budget.update({ name }).where({ key: "budget" }),
+  "v1.EnteredClearedSet": ({ cleared }) =>
+    tables.budget.update({ entered_cleared: flag(cleared) }).where({ key: "budget" }),
   "v1.AccountOpened": ({ id, name, kind, onBudget, position }) =>
     tables.accounts.insert({ id, name, kind, on_budget: flag(onBudget), position }).onConflict("id", "ignore"),
   "v1.AccountRenamed": ({ id, name }) => tables.accounts.update({ name }).where({ id }),

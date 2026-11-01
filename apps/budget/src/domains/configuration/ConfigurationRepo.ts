@@ -19,7 +19,7 @@ const repoError = Effect.mapError((cause: LiveError) => new ConfigurationRepoErr
 
 const flag = Schema.Literals([0, 1])
 
-const BudgetRow = Schema.Struct({ name: BudgetName, currency: Currency, first_month: Month })
+const BudgetRow = Schema.Struct({ name: BudgetName, currency: Currency, first_month: Month, entered_cleared: flag })
 
 const AccountRow = Schema.Struct({
   id: AccountId,
@@ -43,7 +43,12 @@ const CategoryRow = Schema.Struct({
   position: Position
 })
 
-export type StoredBudget = { readonly name: BudgetName; readonly currency: Currency; readonly firstMonth: Month }
+export type StoredBudget = {
+  readonly name: BudgetName
+  readonly currency: Currency
+  readonly firstMonth: Month
+  readonly enteredCleared: boolean
+}
 
 export type StoredAccount = Account & { readonly position: Position }
 
@@ -88,7 +93,7 @@ export class ConfigurationRepo extends Context.Service<
           const store = yield* storeOf(userId)
           const budgets = yield* read(
             store,
-            "SELECT name, currency, first_month FROM configuration_budget WHERE key = 'budget'",
+            "SELECT name, currency, first_month, entered_cleared FROM configuration_budget WHERE key = 'budget'",
             {},
             Schema.Array(BudgetRow)
           )
@@ -115,7 +120,8 @@ export class ConfigurationRepo extends Context.Service<
             budget: Option.map(Array.head(budgets), (row) => ({
               name: row.name,
               currency: row.currency,
-              firstMonth: row.first_month
+              firstMonth: row.first_month,
+              enteredCleared: row.entered_cleared === 1
             })),
             accounts: accounts.map((row) => ({
               id: row.id,

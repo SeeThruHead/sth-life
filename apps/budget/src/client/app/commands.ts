@@ -175,6 +175,12 @@ export const SetCategoryHidden = Command.define("SetCategoryHidden", {
     changed(ConfigurationSteps.setCategoryHidden({ categoryId, hidden }), month)
 })
 
+export const SetEnteredCleared = Command.define("SetEnteredCleared", {
+  args: { cleared: Schema.Boolean, month: Schema.Option(Month) },
+  messages: [Message.Changed, Message.Failed],
+  execute: ({ cleared, month }) => changed(ConfigurationSteps.setEnteredCleared({ cleared }), month)
+})
+
 export const MoveMoney = Command.define("MoveMoney", {
   args: { month: Month, move: Move },
   messages: [Message.Changed, Message.Failed],

@@ -39,6 +39,7 @@ export type Props = {
   readonly ynab: YnabCopy
   readonly travelDay: Day | null
   readonly keyboard: Keyboard
+  readonly enteredCleared: boolean | null
 }
 
 export type KeyRow = {
@@ -179,6 +180,21 @@ const appearance = (h: HtmlBuilder<Message>, props: Props): Html => {
   ])
 }
 
+const clearedHint =
+  "Transactions you type in start cleared, so the cleared balance matches your bank as you go. Ones copied from YNAB or entered from a schedule keep their own."
+
+const enteredCleared = (h: HtmlBuilder<Message>, on: boolean): Html =>
+  SettingRow(h, {
+    children: [
+      SettingText(h, { label: "New transactions start cleared", hint: clearedHint }),
+      Toggle(h, {
+        label: "New transactions start cleared",
+        on,
+        onToggle: Message.ChoseEnteredCleared({ on: !on })
+      })
+    ]
+  })
+
 const money = (h: HtmlBuilder<Message>, props: Props): Html =>
   group(h, props, "Money", [
     SettingRow(h, {
@@ -187,7 +203,8 @@ const money = (h: HtmlBuilder<Message>, props: Props): Html =>
         SettingText(h, { label: "Time zone", hint: "Dates are read in this zone" }),
         SettingValue(h, { text: props.preferences.timeZone })
       ]
-    })
+    }),
+    ...(props.enteredCleared === null ? [] : [enteredCleared(h, props.enteredCleared)])
   ])
 
 const secretLines = (props: Props, secret: string) => [

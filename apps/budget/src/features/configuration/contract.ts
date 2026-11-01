@@ -40,6 +40,14 @@ export const CreateBudget = Action.command("CreateBudget", {
   error: BudgetExists
 })
 
+export const SetEnteredCleared = Action.command("SetEnteredCleared", {
+  description:
+    "Choose whether a transaction recorded without saying cleared starts cleared (cleared: true, the default for a new budget) or uncleared. Transactions copied from YNAB and scheduled ones entered on their date are not affected.",
+  input: { cleared: Schema.Boolean },
+  success: Schema.Void,
+  error: NoBudget
+})
+
 export const OpenAccount = Action.command("OpenAccount", {
   description:
     "Open an account. kind is checking, savings, credit_card, cash or other. onBudget says whether its money is budgeted (true for everyday accounts) or only tracked (false, for investments and loans). balance (milliunits, $12.34 is 12340) is what it holds today: it is recorded as a cleared Starting Balance, to Ready to Assign on the budget and uncategorised on a tracking account.",
@@ -108,6 +116,7 @@ export const SetTarget = Action.command("SetTarget", {
 export const ConfigurationApi = RpcGroup.make(
   GetBudget.rpc,
   CreateBudget.rpc,
+  SetEnteredCleared.rpc,
   OpenAccount.rpc,
   CloseAccount.rpc,
   ReopenAccount.rpc,
@@ -121,6 +130,7 @@ export const ConfigurationApi = RpcGroup.make(
 export const ConfigurationTools = Toolkit.make(
   GetBudget.tool,
   CreateBudget.tool,
+  SetEnteredCleared.tool,
   OpenAccount.tool,
   CloseAccount.tool,
   ReopenAccount.tool,

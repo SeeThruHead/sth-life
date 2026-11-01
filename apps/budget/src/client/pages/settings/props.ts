@@ -47,5 +47,6 @@ export const propsFrom = (
   displayName: data.profile.profile.displayName,
   username: data.profile.profile.username,
   origin,
-  ynab: data.ynab
+  ynab: data.ynab,
+  enteredCleared: Option.getOrNull(Option.map(data.budget, (budget) => budget.enteredCleared))
 })

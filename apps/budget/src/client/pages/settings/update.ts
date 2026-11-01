@@ -45,6 +45,7 @@ export const Message = defineMessageUnion({
   ChoseMode: { mode: Mode },
   ChoseHideFromAgents: { on: Schema.Boolean },
   ChoseDemoMode: { on: Schema.Boolean },
+  ChoseEnteredCleared: { on: Schema.Boolean },
   ChangedTokenName: { name: Schema.String },
   LeftTokenName: {},
   CreatedToken: {},
@@ -73,6 +74,7 @@ export type Message = typeof Message.Type
 export const OutMessage = defineMessageUnion({
   UpdatePreferences: { patch: PreferencesPatch },
   ChoseDemoMode: { on: Schema.Boolean },
+  SetEnteredCleared: { cleared: Schema.Boolean },
   CreateToken: { name: ApiTokenName },
   RevokeToken: { id: ApiTokenId },
   LogOut: {},
@@ -151,6 +153,7 @@ export const update = (model: Model, message: Message, preferences: Preferences)
     ChoseMode: ({ mode }) => patch(model, { appearance: { ...preferences.appearance, mode } }),
     ChoseHideFromAgents: ({ on }) => patch(model, { hideFromAgents: on }),
     ChoseDemoMode: ({ on }) => ({ model, outMessage: OutMessage.ChoseDemoMode({ on }) }),
+    ChoseEnteredCleared: ({ on }) => ({ model, outMessage: OutMessage.SetEnteredCleared({ cleared: on }) }),
     ChangedTokenName: ({ name }) => ({ model: tokenForm.edit(model, "tokenName", name) }),
     LeftTokenName: () => ({ model: tokenForm.leave(model, "tokenName") }),
     CreatedToken: () => createdToken(model),

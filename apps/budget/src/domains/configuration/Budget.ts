@@ -42,6 +42,7 @@ export const BudgetSetup = Schema.Struct({
   name: BudgetName,
   currency: Currency,
   firstMonth: Month,
+  enteredCleared: Schema.Boolean,
   accounts: Schema.Array(Account),
   groups: Schema.Array(GroupEntry)
 })

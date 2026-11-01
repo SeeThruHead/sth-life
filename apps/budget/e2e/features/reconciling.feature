@@ -10,7 +10,6 @@ Feature: Reconciling an account
     And I add the category "Groceries" to "Bills"
     And I assign "300.00" to "Groceries"
     And I record "Corner Store" spending "45.50" in "Groceries" with the memo "" on "Chequing"
-    And I mark "Corner Store" cleared
 
   Scenario: The bank agrees, so the cleared transactions are reconciled and locked
     When I reconcile "Chequing" confirming its cleared balance of "$954.50"

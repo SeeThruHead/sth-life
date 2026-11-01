@@ -13,7 +13,7 @@ Feature: Editing transactions
 
   Scenario: Changing a transaction's payee, amount, category and memo
     When I edit "Corner Store" to "Market" spending "60.00" in "Rent" with the memo "monthly"
-    Then the register has an uncleared "Market" of "$60.00" in "Rent" with the memo "monthly"
+    Then the register has a cleared "Market" of "$60.00" in "Rent" with the memo "monthly"
     And the account "Chequing" shows "$940.00"
     And "Groceries" in "Bills" has "$300.00" assigned, "$0.00" activity and "$300.00" available
     And "Rent" in "Bills" has "$0.00" assigned, "-$60.00" activity and "-$60.00" available

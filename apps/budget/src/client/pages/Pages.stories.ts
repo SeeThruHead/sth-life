@@ -23,6 +23,10 @@ export const SettingsPage: StoryObj = {
     await expect(canvas.getByText("Claude Code")).toBeVisible()
     await expect(canvas.getByText("Signed in as shane")).toBeVisible()
     await expect(canvas.getByText("America/Toronto")).toBeVisible()
+    await expect(canvas.getByRole("switch", { name: "New transactions start cleared" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    )
 
     await userEvent.click(canvas.getByRole("button", { name: "Create token" }))
     await expect(await canvas.findByText("Name the token after the agent that will use it")).toBeVisible()
@@ -92,6 +96,19 @@ export const SettingsKeyboardConflict: StoryObj = {
     await expect(canvas.getByText("Not set")).toBeVisible()
     await userEvent.click(canvas.getByRole("button", { name: "Reset keys for Undo" }))
     await userEvent.click(canvas.getByRole("button", { name: "Reset all to the defaults" }))
+  }
+}
+
+export const SettingsBeforeBudget: StoryObj = {
+  name: "Settings, before a budget is started",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(appearanceOf(globals), "phone", Settings.initial, {
+      ...Sample.data(appearanceOf(globals)),
+      budget: Option.none()
+    }),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("America/Toronto")).toBeVisible()
+    await expect(canvas.queryByRole("switch", { name: "New transactions start cleared" })).toBeNull()
   }
 }
 

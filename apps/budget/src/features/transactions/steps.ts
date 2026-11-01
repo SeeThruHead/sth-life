@@ -68,7 +68,7 @@ export const recordTransaction = Effect.fnUntraced(function* (input: Action.Inpu
   const configuration = yield* Configuration
   const transactions = yield* Transactions
 
-  yield* configuration.requireMonth(actor.userId, monthOf(input.date))
+  const budget = yield* configuration.requireMonth(actor.userId, monthOf(input.date))
   const account = yield* configuration.requireOpenAccount(actor.userId, input.accountId)
   yield* placementChecked(actor.userId, input.placement)
 
@@ -81,7 +81,7 @@ export const recordTransaction = Effect.fnUntraced(function* (input: Action.Inpu
       placement: input.placement,
       payeeId: input.payeeId ?? null,
       memo: input.memo ?? Memo.make(""),
-      cleared: clearedOf(input.cleared)
+      cleared: clearedOf(input.cleared ?? budget.enteredCleared)
     },
     account.onBudget
   )
@@ -315,7 +315,7 @@ export const transferEntry = Effect.fnUntraced(function* (entry: TransferEntry) 
     entry.categoryId
   )
 
-  return yield* recordTransfer({
+  const transferred = yield* recordTransfer({
     from: direction.from,
     to: direction.to,
     date: entry.date,
@@ -323,6 +323,11 @@ export const transferEntry = Effect.fnUntraced(function* (entry: TransferEntry) 
     memo: Memo.make(entry.memo.trim()),
     ...(placement === null ? {} : { placement })
   })
+  const budget = yield* configuration.setup(actor.userId)
+  const entered = direction.from === entry.accountId ? transferred.out : transferred.in
+  if (budget.enteredCleared) yield* clearTransactions({ transactionIds: [entered], cleared: true })
+
+  return transferred
 })
 
 export const editEntry = Effect.fnUntraced(function* (transactionId: TransactionId, entry: Omit<Entry, "accountId">) {

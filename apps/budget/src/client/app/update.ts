@@ -128,6 +128,18 @@ const settings = (session: Ready, message: Settings.Message): Step => {
     LogOut: () => ({ session: base, commands: [Commands.LogOut()] }),
     Admin: ({ request }) => ({ session: base, commands: [adminCommand(request)] }),
     ChoseDemoMode: ({ on }) => ({ session: base, commands: [Commands.RememberDemoMode({ on })] }),
+    SetEnteredCleared: ({ cleared }) => ({
+      session: withData(base, (data) => ({
+        ...data,
+        budget: Option.map(data.budget, (budget) => ({ ...budget, enteredCleared: cleared }))
+      })),
+      commands: [
+        Commands.SetEnteredCleared({
+          cleared,
+          month: Option.map(base.data.budget, (budget) => budget.month.month)
+        })
+      ]
+    }),
     ConnectYnab: ({ token }) => ({ session: base, commands: [Commands.ConnectYnab({ token })] }),
     StartYnabCopy: () => ({ session: base, commands: [Commands.StartYnabCopy()] }),
     TravelTo: ({ to }) => ({ session: base, commands: [Commands.TravelTo({ to })] }),

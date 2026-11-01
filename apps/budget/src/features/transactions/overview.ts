@@ -18,6 +18,7 @@ export const budgetView = Effect.fnUntraced(function* (month: Option.Option<Mont
   return Option.some({
     name: setup.value.name,
     firstMonth: setup.value.firstMonth,
+    enteredCleared: setup.value.enteredCleared,
     today,
     accounts: setup.value.accounts,
     groups: yield* configuration.groups(actor.userId),

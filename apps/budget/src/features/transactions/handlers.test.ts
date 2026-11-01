@@ -114,7 +114,7 @@ describe("transaction actions", () => {
         amount: dollars(-150),
         memo: Memo.make("weekly shop"),
         flag: "none",
-        cleared: "uncleared",
+        cleared: "cleared",
         approved: true,
         externalId: null
       })
@@ -529,12 +529,12 @@ describe("recording from the register", () => {
           .filter(
             (entry) => entry.id === out.out || entry.id === out.in || entry.id === paid.out || entry.id === paid.in
           )
-          .map((entry) => [entry.accountId, entry.amount, entry.memo, entry.placement._tag]),
+          .map((entry) => [entry.accountId, entry.amount, entry.memo, entry.placement._tag, entry.cleared]),
         [
-          [chequing.id, dollars(-200), "top up", "None"],
-          [saving.id, dollars(200), "top up", "None"],
-          [chequing.id, dollars(-250), "", "Category"],
-          [loan.id, dollars(250), "", "None"]
+          [chequing.id, dollars(-200), "top up", "None", "cleared"],
+          [saving.id, dollars(200), "top up", "None", "uncleared"],
+          [chequing.id, dollars(-250), "", "Category", "uncleared"],
+          [loan.id, dollars(250), "", "None", "cleared"]
         ]
       )
       assert.deepStrictEqual(
@@ -689,6 +689,59 @@ describe("scheduled transactions", () => {
   )
 })
 
+describe("the default for entered transactions", () => {
+  it.effect("a new budget enters transactions cleared, and once the default is uncleared they start uncleared", () =>
+    Effect.gen(function* () {
+      const { run, chequing, visa } = yield* withBudget
+      const entered = (amount: number) =>
+        Transactions.recordTransaction
+          .run({
+            accountId: chequing.id,
+            date: day("2026-10-20"),
+            amount: dollars(amount),
+            placement: { _tag: "ReadyToAssign" }
+          })
+          .pipe(run)
+
+      const first = yield* entered(-5)
+      yield* Configuration.setEnteredCleared.run({ cleared: false }).pipe(run)
+      const second = yield* entered(-6)
+      const asked = yield* Transactions.recordTransaction
+        .run({
+          accountId: chequing.id,
+          date: day("2026-10-20"),
+          amount: dollars(-7),
+          placement: { _tag: "ReadyToAssign" },
+          cleared: true
+        })
+        .pipe(run)
+
+      const moved = yield* transferEntry({
+        accountId: chequing.id,
+        other: visa.id,
+        date: day("2026-10-20"),
+        memo: "",
+        amount: dollars(-40),
+        categoryId: null
+      }).pipe(run)
+      const legs = yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run)
+
+      assert.deepStrictEqual([first.cleared, second.cleared, asked.cleared], ["cleared", "uncleared", "cleared"])
+      assert.strictEqual(legs.find((entry) => entry.id === moved.out)?.cleared, "uncleared")
+    }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("there is no default to set before the budget exists", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = asActor(yield* signedIn)
+      const refused = yield* Configuration.setEnteredCleared.run({ cleared: false }).pipe(run, Effect.flip)
+
+      assert.strictEqual(refused._tag, "NoBudget")
+    }).pipe(Effect.provide(TestServices))
+  )
+})
+
 describe("reconciling", () => {
   it.effect(
     "a matching balance reconciles the cleared transactions; a different one is refused unless adjusted, which records the difference",
@@ -717,7 +770,8 @@ describe("reconciling", () => {
             accountId: chequing.id,
             date: day("2026-10-03"),
             amount: dollars(-50),
-            placement: { _tag: "ReadyToAssign" }
+            placement: { _tag: "ReadyToAssign" },
+            cleared: false
           })
           .pipe(run)
 

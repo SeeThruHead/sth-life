@@ -20,6 +20,7 @@ import type {
   RenameCategory,
   ReopenAccount,
   SetCategoryHidden,
+  SetEnteredCleared,
   SetTarget
 } from "./contract.ts"
 
@@ -42,6 +43,13 @@ export const createBudget = Effect.fnUntraced(function* (input: Action.Input<typ
     currency: input.currency ?? Currency.make("CAD"),
     firstMonth: input.firstMonth ?? monthOf(today)
   })
+})
+
+export const setEnteredCleared = Effect.fnUntraced(function* (input: Action.Input<typeof SetEnteredCleared>) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+
+  yield* configuration.setEnteredCleared(actor.userId, input.cleared)
 })
 
 const startingDay = (today: Day, firstMonth: Month): Day => {
