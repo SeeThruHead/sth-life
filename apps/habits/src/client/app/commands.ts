@@ -467,5 +467,5 @@ export const SendTestPush = Command.define("SendTestPush", {
 
 export const CheckVersion = Command.define("CheckVersion", {
   messages: [Message.VersionChecked],
-  execute: Effect.flatMap(AppVersion, (version) => version.refresh).pipe(Effect.as(Message.VersionChecked()))
+  execute: Effect.flatMap(AppVersion, (version) => version.check).pipe(Effect.as(Message.VersionChecked()))
 })

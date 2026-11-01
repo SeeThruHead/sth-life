@@ -13,16 +13,11 @@ const isStale = (served: string | undefined, loaded: string | undefined): boolea
   return served !== loaded
 }
 
-const typingTags = new Set(["INPUT", "TEXTAREA", "SELECT"])
-
-const isTyping = (): boolean => typingTags.has(document.activeElement?.tagName ?? "")
-
 export class AppVersion extends Context.Service<
   AppVersion,
   {
     readonly check: Effect.Effect<void>
     readonly takeUpdate: Effect.Effect<void>
-    readonly refresh: Effect.Effect<void>
   }
 >()("framework/client/AppVersion") {
   static readonly layer = (origin: string): Layer.Layer<AppVersion> =>
@@ -42,12 +37,7 @@ export class AppVersion extends Context.Service<
           ready ? Effect.sync(() => globalThis.location.reload()) : Effect.void
         )
 
-        const refresh = Effect.andThen(
-          check,
-          Effect.suspend(() => (isTyping() ? Effect.void : takeUpdate))
-        )
-
-        return AppVersion.of({ check, takeUpdate, refresh })
+        return AppVersion.of({ check, takeUpdate })
       })
     ).pipe(Layer.provide(FetchHttpClient.layer))
 }
