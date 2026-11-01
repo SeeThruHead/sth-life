@@ -296,7 +296,7 @@ const connectHint =
   "Paste a personal access token from YNAB's Developer Settings. If you sign in with Pocket ID and connected YNAB in Wish Farm, you're connected already."
 
 const startHint =
-  "Budget starts on the 1st of next month with every account's balance and what each category carries in, then copies every transaction, assignment and scheduled transaction from YNAB, every hour. YNAB stays as it is."
+  "Budget starts on the 1st of this month with every account's balance and what each category carries in, then copies every transaction, assignment and scheduled transaction from YNAB, every hour. YNAB stays as it is."
 
 const fieldNames: Readonly<Record<Difference["field"], string>> = {
   balance: "Balance",

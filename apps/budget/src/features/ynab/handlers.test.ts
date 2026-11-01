@@ -10,7 +10,7 @@ import { Passwords } from "@sth-life/framework/identity/Passwords.ts"
 import * as Life from "@sth-life/framework/Life.ts"
 import { Outbox } from "@sth-life/framework/Outbox.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
-import { asActor, atNow, Infrastructure, signedIn } from "../../../test/support.ts"
+import { asActor, at, atNow, Infrastructure, NoOutsideCalls, signedIn } from "../../../test/support.ts"
 import { declaration } from "../../app/Definition.ts"
 import { UserId } from "../../kernel/Ids.ts"
 import { Month } from "../../kernel/Month.ts"
@@ -185,7 +185,7 @@ const servicesWith = (connector: Layer.Layer<Connector>) =>
       )
     },
     Passwords.bun
-  ).pipe(Layer.provideMerge(Infrastructure))
+  ).pipe(Layer.provide(NoOutsideCalls), Layer.provideMerge(Infrastructure))
 
 const withFake = Effect.fnUntraced(function* <A, E, R>(test: (fake: Ref.Ref<Fake>) => Effect.Effect<A, E, R>) {
   const fake = yield* Ref.make(consistent)
@@ -199,7 +199,7 @@ describe("copying YNAB into Budget", () => {
   it.effect("connects, starts on November 1, syncs, and the audit finds nothing that differs from YNAB", () =>
     withFake(
       Effect.fnUntraced(function* () {
-        yield* atNow
+        yield* at("2026-11-01T14:00:00Z")
         const actor = yield* signedIn
         const run = asActor(actor)
 

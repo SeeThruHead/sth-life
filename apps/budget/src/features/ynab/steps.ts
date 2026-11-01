@@ -4,7 +4,7 @@ import { Outbox } from "@sth-life/framework/Outbox.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Today } from "@sth-life/kernel/Today.ts"
 import type { UserId } from "../../kernel/Ids.ts"
-import { addMonths, monthOf } from "../../kernel/Month.ts"
+import { monthOf } from "../../kernel/Month.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
 import { BudgetExists } from "../../domains/configuration/Budget.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
@@ -72,7 +72,7 @@ export const startCopy = Effect.fnUntraced(function* (input: Action.Input<typeof
   if (Option.isSome(yield* ynab.copy(actor.userId))) return yield* new CopyStarted()
   if (Option.isSome(yield* Effect.option(configuration.setup(actor.userId)))) return yield* new BudgetExists()
   const today = yield* (yield* Today).of(actor.userId)
-  yield* ynab.start(actor.userId, input.start ?? addMonths(monthOf(today), 1))
+  yield* ynab.start(actor.userId, input.start ?? monthOf(today))
 
   yield* (yield* Outbox).enqueue(Ynab.syncing, { userId: actor.userId })
 })

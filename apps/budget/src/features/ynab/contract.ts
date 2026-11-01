@@ -31,7 +31,7 @@ export const ConnectYnab = Action.command("ConnectYnab", {
 
 export const StartYnabCopy = Action.command("StartYnabCopy", {
   description:
-    "Start a budget that copies YNAB from the first day of start (YYYY-MM, the month after this one unless given): each account opens at its balance the day before, each category with what YNAB carries into start, then every transaction from start on, every month's assignments and the scheduled transactions are copied, and the copy syncs every hour. Only for someone with no budget yet.",
+    "Start a budget that copies YNAB from the first day of start (YYYY-MM, this month unless given): each account opens at its balance the day before, each category with what YNAB carries into start, then every transaction from start on, every month's assignments and the scheduled transactions are copied, and the copy syncs every hour. Only for someone with no budget yet.",
   input: { start: Schema.optionalKey(Month) },
   success: Schema.Void,
   error: Schema.Union([YnabUnavailable, BudgetExists, CopyStarted])
