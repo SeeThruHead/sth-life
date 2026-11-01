@@ -22,7 +22,8 @@ export const BudgetMonth = Schema.Struct({
   inflows: Milliunits,
   categories: Schema.Array(CategoryMonth),
   lastMonth: Schema.Array(CategoryMonth),
-  spending: Schema.Array(Spending)
+  spending: Schema.Array(Spending),
+  assignedLater: Schema.optionalKey(Milliunits)
 })
 export type BudgetMonth = typeof BudgetMonth.Type
 
@@ -82,12 +83,13 @@ export const movedMoney = (budget: BudgetMonth, from: Budgeted, to: Budgeted, am
   shifted(shifted(budget, from, 0 - amount), to, amount)
 
 export const readyToAssign = (budget: BudgetMonth): Milliunits =>
-  milliunits(budget.leftover + budget.inflows - monthTotals(budget).assigned)
+  milliunits(budget.leftover + budget.inflows - monthTotals(budget).assigned - (budget.assignedLater ?? 0))
 
 export type Breakdown = {
   readonly leftover: Milliunits
   readonly inflows: Milliunits
   readonly assigned: Milliunits
+  readonly assignedLater: Milliunits
   readonly ready: Milliunits
 }
 
@@ -95,6 +97,7 @@ export const breakdownOf = (budget: BudgetMonth): Breakdown => ({
   leftover: budget.leftover,
   inflows: budget.inflows,
   assigned: monthTotals(budget).assigned,
+  assignedLater: budget.assignedLater ?? milliunits(0),
   ready: readyToAssign(budget)
 })
 
@@ -224,7 +227,8 @@ export const budgetMonthFrom = (
   month: Month,
   current: MonthRollup | undefined,
   previous: MonthRollup | undefined,
-  spending: ReadonlyArray<Spending>
+  spending: ReadonlyArray<Spending>,
+  assignedLater: Milliunits = milliunits(0)
 ): BudgetMonth => {
   const here = current?.month === month ? current : undefined
 
@@ -234,6 +238,7 @@ export const budgetMonthFrom = (
     inflows: here?.inflows ?? milliunits(0),
     categories: shown(here),
     lastMonth: shown(previous),
-    spending
+    spending,
+    ...(assignedLater === 0 ? {} : { assignedLater })
   }
 }

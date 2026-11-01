@@ -21,8 +21,14 @@ export const AssignMoney = Action.command("AssignMoney", {
 })
 
 export const MoveMoney = Action.command("MoveMoney", {
-  description: `Move money in a month from one place to another: a category ({ _tag: "Category", categoryId }) or Ready to Assign ({ _tag: "ReadyToAssign" }). amount is more than zero. ${amounts}`,
-  input: { month: Month, from: Budgeted, to: Budgeted, amount: MovedAmount },
+  description: `Move money in a month from one place to another: a category ({ _tag: "Category", categoryId }) or Ready to Assign ({ _tag: "ReadyToAssign" }). amount is more than zero. fromMonth takes the money from a category's assignment in another month (usually a later one you budgeted ahead), for example to cover this month's overspending with next month's money; it needs a category on both ends. ${amounts}`,
+  input: {
+    month: Month,
+    fromMonth: Schema.optionalKey(Month),
+    from: Budgeted,
+    to: Budgeted,
+    amount: MovedAmount
+  },
   success: Schema.Void,
   error: Schema.Union([NoBudget, BeforeBudget, CategoryNotFound, MoveToItself])
 })

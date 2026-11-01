@@ -30,5 +30,20 @@ export const moveMoney = Effect.fnUntraced(function* (input: Action.Input<typeof
   yield* configuration.requireMonth(actor.userId, input.month)
   yield* exists(actor.userId, input.from)
   yield* exists(actor.userId, input.to)
-  yield* transactions.move(actor.userId, input)
+  const fromMonth = input.fromMonth ?? input.month
+  if (fromMonth === input.month || input.from._tag !== "Category" || input.to._tag !== "Category")
+    return yield* transactions.move(actor.userId, {
+      month: input.month,
+      from: input.from,
+      to: input.to,
+      amount: input.amount
+    })
+  yield* configuration.requireMonth(actor.userId, fromMonth)
+  yield* transactions.moveAcross(actor.userId, {
+    fromMonth,
+    from: input.from.categoryId,
+    toMonth: input.month,
+    to: input.to.categoryId,
+    amount: input.amount
+  })
 })

@@ -119,8 +119,10 @@ describe("BudgetMonth", () => {
       leftover: dollars(800),
       inflows: dollars(2000),
       assigned: dollars(2300),
+      assignedLater: dollars(0),
       ready: dollars(500)
     })
+    assert.deepStrictEqual(breakdownOf({ ...budget, assignedLater: dollars(450) }).ready, dollars(50))
   })
 
   it("auto-assign fills each underfunded target, and the resets zero what's assigned or what's available", () => {
@@ -240,13 +242,16 @@ describe("the budget screen's month from the stored rollups", () => {
         assigned: dollars(400),
         activity: dollars(-90),
         carried: dollars(30),
-        available: dollars(340)
+        available: dollars(340),
+        cashOverspent: dollars(0),
+        creditOverspent: dollars(0)
       }
     ]
   }
 
   it("shows what was carried in as left over, this month's inflows and categories, and last month's for comparison", () => {
     const shown = budgetMonthFrom(march, rolled, { ...rolled, month: Month.make("2026-02") }, [])
+    assert.deepStrictEqual(budgetMonthFrom(march, rolled, undefined, [], dollars(75)).assignedLater, dollars(75))
     assert.deepStrictEqual(shown, {
       month: march,
       leftover: dollars(120),
