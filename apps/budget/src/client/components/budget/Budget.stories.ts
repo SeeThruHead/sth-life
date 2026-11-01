@@ -632,6 +632,32 @@ export const Phone: StoryObj = {
   }
 }
 
+const swipe = async (element: Element, from: number, to: number) => {
+  await fireEvent.pointerDown(element, { screenX: from, screenY: 400, pointerId: 1, isPrimary: true })
+  await fireEvent.pointerUp(element, { screenX: to, screenY: 410, pointerId: 1, isPrimary: true })
+}
+
+export const PhoneSwipe: StoryObj = {
+  parameters: { layout: "centered" },
+  name: "Budget screen on a phone, swiping changes the month and the month to cover from",
+  render: (_args, { globals }: Context) => Programs.phoneBudget(appearanceOf(globals), "swipe"),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const table = await canvas.findByRole("table", { name: "Budget" })
+    await swipe(table, 300, 120)
+    await waitFor(() => expect(canvas.getByText("March 2026")).toBeVisible())
+    await swipe(table, 120, 300)
+    await waitFor(() => expect(canvas.getByText("February 2026")).toBeVisible())
+    await swipe(table, 300, 260)
+    await expect(canvas.getByText("February 2026")).toBeVisible()
+
+    await userEvent.click(canvas.getByRole("button", { name: "Cover all overspending" }))
+    const panel = await canvas.findByRole("dialog", { name: "Cover overspending" })
+    await swipe(panel, 300, 120)
+    await waitFor(() => expect(within(panel).getByText("From March 2026")).toBeVisible())
+    await expect(canvasElement.textContent).toContain("February 2026")
+  }
+}
+
 export const PhoneEmpty: StoryObj = {
   parameters: { layout: "centered" },
   name: "Budget screen on a phone, empty",

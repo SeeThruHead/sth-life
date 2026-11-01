@@ -35,8 +35,14 @@ const styles = stylex.create({
     boxShadow: { default: "-12px 0 32px rgba(40, 30, 20, 0.16)", [wide]: "none" }
   },
   sideOpen: { display: "block" },
-  sheet: { position: "absolute", inset: 0, zIndex: 20, overflow: "auto", backgroundColor: colors.bg }
+  sheet: { position: "absolute", inset: 0, zIndex: 20, overflow: "auto", backgroundColor: colors.bg },
+  swipeable: { touchAction: "pan-y" }
 })
+
+export type Swipe<M> = {
+  readonly start: (x: number, y: number) => M
+  readonly end: (x: number, y: number) => M
+}
 
 export type BudgetShellProps<M> = {
   readonly header: Html
@@ -49,6 +55,7 @@ export type BudgetShellProps<M> = {
   readonly phone: boolean
   readonly selecting: boolean
   readonly onEscape: Option.Option<M>
+  readonly swipe: Option.Option<Swipe<M>>
 }
 
 const side = <M>(h: HtmlBuilder<M>, props: BudgetShellProps<M>): ReadonlyArray<Html> => {
@@ -71,9 +78,22 @@ const escaping = <M>(h: HtmlBuilder<M>, onEscape: Option.Option<M>) =>
     ]
   })
 
+const swiping = <M>(h: HtmlBuilder<M>, swipe: Option.Option<Swipe<M>>) =>
+  Option.match(swipe, {
+    onNone: () => [],
+    onSome: (messages) => [
+      h.OnPointerDown((_pointer, _button, x, y) => Option.some(messages.start(x, y))),
+      h.OnPointerUp((x, y) => Option.some(messages.end(x, y)))
+    ]
+  })
+
 export const BudgetShell = <M>(h: HtmlBuilder<M>, props: BudgetShellProps<M>): Html =>
   h.div(
-    [...sx(h, styles.page), ...escaping(h, props.onEscape)],
+    [
+      ...sx(h, styles.page, Option.isSome(props.swipe) && styles.swipeable),
+      ...escaping(h, props.onEscape),
+      ...swiping(h, props.swipe)
+    ],
     [
       h.div(sx(h, styles.top), [props.header, props.filters]),
       h.div(sx(h, styles.body), [

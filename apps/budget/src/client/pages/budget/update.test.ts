@@ -716,6 +716,25 @@ describe("covering overspending", () => {
     )
   })
 
+  it("on a phone a swipe left goes to the next month and right to the one before, and in the cover panel it steps the month to cover from", () => {
+    const later = { ...data, ahead: Sample.ahead }
+    const swiped = (from: Model, startX: number, endX: number) =>
+      update(
+        update(from, Message.StartedSwipe({ x: startX, y: 300 }), later).model,
+        Message.EndedSwipe({ x: endX, y: 310 }),
+        later
+      )
+
+    expect(swiped(initial, 300, 100).outMessage).toEqual(OutMessage.StepMonth({ step: 1 }))
+    expect(swiped(initial, 100, 300).outMessage).toEqual(OutMessage.StepMonth({ step: -1 }))
+    expect(swiped(initial, 300, 280)).toEqual({ model: initial })
+    expect(update(initial, Message.EndedSwipe({ x: 1, y: 1 }), later)).toEqual({ model: initial })
+    const panel = update(initial, Message.PressedCoverAll(), later).model
+    const covering = swiped(panel, 300, 100)
+    expect([covering.outMessage, covering.model.opened]).toMatchObject([undefined, { at: "2026-03" }])
+    expect(covering.model.swipe).toEqual(Option.none())
+  })
+
   it("a source with too little gives what it has and the panel stays open for the next one", () => {
     const short = run([Message.PressedCoverAll(), Message.ChoseCoverSource({ key: coffee }), Message.Covered()])
     expect(moves(short)).toEqual([

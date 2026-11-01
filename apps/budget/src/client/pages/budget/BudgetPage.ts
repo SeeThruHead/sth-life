@@ -202,6 +202,11 @@ const coverPanel = (props: ScreenProps, h: HtmlBuilder<Message>): ReadonlyArray<
     ]
   })
 
+const swipeMessages = {
+  start: (x: number, y: number) => Message.StartedSwipe({ x, y }),
+  end: (x: number, y: number) => Message.EndedSwipe({ x, y })
+}
+
 export const screen = (everything: ScreenProps, h: HtmlBuilder<Message>): Html => {
   const props = { ...everything, data: shownData(everything.data) }
 
@@ -215,7 +220,8 @@ export const screen = (everything: ScreenProps, h: HtmlBuilder<Message>): Html =
     inspector: inspector(props, h),
     phone: props.phone === true,
     selecting: inspectorFrom(props.data, props.ui)._tag === "Selection",
-    onEscape: escapeClears(props.ui) ? Option.some(Message.ClosedInspector()) : Option.none()
+    onEscape: escapeClears(props.ui) ? Option.some(Message.ClosedInspector()) : Option.none(),
+    swipe: props.phone === true ? Option.some(swipeMessages) : Option.none()
   })
 }
 

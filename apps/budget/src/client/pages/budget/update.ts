@@ -2,6 +2,8 @@ import { Option, Schema } from "effect"
 import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
 import * as Form from "@sth-life/framework/Form.ts"
+import { Point, swipeOf } from "@sth-life/framework/client/Swipe.ts"
+import type { SwipeStep } from "@sth-life/framework/client/Swipe.ts"
 import {
   CategoryName,
   CategoryNameInput,
@@ -99,7 +101,8 @@ export const Model = Schema.Struct({
   inspector: Inspector,
   dragging: Schema.Option(Drag),
   over: Schema.Option(Drop),
-  showingHidden: Schema.Boolean
+  showingHidden: Schema.Boolean,
+  swipe: Schema.Option(Point)
 })
 export type Model = typeof Model.Type
 
@@ -113,7 +116,8 @@ export const initial: Model = {
   inspector: freshInspector,
   dragging: Option.none(),
   over: Option.none(),
-  showingHidden: false
+  showingHidden: false,
+  swipe: Option.none()
 }
 
 export const Message = defineMessageUnion({
@@ -133,6 +137,8 @@ export const Message = defineMessageUnion({
   PressedCover: { categoryId: CategoryId },
   ChoseCoverSource: { key: Schema.String },
   SteppedCoverMonth: { step: Schema.Literals([-1, 1]) },
+  StartedSwipe: { x: Schema.Finite, y: Schema.Finite },
+  EndedSwipe: { x: Schema.Finite, y: Schema.Finite },
   ChoseFirstCover: { orClose: Schema.Boolean },
   OpenedCoverPicker: {},
   ClosedCoverPicker: {},
@@ -348,6 +354,18 @@ const steppedCover = (model: Model, data: Data, step: -1 | 1): Model => {
   }
 }
 
+const swiped = (model: Model, data: Data, end: Point): Return => {
+  const ended = { ...model, swipe: Option.none() }
+  const step: SwipeStep = Option.match(model.swipe, {
+    onNone: (): SwipeStep => 0,
+    onSome: (start) => swipeOf(start, end)
+  })
+  if (step === 0) return { model: ended }
+  if (model.opened._tag === "Covering") return { model: steppedCover(ended, data, step) }
+
+  return { model: ended, outMessage: OutMessage.StepMonth({ step }) }
+}
+
 const coverPicker = (model: Model, picking: boolean, query: string): Model =>
   model.opened._tag === "Covering" ? { ...model, opened: { ...model.opened, picking, query } } : model
 
@@ -532,6 +550,8 @@ const respond = (model: Model, message: Message, data: Data): Return =>
     }),
     ChoseCoverSource: ({ key }) => ({ model: choseSource(model, key) }),
     SteppedCoverMonth: ({ step }) => ({ model: steppedCover(model, data, step) }),
+    StartedSwipe: ({ x, y }) => ({ model: { ...model, swipe: Option.some({ x, y }) } }),
+    EndedSwipe: ({ x, y }) => swiped(model, data, { x, y }),
     ChoseFirstCover: ({ orClose }) => ({ model: firstCover(model, data, orClose) }),
     OpenedCoverPicker: () => ({ model: coverPicker(model, true, "") }),
     ClosedCoverPicker: () => ({ model: coverPicker(model, false, "") }),

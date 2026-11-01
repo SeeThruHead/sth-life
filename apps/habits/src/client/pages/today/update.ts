@@ -3,6 +3,7 @@ import type { Update } from "foldkit"
 import * as Command from "foldkit/command"
 import { defineMessageUnion } from "foldkit/message"
 import { Day, addDays, isAfter } from "@sth-life/kernel/Day.ts"
+import { Point, swipeOf } from "@sth-life/framework/client/Swipe.ts"
 import { HabitId } from "../../../kernel/Ids.ts"
 import type { RowAction } from "../../lib/rowActions.ts"
 
@@ -30,9 +31,6 @@ const Press = Schema.Struct({
 })
 type Press = typeof Press.Type
 
-const Point = Schema.Struct({ x: Schema.Finite, y: Schema.Finite })
-type Point = typeof Point.Type
-
 export const Model = Schema.Struct({
   press: Schema.Option(Press),
   day: Schema.Option(Day),
@@ -45,8 +43,6 @@ export type Model = typeof Model.Type
 export type Bounds = { readonly today: Day; readonly from: Day }
 
 export const scrollSlopPixels = 10
-
-export const swipePixels = 60
 
 export const initial: Model = {
   press: Option.none(),
@@ -138,20 +134,12 @@ const movedTo = (model: Model, bounds: Bounds, by: number): Model => {
   return { ...model, day: day === bounds.today ? Option.none() : Option.some(day) }
 }
 
-const swipeOf = (start: Point, x: number, y: number): number => {
-  const across = x - start.x
-  if (Math.abs(across) < swipePixels) return 0
-  if (Math.abs(across) < 2 * Math.abs(y - start.y)) return 0
-
-  return across > 0 ? -1 : 1
-}
-
 const lifted = (model: Model, bounds: Bounds, x: number, y: number): Return => {
   const ended = { ...model, swipe: Option.none() }
 
   return Option.match(model.swipe, {
     onNone: () => ({ model: ended }),
-    onSome: (start) => ({ model: movedTo(ended, bounds, swipeOf(start, x, y)) })
+    onSome: (start) => ({ model: movedTo(ended, bounds, swipeOf(start, { x, y })) })
   })
 }
 
