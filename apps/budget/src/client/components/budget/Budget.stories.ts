@@ -705,6 +705,36 @@ export const CoveringAll: StoryObj = {
   }
 }
 
+export const CoveringFromLater: StoryObj = {
+  name: "Budget screen, covering overspending with money assigned in later months",
+  render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "covering-later"),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("button", { name: "Cover all overspending" }))
+    const panel = within(await canvas.findByRole("dialog", { name: "Cover overspending" }))
+    const months = within(panel.getByRole("group", { name: "Month to cover from" }))
+    await expect(months.getByText("From February 2026")).toBeVisible()
+    await expect(months.getByRole("button", { name: "Earlier month" })).toBeDisabled()
+    await userEvent.click(months.getByRole("button", { name: "Later month" }))
+    await waitFor(() => expect(months.getByText("From March 2026")).toBeVisible())
+    await expect(panel.getByRole("combobox", { name: /^Cover from/ })).toHaveValue("🍽️ Dining Out")
+    await expect(panel.getByRole("button", { name: "Cover $80.00" })).toBeVisible()
+    await userEvent.keyboard("{x}{ArrowLeft}")
+    await waitFor(() => expect(months.getByText("From February 2026")).toBeVisible())
+    await userEvent.keyboard("{ArrowRight}")
+    await waitFor(() => expect(months.getByText("From March 2026")).toBeVisible())
+    await userEvent.keyboard("{ArrowRight}")
+    await waitFor(() => expect(months.getByText("From April 2026")).toBeVisible())
+    await expect(months.getByRole("button", { name: "Later month" })).toBeDisabled()
+    await userEvent.click(panel.getByRole("button", { name: "Cover $60.00" }))
+    await waitFor(() => expect(panel.getByRole("status")).toHaveTextContent("$20.00"))
+    await expect(panel.getByText("Nothing is assigned in April 2026 to cover with.")).toBeVisible()
+    await userEvent.click(months.getByRole("button", { name: "Earlier month" }))
+    await userEvent.click(await panel.findByRole("button", { name: "Cover $20.00" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: "Cover overspending" })).toBeNull())
+    await expect(canvas.getByRole("button", { name: "$1,823.00 Ready to Assign" })).toBeVisible()
+  }
+}
+
 export const CoveringFromInspector: StoryObj = {
   name: "Budget screen, an overspent category's inspector warns and covers it",
   render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "covering-inspector"),
@@ -735,11 +765,18 @@ export const CoveringFromNothing: StoryObj = {
           entry.available > 0 ? { ...entry, available: dollars(0) } : entry
         )
       },
-      { ...Programs.budgetUi, opened: { _tag: "Covering", scope: null, from: "", picking: false, query: "" } }
+      {
+        ...Programs.budgetUi,
+        opened: { _tag: "Covering", scope: null, at: null, from: "", picking: false, query: "" }
+      },
+      true,
+      false,
+      []
     ),
   play: async ({ canvas }) => {
     const panel = within(await canvas.findByRole("dialog", { name: "Cover overspending" }))
     await expect(panel.getByText(/No category has money to cover with/)).toBeVisible()
+    await expect(panel.queryByRole("group", { name: "Month to cover from" })).toBeNull()
     await expect(panel.queryByRole("button", { name: /^Cover \$/ })).toBeNull()
   }
 }

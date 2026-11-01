@@ -3,6 +3,7 @@ import * as Form from "@sth-life/framework/Form.ts"
 import * as Sample from "../../sample/budget.ts"
 import { MovedAmount } from "../../../domains/transactions/Assigning.ts"
 import { dollars } from "../../../kernel/Money.ts"
+import { Month } from "../../../kernel/Month.ts"
 import { CategoryName } from "../../../domains/configuration/Category.ts"
 import { Option } from "effect"
 import {
@@ -21,7 +22,7 @@ import { GroupName } from "../../../domains/configuration/Category.ts"
 import { Message, OutMessage, initial, update } from "./update.ts"
 import type { Model, Return } from "./update.ts"
 
-const data = { groups: Sample.groups, month: Sample.february }
+const data = { groups: Sample.groups, month: Sample.february, ahead: [] }
 
 const rent = Sample.categoryId(1)
 const electricity = Sample.categoryId(2)
@@ -174,6 +175,7 @@ describe("budget page", () => {
     expect(run([Message.ShowedMoveMoney({ categoryId: electricity })]).model.opened).toEqual({
       _tag: "Covering",
       scope: electricity,
+      at: null,
       from: "",
       picking: false,
       query: ""
@@ -299,7 +301,7 @@ describe("budget page", () => {
       anyAssigned: true,
       anyAvailable: true
     })
-    const empty = { groups: [], month: Sample.emptyMonth }
+    const empty = { groups: [], month: Sample.emptyMonth, ahead: [] }
     expect(inspectorFrom(empty, initial)).toMatchObject({
       totals: { available: { state: "zero" }, activityNegative: false },
       underfunded: false,
@@ -459,7 +461,8 @@ describe("budget page", () => {
     expect(toGroup.outMessage).toEqual(OutMessage.MoveCategory({ categoryId: coffee, groupId: bills, before: rent }))
     const emptyGroup = {
       groups: [...data.groups, { id: Sample.groupId(9), name: GroupName.make("Empty"), hidden: false, categories: [] }],
-      month: data.month
+      month: data.month,
+      ahead: []
     }
     expect(
       update(
@@ -596,6 +599,8 @@ describe("covering overspending", () => {
         ],
         left: "$80.00",
         any: true,
+        empty: "No category has money to cover with, and Ready to Assign is empty.",
+        months: Option.none(),
         groups: expect.arrayContaining([
           { group: "Selected", items: [expect.objectContaining({ value: "ReadyToAssign", label: "Ready to Assign" })] }
         ]),
@@ -641,12 +646,82 @@ describe("covering overspending", () => {
     expect(opened(all)).toEqual({ _tag: "Closed" })
   })
 
+  it("steps through the later months that hold money and covers from the one shown, keeping its month", () => {
+    const later = { ...data, ahead: Sample.ahead }
+    const step = (state: Model, by: -1 | 1) => update(state, Message.SteppedCoverMonth({ step: by }), later).model
+    const shown = (state: Model) => coverFrom(later, state)
+    const labels = (state: Model) =>
+      Option.map(shown(state), (panel) =>
+        panel.groups
+          .filter((group) => group.group !== "Selected")
+          .flatMap((group) => group.items.map((entry) => entry.label))
+      )
+    const panel = update(initial, Message.PressedCoverAll(), later).model
+    const march = step(panel, 1)
+    const april = step(march, 1)
+
+    expect(shown(panel)).toMatchObject(
+      Option.some({
+        months: Option.some({
+          name: "February 2026",
+          earlier: Option.none(),
+          later: Option.some(Message.SteppedCoverMonth({ step: 1 }))
+        })
+      })
+    )
+    expect(shown(march)).toMatchObject(
+      Option.some({
+        months: Option.some({ name: "March 2026", earlier: Option.some(Message.SteppedCoverMonth({ step: -1 })) }),
+        chosen: dining,
+        giving: "$80.00"
+      })
+    )
+    expect(labels(march)).toEqual(Option.some(["🍽️ Dining Out", "✈️ Vacation"]))
+    expect(shown(april)).toMatchObject(
+      Option.some({ months: Option.some({ name: "April 2026", later: Option.none() }), giving: "$60.00" })
+    )
+    expect(step(april, 1)).toEqual(april)
+    expect(step(march, -1).opened).toMatchObject({ at: null })
+    expect(update(initial, Message.SteppedCoverMonth({ step: 1 }), later).model).toEqual(initial)
+
+    const fromApril = update(april, Message.Covered(), later)
+    expect(fromApril.outMessage).toMatchObject({ _tag: "Cover", fromMonth: "2026-04" })
+    expect(moves(fromApril)).toEqual([
+      [{ _tag: "Category", categoryId: gifts }, { _tag: "Category", categoryId: electricity }, dollars(15)],
+      [{ _tag: "Category", categoryId: gifts }, { _tag: "Category", categoryId: dining }, dollars(25)],
+      [{ _tag: "Category", categoryId: gifts }, { _tag: "Category", categoryId: gifts }, dollars(20)]
+    ])
+    expect(opened(fromApril)).toMatchObject({ at: "2026-04", from: "" })
+    expect(update(panel, Message.Covered(), later).outMessage).toMatchObject({ fromMonth: null })
+
+    const spent = { ...later, ahead: Sample.ahead.filter((held) => held.month !== "2026-04") }
+    const broke = {
+      ...later,
+      month: { ...later.month, leftover: dollars(0), inflows: dollars(0), categories: [] }
+    }
+    expect(coverFrom(broke, panel)).toMatchObject(
+      Option.some({ any: false, empty: "Nothing in February 2026 has money to cover with. Try a later month." })
+    )
+    expect(coverFrom(spent, april)).toMatchObject(
+      Option.some({ months: Option.some({ name: "April 2026", later: Option.none() }), any: false })
+    )
+    expect(update(april, Message.SteppedCoverMonth({ step: -1 }), spent).model.opened).toMatchObject({ at: "2026-03" })
+
+    const unknown = {
+      ...data,
+      ahead: [{ month: Month.make("2026-03"), categoryId: Sample.categoryId(99), has: dollars(5) }]
+    }
+    expect(coverFrom(unknown, update(panel, Message.SteppedCoverMonth({ step: 1 }), unknown).model)).toMatchObject(
+      Option.some({ any: false, empty: "Nothing is assigned in March 2026 to cover with." })
+    )
+  })
+
   it("a source with too little gives what it has and the panel stays open for the next one", () => {
     const short = run([Message.PressedCoverAll(), Message.ChoseCoverSource({ key: coffee }), Message.Covered()])
     expect(moves(short)).toEqual([
       [{ _tag: "Category", categoryId: coffee }, { _tag: "Category", categoryId: electricity }, dollars(2)]
     ])
-    expect(opened(short)).toEqual({ _tag: "Covering", scope: null, from: "", picking: false, query: "" })
+    expect(opened(short)).toEqual({ _tag: "Covering", scope: null, at: null, from: "", picking: false, query: "" })
     expect(
       coverFrom(data, run([Message.ChoseCoverSource({ key: coffee })], run([Message.PressedCoverAll()]).model).model)
     ).toMatchObject(Option.some({ chosen: coffee, giving: "$2.00" }))
@@ -670,6 +745,7 @@ describe("covering overspending", () => {
   it("with nothing to cover from it sends nothing, and messages outside the panel change nothing", () => {
     const broke = {
       groups: data.groups,
+      ahead: [],
       month: {
         ...data.month,
         leftover: dollars(0),

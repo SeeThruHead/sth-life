@@ -1,6 +1,7 @@
 import { Day } from "@sth-life/kernel/Day.ts"
 import { CategoryName, GroupName, withCategoryHidden } from "../../domains/configuration/Category.ts"
 import type { Category, CategoryGroup, Target } from "../../domains/configuration/Category.ts"
+import type { Held } from "../../domains/transactions/Assigning.ts"
 import type { BudgetMonth, CategoryMonth } from "../../domains/transactions/BudgetMonth.ts"
 import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
 import { dollars } from "../../kernel/Money.ts"
@@ -132,6 +133,14 @@ export const february: BudgetMonth = {
     spent(8, "Esso", -45)
   ]
 }
+
+const held = (month: string, index: number, has: number): Held => ({
+  month: Month.make(month),
+  categoryId: categoryId(index),
+  has: dollars(has)
+})
+
+export const ahead: ReadonlyArray<Held> = [held("2026-03", 6, 150), held("2026-03", 12, 150), held("2026-04", 13, 60)]
 
 export const emptyMonth: BudgetMonth = {
   month: Month.make("2026-02"),

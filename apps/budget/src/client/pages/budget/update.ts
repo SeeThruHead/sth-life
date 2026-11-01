@@ -25,10 +25,12 @@ import { AutoAssign, monthOf } from "../../../domains/transactions/BudgetMonth.t
 import type { BudgetMonth } from "../../../domains/transactions/BudgetMonth.ts"
 import { CategoryGroupId, CategoryId } from "../../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../../kernel/Money.ts"
+import { Month } from "../../../kernel/Month.ts"
+import type { Held } from "../../../domains/transactions/Assigning.ts"
 import { moneyText } from "../../../kernel/MoneyInput.ts"
 import { Target } from "../../../domains/configuration/Category.ts"
 import { TargetDraft, TargetMessage, draftOf, edited, submitted } from "./target.ts"
-import { chosenSource, coverGroups, covered } from "./covering.ts"
+import { chosenSource, coverGroups, coverMonths, covered, steppedFrom } from "./covering.ts"
 
 const nameForm = Form.make({ name: CategoryNameInput })
 
@@ -48,6 +50,7 @@ export const Opened = Schema.Union([
   Schema.TaggedStruct("Moving", { categoryId: CategoryId, text: Schema.String, other: Schema.String }),
   Schema.TaggedStruct("Covering", {
     scope: Schema.NullOr(CategoryId),
+    at: Schema.NullOr(Month),
     from: Schema.String,
     picking: Schema.Boolean,
     query: Schema.String
@@ -129,6 +132,7 @@ export const Message = defineMessageUnion({
   PressedCoverAll: {},
   PressedCover: { categoryId: CategoryId },
   ChoseCoverSource: { key: Schema.String },
+  SteppedCoverMonth: { step: Schema.Literals([-1, 1]) },
   ChoseFirstCover: { orClose: Schema.Boolean },
   OpenedCoverPicker: {},
   ClosedCoverPicker: {},
@@ -178,7 +182,7 @@ export { AutoAssign }
 export const OutMessage = defineMessageUnion({
   Assign: { categoryId: CategoryId, amount: Milliunits },
   MoveMoney: { move: Move },
-  Cover: { moves: Schema.Array(Move) },
+  Cover: { moves: Schema.Array(Move), fromMonth: Schema.NullOr(Month) },
   Rename: { categoryId: CategoryId, name: CategoryName },
   SetHidden: { categoryId: CategoryId, hidden: Schema.Boolean },
   AddCategory: { groupId: CategoryGroupId, name: CategoryName },
@@ -196,7 +200,11 @@ export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
 
-export type Data = { readonly groups: ReadonlyArray<CategoryGroup>; readonly month: BudgetMonth }
+export type Data = {
+  readonly groups: ReadonlyArray<CategoryGroup>
+  readonly month: BudgetMonth
+  readonly ahead: ReadonlyArray<Held>
+}
 
 const closed: Opened = { _tag: "Closed" }
 
@@ -329,13 +337,25 @@ const choseSource = (model: Model, key: string): Model =>
     ? { ...model, opened: { ...model.opened, from: key, picking: false, query: "" } }
     : model
 
+const steppedCover = (model: Model, data: Data, step: -1 | 1): Model => {
+  if (model.opened._tag !== "Covering") return model
+  const at = steppedFrom(coverMonths(data), model.opened.at ?? data.month.month, step)
+  if (at === undefined) return model
+
+  return {
+    ...model,
+    opened: { ...model.opened, at: at === data.month.month ? null : at, from: "", picking: false, query: "" }
+  }
+}
+
 const coverPicker = (model: Model, picking: boolean, query: string): Model =>
   model.opened._tag === "Covering" ? { ...model, opened: { ...model.opened, picking, query } } : model
 
 const firstCover = (model: Model, data: Data, orClose: boolean): Model => {
   if (model.opened._tag !== "Covering") return model
   if (model.opened.query === "") return orClose ? coverPicker(model, false, "") : model
-  const first = coverGroups(data, model.opened.query, chosenSource(data, model.opened.from)?.key ?? "")[0]?.items[0]
+  const { at, query, from } = model.opened
+  const first = coverGroups(data, at, query, chosenSource(data, at, from)?.key ?? "")[0]?.items[0]
   if (first !== undefined) return choseSource(model, first.value)
 
   return orClose ? coverPicker(model, false, "") : model
@@ -344,14 +364,15 @@ const firstCover = (model: Model, data: Data, orClose: boolean): Model => {
 const coveredOut = (model: Model, data: Data): Return => {
   const opened = model.opened
   if (opened._tag !== "Covering") return { model }
-  const cover = covered(data, opened.scope, opened.from)
+  const cover = covered(data, opened.scope, opened.at, opened.from)
   const next = cover.done ? opening(model, closed) : { ...model, opened: { ...opened, from: "" } }
   if (cover.moves.length === 0) return { model: next }
 
   return {
     model: next,
     outMessage: OutMessage.Cover({
-      moves: cover.moves.map((move) => ({ ...move, amount: MovedAmount.make(move.amount) }))
+      moves: cover.moves.map((move) => ({ ...move, amount: MovedAmount.make(move.amount) })),
+      fromMonth: opened.at
     })
   }
 }
@@ -360,7 +381,8 @@ const movingOpen = (model: Model, data: Data, categoryId: CategoryId): Model => 
   const opened = model.opened
   if (opened._tag === "Moving" && opened.categoryId === categoryId) return opening(model, closed)
   const available = monthOf(data.month, categoryId).available
-  if (available < 0) return opening(model, { _tag: "Covering", scope: categoryId, from: "", picking: false, query: "" })
+  if (available < 0)
+    return opening(model, { _tag: "Covering", scope: categoryId, at: null, from: "", picking: false, query: "" })
 
   return opening(model, {
     _tag: "Moving",
@@ -500,15 +522,16 @@ const respond = (model: Model, message: Message, data: Data): Return =>
     ShowedActivity: ({ categoryId }) => ({ model: sameToggle(model, categoryId) }),
     ShowedMoveMoney: ({ categoryId }) => ({ model: movingOpen(model, data, categoryId) }),
     PressedCoverAll: () => ({
-      model: opening(model, { _tag: "Covering", scope: null, from: "", picking: false, query: "" })
+      model: opening(model, { _tag: "Covering", scope: null, at: null, from: "", picking: false, query: "" })
     }),
     PressedCover: ({ categoryId }) => ({
       model: {
-        ...opening(model, { _tag: "Covering", scope: categoryId, from: "", picking: false, query: "" }),
+        ...opening(model, { _tag: "Covering", scope: categoryId, at: null, from: "", picking: false, query: "" }),
         selected: []
       }
     }),
     ChoseCoverSource: ({ key }) => ({ model: choseSource(model, key) }),
+    SteppedCoverMonth: ({ step }) => ({ model: steppedCover(model, data, step) }),
     ChoseFirstCover: ({ orClose }) => ({ model: firstCover(model, data, orClose) }),
     OpenedCoverPicker: () => ({ model: coverPicker(model, true, "") }),
     ClosedCoverPicker: () => ({ model: coverPicker(model, false, "") }),

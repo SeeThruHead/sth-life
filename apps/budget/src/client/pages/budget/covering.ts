@@ -1,11 +1,12 @@
 import { categoriesOf } from "../../../domains/configuration/Category.ts"
 import type { Category } from "../../../domains/configuration/Category.ts"
 import { coverMoves, endKey, endOf, shortTotal } from "../../../domains/transactions/Assigning.ts"
-import type { CoverMove, Shortfall } from "../../../domains/transactions/Assigning.ts"
+import type { CoverMove, Held, Shortfall } from "../../../domains/transactions/Assigning.ts"
 import { monthOf, readyToAssign } from "../../../domains/transactions/BudgetMonth.ts"
 import type { CategoryId } from "../../../kernel/Ids.ts"
 import { milliunits } from "../../../kernel/Money.ts"
 import type { Milliunits } from "../../../kernel/Money.ts"
+import type { Month } from "../../../kernel/Month.ts"
 import type { Data } from "./update.ts"
 import type { PickerGroup, PickerItem } from "../../components/transactions/CategoryPicker.ts"
 import { money } from "../../lib/format.ts"
@@ -36,7 +37,7 @@ const readySource = (data: Data): ReadonlyArray<Source> => {
   return has > 0 ? [{ key: endKey({ _tag: "ReadyToAssign" }), category: null, has }] : []
 }
 
-export const sourcesOf = (data: Data): ReadonlyArray<Source> => [
+const thisMonth = (data: Data): ReadonlyArray<Source> => [
   ...readySource(data),
   ...categoriesOf(data.groups).flatMap((category) => {
     const has = monthOf(data.month, category.id).available
@@ -45,17 +46,37 @@ export const sourcesOf = (data: Data): ReadonlyArray<Source> => [
   })
 ]
 
-export const chosenSource = (data: Data, key: string): Source | undefined => {
-  const sources = sourcesOf(data)
+const heldSource = (data: Data, held: Held): ReadonlyArray<Source> =>
+  categoriesOf(data.groups).flatMap((category) =>
+    category.id === held.categoryId
+      ? [{ key: endKey({ _tag: "Category", categoryId: category.id }), category, has: held.has }]
+      : []
+  )
+
+export const coverMonths = (data: Data): ReadonlyArray<Month> => [
+  data.month.month,
+  ...new Set(data.ahead.filter((held) => held.month > data.month.month).map((held) => held.month))
+]
+
+export const steppedFrom = (months: ReadonlyArray<Month>, from: Month, step: -1 | 1): Month | undefined =>
+  step === 1 ? months.find((month) => month > from) : months.findLast((month) => month < from)
+
+export const sourcesOf = (data: Data, at: Month | null): ReadonlyArray<Source> =>
+  at === null
+    ? thisMonth(data)
+    : data.ahead.filter((held) => held.month === at).flatMap((held) => heldSource(data, held))
+
+export const chosenSource = (data: Data, at: Month | null, key: string): Source | undefined => {
+  const sources = sourcesOf(data, at)
 
   return sources.find((source) => source.key === key) ?? sources[0]
 }
 
 export type Cover = { readonly moves: ReadonlyArray<CoverMove>; readonly done: boolean }
 
-export const covered = (data: Data, scope: CategoryId | null, key: string): Cover => {
+export const covered = (data: Data, scope: CategoryId | null, at: Month | null, key: string): Cover => {
   const shortfalls = shortfallsIn(data, scope)
-  const source = chosenSource(data, key)
+  const source = chosenSource(data, at, key)
   if (source === undefined) return { moves: [], done: false }
   const moves = coverMoves(shortfalls, endOf(source.key), source.has)
   const given = moves.reduce((total, move) => total + move.amount, 0)
@@ -70,8 +91,8 @@ const sourceItem = (source: Source, label: string): PickerItem => ({
   overspent: false
 })
 
-const sourceGroups = (data: Data): ReadonlyArray<PickerGroup> => {
-  const sources = sourcesOf(data)
+const sourceGroups = (data: Data, at: Month | null): ReadonlyArray<PickerGroup> => {
+  const sources = sourcesOf(data, at)
   const ready = sources.filter((source) => source.category === null)
 
   return [
@@ -87,5 +108,5 @@ const sourceGroups = (data: Data): ReadonlyArray<PickerGroup> => {
   ]
 }
 
-export const coverGroups = (data: Data, query: string, chosen: string): ReadonlyArray<PickerGroup> =>
-  searched(sourceGroups(data), query, chosen)
+export const coverGroups = (data: Data, at: Month | null, query: string, chosen: string): ReadonlyArray<PickerGroup> =>
+  searched(sourceGroups(data, at), query, chosen)

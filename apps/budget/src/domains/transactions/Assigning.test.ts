@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Option, Schema } from "effect"
 import { CategoryId } from "../../kernel/Ids.ts"
+import { Month } from "../../kernel/Month.ts"
 import { dollars } from "../../kernel/Money.ts"
 import {
   MovedAmount,
@@ -9,6 +10,7 @@ import {
   coverMoves,
   endKey,
   endOf,
+  heldAhead,
   moveEnds,
   sameEnd,
   shortTotal,
@@ -106,5 +108,34 @@ describe("covering overspending", () => {
   it("what is short adds up across the categories", () => {
     assert.strictEqual(shortTotal(shortfalls), dollars(50))
     assert.strictEqual(shortTotal([]), dollars(0))
+  })
+})
+
+const line = (month: string, categoryId: CategoryId, assigned: number, available: number) => ({
+  month: Month.make(month),
+  categoryId,
+  assigned: dollars(assigned),
+  available: dollars(available)
+})
+
+describe("money held in later months", () => {
+  const insurance = CategoryId.make("01900000-0000-7000-8000-c00000000011")
+  const fun = CategoryId.make("01900000-0000-7000-8000-c00000000012")
+  const takeout = CategoryId.make("01900000-0000-7000-8000-c00000000013")
+
+  it("is what each month assigned, no more than the category keeps from then on", () => {
+    const held = heldAhead([
+      line("2026-12", fun, 200, 200),
+      line("2026-12", takeout, 0, 0),
+      line("2027-01", fun, 0, 150),
+      line("2027-03", insurance, 900, 900),
+      line("2027-03", takeout, 40, -10)
+    ])
+
+    assert.deepStrictEqual(held, [
+      { month: Month.make("2026-12"), categoryId: fun, has: dollars(150) },
+      { month: Month.make("2027-03"), categoryId: insurance, has: dollars(900) }
+    ])
+    assert.deepStrictEqual(heldAhead([]), [])
   })
 })

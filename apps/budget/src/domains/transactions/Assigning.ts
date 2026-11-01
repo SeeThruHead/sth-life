@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect"
 import { Milliunits, milliunits } from "../../kernel/Money.ts"
 import { CategoryId } from "../../kernel/Ids.ts"
+import { Month } from "../../kernel/Month.ts"
 import { Budgeted } from "./Ledger.ts"
 
 export { Budgeted }
@@ -110,3 +111,27 @@ export const coverMoves = (
 
 export const shortTotal = (shortfalls: ReadonlyArray<Shortfall>): Milliunits =>
   milliunits(shortfalls.reduce((total, shortfall) => total + shortfall.short, 0))
+
+export type LaterLine = {
+  readonly month: Month
+  readonly categoryId: CategoryId
+  readonly assigned: Milliunits
+  readonly available: Milliunits
+}
+
+export const Held = Schema.Struct({ month: Month, categoryId: CategoryId, has: Milliunits })
+export type Held = typeof Held.Type
+
+const lowestFrom = (lines: ReadonlyArray<LaterLine>, line: LaterLine): number =>
+  Math.min(
+    ...lines
+      .filter((other) => other.categoryId === line.categoryId && other.month >= line.month)
+      .map((other) => other.available)
+  )
+
+export const heldAhead = (lines: ReadonlyArray<LaterLine>): ReadonlyArray<Held> =>
+  lines.flatMap((line) => {
+    const has = Math.min(line.assigned, lowestFrom(lines, line))
+
+    return has > 0 ? [{ month: line.month, categoryId: line.categoryId, has: milliunits(has) }] : []
+  })

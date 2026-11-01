@@ -67,6 +67,8 @@ import {
 } from "../../domains/configuration/Category.ts"
 import { BudgetMonth, assign, autoAssigned, movedMoney } from "../../domains/transactions/BudgetMonth.ts"
 import { addMonths } from "../../kernel/Month.ts"
+import type { Month } from "../../kernel/Month.ts"
+import { Held } from "../../domains/transactions/Assigning.ts"
 import * as BudgetProps from "../pages/budget/props.ts"
 import { Upcoming, repeatOf } from "../../domains/transactions/Schedule.ts"
 import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
@@ -144,13 +146,14 @@ export const app = (
   )
 }
 
-const Snapshot = Schema.Struct({ groups: Schema.Array(CategoryGroup), month: BudgetMonth })
+const Snapshot = Schema.Struct({ groups: Schema.Array(CategoryGroup), month: BudgetMonth, ahead: Schema.Array(Held) })
 type Snapshot = typeof Snapshot.Type
 
 const BudgetStory = Schema.Struct({
   ui: BudgetUi.Model,
   groups: Schema.Array(CategoryGroup),
   month: BudgetMonth,
+  ahead: Schema.Array(Held),
   past: Schema.Array(Snapshot),
   future: Schema.Array(Snapshot)
 })
@@ -159,7 +162,27 @@ type BudgetStory = typeof BudgetStory.Type
 const sequence = (story: BudgetStory) =>
   String(900000000000 + story.groups.length * 100 + story.groups.flatMap((group) => group.categories).length)
 
-const snapshot = (story: BudgetStory): Snapshot => ({ groups: story.groups, month: story.month })
+const snapshot = (story: BudgetStory): Snapshot => ({ groups: story.groups, month: story.month, ahead: story.ahead })
+
+const takenAhead = (ahead: ReadonlyArray<Held>, fromMonth: Month, move: BudgetUi.Move): ReadonlyArray<Held> =>
+  ahead.flatMap((held) => {
+    const taken = held.month === fromMonth && move.from._tag === "Category" && held.categoryId === move.from.categoryId
+    const has = taken ? held.has - move.amount : held.has
+
+    return has > 0 ? [{ ...held, has: milliunits(has) }] : []
+  })
+
+const coveredFromLater = (story: BudgetStory, fromMonth: Month, moves: ReadonlyArray<BudgetUi.Move>): Snapshot => ({
+  ...snapshot(story),
+  month: moves.reduce(
+    (month, move) => ({
+      ...movedMoney(month, { _tag: "ReadyToAssign" }, move.to, move.amount),
+      assignedLater: milliunits((month.assignedLater ?? 0) - move.amount)
+    }),
+    story.month
+  ),
+  ahead: moves.reduce((ahead, move) => takenAhead(ahead, fromMonth, move), story.ahead)
+})
 
 const changed = (story: BudgetStory, next: Snapshot): BudgetStory => ({
   ...story,
@@ -188,11 +211,16 @@ const applied = (story: BudgetStory, out: BudgetUi.OutMessage): BudgetStory =>
       changed(story, { ...snapshot(story), month: assign(story.month, categoryId, amount) }),
     MoveMoney: ({ move }) =>
       changed(story, { ...snapshot(story), month: movedMoney(story.month, move.from, move.to, move.amount) }),
-    Cover: ({ moves }) =>
-      changed(story, {
-        ...snapshot(story),
-        month: moves.reduce((month, move) => movedMoney(month, move.from, move.to, move.amount), story.month)
-      }),
+    Cover: ({ moves, fromMonth }) =>
+      changed(
+        story,
+        fromMonth === null
+          ? {
+              ...snapshot(story),
+              month: moves.reduce((month, move) => movedMoney(month, move.from, move.to, move.amount), story.month)
+            }
+          : coveredFromLater(story, fromMonth, moves)
+      ),
     Rename: ({ categoryId, name }) =>
       changed(story, { ...snapshot(story), groups: renamed(story.groups, categoryId, name) }),
     SetHidden: ({ categoryId, hidden }) =>
@@ -254,12 +282,13 @@ const budgetProgram = (
   view: (story: BudgetStory, h: HtmlBuilder<BudgetUi.Message>) => ReturnType<typeof BudgetPage.table>,
   groups: ReadonlyArray<CategoryGroup>,
   month: BudgetMonth,
-  ui: BudgetUi.Model
+  ui: BudgetUi.Model,
+  ahead: ReadonlyArray<Held> = SampleBudget.ahead
 ) =>
   mount<BudgetStory, BudgetUi.Message>(
     {
       Model: BudgetStory,
-      model: { ui, groups, month, past: [], future: [] },
+      model: { ui, groups, month, ahead, past: [], future: [] },
       update: (story, message) => ({ model: budgetStep(story, message) }),
       view
     },
@@ -317,7 +346,8 @@ export const budgetScreen = (
   month = SampleBudget.february,
   ui = BudgetUi.initial,
   history = true,
-  loading = false
+  loading = false,
+  ahead = SampleBudget.ahead
 ) =>
   budgetProgram(
     appearance,
@@ -326,7 +356,8 @@ export const budgetScreen = (
     (story, h) => BudgetPage.screen({ ...screenProps(appearance, story, history), loading }, h),
     groups,
     month,
-    ui
+    ui,
+    ahead
   )
 
 export const hiddenOpen = (appearance: Appearance) =>
@@ -649,6 +680,7 @@ const appProgram = (accounts: ReadonlyArray<Account>, at: ShellUi.Destination) =
       ui: BudgetUi.initial,
       groups: SampleBudget.groups,
       month: SampleBudget.february,
+      ahead: SampleBudget.ahead,
       past: [],
       future: []
     }

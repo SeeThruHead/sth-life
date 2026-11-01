@@ -1,7 +1,7 @@
 import { Option } from "effect"
-import { chosenSource, coverGroups, shortIn, sourcesOf } from "./covering.ts"
+import { chosenSource, coverGroups, coverMonths, shortIn, sourcesOf, steppedFrom } from "./covering.ts"
 import type { PickerGroup } from "../../components/transactions/CategoryPicker.ts"
-import type { CoverLine } from "../../components/budget/CoverPanel.ts"
+import type { CoverLine, CoverMonths } from "../../components/budget/CoverPanel.ts"
 import * as Form from "@sth-life/framework/Form.ts"
 import { categoriesOf, targetDate } from "../../../domains/configuration/Category.ts"
 import type { Category, CategoryGroup, Target } from "../../../domains/configuration/Category.ts"
@@ -40,7 +40,8 @@ import type { BadgeState } from "../../components/budget/AvailableBadge.ts"
 import { typedAmount } from "./target.ts"
 import type { TargetDraft } from "./target.ts"
 import { money, monthTitle, statusText } from "../../lib/format.ts"
-import { isAllSelected } from "./update.ts"
+import { Message, isAllSelected } from "./update.ts"
+import type { Month } from "../../../kernel/Month.ts"
 import type { Data, Model } from "./update.ts"
 
 export type Table = {
@@ -477,6 +478,8 @@ export type CoverShown = {
   readonly lines: ReadonlyArray<CoverLine>
   readonly left: string
   readonly any: boolean
+  readonly empty: string
+  readonly months: Option.Option<CoverMonths<Message>>
   readonly groups: ReadonlyArray<PickerGroup>
   readonly chosen: string
   readonly shown: string
@@ -485,18 +488,38 @@ export type CoverShown = {
   readonly giving: string
 }
 
+const monthsShown = (data: Data, at: Month | null): Option.Option<CoverMonths<Message>> => {
+  const months = coverMonths(data)
+  if (months.length < 2) return Option.none()
+  const showing = at ?? data.month.month
+  const stepping = (step: -1 | 1) =>
+    steppedFrom(months, showing, step) === undefined ? Option.none() : Option.some(Message.SteppedCoverMonth({ step }))
+
+  return Option.some({ name: monthTitle(showing), earlier: stepping(-1), later: stepping(1) })
+}
+
+const nothingToCover = (data: Data, at: Month | null): string => {
+  if (at !== null) return `Nothing is assigned in ${monthTitle(at)} to cover with.`
+  if (coverMonths(data).length > 1)
+    return `Nothing in ${monthTitle(data.month.month)} has money to cover with. Try a later month.`
+
+  return "No category has money to cover with, and Ready to Assign is empty."
+}
+
 export const coverFrom = (data: Data, ui: Model): Option.Option<CoverShown> => {
   const opened = ui.opened
   if (opened._tag !== "Covering") return Option.none()
   const shorts = shortIn(data, opened.scope)
   const left = shorts.reduce((total, short) => total + short.shortfall.short, 0)
-  const chosen = chosenSource(data, opened.from)
+  const chosen = chosenSource(data, opened.at, opened.from)
 
   return Option.some({
     lines: shorts.map((short) => ({ name: short.category.name, short: money(0 - short.shortfall.short) })),
     left: money(left),
-    any: sourcesOf(data).length > 0,
-    groups: coverGroups(data, opened.query, chosen?.key ?? ""),
+    any: sourcesOf(data, opened.at).length > 0,
+    empty: nothingToCover(data, opened.at),
+    months: monthsShown(data, opened.at),
+    groups: coverGroups(data, opened.at, opened.query, chosen?.key ?? ""),
     chosen: chosen?.key ?? "",
     shown: chosen === undefined ? "" : (chosen.category?.name ?? "Ready to Assign"),
     open: opened.picking,
