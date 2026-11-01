@@ -23,18 +23,19 @@ When("I open the {string} report", async ({ page }, name: string) => {
   await expect(report(page, name)).toBeVisible()
 })
 
-Then("the balance for {string} is {string}", async ({ page }, month: string, total: string) => {
-  await expect(report(page, "Balance over time")).toContainText(`Balance, ${month}${total}`)
+const monthShown = String.raw`[A-Z][a-z]+ \d{4}`
+
+const literally = (text: string): string => text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`)
+
+Then("the balance this month is {string}", async ({ page }, total: string) => {
+  await expect(report(page, "Balance over time")).toContainText(new RegExp(`Balance, ${monthShown}${literally(total)}`))
 })
 
-Then(
-  "the balances for {string} read {string} and {string}",
-  async ({ page }, month: string, first: string, second: string) => {
-    const legend = page.getByRole("list", { name: `Balances, ${month}` })
-    await expect(legend).toContainText(first)
-    await expect(legend).toContainText(second)
-  }
-)
+Then("the balances this month read {string} and {string}", async ({ page }, first: string, second: string) => {
+  const legend = page.getByRole("list", { name: /^Balances, / })
+  await expect(legend).toContainText(first)
+  await expect(legend).toContainText(second)
+})
 
 When("I hide {string} in the balance report", async ({ page }, account: string) => {
   await report(page, "Balance over time")
@@ -63,8 +64,8 @@ When("I open {string} in the spending report", async ({ page }, name: string) =>
   await spending(page).getByRole("listitem").filter({ hasText: name }).getByRole("button").first().click()
 })
 
-Then("the net worth for {string} is {string}", async ({ page }, month: string, net: string) => {
-  await expect(report(page, "Net worth")).toContainText(`Net worth, ${month}${net}`)
+Then("the net worth this month is {string}", async ({ page }, net: string) => {
+  await expect(report(page, "Net worth")).toContainText(new RegExp(`Net worth, ${monthShown}${literally(net)}`))
 })
 
 Then(

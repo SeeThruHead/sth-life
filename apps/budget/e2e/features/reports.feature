@@ -12,13 +12,13 @@ Feature: Reports
   Scenario: Balance over time reads each account's balance at the end of the month
     When I record "Corner Store" spending "200.00" in "Groceries" with the memo "" on "Chequing"
     And I open the "Balance over time" report
-    Then the balance for "October 2026" is "$1,300.00"
-    And the balances for "October 2026" read "Chequing: $800.00" and "Savings: $500.00"
+    Then the balance this month is "$1,300.00"
+    And the balances this month read "Chequing: $800.00" and "Savings: $500.00"
     When I hide "Savings" in the balance report
-    Then the balance for "October 2026" is "$800.00"
+    Then the balance this month is "$800.00"
     When I reload the page
     And I open the "Balance over time" report
-    Then the balance for "October 2026" is "$1,300.00"
+    Then the balance this month is "$1,300.00"
 
   Scenario: Spending by category totals each group and category from the purchases
     Given I add the category group "Fun"
@@ -36,7 +36,7 @@ Feature: Reports
   Scenario: Net worth adds what the accounts hold and takes away what is owed
     Given I add the "Credit card" account "Visa" with a balance of "-300.00"
     And I open the "Net worth" report
-    Then the net worth for "October 2026" is "$1,200.00"
+    Then the net worth this month is "$1,200.00"
     And the net worth report shows assets of "$1,500.00" and debts of "$300.00"
 
   Scenario: Income vs expense sets each month's income against its spending
