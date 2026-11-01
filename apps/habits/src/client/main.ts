@@ -20,6 +20,7 @@ import { UserId } from "../kernel/Ids.ts"
 import { readStore } from "./app/commands.ts"
 import { BrowserCrypto } from "@effect/platform-browser"
 import * as Telemetry from "@sth-life/framework/client/api/Telemetry.ts"
+import { crashHandling } from "@sth-life/framework/client/Crash.ts"
 import { view } from "./app/AppView.ts"
 import { Message } from "./app/messages.ts"
 import { Model, initial } from "./app/model.ts"
@@ -126,6 +127,7 @@ Runtime.run(
     init: () => init(initial(globalThis.innerWidth, origin, import.meta.env["VITE_POCKET_ID"] === "true")),
     update,
     view: (model, h) => ({ title: "habits", body: view(model, h) }),
+    crash: crashHandling(origin, "habits-web", "habits"),
     subscriptions,
     container: document.getElementById("app"),
     resources: Layer.mergeAll(

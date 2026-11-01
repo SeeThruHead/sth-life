@@ -4,6 +4,9 @@ import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"
 import type { Globals } from "@sth-life/framework/client/stories/globals.ts"
 import * as Programs from "../../stories/programs.ts"
 import * as SampleAccounts from "../../sample/accounts.ts"
+import { Schema } from "effect"
+import { CrashScreen } from "@sth-life/framework/client/components/layout/CrashScreen.ts"
+import { mount } from "@sth-life/framework/client/stories/mount.ts"
 
 const meta: Meta = { title: "Layout", parameters: { layout: "fullscreen" } }
 
@@ -157,5 +160,35 @@ export const Phone: StoryObj = {
     await expect(await canvas.findByText("This page comes next.")).toBeVisible()
     await userEvent.click(bar.getByRole("button", { name: "Budget" }))
     await expect(await canvas.findByRole("table", { name: "Budget" })).toBeVisible()
+  }
+}
+
+const crashed = (reloading: boolean, globals: Globals) =>
+  mount<Record<string, never>, { readonly _tag: "Nothing" }>(
+    {
+      Model: Schema.Struct({}),
+      model: {},
+      update: (model) => ({ model }),
+      view: (_model, h) => CrashScreen(h, { reloading })
+    },
+    appearanceOf(globals),
+    "phone",
+    `crash-${String(reloading)}`
+  )
+
+export const CrashReloading: StoryObj = {
+  name: "After a crash, reloading",
+  render: (_args, { globals }: Context) => crashed(true, globals),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("alert")).toHaveTextContent("Reloading…")
+  }
+}
+
+export const CrashedAgain: StoryObj = {
+  name: "After a second crash, a reload button",
+  render: (_args, { globals }: Context) => crashed(false, globals),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("Something went wrong")).toBeVisible()
+    await expect(canvas.getByRole("link", { name: "Reload" })).toHaveAttribute("href", ".")
   }
 }

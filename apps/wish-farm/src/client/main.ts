@@ -15,6 +15,7 @@ import * as BrowserStore from "./api/LocalStore.browser.ts"
 import { UserId } from "../kernel/Ids.ts"
 import { BrowserCrypto } from "@effect/platform-browser"
 import * as Telemetry from "@sth-life/framework/client/api/Telemetry.ts"
+import { crashHandling } from "@sth-life/framework/client/Crash.ts"
 import { title, view } from "./app/AppView.ts"
 import { Message } from "./app/messages.ts"
 import { Model, initial } from "./app/model.ts"
@@ -110,6 +111,7 @@ Runtime.run(
       ),
     update,
     view: (model, h) => ({ title, body: view(model, h) }),
+    crash: crashHandling(origin, "wish-farm-web", title),
     subscriptions,
     container: document.getElementById("app"),
     resources: Layer.mergeAll(
