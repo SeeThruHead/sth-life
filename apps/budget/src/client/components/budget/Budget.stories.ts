@@ -9,7 +9,8 @@ import * as SampleBudget from "../../sample/budget.ts"
 import { dollars } from "../../../kernel/Money.ts"
 import { Icon, iconNames } from "../icons/Icon.ts"
 import { AvailableBadge } from "./AvailableBadge.ts"
-import { ProgressBar } from "./ProgressBar.ts"
+import { ProgressBar, stripeLooks } from "./ProgressBar.ts"
+import type { StripeLook } from "./ProgressBar.ts"
 
 const meta: Meta = { title: "Budget", parameters: { layout: "fullscreen" } }
 
@@ -56,6 +57,47 @@ export const Progress: StoryObj = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-part="over"]')).toHaveLength(1))
     await expect(canvasElement.querySelectorAll('[data-part="spent"]')).toHaveLength(3)
+  }
+}
+
+const lookNames: Record<StripeLook, string> = {
+  stripes: "Now: bold stripes",
+  faded: "1. Same stripes, faded",
+  fine: "2. Fine hairline stripes",
+  tint: "3. No stripes, a pale tint",
+  soft: "4. Wide, low-contrast stripes",
+  dots: "5. Small dots"
+}
+
+const sampleBars = [
+  { left: 0.6, spent: 0.4, over: 0 },
+  { left: 0, spent: 1, over: 0 },
+  { left: 0, spent: 0.625, over: 0.375 },
+  { left: 0.2, spent: 0.8, over: 0 }
+]
+
+export const ProgressLooks: StoryObj = {
+  name: "Progress bar, options for the spent and overspent pattern",
+  render: (_args, { globals }: Context) =>
+    gallery(appearanceOf(globals), "progress-looks", (h) =>
+      Stack(h, {
+        gap: 26,
+        children: stripeLooks.map((look) =>
+          h.section(
+            [
+              h.AriaLabel(lookNames[look]),
+              h.Style({ display: "flex", flexDirection: "column", gap: "10px", maxWidth: "360px" })
+            ],
+            [
+              h.h3([h.Style({ margin: "0", fontSize: "14px" })], [lookNames[look]]),
+              ...sampleBars.map((bar) => ProgressBar(h, bar, look))
+            ]
+          )
+        )
+      })
+    ),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("region", { name: "5. Small dots" })).toBeVisible()
   }
 }
 
