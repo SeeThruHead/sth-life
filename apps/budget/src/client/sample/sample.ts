@@ -85,12 +85,14 @@ export const budget: BudgetData = {
 
 export const otherBudget = BudgetId.make("01900000-0000-7000-8000-e00000000002")
 
+export const unstartedBudget = BudgetId.make("01900000-0000-7000-8000-e00000000003")
+
 export const budgets: BudgetList = {
   open: BudgetId.make("01900000-0000-7000-8000-e00000000001"),
   budgets: [
     { id: BudgetId.make("01900000-0000-7000-8000-e00000000001"), name: BudgetName.make("My Budget") },
     { id: otherBudget, name: BudgetName.make("Household 2025") },
-    { id: BudgetId.make("01900000-0000-7000-8000-e00000000003"), name: null }
+    { id: unstartedBudget, name: null }
   ]
 }
 
@@ -100,7 +102,7 @@ export const data = (
   started: Option.Option<BudgetData> = Option.some(budget)
 ): Data => ({
   ynab,
-  budgets,
+  budgets: Option.isSome(started) ? budgets : { ...budgets, open: unstartedBudget },
   budget: started,
   profile: {
     profile: {

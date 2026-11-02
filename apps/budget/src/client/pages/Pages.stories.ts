@@ -117,6 +117,11 @@ const copiedElsewhere = {
   copy: Sample.copying.copy === null ? null : { ...Sample.copying.copy, budgetId: Sample.otherBudget }
 }
 
+const copyingHere = {
+  ...Sample.copying,
+  copy: Sample.copying.copy === null ? null : { ...Sample.copying.copy, budgetId: Sample.unstartedBudget }
+}
+
 export const SettingsBudget: StoryObj = {
   name: "Settings, renaming, a fresh start and deleting the budget",
   render: (_args, { globals }: Context) =>
@@ -524,7 +529,7 @@ export const StartAppYnabElsewhere: StoryObj = {
 export const StartAppYnabCopying: StoryObj = {
   name: "App, a new account whose YNAB copy is on its first sync",
   render: (_args, { globals }: Context) =>
-    Programs.app(appearanceOf(globals), 390, false, Option.none(), false, {}, Sample.copying),
+    Programs.app(appearanceOf(globals), 390, false, Option.none(), false, {}, copyingHere),
   play: async ({ canvas }) => {
     await expect(await canvas.findByRole("heading", { name: "Copying Household from YNAB" })).toBeVisible()
     await expect(canvas.queryByRole("button", { name: "Start the copy" })).toBeNull()
