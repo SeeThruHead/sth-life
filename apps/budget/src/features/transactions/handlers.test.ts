@@ -17,6 +17,8 @@ import { Option } from "effect"
 import * as Transactions from "./handlers.ts"
 import { editEntry, recordEntry, scheduleEntry, transferEntry } from "./steps.ts"
 import { enterEveryBudget } from "./entering.ts"
+import { firstBudget } from "../../domains/budgets/List.ts"
+import { Ynab } from "../../domains/ynab/Ynab.ts"
 import { EventSequenceNumber } from "@livestore/common/schema"
 import { EventLog } from "@sth-life/framework/EventLog.ts"
 import { StoreId } from "@sth-life/kernel/Ids.ts"
@@ -617,6 +619,33 @@ describe("scheduled transactions", () => {
         assert.deepStrictEqual([now.date, now.approved, now.payeeId], [day("2026-10-25"), true, landlord.id])
         assert.deepStrictEqual([moved.map((entry) => entry.next), elsewhere], [[day("2026-12-25")], []])
       }).pipe(Effect.provide(TestServices))
+  )
+
+  it.effect("the budget the YNAB copy writes into is left to YNAB, which enters its own schedules", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const actor = yield* signedIn
+      const run = asActor(actor)
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+      const chequing = yield* Configuration.openAccount
+        .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
+        .pipe(run)
+      yield* Transactions.scheduleTransaction
+        .run({
+          accountId: chequing.id,
+          start: day("2026-10-25"),
+          amount: dollars(-1200),
+          placement: { _tag: "None" },
+          repeat: { _tag: "Months", every: Every.make(1) }
+        })
+        .pipe(run)
+      yield* (yield* Ynab).start(actor.userId, Month.make("2026-10"), firstBudget(actor.userId))
+
+      yield* at("2026-10-25T04:00:00Z")
+      yield* enterEveryBudget
+
+      assert.deepStrictEqual(yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run), [])
+    }).pipe(Effect.provide(TestServices))
   )
 
   it.effect("a budget whose owner can't be read is skipped, and the nightly run still finishes", () =>

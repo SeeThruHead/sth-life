@@ -6,6 +6,7 @@ import { DayCutoffHour, dayOf } from "@sth-life/kernel/Day.ts"
 import { BudgetId } from "../../kernel/Ids.ts"
 import { Budgets, ChosenBudget } from "../../domains/budgets/Budgets.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
+import { Ynab } from "../../domains/ynab/Ynab.ts"
 
 const midnight = DayCutoffHour.make(0)
 
@@ -14,6 +15,8 @@ const enterBudget = (budgetId: BudgetId) =>
     const identity = yield* Identity
     const transactions = yield* Transactions
     const owner = yield* (yield* Budgets).ownerOf(budgetId)
+    const copy = yield* (yield* Ynab).copy(owner)
+    if (Option.exists(copy, (found) => found.budgetId === budgetId)) return
     const clock = yield* identity.dayClock(owner)
     const today = dayOf(yield* DateTime.now, { ...clock, cutoffHour: midnight })
 
