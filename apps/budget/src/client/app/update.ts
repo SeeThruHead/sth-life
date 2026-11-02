@@ -217,8 +217,20 @@ const start = (session: Ready, message: Start.Message): Step => {
   const base = withUi(session, (ui) => ({ ...ui, start: next.model }))
   if (next.outMessage === undefined) return { session: base }
 
-  return { session: base, commands: [Commands.CreateBudget({ name: next.outMessage.name })] }
+  return {
+    session: base,
+    commands: [
+      Start.OutMessage.match(next.outMessage, {
+        CreateBudget: ({ name }) => Commands.CreateBudget({ name }),
+        ConnectYnab: ({ token }) => Commands.ConnectYnab({ token }),
+        StartYnabCopy: () => Commands.StartYnabCopy()
+      })
+    ]
+  }
 }
+
+const startSettled = (session: Ready): Ready =>
+  withUi(session, (ui) => ({ ...ui, start: Start.update(ui.start, Start.Message.Settled()).model }))
 
 const shell = (session: Ready, message: ShellUi.Message): Step => {
   const next = ShellUi.update(session.ui.shell, message)
@@ -403,10 +415,7 @@ const register = (session: Ready, message: AccountUi.Message): Step =>
   })
 
 const budgetRead = (session: Ready, budget: Ready["data"]["budget"]): Step => ({
-  session: withUi(
-    withData(session, (data) => ({ ...data, budget })),
-    (ui) => ({ ...ui, start: Start.update(ui.start, Start.Message.Settled()).model })
-  )
+  session: startSettled(withData(session, (data) => ({ ...data, budget })))
 })
 
 const pickedTravel = (model: Model, text: string): Return => {
@@ -522,7 +531,7 @@ export const update = (model: Model, message: Message): Return =>
     DemoModeChanged: ({ on }) => ({ model: { ...model, demo: on } }),
     Authenticated: () => ({ model: { ...model, session: { _tag: "Loading" } }, commands: [Commands.LoadAll()] }),
     Failed: ({ error }) => {
-      const settled = onReady(model, (session) => settings(session, Settings.Message.YnabSettled()))
+      const settled = onReady(model, (session) => settings(startSettled(session), Settings.Message.YnabSettled()))
 
       return {
         model: { ...settled.model, notice: Option.some(error) },
@@ -605,10 +614,7 @@ export const update = (model: Model, message: Message): Return =>
     GotEntry: ({ message: child }) => onReady(model, (session) => entryStep(session, child)),
     YnabLoaded: ({ ynab }) =>
       onReady(model, (session) =>
-        settings(
-          withData(session, (data) => ({ ...data, ynab })),
-          Settings.Message.YnabSettled()
-        )
+        settings(startSettled(withData(session, (data) => ({ ...data, ynab }))), Settings.Message.YnabSettled())
       )
   })
 

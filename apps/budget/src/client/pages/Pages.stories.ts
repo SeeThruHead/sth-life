@@ -440,7 +440,8 @@ export const DesktopTravelling: StoryObj = {
 
 export const StartApp: StoryObj = {
   name: "App, a new account starting its budget",
-  render: (_args, { globals }: Context) => Programs.app(appearanceOf(globals), 390, false, Option.none()),
+  render: (_args, { globals }: Context) =>
+    Programs.app(appearanceOf(globals), 390, false, Option.none(), false, {}, Sample.notConnected),
   play: async ({ canvas, userEvent }) => {
     await expect(await canvas.findByRole("heading", { name: "Start your budget" })).toBeVisible()
     await userEvent.click(canvas.getByRole("button", { name: "Create budget" }))
@@ -448,6 +449,33 @@ export const StartApp: StoryObj = {
     await userEvent.type(canvas.getByRole("textbox", { name: "Budget name" }), "Household")
     await userEvent.click(canvas.getByRole("button", { name: "Create budget" }))
     await expect(await canvas.findByRole("button", { name: "Creating…" })).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Connect" }))
+    await expect(await canvas.findByText("Paste the token from YNAB")).toBeVisible()
+    await userEvent.type(canvas.getByRole("textbox", { name: "YNAB token" }), "token")
+    await userEvent.click(canvas.getByRole("button", { name: "Connect" }))
+    await expect(await canvas.findByRole("button", { name: "Working…" })).toBeVisible()
+  }
+}
+
+export const StartAppYnabConnected: StoryObj = {
+  name: "App, a new account copying YNAB from the start page",
+  parameters: { layout: "fullscreen" },
+  render: (_args, { globals }: Context) =>
+    Programs.app(appearanceOf(globals), 1400, false, Option.none(), false, {}, Sample.connected),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByRole("heading", { name: "Copy Household from YNAB" })).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Start the copy" }))
+    await expect(await canvas.findByRole("button", { name: "Working…" })).toBeVisible()
+  }
+}
+
+export const StartAppYnabCopying: StoryObj = {
+  name: "App, a new account whose YNAB copy is on its first sync",
+  render: (_args, { globals }: Context) =>
+    Programs.app(appearanceOf(globals), 390, false, Option.none(), false, {}, Sample.copying),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("heading", { name: "Copying Household from YNAB" })).toBeVisible()
+    await expect(canvas.queryByRole("button", { name: "Start the copy" })).toBeNull()
   }
 }
 

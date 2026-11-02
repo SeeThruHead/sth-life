@@ -16,6 +16,7 @@ import {
   saved,
   withCleared
 } from "../../domains/transactions/Register.ts"
+import type { YnabCopy } from "../../features/ynab/contract.ts"
 import * as SampleAccounts from "../sample/accounts.ts"
 import { Account } from "../../domains/configuration/Account.ts"
 import { Memo, Payee, Transaction, adjustmentFor, adjustmentPayee } from "../../domains/transactions/Transaction.ts"
@@ -123,11 +124,12 @@ export const app = (
   demo = false,
   budget: Option.Option<AppModel.BudgetData> = Option.some(Sample.budget),
   travelling = false,
-  extra: Partial<AppModel.Model> = {}
+  extra: Partial<AppModel.Model> = {},
+  ynab: YnabCopy = Sample.copying
 ) => {
   const loaded = AppUpdate.update(
     { ...AppModel.initial(width, "https://budget.example", false, demo, true), travelling, ...extra },
-    AppMessages.Message.Loaded({ data: Sample.data(appearance, Sample.copying, budget) })
+    AppMessages.Message.Loaded({ data: Sample.data(appearance, ynab, budget) })
   ).model
 
   return mount<AppModel.Model, AppMessages.Message>(
@@ -141,7 +143,7 @@ export const app = (
     width >= AppModel.wideAt ? "wide" : "phone",
     id(
       appearance,
-      `app-${width}${demo ? "-demo" : ""}${travelling ? "-travelling" : ""}${Object.keys(extra).join("-")}`
+      `app-${width}${demo ? "-demo" : ""}${travelling ? "-travelling" : ""}${Object.keys(extra).join("-")}-${ynab.connected ?? "none"}-${ynab.copy === null ? "" : "copy"}`
     )
   )
 }

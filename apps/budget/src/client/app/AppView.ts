@@ -203,7 +203,7 @@ const startPage = (h: HtmlBuilder<Message>, session: Ready): Html =>
   h.submodel({
     slotId: "start",
     view: StartPage.view,
-    model: { ui: session.ui.start },
+    model: { ui: session.ui.start, ynab: session.data.ynab },
     toParentMessage: (message) => Message.GotStart({ message })
   })
 

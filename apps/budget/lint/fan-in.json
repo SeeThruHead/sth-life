@@ -4,5 +4,6 @@
   "domains/configuration/Category.ts": 6,
   "domains/transactions/Assigning.ts": 4,
   "domains/transactions/Ledger.ts": 3,
-  "domains/transactions/Transaction.ts": 4
+  "domains/transactions/Transaction.ts": 4,
+  "domains/ynab/Plan.ts": 3
 }

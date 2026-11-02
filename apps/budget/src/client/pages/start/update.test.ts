@@ -18,4 +18,25 @@ describe("starting a budget", () => {
     assert.isTrue(created.model.creating)
     assert.isFalse(update(created.model, Message.Settled()).model.creating)
   })
+
+  it("connects YNAB with the pasted token, and asks for one when none was pasted", () => {
+    const empty = update(initial, Message.PressedConnectYnab())
+    assert.isUndefined(empty.outMessage)
+    assert.strictEqual(empty.model.ynabToken._tag, "Invalid")
+
+    const typed = update(update(initial, Message.ChangedYnabToken({ token: " abc " })).model, Message.LeftYnabToken())
+    const connected = update(typed.model, Message.PressedConnectYnab())
+
+    assert.deepStrictEqual(connected.outMessage, OutMessage.ConnectYnab({ token: "abc" }))
+    assert.isTrue(connected.model.ynabWorking)
+    assert.strictEqual(connected.model.ynabToken.value, "")
+  })
+
+  it("starts the YNAB copy and shows it's working until it's settled", () => {
+    const started = update(initial, Message.PressedStartCopy())
+
+    assert.deepStrictEqual(started.outMessage, OutMessage.StartYnabCopy())
+    assert.isTrue(started.model.ynabWorking)
+    assert.isFalse(update(started.model, Message.Settled()).model.ynabWorking)
+  })
 })

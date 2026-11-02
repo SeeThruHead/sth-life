@@ -442,6 +442,8 @@ describe("the YNAB copy in settings", () => {
 
 const budgetOf = (model: Model) => Option.getOrThrow(sessionOf(model).data.budget)
 
+const start = (message: Start.Message) => (model: Model) => update(model, Message.GotStart({ message }))
+
 describe("the live budget", () => {
   const unstarted = update(phone, Message.Loaded({ data: Sample.data(undefined, Sample.copying, Option.none()) })).model
   const started = loadedOn(phone)
@@ -456,6 +458,20 @@ describe("the live budget", () => {
     assert.isTrue(sessionOf(created.model).ui.start.creating)
     assert.deepStrictEqual(sessionOf(read.model).data.budget, Option.some(Sample.budget))
     assert.isFalse(sessionOf(read.model).ui.start.creating)
+  })
+
+  it("a new account can copy YNAB from the start page, and the answer settles it", () => {
+    const typed = start(Start.Message.ChangedYnabToken({ token: "token" }))(unstarted)
+    const connecting = start(Start.Message.PressedConnectYnab())(typed.model)
+    const copying = start(Start.Message.PressedStartCopy())(connecting.model)
+    const answered = update(copying.model, Message.YnabLoaded({ ynab: Sample.copying }))
+    const failed = update(copying.model, Message.Failed({ error: "YNAB is down" }))
+
+    assert.deepStrictEqual(names(connecting), ["ConnectYnab"])
+    assert.deepStrictEqual(names(copying), ["StartYnabCopy"])
+    assert.isTrue(sessionOf(copying.model).ui.start.ynabWorking)
+    assert.isFalse(sessionOf(answered.model).ui.start.ynabWorking)
+    assert.isFalse(sessionOf(failed.model).ui.start.ynabWorking)
   })
 
   it("reads the shown month again whenever the store changes", () => {
