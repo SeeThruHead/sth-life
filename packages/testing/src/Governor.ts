@@ -1,6 +1,4 @@
-import { execFileSync } from "node:child_process"
-import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
-import { availableParallelism, freemem, totalmem } from "node:os"
+import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import process, { env, kill, pid, stderr } from "node:process"
 import { setTimeout as sleep } from "node:timers/promises"
@@ -16,6 +14,10 @@ import {
   timeoutScale
 } from "./Capacity.ts"
 import type { Grant, Kind, Machine, Profile } from "./Capacity.ts"
+import { hostProbe, readOrNothing } from "./Host.ts"
+import type { Probe } from "./Host.ts"
+
+export type { Probe } from "./Host.ts"
 
 export type Environment = Readonly<Record<string, string | undefined>>
 
@@ -26,39 +28,6 @@ export type Admission = {
   readonly reasons: ReadonlyArray<string>
   readonly machine: Machine
   readonly profile: Profile
-}
-
-export type Probe = {
-  readonly read: (path: string) => string | undefined
-  readonly cpus: () => number
-  readonly totalBytes: () => number
-  readonly freeBytes: () => number
-  readonly freePercent: () => number | undefined
-}
-
-const readOrNothing = (path: string): string | undefined => {
-  try {
-    return readFileSync(path, "utf8")
-  } catch {
-    return undefined
-  }
-}
-
-const memoryLevel = (): string => execFileSync("sysctl", ["-n", "kern.memorystatus_level"], { encoding: "utf8" })
-
-export const macFreePercent = (platform: string = process.platform, level: () => string = memoryLevel) => {
-  if (platform !== "darwin") return undefined
-  const percent = Number(level())
-
-  return Number.isFinite(percent) ? percent : undefined
-}
-
-export const hostProbe: Probe = {
-  read: readOrNothing,
-  cpus: availableParallelism,
-  totalBytes: totalmem,
-  freeBytes: freemem,
-  freePercent: () => macFreePercent()
 }
 
 const cgroupMemory = (probe: Probe): { readonly limit: number; readonly used: number } | undefined => {
