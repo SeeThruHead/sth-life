@@ -1,0 +1,26 @@
+name: capacity
+on:
+  workflow_dispatch:
+    inputs:
+      governor:
+        description: "CI_GOVERNOR_* settings to try, e.g. CI_GOVERNOR_PER_RUN=2 CI_GOVERNOR_MOON_CONCURRENCY=3 (empty: the profile's defaults)"
+        required: false
+        default: ""
+
+jobs:
+  cold-suite:
+    runs-on: boat
+    env:
+      DAGGER_NO_NAG: "1"
+    steps:
+      - uses: actions/checkout@v4
+      # The hill climb's fixed input: the whole suite with nothing from the cache, the run that overloaded the box on 1 Nov.
+      # One lever changes per run; docs/ci-capacity.md has the loop and the results.
+      - name: Check the whole suite cold, within the capacity limits
+        run: ./scripts/ci/check capacity --app suite --end-to-end=false --moon-cache off --capacity enforce --governor "${{ inputs.governor }}"
+      - name: Report CI metrics
+        if: always()
+        env:
+          CI_METRICS_TOKEN: ${{ secrets.CI_METRICS_TOKEN }}
+          CI_GRAFANA_TOKEN: ${{ secrets.CI_GRAFANA_TOKEN }}
+        run: ./scripts/ci/report

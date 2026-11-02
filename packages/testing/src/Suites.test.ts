@@ -64,25 +64,33 @@ describe("suites", () => {
   })
 })
 
+const quiet = { CI_GOVERNOR: "off" }
+
 describe("packageSuite", () => {
-  it("runs a package's tests in src and covers src by default", () => {
-    expect(packageSuite({ name: "kernel" }).test).toMatchObject({
+  it("runs a package's tests in src and covers src by default", async () => {
+    expect((await packageSuite({ name: "kernel" }, quiet)).test).toMatchObject({
       name: "kernel",
       include: ["src/**/*.test.ts"],
       coverage: { include: ["src/**"] }
     })
-    expect(packageSuite({ name: "kernel" }).test?.sequence).toBeUndefined()
+    expect((await packageSuite({ name: "kernel" }, quiet)).test?.sequence).toBeUndefined()
+    expect((await packageSuite({ name: "kernel" })).test?.maxWorkers).toBeGreaterThan(0)
   })
 
-  it("takes its own tests, coverage and one-at-a-time running", () => {
+  it("takes its own tests, coverage and one-at-a-time running", async () => {
     expect(
-      packageSuite({
-        name: "lint",
-        include: ["*.test.ts"],
-        covered: ["layout.ts"],
-        uncovered: ["x.ts"],
-        sequential: true
-      }).test
+      (
+        await packageSuite(
+          {
+            name: "lint",
+            include: ["*.test.ts"],
+            covered: ["layout.ts"],
+            uncovered: ["x.ts"],
+            sequential: true
+          },
+          quiet
+        )
+      ).test
     ).toMatchObject({
       include: ["*.test.ts"],
       coverage: { include: ["layout.ts"], exclude: expect.arrayContaining(["x.ts"]) },
@@ -94,8 +102,8 @@ describe("packageSuite", () => {
 describe("select", () => {
   const suites = { pure: pureSuite(layout), logic: logicSuite() }
 
-  it("picks the suite named by VITEST_SUITE", () => {
-    expect(select(suites, "logic").test?.name).toBe("logic")
+  it("picks the suite named by VITEST_SUITE", async () => {
+    expect((await select(suites, "logic", quiet)).test?.name).toBe("logic")
   })
 
   it("says which suites there are when none is chosen", () => {

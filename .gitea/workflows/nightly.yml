@@ -26,3 +26,20 @@ jobs:
           CI_METRICS_TOKEN: ${{ secrets.CI_METRICS_TOKEN }}
           CI_GRAFANA_TOKEN: ${{ secrets.CI_GRAFANA_TOKEN }}
         run: ./scripts/ci/report
+
+  suite-capacity:
+    runs-on: boat
+    env:
+      DAGGER_NO_NAG: "1"
+    steps:
+      - uses: actions/checkout@v4
+      # The whole suite on one box with nothing from the cache: the run that overloaded the box on 1 Nov.
+      # It fails when memory, memory pressure or test timeouts cross the capacity limits (docs/ci-capacity.md).
+      - name: Check the whole suite cold, within the capacity limits
+        run: ./scripts/ci/check capacity --app suite --end-to-end=false --moon-cache off --capacity enforce
+      - name: Report CI metrics
+        if: always()
+        env:
+          CI_METRICS_TOKEN: ${{ secrets.CI_METRICS_TOKEN }}
+          CI_GRAFANA_TOKEN: ${{ secrets.CI_GRAFANA_TOKEN }}
+        run: ./scripts/ci/report

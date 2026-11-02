@@ -1,5 +1,8 @@
 import { env } from "node:process"
 import { type Config, withCi } from "./Ci.ts"
+import { admit, record } from "./Governor.ts"
+import type { Admission, Environment } from "./Governor.ts"
+import type { Kind } from "./Capacity.ts"
 
 export type { Config } from "./Ci.ts"
 type Test = NonNullable<Config["test"]>
@@ -100,19 +103,61 @@ export type PackageSuite = {
   readonly sequential?: boolean
 }
 
-export const packageSuite = (suite: PackageSuite): Config =>
-  withCi({
-    test: {
-      testTimeout,
-      name: suite.name,
-      include: [...(suite.include ?? ["src/**/*.test.ts"])],
-      ...(suite.sequential ? { sequence: { concurrent: false } } : {}),
-      coverage: fullCoverage(suite.covered ?? ["src/**"], suite.uncovered ?? [])
-    }
-  })
+const kindOf = (config: Config): Kind => (config.test?.browser?.enabled === true ? "browser" : "node")
 
-export const select = (suites: Readonly<Record<string, Config>>, chosen = env["VITEST_SUITE"] ?? ""): Config => {
+const wanted = (config: Config, cpus: number): number => {
+  const fixed = config.test?.maxWorkers
+
+  return typeof fixed === "number" ? fixed : cpus
+}
+
+const scaled = (base: number | undefined, fallback: number, scale: number): number =>
+  Math.round((base ?? fallback) * scale)
+
+export const governedBy = (config: Config, admission: Admission): Config => ({
+  ...config,
+  test: {
+    ...config.test,
+    maxWorkers: admission.workers,
+    testTimeout: scaled(config.test?.testTimeout, 5_000, admission.timeoutScale),
+    hookTimeout: scaled(config.test?.hookTimeout, 10_000, admission.timeoutScale)
+  }
+})
+
+type Admit = typeof admit
+
+export const governed = async (config: Config, environment: Environment, admitting: Admit = admit) => {
+  if (environment["CI_GOVERNOR"] === "off") return config
+  const admission = await admitting(wanted(config, Number.POSITIVE_INFINITY), kindOf(config), environment)
+  const suite = typeof config.test?.name === "string" ? config.test.name : undefined
+  const name = [environment["MOON_PROJECT_ID"], environment["MOON_TASK_ID"], suite]
+    .filter((part): part is string => part !== undefined)
+    .join(".")
+  record(admission, name === "" ? "vitest" : name, environment)
+
+  return governedBy(config, admission)
+}
+
+export const packageSuite = (suite: PackageSuite, environment: Environment = env): Promise<Config> =>
+  governed(
+    withCi({
+      test: {
+        testTimeout,
+        name: suite.name,
+        include: [...(suite.include ?? ["src/**/*.test.ts"])],
+        ...(suite.sequential ? { sequence: { concurrent: false } } : {}),
+        coverage: fullCoverage(suite.covered ?? ["src/**"], suite.uncovered ?? [])
+      }
+    }),
+    environment
+  )
+
+export const select = (
+  suites: Readonly<Record<string, Config>>,
+  chosen = env["VITEST_SUITE"] ?? "",
+  environment: Environment = env
+): Promise<Config> => {
   const suite = suites[chosen]
-  if (suite) return withCi(suite)
+  if (suite) return governed(withCi(suite), environment)
   throw new Error(`Set VITEST_SUITE to one of: ${Object.keys(suites).join(", ")} (got "${chosen}")`)
 }

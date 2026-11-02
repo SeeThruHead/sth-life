@@ -3,6 +3,18 @@ import { dag, Container, Directory, Secret, object, func } from "@dagger.io/dagg
 const withMoonCache = (container: Container, token?: Secret): Container =>
   token ? container.withSecretVariable("MOON_CACHE_TOKEN", token) : container
 
+const withGovernor = (container: Container, governor: string): Container =>
+  governor
+    .split(/[\s,]+/)
+    .filter((pair) => pair.startsWith("CI_GOVERNOR_") && pair.includes("="))
+    .reduce((next, pair) => next.withEnvVariable(pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)), container)
+
+const sampler = [
+  "mkdir -p /reports/governor",
+  `( while :; do printf '%s|%s|%s|%s|%s\\n' "$(date +%s)" "$(awk '/MemAvailable/{print $2}' /proc/meminfo)" "$(head -1 /proc/pressure/cpu 2>/dev/null)" "$(head -1 /proc/pressure/memory 2>/dev/null)" "$(head -1 /proc/pressure/io 2>/dev/null)"; sleep 2; done ) >> /reports/governor/samples.txt 2>/dev/null &`,
+  "sampling=$!"
+]
+
 const keepRunReport = (name: string): string =>
   `cp .moon/cache/runReport.json /reports/moon/${name}.json 2>/dev/null || true`
 
@@ -14,6 +26,9 @@ export class SthLifeCi {
    * moonCache is moon's cache mode: read-write (default), write (run everything, refresh the cache; the nightly job), read, off.
    * Returns the reports folder: moon's run reports, the vitest and Playwright reports, log.txt and status (the check's exit status),
    * so a failing check still reports. run names the CI run and attempt, so a rerun is never answered from Dagger's cache.
+   * Every test run is admitted by the governor (packages/testing/src/Governor.ts) and moon runs as many tasks at once as its
+   * profile allows; governor overrides it with CI_GOVERNOR_* settings (for the capacity hill climb), and capacity "enforce"
+   * fails the check when memory, memory pressure or test timeouts crossed the limits in packages/testing/src/Pressure.ts.
    */
   @func()
   check(
@@ -23,7 +38,9 @@ export class SthLifeCi {
     moonCache = "read-write",
     endToEnd = true,
     checks = true,
-    run = ""
+    run = "",
+    governor = "",
+    capacity = "report"
   ): Directory {
     const base = dag
       .container()
@@ -48,13 +65,21 @@ export class SthLifeCi {
       .withExec(["sh", "-c", `cd apps/${app} && if grep -q '"browsers:install"' package.json; then bun run browsers:install; fi`])
     const steps = [
       "status=0",
-      checks ? `bun run moon run ${app}:check || status=$?; ${keepRunReport("check")}` : "",
-      endToEnd
-        ? `if [ "$status" -eq 0 ] && grep -q '^  e2e:' apps/${app}/moon.yml; then bun run moon run ${app}:e2e || status=$?; ${keepRunReport("e2e")}; fi`
+      "echo 1000 > /proc/self/oom_score_adj 2>/dev/null || true",
+      ...sampler,
+      'concurrency="$(cd packages/testing && bun run --silent capacity:concurrency)"',
+      'echo "moon runs at most $concurrency tasks at once"',
+      checks
+        ? `bun run moon run ${app}:check --concurrency "$concurrency" || status=$?; ${keepRunReport("check")}`
         : "",
+      endToEnd
+        ? `if [ "$status" -eq 0 ] && grep -q '^  e2e:' apps/${app}/moon.yml; then bun run moon run ${app}:e2e --concurrency "$concurrency" || status=$?; ${keepRunReport("e2e")}; fi`
+        : "",
+      'kill "$sampling" 2>/dev/null || true',
+      `(cd packages/testing && bun run --silent capacity:summary /reports ${capacity === "enforce" ? "enforce" : "report"}) || status=1`,
       'echo "$status" > /reports/status'
     ].filter((step) => step !== "")
-    return withMoonCache(base, moonCacheToken)
+    return withGovernor(withMoonCache(base, moonCacheToken), governor)
       .withEnvVariable("CI_REPORTS", "/reports")
       .withEnvVariable("CI_RUN", run)
       .withExec(["bash", "-c", `mkdir -p /reports/moon\nrun() {\n${steps.join("\n")}\n}\nrun 2>&1 | tee /reports/log.txt`])

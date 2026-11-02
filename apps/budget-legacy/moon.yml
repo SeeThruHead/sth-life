@@ -70,6 +70,8 @@ tasks:
       - src/features/**/contract.ts
       - src/app/Api.ts
       - .storybook/**/*
+    options:
+      mutex: browser
   build:
     command: bun run build:client
     outputs:

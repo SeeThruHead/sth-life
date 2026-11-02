@@ -10,7 +10,9 @@
     "lint": "oxlint -c ../lint/oxlintrc.json src tools",
     "test": "bun --bun vitest run",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "capacity:concurrency": "bun tools/concurrency.ts",
+    "capacity:summary": "bun tools/summary.ts"
   },
   "dependencies": {
     "@effect/platform-bun": "4.0.5",
