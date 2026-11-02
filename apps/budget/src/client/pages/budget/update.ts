@@ -300,6 +300,7 @@ const assigned = (model: Model, data: Data, opened: Extract<Opened, { readonly _
   const current = monthOf(data.month, opened.categoryId).assigned
   const amount = assignedFrom(opened.text, current)
   const next = { ...model, opened: closed }
+  if (opened.text.trim() === "") return { model: next }
   if (Option.isNone(amount) || amount.value === current) return { model: next }
 
   return { model: next, outMessage: OutMessage.Assign({ categoryId: opened.categoryId, amount: amount.value }) }

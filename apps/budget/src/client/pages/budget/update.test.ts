@@ -97,7 +97,15 @@ describe("budget page", () => {
     expect(run([Message.Saved()], saved.model).outMessage).toBeUndefined()
   })
 
-  it("an unchanged amount or nonsense closes the cell without sending anything, and escape cancels", () => {
+  it("an unchanged amount, an untouched or cleared cell, or nonsense closes the cell without sending anything, and escape cancels", () => {
+    const untouched = run([Message.StartedAssigning({ categoryId: groceries }), Message.Saved()])
+    expect(untouched.outMessage).toBeUndefined()
+    const cleared = run([
+      Message.StartedAssigning({ categoryId: groceries }),
+      Message.Typed({ text: " " }),
+      Message.Saved()
+    ])
+    expect(cleared.outMessage).toBeUndefined()
     const same = run([
       Message.StartedAssigning({ categoryId: groceries }),
       Message.Typed({ text: "500" }),
