@@ -659,6 +659,17 @@ export const PhoneAssign: StoryObj = {
     await userEvent.click(open.getByRole("button", { name: "2" }))
     await userEvent.click(open.getByRole("button", { name: "5" }))
     await waitFor(() => expect(open.getByRole("status", { name: "Assigned amount" })).toHaveTextContent("$125"))
+    await userEvent.keyboard("x")
+    await expect(open.getByRole("status", { name: "Assigned amount" })).toHaveTextContent("$125")
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: /^Assign to/ })).toBeNull())
+    await expect(table.getByRole("button", { name: "Assigned to 🛒 Groceries: $500.00" })).toBeVisible()
+
+    await userEvent.click(table.getByRole("button", { name: /^Assigned to ☕ Coffee/ }))
+    const plain = within(await canvas.findByRole("dialog", { name: "Assign to ☕ Coffee" }))
+    await expect(plain.queryByRole("button", { name: /target/ })).toBeNull()
+    await userEvent.click(canvas.getByRole("button", { name: "Close" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: /^Assign to/ })).toBeNull())
   }
 }
 
