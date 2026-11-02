@@ -7,6 +7,7 @@ import { travelChoices } from "@sth-life/framework/TimeTravelContract.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { data } from "../sample/sample.ts"
 import { defaultPreferences } from "@sth-life/framework/identity/Preferences.ts"
+import { BudgetName } from "../../domains/configuration/Budget.ts"
 
 const required = <A>(value: A | undefined): A => {
   if (value === undefined) throw new Error("sample fixture is missing")
@@ -19,7 +20,42 @@ const settingsAfter = (model: Settings.Model, message: Settings.Message) =>
 
 const patchFor = (message: Settings.Message) => settingsAfter(Settings.initial, message).outMessage
 
+const settingsSteps = (messages: ReadonlyArray<Settings.Message>) =>
+  messages.reduce((state: ReturnType<typeof settingsAfter>, message) => settingsAfter(state.model, message), {
+    model: Settings.initial
+  })
+
 describe("settings", () => {
+  it("renames the budget and makes a fresh start with the names typed, and asks for a name first", () => {
+    const empty = settingsSteps([Settings.Message.PressedRename(), Settings.Message.PressedFreshStart()])
+    const renamed = settingsSteps([
+      Settings.Message.ChangedBudgetName({ text: " Household " }),
+      Settings.Message.LeftBudgetName(),
+      Settings.Message.PressedRename()
+    ])
+    const fresh = settingsSteps([
+      Settings.Message.ChangedFreshName({ text: "Household 2027" }),
+      Settings.Message.LeftFreshName(),
+      Settings.Message.PressedFreshStart()
+    ])
+
+    expect([empty.model.budgetName._tag, empty.model.freshName._tag]).toEqual(["Invalid", "Invalid"])
+    expect(empty.outMessage).toBeUndefined()
+    expect(renamed.outMessage).toEqual(Settings.OutMessage.RenameBudget({ name: BudgetName.make("Household") }))
+    expect(renamed.model.budgetName.value).toBe("")
+    expect(fresh.outMessage).toEqual(Settings.OutMessage.CopyBudget({ name: BudgetName.make("Household 2027") }))
+  })
+
+  it("deletes the budget only once it is confirmed", () => {
+    const asked = settingsAfter(Settings.initial, Settings.Message.PressedDelete())
+    const kept = settingsAfter(asked.model, Settings.Message.CancelledDelete())
+    const deleted = settingsAfter(asked.model, Settings.Message.ConfirmedDelete())
+
+    expect([asked.model.deleting, asked.outMessage]).toEqual([true, undefined])
+    expect([kept.model.deleting, kept.outMessage]).toEqual([false, undefined])
+    expect([deleted.model.deleting, deleted.outMessage]).toEqual([false, Settings.OutMessage.DeleteBudget()])
+  })
+
   it("emits appearance patches that keep the other appearance fields", () => {
     expect(patchFor(Settings.Message.ChoseLook({ look: "calm" }))).toMatchObject({
       patch: { appearance: { ...defaultPreferences.appearance, look: "calm" } }

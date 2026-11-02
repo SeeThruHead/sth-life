@@ -11,12 +11,17 @@ import type { Preferences } from "@sth-life/framework/identity/Preferences.ts"
 import { ApiTokenId } from "../../../kernel/Ids.ts"
 import { YnabTokenInput } from "../../../domains/ynab/Plan.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
+import { BudgetName, BudgetNameInput } from "../../../domains/configuration/Budget.ts"
 
 const tokenForm = Form.make({ tokenName: ApiTokenNameInput })
 
 const ynabForm = Form.make({ ynabToken: YnabTokenInput })
 
 const keysForm = Form.make({ keys: KeysInput })
+
+const renameForm = Form.make({ budgetName: BudgetNameInput })
+
+const freshForm = Form.make({ freshName: BudgetNameInput })
 
 export const Model = Schema.Struct({
   tokenName: Form.Text,
@@ -25,7 +30,10 @@ export const Model = Schema.Struct({
   ynabToken: Form.Text,
   ynabWorking: Schema.Boolean,
   keysFor: Schema.NullOr(Schema.String),
-  keys: Form.Text
+  keys: Form.Text,
+  budgetName: Form.Text,
+  freshName: Form.Text,
+  deleting: Schema.Boolean
 })
 export type Model = typeof Model.Type
 
@@ -33,6 +41,9 @@ export const initial: Model = {
   ...tokenForm.blank,
   ...ynabForm.blank,
   ...keysForm.blank,
+  ...renameForm.blank,
+  ...freshForm.blank,
+  deleting: false,
   keysFor: null,
   secret: Option.none(),
   admin: AdminBackup.initial,
@@ -67,7 +78,16 @@ export const Message = defineMessageUnion({
   SavedKeys: {},
   CancelledKeys: {},
   ResetKeys: { id: Schema.String },
-  ResetAllKeys: {}
+  ResetAllKeys: {},
+  ChangedBudgetName: { text: Schema.String },
+  LeftBudgetName: {},
+  PressedRename: {},
+  ChangedFreshName: { text: Schema.String },
+  LeftFreshName: {},
+  PressedFreshStart: {},
+  PressedDelete: {},
+  ConfirmedDelete: {},
+  CancelledDelete: {}
 })
 export type Message = typeof Message.Type
 
@@ -82,7 +102,10 @@ export const OutMessage = defineMessageUnion({
   ConnectYnab: { token: Schema.String },
   StartYnabCopy: {},
   SyncFromYnab: {},
-  TravelTo: { to: Day }
+  TravelTo: { to: Day },
+  RenameBudget: { name: BudgetName },
+  CopyBudget: { name: BudgetName },
+  DeleteBudget: {}
 })
 export type OutMessage = typeof OutMessage.Type
 
@@ -146,6 +169,30 @@ const savedKeys = (model: Model, preferences: Preferences): Return => {
 const withoutKeys = (keys: Preferences["keys"], id: string): Preferences["keys"] =>
   Object.fromEntries(Object.entries(keys).filter(([command]) => command !== id))
 
+const renamed = (model: Model): Return => {
+  const checked = renameForm.submit(model)
+
+  return Option.match(checked.values, {
+    onNone: () => ({ model: checked.draft }),
+    onSome: ({ budgetName }) => ({
+      model: { ...model, ...renameForm.blank },
+      outMessage: OutMessage.RenameBudget({ name: budgetName })
+    })
+  })
+}
+
+const freshStart = (model: Model): Return => {
+  const checked = freshForm.submit(model)
+
+  return Option.match(checked.values, {
+    onNone: () => ({ model: checked.draft }),
+    onSome: ({ freshName }) => ({
+      model: { ...model, ...freshForm.blank },
+      outMessage: OutMessage.CopyBudget({ name: freshName })
+    })
+  })
+}
+
 export const update = (model: Model, message: Message, preferences: Preferences): Return =>
   Message.match<Return>(message, {
     ChoseLook: ({ look }) => patch(model, { appearance: { ...preferences.appearance, look } }),
@@ -175,5 +222,14 @@ export const update = (model: Model, message: Message, preferences: Preferences)
     SavedKeys: () => savedKeys(model, preferences),
     CancelledKeys: () => ({ model: closedKeys(model) }),
     ResetKeys: ({ id }) => patch(closedKeys(model), { keys: withoutKeys(preferences.keys, id) }),
-    ResetAllKeys: () => patch(closedKeys(model), { keys: {} })
+    ResetAllKeys: () => patch(closedKeys(model), { keys: {} }),
+    ChangedBudgetName: ({ text }) => ({ model: renameForm.edit(model, "budgetName", text) }),
+    LeftBudgetName: () => ({ model: renameForm.leave(model, "budgetName") }),
+    PressedRename: () => renamed(model),
+    ChangedFreshName: ({ text }) => ({ model: freshForm.edit(model, "freshName", text) }),
+    LeftFreshName: () => ({ model: freshForm.leave(model, "freshName") }),
+    PressedFreshStart: () => freshStart(model),
+    PressedDelete: () => ({ model: { ...model, deleting: true } }),
+    ConfirmedDelete: () => ({ model: { ...model, deleting: false }, outMessage: OutMessage.DeleteBudget() }),
+    CancelledDelete: () => ({ model: { ...model, deleting: false } })
   })

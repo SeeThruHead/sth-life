@@ -18,9 +18,76 @@ const styles = stylex.create({
     fontFamily: shape.fontBody,
     borderRight: `1px solid ${colors.line}`
   },
-  brand: { paddingBlock: "14px", paddingInline: "16px", borderBottom: `1px solid ${colors.line}` },
-  brandName: { margin: 0, fontFamily: shape.fontDisplay, fontSize: "16px", fontWeight: shape.displayWeight },
-  brandHint: { margin: 0, fontSize: "12px", color: colors.railInkFaint },
+  brand: { position: "relative", padding: "6px", borderBottom: `1px solid ${colors.line}` },
+  switcher: {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    width: "100%",
+    paddingBlock: "8px",
+    paddingInline: "10px",
+    boxSizing: "border-box",
+    borderWidth: 0,
+    borderRadius: "10px",
+    backgroundColor: { default: "transparent", ":hover": colors.railHover },
+    color: colors.railInk,
+    font: "inherit",
+    textAlign: "left",
+    outline: { default: "none", ":focus-visible": `2px solid ${colors.accent}` },
+    outlineOffset: "-2px",
+    cursor: "pointer"
+  },
+  switcherOpen: { backgroundColor: colors.railHover },
+  brandText: { display: "flex", flexDirection: "column", flex: 1, minWidth: 0 },
+  brandName: {
+    fontFamily: shape.fontDisplay,
+    fontSize: "16px",
+    fontWeight: shape.displayWeight,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap"
+  },
+  brandHint: { fontSize: "12px", color: colors.railInkFaint },
+  backdrop: { position: "fixed", inset: 0, zIndex: 30 },
+  menu: {
+    position: "absolute",
+    top: "calc(100% - 2px)",
+    left: "6px",
+    right: "6px",
+    zIndex: 31,
+    display: "flex",
+    flexDirection: "column",
+    maxHeight: "360px",
+    overflowY: "auto",
+    padding: "6px",
+    boxSizing: "border-box",
+    borderRadius: shape.radiusRow,
+    backgroundColor: colors.raised,
+    color: colors.ink,
+    fontSize: "13px",
+    boxShadow: `0 0 0 1px ${colors.line}, 0 12px 32px rgba(40, 30, 20, 0.16)`
+  },
+  menuItem: {
+    display: "flex",
+    alignItems: "center",
+    gap: "8px",
+    width: "100%",
+    paddingBlock: "7px",
+    paddingInline: "8px",
+    borderWidth: 0,
+    borderRadius: "8px",
+    backgroundColor: { default: "transparent", ":hover": colors.railHover },
+    color: colors.ink,
+    font: "inherit",
+    textAlign: "left",
+    outline: { default: "none", ":focus-visible": `2px solid ${colors.accent}` },
+    outlineOffset: "-2px",
+    cursor: "pointer"
+  },
+  menuCurrent: { fontWeight: 700 },
+  menuAdd: { color: colors.accent, fontWeight: 700 },
+  menuCheck: { width: "16px", display: "inline-flex", color: colors.accent },
+  menuDivider: { height: "1px", marginBlock: "4px", backgroundColor: colors.line },
   links: { display: "flex", flexDirection: "column", gap: "2px", paddingTop: "10px", paddingInline: "8px" },
   link: {
     display: "flex",
@@ -122,8 +189,22 @@ export type SidebarGroup<M> = {
   readonly accounts: ReadonlyArray<SidebarAccount<M>>
 }
 
+export type SidebarBudget<M> = {
+  readonly name: string
+  readonly current: boolean
+  readonly onPress: M
+}
+
+export type SidebarSwitcher<M> = {
+  readonly open: boolean
+  readonly budgets: ReadonlyArray<SidebarBudget<M>>
+  readonly onToggle: M
+  readonly onNew: M
+}
+
 export type SidebarProps<M> = {
   readonly budgetName: string
+  readonly switcher: SidebarSwitcher<M>
   readonly links: ReadonlyArray<SidebarLink<M>>
   readonly groups: ReadonlyArray<SidebarGroup<M>>
   readonly onAddAccount: M
@@ -181,14 +262,62 @@ const group = <M>(h: HtmlBuilder<M>, entry: SidebarGroup<M>): Html =>
     ...(entry.collapsed ? [] : entry.accounts.map((item) => account(h, item)))
   ])
 
+const budgetItem = <M>(h: HtmlBuilder<M>, entry: SidebarBudget<M>): Html =>
+  h.button(
+    [
+      ...sx(h, styles.menuItem, entry.current && styles.menuCurrent),
+      h.Type("button"),
+      h.Role("menuitemradio"),
+      h.AriaChecked(entry.current),
+      h.OnClick(entry.onPress)
+    ],
+    [
+      h.span(sx(h, styles.menuCheck), entry.current ? [Icon(h, { name: "check", size: 14 })] : []),
+      h.span(sx(h, styles.linkLabel), [entry.name])
+    ]
+  )
+
+const switcherMenu = <M>(h: HtmlBuilder<M>, switcher: SidebarSwitcher<M>): ReadonlyArray<Html> => [
+  h.div([...sx(h, styles.backdrop), h.OnClick(switcher.onToggle)], []),
+  h.div(
+    [...sx(h, styles.menu), h.Role("menu"), h.AriaLabel("Budgets")],
+    [
+      ...switcher.budgets.map((entry) => budgetItem(h, entry)),
+      h.div([...sx(h, styles.menuDivider), h.Role("separator")], []),
+      h.button(
+        [...sx(h, styles.menuItem, styles.menuAdd), h.Type("button"), h.Role("menuitem"), h.OnClick(switcher.onNew)],
+        [h.span(sx(h, styles.menuCheck), [Icon(h, { name: "plus", size: 14 })]), "New budget"]
+      )
+    ]
+  )
+]
+
+const brand = <M>(h: HtmlBuilder<M>, props: SidebarProps<M>): Html =>
+  h.div(sx(h, styles.brand), [
+    h.button(
+      [
+        ...sx(h, styles.switcher, props.switcher.open && styles.switcherOpen),
+        h.Type("button"),
+        h.AriaHasPopup("menu"),
+        h.AriaExpanded(props.switcher.open),
+        h.OnClick(props.switcher.onToggle)
+      ],
+      [
+        h.span(sx(h, styles.brandText), [
+          h.span(sx(h, styles.brandName), [props.budgetName]),
+          h.span(sx(h, styles.brandHint), ["Personal Budget"])
+        ]),
+        Icon(h, { name: "chevronDown", size: 16 })
+      ]
+    ),
+    ...(props.switcher.open ? switcherMenu(h, props.switcher) : [])
+  ])
+
 const nav = <M>(h: HtmlBuilder<M>, props: SidebarProps<M>): Html =>
   h.nav(
     [...sx(h, styles.side, props.phone && styles.full), h.AriaLabel("Budget"), h.DataAttribute("pane", "sidebar")],
     [
-      h.div(sx(h, styles.brand), [
-        h.p(sx(h, styles.brandName), [props.budgetName]),
-        h.p(sx(h, styles.brandHint), ["Personal Budget"])
-      ]),
+      brand(h, props),
       h.div(
         sx(h, styles.links),
         props.links.map((entry) => link(h, entry))

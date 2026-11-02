@@ -8,6 +8,7 @@ import type {
   Transaction
 } from "@sth-life/budget-contract/Budget.ts"
 import { Month } from "../../kernel/Month.ts"
+import { BudgetId } from "../../kernel/Ids.ts"
 
 export type YnabPlan = {
   readonly planName: string
@@ -31,6 +32,7 @@ export const Difference = Schema.Struct({
 export type Difference = typeof Difference.Type
 
 export const CopyState = Schema.Struct({
+  budgetId: BudgetId,
   start: Month,
   startedAt: Schema.String,
   syncedAt: Schema.NullOr(Schema.String),

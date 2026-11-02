@@ -9,7 +9,7 @@ import type { YnabCopy } from "../../../features/ynab/contract.ts"
 import { Message } from "./update.ts"
 import type { Model } from "./update.ts"
 
-export type Props = { readonly ui: Model; readonly ynab: YnabCopy }
+export type Props = { readonly ui: Model; readonly ynab: YnabCopy; readonly copyElsewhere: boolean }
 
 const freshHint = "Name it, then add your accounts and categories."
 
@@ -66,12 +66,13 @@ const copying = (h: HtmlBuilder<Message>, planName: string): Html =>
     children: []
   })
 
-const ynabChoice = (props: Props, h: HtmlBuilder<Message>): Html => {
+const ynabChoice = (props: Props, h: HtmlBuilder<Message>): ReadonlyArray<Html> => {
   const planName = props.ynab.connected
-  if (planName === null) return connect(props, h)
-  if (props.ynab.copy !== null) return copying(h, planName)
+  if (props.copyElsewhere) return []
+  if (planName === null) return [connect(props, h)]
+  if (props.ynab.copy !== null) return [copying(h, planName)]
 
-  return copy(props, h, planName)
+  return [copy(props, h, planName)]
 }
 
 const connect = (props: Props, h: HtmlBuilder<Message>): Html =>
@@ -94,7 +95,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
     title: "Start your budget",
     children: [
       StartChoices(h, {
-        children: [fresh(props, h), ynabChoice(props, h)]
+        children: [fresh(props, h), ...ynabChoice(props, h)]
       })
     ]
   })

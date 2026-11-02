@@ -3,6 +3,7 @@ import type { Data } from "../../app/model.ts"
 import type { Keyboard, Props } from "./SettingsPage.ts"
 import * as Keymap from "@sth-life/framework/Keymap.ts"
 import { commands } from "../../lib/keymap.ts"
+import { copyPlaceOf } from "../../lib/budgets.ts"
 import type { Model } from "./update.ts"
 
 const titlesOf = (bindings: ReadonlyArray<Keymap.Bound>, ids: ReadonlyArray<string>): string =>
@@ -48,5 +49,7 @@ export const propsFrom = (
   username: data.profile.profile.username,
   origin,
   ynab: data.ynab,
+  copyPlace: copyPlaceOf(data.ynab, data.budgets),
+  budgetName: Option.getOrNull(Option.map(data.budget, (budget) => budget.name)),
   enteredCleared: Option.getOrNull(Option.map(data.budget, (budget) => budget.enteredCleared))
 })

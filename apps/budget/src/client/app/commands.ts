@@ -7,7 +7,8 @@ import * as Demo from "@sth-life/framework/client/Demo.ts"
 import * as SnapshotFormat from "@sth-life/framework/SnapshotFormat.ts"
 import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
 import { PreferencesPatch } from "@sth-life/framework/identity/Preferences.ts"
-import { ApiTokenId, PayeeId, ScheduledTransactionId } from "../../kernel/Ids.ts"
+import { ApiTokenId, BudgetId, PayeeId, ScheduledTransactionId } from "../../kernel/Ids.ts"
+import { openStoreOf } from "../lib/budgets.ts"
 import { Domain, PayeeIcon } from "../../features/transactions/View.ts"
 import { ApiClient } from "../api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
@@ -65,19 +66,57 @@ const asUser = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
 const budgetRead = (month: Option.Option<Month>) => asUser(Overview.budgetView(month))
 
+const loadAll = Effect.gen(function* () {
+  const api = yield* ApiClient
+  const local = yield* LocalStore
+  const [profile, ynab, budgets] = yield* Effect.all(
+    [api.GetProfile({ withTokens: true }), api.GetYnabCopy({}), api.ListBudgets({})],
+    { concurrency: 3 }
+  )
+  yield* local.use(profile.profile.userId, openStoreOf(budgets))
+  const budget = yield* budgetRead(Option.none())
+
+  return Message.Loaded({ data: { profile, ynab, budgets, budget } })
+}).pipe(Effect.catch((error) => Effect.succeed(fromServer(error))))
+
 export const LoadAll = Command.define("LoadAll", {
   messages: [Message.Loaded, Message.SignedOut, Message.Failed],
-  execute: Effect.gen(function* () {
-    const api = yield* ApiClient
-    const local = yield* LocalStore
-    const [profile, ynab] = yield* Effect.all([api.GetProfile({ withTokens: true }), api.GetYnabCopy({})], {
-      concurrency: 2
-    })
-    yield* local.use(profile.profile.userId)
-    const budget = yield* budgetRead(Option.none())
+  execute: loadAll
+})
 
-    return Message.Loaded({ data: { profile, ynab, budget } })
-  }).pipe(Effect.catch((error) => Effect.succeed(fromServer(error))))
+const thenLoad = <E>(change: (api: ApiClient["Service"]) => Effect.Effect<unknown, E>) =>
+  Effect.flatMap(ApiClient, change).pipe(
+    Effect.andThen(loadAll),
+    Effect.catch((error) => Effect.succeed(fromServer(error)))
+  )
+
+export const OpenBudget = Command.define("OpenBudget", {
+  args: { budgetId: BudgetId },
+  messages: [Message.Loaded, Message.SignedOut, Message.Failed],
+  execute: ({ budgetId }) => thenLoad((api) => api.OpenBudget({ budgetId }))
+})
+
+export const NewBudget = Command.define("NewBudget", {
+  messages: [Message.Loaded, Message.SignedOut, Message.Failed],
+  execute: thenLoad((api) => api.NewBudget({}))
+})
+
+export const CopyBudget = Command.define("CopyBudget", {
+  args: { name: BudgetName },
+  messages: [Message.Loaded, Message.SignedOut, Message.Failed],
+  execute: ({ name }) => thenLoad((api) => api.CopyBudget({ name }))
+})
+
+export const RenameBudget = Command.define("RenameBudget", {
+  args: { name: BudgetName },
+  messages: [Message.Loaded, Message.SignedOut, Message.Failed],
+  execute: ({ name }) => thenLoad((api) => api.RenameBudget({ name }))
+})
+
+export const DeleteBudget = Command.define("DeleteBudget", {
+  args: { budgetId: BudgetId },
+  messages: [Message.Loaded, Message.SignedOut, Message.Failed],
+  execute: ({ budgetId }) => thenLoad((api) => api.DeleteBudget({ budgetId }))
 })
 
 export const ReadBudget = Command.define("ReadBudget", {

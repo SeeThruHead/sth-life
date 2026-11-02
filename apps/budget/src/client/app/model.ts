@@ -3,6 +3,7 @@ import { ProfileView } from "@sth-life/framework/account/contract.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import { Month } from "../../kernel/Month.ts"
 import { YnabCopy } from "../../features/ynab/contract.ts"
+import { BudgetList } from "../../features/budgets/contract.ts"
 import { BudgetView } from "../../features/transactions/View.ts"
 import * as AccountUi from "../pages/account/update.ts"
 import * as BudgetUi from "../pages/budget/update.ts"
@@ -23,7 +24,12 @@ export type Destination = ShellUi.Destination
 export const BudgetData = BudgetView
 export type BudgetData = BudgetView
 
-export const Data = Schema.Struct({ profile: ProfileView, ynab: YnabCopy, budget: Schema.Option(BudgetData) })
+export const Data = Schema.Struct({
+  profile: ProfileView,
+  ynab: YnabCopy,
+  budgets: BudgetList,
+  budget: Schema.Option(BudgetData)
+})
 export type Data = typeof Data.Type
 
 export const Ui = Schema.Struct({

@@ -5,7 +5,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"
 import { OtlpExporter } from "effect/observability"
 import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
-import { ApiTokenId } from "../../kernel/Ids.ts"
+import { ApiTokenId, BudgetId } from "../../kernel/Ids.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { ApiClient } from "../api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
@@ -472,6 +472,39 @@ describe("the live budget", () => {
     assert.isTrue(sessionOf(copying.model).ui.start.ynabWorking)
     assert.isFalse(sessionOf(answered.model).ui.start.ynabWorking)
     assert.isFalse(sessionOf(failed.model).ui.start.ynabWorking)
+  })
+
+  it("switching or adding a budget goes back to the budget and loads it; Settings renames, copies and deletes it", () => {
+    const onAccount = update(started, Message.Navigated({ destination: { _tag: "Settings" } })).model
+    const shell = (message: ShellUi.Message) => update(onAccount, Message.GotShell({ message }))
+    const settings = (messages: ReadonlyArray<Settings.Message>) =>
+      messages.reduce(
+        (state: ReturnType<typeof update>, message) => update(state.model, Message.GotSettings({ message })),
+        { model: onAccount, commands: [] }
+      )
+    const side = BudgetId.make("01900000-0000-7000-8000-e00000000002")
+
+    const switched = shell(ShellUi.Message.ChoseBudget({ budgetId: side }))
+    const added = shell(ShellUi.Message.PressedNewBudget())
+    const renamed = settings([
+      Settings.Message.ChangedBudgetName({ text: "Household" }),
+      Settings.Message.PressedRename()
+    ])
+    const copied = settings([
+      Settings.Message.ChangedFreshName({ text: "Household 2027" }),
+      Settings.Message.PressedFreshStart()
+    ])
+    const deleted = settings([Settings.Message.PressedDelete(), Settings.Message.ConfirmedDelete()])
+
+    assert.deepStrictEqual(names(switched), ["OpenBudget"])
+    assert.deepStrictEqual(sessionOf(switched.model).at, { _tag: "Budget" })
+    assert.deepStrictEqual(names(added), ["NewBudget"])
+    assert.deepStrictEqual(names(renamed), ["RenameBudget"])
+    assert.deepStrictEqual(sessionOf(renamed.model).at, { _tag: "Settings" })
+    assert.deepStrictEqual(names(copied), ["CopyBudget"])
+    assert.deepStrictEqual(sessionOf(copied.model).at, { _tag: "Budget" })
+    assert.deepStrictEqual(names(deleted), ["DeleteBudget"])
+    assert.deepStrictEqual(sessionOf(deleted.model).at, { _tag: "Budget" })
   })
 
   it("reads the shown month again whenever the store changes", () => {

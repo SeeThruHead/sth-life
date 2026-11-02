@@ -22,6 +22,7 @@ import { YnabRepo } from "../../domains/ynab/YnabRepo.ts"
 import * as ConfigurationHandlers from "../configuration/handlers.ts"
 import * as Handlers from "./handlers.ts"
 import { syncEveryone, syncing } from "./scheduled.ts"
+import { Budgets } from "../../domains/budgets/Budgets.ts"
 
 const november = Month.make("2026-11")
 
@@ -178,10 +179,12 @@ const servicesWith = (connector: Layer.Layer<Connector>) =>
   Life.services(
     {
       ...declaration,
-      domains: Layer.mergeAll(
-        Configuration.layer,
-        Transactions.layer,
-        Ynab.layerNoDeps.pipe(Layer.provide([YnabRepo.layer, connector]))
+      domains: Budgets.routing(
+        Layer.mergeAll(
+          Configuration.layer,
+          Transactions.layer,
+          Ynab.layerNoDeps.pipe(Layer.provide([YnabRepo.layer, connector]))
+        )
       )
     },
     Passwords.bun

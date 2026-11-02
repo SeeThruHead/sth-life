@@ -2,7 +2,7 @@ import { DateTime, Option } from "effect"
 import { defaultPreferences } from "@sth-life/framework/identity/Preferences.ts"
 import { DisplayName, Username } from "@sth-life/framework/identity/Account.ts"
 import { ApiTokenName } from "@sth-life/framework/identity/ApiToken.ts"
-import { ApiTokenId, UserId } from "../../kernel/Ids.ts"
+import { ApiTokenId, BudgetId, UserId } from "../../kernel/Ids.ts"
 import type { Appearance } from "@sth-life/framework/client/theme/themes.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { BudgetName } from "../../domains/configuration/Budget.ts"
@@ -12,11 +12,13 @@ import * as SampleBudget from "./budget.ts"
 import * as SamplePayees from "./payees.ts"
 import type { YnabCopy } from "../../features/ynab/contract.ts"
 import { Month } from "../../kernel/Month.ts"
+import type { BudgetList } from "../../features/budgets/contract.ts"
 
 export const copying: YnabCopy = {
   connected: "Household",
   problem: null,
   copy: {
+    budgetId: BudgetId.make("01900000-0000-7000-8000-e00000000001"),
     start: Month.make("2026-11"),
     startedAt: "2026-10-30T20:00:00.000Z",
     syncedAt: "2026-11-02T14:15:00.000Z",
@@ -30,6 +32,7 @@ export const justStarted: YnabCopy = {
   connected: "Household",
   problem: null,
   copy: {
+    budgetId: BudgetId.make("01900000-0000-7000-8000-e00000000001"),
     start: Month.make("2026-11"),
     startedAt: "2026-10-30T20:00:00.000Z",
     syncedAt: null,
@@ -46,6 +49,7 @@ export const connected: YnabCopy = { connected: "Household", problem: null, copy
 export const drifting: YnabCopy = {
   ...copying,
   copy: {
+    budgetId: BudgetId.make("01900000-0000-7000-8000-e00000000001"),
     start: Month.make("2026-11"),
     startedAt: "2026-10-30T20:00:00.000Z",
     syncedAt: "2026-11-02T14:15:00.000Z",
@@ -79,12 +83,24 @@ export const budget: BudgetData = {
   siteIcons: SamplePayees.siteIcons
 }
 
+export const otherBudget = BudgetId.make("01900000-0000-7000-8000-e00000000002")
+
+export const budgets: BudgetList = {
+  open: BudgetId.make("01900000-0000-7000-8000-e00000000001"),
+  budgets: [
+    { id: BudgetId.make("01900000-0000-7000-8000-e00000000001"), name: BudgetName.make("My Budget") },
+    { id: otherBudget, name: BudgetName.make("Household 2025") },
+    { id: BudgetId.make("01900000-0000-7000-8000-e00000000003"), name: null }
+  ]
+}
+
 export const data = (
   appearance: Appearance = defaultPreferences.appearance,
   ynab: YnabCopy = copying,
   started: Option.Option<BudgetData> = Option.some(budget)
 ): Data => ({
   ynab,
+  budgets,
   budget: started,
   profile: {
     profile: {

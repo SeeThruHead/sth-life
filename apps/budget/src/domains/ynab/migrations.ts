@@ -25,3 +25,9 @@ export const setup = Effect.gen(function* () {
     )
   `
 })
+
+export const copyBudget = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+
+  yield* sql`ALTER TABLE ynab_copies ADD COLUMN budget_id TEXT`
+})

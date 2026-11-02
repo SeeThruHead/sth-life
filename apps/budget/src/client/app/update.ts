@@ -143,7 +143,16 @@ const settings = (session: Ready, message: Settings.Message): Step => {
     ConnectYnab: ({ token }) => ({ session: base, commands: [Commands.ConnectYnab({ token })] }),
     StartYnabCopy: () => ({ session: base, commands: [Commands.StartYnabCopy()] }),
     TravelTo: ({ to }) => ({ session: base, commands: [Commands.TravelTo({ to })] }),
-    SyncFromYnab: () => ({ session: base, commands: [Commands.SyncFromYnab()] })
+    SyncFromYnab: () => ({ session: base, commands: [Commands.SyncFromYnab()] }),
+    RenameBudget: ({ name }) => ({ session: base, commands: [Commands.RenameBudget({ name })] }),
+    CopyBudget: ({ name }) => ({
+      session: navigated(base, { _tag: "Budget" }),
+      commands: [Commands.CopyBudget({ name })]
+    }),
+    DeleteBudget: () => ({
+      session: navigated(base, { _tag: "Budget" }),
+      commands: [Commands.DeleteBudget({ budgetId: base.data.budgets.open })]
+    })
   })
 }
 
@@ -242,7 +251,12 @@ const shell = (session: Ready, message: ShellUi.Message): Step => {
     AddAccount: ({ name, balance, type }) => ({
       session: base,
       commands: [Commands.OpenAccount({ name, balance, type, month: shownMonth(base) })]
-    })
+    }),
+    OpenBudget: ({ budgetId }) => ({
+      session: navigated(base, { _tag: "Budget" }),
+      commands: [Commands.OpenBudget({ budgetId })]
+    }),
+    NewBudget: () => ({ session: navigated(base, { _tag: "Budget" }), commands: [Commands.NewBudget()] })
   })
 }
 

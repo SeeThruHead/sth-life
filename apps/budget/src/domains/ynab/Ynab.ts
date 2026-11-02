@@ -8,7 +8,7 @@ import { commit, storeOf } from "@sth-life/framework/Live.ts"
 import type { Event } from "@sth-life/framework/Live.ts"
 import { defineTopic } from "@sth-life/framework/Outbox.ts"
 import { Stores } from "@sth-life/framework/Stores.ts"
-import { UserId } from "../../kernel/Ids.ts"
+import { BudgetId, UserId } from "../../kernel/Ids.ts"
 import type { Month } from "../../kernel/Month.ts"
 import { YnabUnavailable, auditedMonth, monthOfYnab } from "./Plan.ts"
 import type { CopyState, YnabRead } from "./Plan.ts"
@@ -36,7 +36,8 @@ export class Ynab extends Context.Service<
     connect(userId: UserId, token: string): Effect.Effect<string, YnabUnavailable>
     read(userId: UserId, start: Month): Effect.Effect<YnabRead, YnabUnavailable>
     copy(userId: UserId): Effect.Effect<Option.Option<CopyState>>
-    start(userId: UserId, start: Month): Effect.Effect<void>
+    start(userId: UserId, start: Month, budgetId: BudgetId): Effect.Effect<void>
+    stop(userId: UserId): Effect.Effect<void>
     readonly copying: Effect.Effect<ReadonlyArray<UserId>>
     written(userId: UserId): Effect.Effect<ReadonlyMap<string, string>>
     apply(
@@ -123,10 +124,14 @@ export class Ynab extends Context.Service<
         return yield* repo.copy(userId).pipe(Effect.orDie)
       })
 
-      const start = Effect.fn("Ynab.start")(function* (userId: UserId, month: Month) {
+      const start = Effect.fn("Ynab.start")(function* (userId: UserId, month: Month, budgetId: BudgetId) {
         const at = DateTime.formatIso(yield* DateTime.now)
 
-        yield* repo.start(userId, month, at).pipe(Effect.orDie)
+        yield* repo.start(userId, month, at, budgetId).pipe(Effect.orDie)
+      })
+
+      const stop = Effect.fn("Ynab.stop")(function* (userId: UserId) {
+        yield* repo.stop(userId).pipe(Effect.orDie)
       })
 
       const written = Effect.fn("Ynab.written")(function* (userId: UserId) {
@@ -160,6 +165,7 @@ export class Ynab extends Context.Service<
         read,
         copy,
         start,
+        stop,
         copying: repo.copying.pipe(Effect.orDie),
         written,
         apply,

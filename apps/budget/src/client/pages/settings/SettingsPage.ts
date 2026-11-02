@@ -27,6 +27,7 @@ import { travelChoices } from "@sth-life/framework/TimeTravelContract.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { Message } from "./update.ts"
 import type { Model } from "./update.ts"
+import type { CopyPlace } from "../../lib/budgets.ts"
 
 export type Props = {
   readonly ui: Model
@@ -40,6 +41,8 @@ export type Props = {
   readonly travelDay: Day | null
   readonly keyboard: Keyboard
   readonly enteredCleared: boolean | null
+  readonly budgetName: string | null
+  readonly copyPlace: CopyPlace
 }
 
 export type KeyRow = {
@@ -400,7 +403,20 @@ const copying = (h: HtmlBuilder<Message>, props: Props, copy: Copying): Readonly
   ...auditRows(h, copy)
 ]
 
+const elsewhere = (h: HtmlBuilder<Message>, name: string): ReadonlyArray<Html> => [
+  SettingRow(h, {
+    first: true,
+    children: [
+      SettingText(h, {
+        label: `YNAB is copied into ${name}`,
+        hint: "Open that budget to see its sync and audit. Each person keeps one copy of YNAB."
+      })
+    ]
+  })
+]
+
 const ynabRows = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> => {
+  if (props.copyPlace._tag === "Elsewhere") return elsewhere(h, props.copyPlace.name)
   if (props.ynab.copy !== null) return copying(h, props, props.ynab.copy)
   if (props.ynab.connected === null) return notConnected(h, props)
 
@@ -408,6 +424,69 @@ const ynabRows = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> =>
 }
 
 const ynab = (h: HtmlBuilder<Message>, props: Props): Html => group(h, props, "YNAB", ynabRows(h, props))
+
+const freshHint =
+  "A new budget with this one's category groups and categories, starting this month, without its accounts, transactions or targets. This budget stays as it is."
+
+const deleteHint = "It leaves your budgets for good. If YNAB is copied into it, the copy stops; YNAB stays as it is."
+
+const deleteRow = (h: HtmlBuilder<Message>, props: Props, name: string): Html =>
+  props.ui.deleting
+    ? SettingRow(h, {
+        children: [
+          SettingText(h, { label: `Delete ${name}?`, hint: deleteHint }),
+          Stack(h, {
+            direction: "row",
+            gap: 8,
+            children: [
+              Button(h, { label: "Keep it", onPress: Message.CancelledDelete(), tone: "quiet" }),
+              Button(h, { label: "Delete", onPress: Message.ConfirmedDelete(), tone: "danger" })
+            ]
+          })
+        ]
+      })
+    : SettingRow(h, {
+        children: [
+          SettingText(h, { label: "Delete this budget", hint: deleteHint }),
+          Button(h, { label: "Delete", onPress: Message.PressedDelete(), tone: "quiet" })
+        ]
+      })
+
+const budgetRows = (h: HtmlBuilder<Message>, props: Props, name: string): ReadonlyArray<Html> => [
+  SettingRow(h, {
+    first: true,
+    stacked: true,
+    children: [
+      SettingText(h, { label: "Name", hint: "Shown at the top of the sidebar and in the budget switcher." }),
+      ...TextControl(h, {
+        inputLabel: "Budget name",
+        field: props.ui.budgetName,
+        placeholder: name,
+        onChange: (text) => Message.ChangedBudgetName({ text }),
+        onLeave: Message.LeftBudgetName(),
+        action: Button(h, { label: "Rename", onPress: Message.PressedRename(), tone: "quiet" })
+      })
+    ]
+  }),
+  SettingRow(h, {
+    stacked: true,
+    children: [
+      SettingText(h, { label: "Make a fresh start", hint: freshHint }),
+      ...TextControl(h, {
+        inputLabel: "New budget's name",
+        field: props.ui.freshName,
+        placeholder: `${name} fresh start`,
+        onChange: (text) => Message.ChangedFreshName({ text }),
+        onLeave: Message.LeftFreshName(),
+        action: Button(h, { label: "Fresh start", onPress: Message.PressedFreshStart(), tone: "quiet" })
+      })
+    ]
+  }),
+  deleteRow(h, props, name)
+]
+
+const budget = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> =>
+  props.budgetName === null ? [] : [group(h, props, "Budget", budgetRows(h, props, props.budgetName))]
 
 const timeTravel = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> => {
   if (props.travelDay === null) return []
@@ -455,6 +534,7 @@ export const page = (props: Props, h: HtmlBuilder<Message>): Html =>
     children: [
       PageHeader(h, { look: props.preferences.appearance.look, title: "Settings" }),
       ...timeTravel(h, props),
+      ...budget(h, props),
       ynab(h, props),
       appearance(h, props),
       keyboard(h, props),
@@ -485,7 +565,10 @@ export const deskPage = (props: Props, h: HtmlBuilder<Message>): Html =>
               ...admin(h, props)
             ]
           }),
-          Stack(h, { gap: 0, children: [...timeTravel(h, props), ynab(h, props), money(h, props), account(h, props)] })
+          Stack(h, {
+            gap: 0,
+            children: [...timeTravel(h, props), ...budget(h, props), ynab(h, props), money(h, props), account(h, props)]
+          })
         ]
       })
     ]

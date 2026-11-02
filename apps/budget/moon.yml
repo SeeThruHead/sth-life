@@ -31,6 +31,7 @@ fileGroups:
     - "!src/domains/configuration/Configuration*.ts"
     - "!src/domains/transactions/Transactions*.ts"
     - "!src/domains/ynab/Ynab.ts"
+    - "!src/domains/budgets/Budgets.ts"
 tasks:
   check:
     deps: [typecheck, lint, format, test, "^:check"]

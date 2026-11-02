@@ -2,11 +2,10 @@ import { makePersistedAdapter } from "@livestore/adapter-web"
 import type { WebAdapterOptions } from "@livestore/adapter-web"
 import { createStore, makeShutdownDeferred, provideOtel, queryDb } from "@livestore/livestore"
 import type { LiveStoreSchema, ShutdownDeferred } from "@livestore/livestore"
-import { Deferred, Effect, Layer, Option, Queue, Ref, Schema, Scope, Stream } from "effect"
-import { ownStore } from "@sth-life/kernel/Ids.ts"
-import type { StoreId, UserId } from "@sth-life/kernel/Ids.ts"
+import { Deferred, Effect, Layer, Queue, Schema, Scope, Stream } from "effect"
+import type { StoreId } from "@sth-life/kernel/Ids.ts"
 import * as StoreCache from "../../StoreCache.ts"
-import { LocalStore, NotSignedIn } from "./LocalStore.ts"
+import { LocalStore, sessions } from "./LocalStore.ts"
 
 export type Browser = {
   readonly schema: LiveStoreSchema
@@ -30,7 +29,6 @@ export const layer = (browser: Browser): Layer.Layer<LocalStore> =>
     LocalStore,
     Effect.gen(function* () {
       const scope = yield* Effect.scope
-      const current = yield* Ref.make(Option.none<UserId>())
       const everything = queries(
         [...browser.schema.state.sqlite.tables.keys()].filter((name) => !name.startsWith("__"))
       )
@@ -62,10 +60,7 @@ export const layer = (browser: Browser): Layer.Layer<LocalStore> =>
 
       const storeFor = yield* StoreCache.make(make)
 
-      const use = (userId: UserId) =>
-        Effect.tap(storeFor(ownStore(userId)), () => Ref.set(current, Option.some(userId)))
-
-      const user = Effect.flatMap(Ref.get(current), (found) => Effect.fromOption(found, () => new NotSignedIn()))
+      const session = yield* sessions(storeFor)
 
       const changes = (storeId: StoreId) =>
         Stream.unwrap(
@@ -92,6 +87,6 @@ export const layer = (browser: Browser): Layer.Layer<LocalStore> =>
           )
         )
 
-      return LocalStore.of({ open: storeFor, use, user, changes, online })
+      return LocalStore.of({ ...session, changes, online })
     })
   )

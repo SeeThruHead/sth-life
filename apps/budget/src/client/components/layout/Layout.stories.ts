@@ -45,6 +45,40 @@ export const AppLayout: StoryObj = {
   }
 }
 
+export const SwitchingBudgets: StoryObj = {
+  name: "Switching budgets from the sidebar",
+  render: (_args, { globals }: Context) => Programs.appLayout(appearanceOf(globals), "switching"),
+  play: async ({ canvas, userEvent }) => {
+    const nav = within(await canvas.findByRole("navigation", { name: "Budget" }))
+    const switcher = nav.getByRole("button", { name: "My Budget Personal Budget" })
+    await expect(switcher).toHaveAttribute("aria-expanded", "false")
+
+    await userEvent.click(switcher)
+    const menu = within(await nav.findByRole("menu", { name: "Budgets" }))
+    await expect(menu.getByRole("menuitemradio", { name: "My Budget" })).toHaveAttribute("aria-checked", "true")
+    await expect(menu.getByRole("menuitemradio", { name: "Not started yet" })).toBeVisible()
+    await expect(menu.getByRole("menuitem", { name: "New budget" })).toBeVisible()
+
+    await userEvent.click(menu.getByRole("menuitemradio", { name: "Household 2025" }))
+    await waitFor(() => expect(nav.queryByRole("menu")).toBeNull())
+    await userEvent.click(switcher)
+    await expect(await nav.findByRole("menuitemradio", { name: "Household 2025" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    )
+  }
+}
+
+export const SwitcherOpen: StoryObj = {
+  name: "The budget switcher, open",
+  render: (_args, { globals }: Context) => Programs.appLayout(appearanceOf(globals), "switcher-open"),
+  play: async ({ canvas, userEvent }) => {
+    const nav = within(await canvas.findByRole("navigation", { name: "Budget" }))
+    await userEvent.click(nav.getByRole("button", { name: "My Budget Personal Budget" }))
+    await expect(await nav.findByRole("menu", { name: "Budgets" })).toBeVisible()
+  }
+}
+
 export const AddAccount: StoryObj = {
   name: "Adding an account",
   render: (_args, { globals }: Context) => Programs.appLayout(appearanceOf(globals), "add-account"),

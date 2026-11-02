@@ -3,7 +3,7 @@ import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
 import * as Form from "@sth-life/framework/Form.ts"
 import { AccountName, AccountNameInput, AccountType } from "../../../domains/configuration/Account.ts"
-import { AccountId } from "../../../kernel/Ids.ts"
+import { AccountId, BudgetId } from "../../../kernel/Ids.ts"
 import { Milliunits } from "../../../kernel/Money.ts"
 import { SignedMoneyInput } from "../../../kernel/MoneyInput.ts"
 
@@ -27,11 +27,12 @@ export type NewAccount = typeof NewAccount.Type
 
 export const Model = Schema.Struct({
   collapsed: Schema.Array(AccountGroup),
-  adding: Schema.Option(NewAccount)
+  adding: Schema.Option(NewAccount),
+  switching: Schema.Boolean
 })
 export type Model = typeof Model.Type
 
-export const initial: Model = { collapsed: [], adding: Option.none() }
+export const initial: Model = { collapsed: [], adding: Option.none(), switching: false }
 
 export const Message = defineMessageUnion({
   Chose: { destination: Destination },
@@ -44,13 +45,18 @@ export const Message = defineMessageUnion({
   LeftBalance: {},
   ChoseType: { type: AccountType },
   SubmittedAccount: {},
-  Focused: {}
+  Focused: {},
+  ToggledSwitcher: {},
+  ChoseBudget: { budgetId: BudgetId },
+  PressedNewBudget: {}
 })
 export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
   Navigate: { destination: Destination },
-  AddAccount: { name: AccountName, balance: Milliunits, type: AccountType }
+  AddAccount: { name: AccountName, balance: Milliunits, type: AccountType },
+  OpenBudget: { budgetId: BudgetId },
+  NewBudget: {}
 })
 export type OutMessage = typeof OutMessage.Type
 
@@ -97,5 +103,11 @@ export const update = (model: Model, message: Message): Return =>
     LeftBalance: () => editing(model, (draft) => accountForm.leave(draft, "balance")),
     ChoseType: ({ type }) => editing(model, (draft) => ({ ...draft, type })),
     SubmittedAccount: () => submitted(model),
-    Focused: () => ({ model })
+    Focused: () => ({ model }),
+    ToggledSwitcher: () => ({ model: { ...model, switching: !model.switching } }),
+    ChoseBudget: ({ budgetId }) => ({
+      model: { ...model, switching: false },
+      outMessage: OutMessage.OpenBudget({ budgetId })
+    }),
+    PressedNewBudget: () => ({ model: { ...model, switching: false }, outMessage: OutMessage.NewBudget() })
   })

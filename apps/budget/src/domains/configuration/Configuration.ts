@@ -66,6 +66,12 @@ export class Configuration extends Context.Service<
     setup(userId: UserId): Effect.Effect<BudgetSetup, NoBudget>
     groups(userId: UserId): Effect.Effect<ReadonlyArray<CategoryGroup>>
     createBudget(userId: UserId, budget: NewBudget): Effect.Effect<BudgetSetup, BudgetExists>
+    startFrom(
+      userId: UserId,
+      budget: NewBudget,
+      groups: ReadonlyArray<GroupEntry>
+    ): Effect.Effect<BudgetSetup, BudgetExists>
+    renameBudget(userId: UserId, name: BudgetName): Effect.Effect<void, NoBudget>
     setEnteredCleared(userId: UserId, cleared: boolean): Effect.Effect<void, NoBudget>
     openAccount(userId: UserId, account: NewAccount): Effect.Effect<Account, NoBudget>
     addGroup(userId: UserId, name: GroupName): Effect.Effect<GroupEntry, NoBudget>
@@ -125,6 +131,48 @@ export class Configuration extends Context.Service<
         yield* repo.record(userId, events.budgetCreated(budget)).pipe(Effect.orDie)
 
         return setupOf({ ...budget, enteredCleared: true }, current)
+      })
+
+      const copiedCategory = Effect.fnUntraced(function* (
+        groupId: CategoryGroupId,
+        category: CategoryEntry,
+        index: number
+      ) {
+        const id = yield* newId(CategoryId)
+
+        return [
+          events.categoryAdded({ id, groupId, name: category.name, position: Position.make(index) }),
+          ...(category.hidden ? [events.categoryHidden({ id })] : [])
+        ]
+      })
+
+      const copiedGroup = Effect.fnUntraced(function* (group: GroupEntry, index: number) {
+        const id = yield* newId(CategoryGroupId)
+        const categories = yield* Effect.forEach(group.categories, (category, at) => copiedCategory(id, category, at))
+
+        return [
+          events.groupAdded({ id, name: group.name, position: Position.make(index) }),
+          ...(group.hidden ? [events.groupHidden({ id })] : []),
+          ...categories.flat()
+        ]
+      })
+
+      const startFrom = Effect.fn("Configuration.startFrom")(function* (
+        userId: UserId,
+        budget: NewBudget,
+        copiedGroups: ReadonlyArray<GroupEntry>
+      ) {
+        const current = yield* stored(userId)
+        if (Option.isSome(current.budget)) return yield* new BudgetExists()
+        const copied = yield* Effect.forEach(copiedGroups, copiedGroup)
+        yield* repo.record(userId, events.budgetCreated(budget), ...copied.flat()).pipe(Effect.orDie)
+
+        return setupOf({ ...budget, enteredCleared: true }, yield* stored(userId))
+      }, Effect.provideContext(context))
+
+      const renameBudget = Effect.fn("Configuration.renameBudget")(function* (userId: UserId, name: BudgetName) {
+        yield* withBudget(userId)
+        yield* repo.record(userId, events.budgetRenamed({ name })).pipe(Effect.orDie)
       })
 
       const setEnteredCleared = Effect.fn("Configuration.setEnteredCleared")(function* (
@@ -283,6 +331,8 @@ export class Configuration extends Context.Service<
         setup,
         groups,
         createBudget,
+        startFrom,
+        renameBudget,
         setEnteredCleared,
         openAccount,
         addGroup,

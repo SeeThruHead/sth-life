@@ -3,28 +3,31 @@ import { EventLog } from "@sth-life/framework/EventLog.ts"
 import * as Jobs from "@sth-life/framework/Jobs.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import { DayCutoffHour, dayOf } from "@sth-life/kernel/Day.ts"
-import { UserId } from "../../kernel/Ids.ts"
+import { BudgetId } from "../../kernel/Ids.ts"
+import { Budgets, ChosenBudget } from "../../domains/budgets/Budgets.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
 
 const midnight = DayCutoffHour.make(0)
 
-const enterBudget = (budget: UserId) =>
+const enterBudget = (budgetId: BudgetId) =>
   Effect.gen(function* () {
     const identity = yield* Identity
     const transactions = yield* Transactions
-    const clock = yield* identity.dayClock(budget)
+    const owner = yield* (yield* Budgets).ownerOf(budgetId)
+    const clock = yield* identity.dayClock(owner)
     const today = dayOf(yield* DateTime.now, { ...clock, cutoffHour: midnight })
 
-    yield* transactions.enterDue(budget, today)
+    yield* transactions.enterDue(owner, today)
   }).pipe(
+    Effect.provideService(ChosenBudget, Option.some(budgetId)),
     Effect.catchCause((cause) => Effect.logWarning("entering a budget's scheduled transactions failed", cause)),
-    Effect.annotateLogs({ "budget.id": budget })
+    Effect.annotateLogs({ "budget.id": budgetId })
   )
 
 export const enterEveryBudget = Effect.gen(function* () {
   const log = yield* EventLog
   const budgets = (yield* log.storesWith("v1.BudgetCreated")).flatMap((id) =>
-    Option.toArray(Schema.decodeOption(UserId)(id))
+    Option.toArray(Schema.decodeOption(BudgetId)(id))
   )
 
   yield* Effect.forEach(budgets, enterBudget, { discard: true })

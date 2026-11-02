@@ -16,6 +16,7 @@ import { Every } from "../src/domains/transactions/Schedule.ts"
 import { ScheduledTransactionId } from "../src/kernel/Ids.ts"
 import { dollars } from "../src/kernel/Money.ts"
 import { Month } from "../src/kernel/Month.ts"
+import * as Budgets from "../src/features/budgets/handlers.ts"
 import * as Configuration from "../src/features/configuration/handlers.ts"
 import * as Money from "../src/features/money/handlers.ts"
 import * as TransactionActions from "../src/features/transactions/handlers.ts"
@@ -33,6 +34,8 @@ const traceOf = Effect.fnUntraced(function* <A, E, R>(flow: Effect.Effect<A, E, 
 
   return yield* traces.paths
 })
+
+const sql = (step: string) => [step, `${step} > sqlite`]
 
 const under = (root: string, steps: ReadonlyArray<string>) => [root, ...steps.map((step) => `${root} > ${step}`)]
 
@@ -727,5 +730,56 @@ describe("traces", () => {
         ]
       )
     }).pipe(Effect.provide(Traced))
+  )
+
+  it.effect(
+    "adding a budget records and opens it, opening checks it is the person's, and listing reads each one's setup",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const run = yield* signedUp
+        const listing = (root: string) => [root, ...sql("BudgetsRepo.live").map((step) => `${root} > ${step}`)]
+        const setupRead = ["Configuration.setup", ...storedRead.map((step) => `Configuration.setup > ${step}`)]
+
+        assert.deepStrictEqual(
+          yield* traceOf(Budgets.newBudget.run({}).pipe(run)),
+          under(
+            "NewBudget",
+            inTransaction([
+              "Budgets.add",
+              ...[
+                ...sql("BudgetsRepo.recorded"),
+                ...sql("BudgetsRepo.insert"),
+                ...sql("BudgetsRepo.insert"),
+                ...sql("BudgetsRepo.open")
+              ].map((step) => `Budgets.add > ${step}`)
+            ])
+          )
+        )
+        const added = (yield* Budgets.listBudgets.run({}).pipe(run)).open
+        assert.deepStrictEqual(
+          yield* traceOf(Budgets.openBudget.run({ budgetId: added }).pipe(run)),
+          under(
+            "OpenBudget",
+            inTransaction([
+              "Budgets.open",
+              ...[...listing("Budgets.list"), ...sql("BudgetsRepo.open")].map((step) => `Budgets.open > ${step}`)
+            ])
+          )
+        )
+        assert.deepStrictEqual(
+          yield* traceOf(Budgets.listBudgets.run({}).pipe(run)),
+          under(
+            "ListBudgets",
+            inTransaction([
+              ...listing("Budgets.list"),
+              "Budgets.opened",
+              ...[...listing("Budgets.list"), ...sql("BudgetsRepo.opened")].map((step) => `Budgets.opened > ${step}`),
+              ...setupRead,
+              ...setupRead
+            ])
+          )
+        )
+      }).pipe(Effect.provide(Traced))
   )
 })

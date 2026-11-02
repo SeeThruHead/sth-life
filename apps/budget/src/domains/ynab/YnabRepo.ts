@@ -1,7 +1,7 @@
 import { Array, Context, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient, SqlSchema } from "effect/sql"
 import type { SqlError } from "effect/sql"
-import { UserId } from "../../kernel/Ids.ts"
+import { BudgetId, UserId } from "../../kernel/Ids.ts"
 import { Month } from "../../kernel/Month.ts"
 import { Difference } from "./Plan.ts"
 import type { CopyState } from "./Plan.ts"
@@ -14,6 +14,7 @@ export class YnabRepoError extends Schema.TaggedError<YnabRepoError, { readonly 
 const repoError = Effect.mapError((cause: SqlError.SqlError | Schema.SchemaError) => new YnabRepoError({ cause }))
 
 const CopyRow = Schema.Struct({
+  budget_id: BudgetId,
   start: Month,
   started_at: Schema.String,
   synced_at: Schema.NullOr(Schema.String),
@@ -43,7 +44,8 @@ export class YnabRepo extends Context.Service<
   YnabRepo,
   {
     copy(userId: UserId): Effect.Effect<Option.Option<CopyState>, YnabRepoError>
-    start(userId: UserId, start: Month, at: string): Effect.Effect<void, YnabRepoError>
+    start(userId: UserId, start: Month, at: string, budgetId: BudgetId): Effect.Effect<void, YnabRepoError>
+    stop(userId: UserId): Effect.Effect<void, YnabRepoError>
     readonly copying: Effect.Effect<ReadonlyArray<UserId>, YnabRepoError>
     written(userId: UserId): Effect.Effect<ReadonlyMap<string, string>, YnabRepoError>
     synced(userId: UserId, written: ReadonlyMap<string, string>, synced: Synced): Effect.Effect<void, YnabRepoError>
@@ -60,13 +62,14 @@ export class YnabRepo extends Context.Service<
         Request: UserId,
         Result: CopyRow,
         execute: (userId) =>
-          sql`SELECT start, started_at, synced_at, plan_name, error, audited_month, differences FROM ynab_copies WHERE user_id = ${userId}`
+          sql`SELECT COALESCE(budget_id, user_id) AS budget_id, start, started_at, synced_at, plan_name, error, audited_month, differences FROM ynab_copies WHERE user_id = ${userId}`
       })
 
       const copy = Effect.fn("YnabRepo.copy")(function* (userId: UserId) {
         const row = yield* findCopy(userId).pipe(repoError)
 
         return Option.map(row, (found) => ({
+          budgetId: found.budget_id,
           start: found.start,
           startedAt: found.started_at,
           syncedAt: found.synced_at,
@@ -76,11 +79,27 @@ export class YnabRepo extends Context.Service<
         }))
       })
 
-      const start = Effect.fn("YnabRepo.start")(function* (userId: UserId, month: Month, at: string) {
+      const start = Effect.fn("YnabRepo.start")(function* (
+        userId: UserId,
+        month: Month,
+        at: string,
+        budgetId: BudgetId
+      ) {
         yield* sql`
-          INSERT INTO ynab_copies (user_id, start, started_at) VALUES (${userId}, ${month}, ${at})
+          INSERT INTO ynab_copies (user_id, start, started_at, budget_id) VALUES (${userId}, ${month}, ${at}, ${budgetId})
           ON CONFLICT (user_id) DO NOTHING
         `.pipe(repoError)
+      })
+
+      const stop = Effect.fn("YnabRepo.stop")(function* (userId: UserId) {
+        yield* sql
+          .withTransaction(
+            Effect.gen(function* () {
+              yield* sql`DELETE FROM ynab_written WHERE user_id = ${userId}`
+              yield* sql`DELETE FROM ynab_copies WHERE user_id = ${userId}`
+            })
+          )
+          .pipe(repoError)
       })
 
       const copyingRows = SqlSchema.findAll({
@@ -144,7 +163,7 @@ export class YnabRepo extends Context.Service<
         `.pipe(repoError)
       })
 
-      return YnabRepo.of({ copy, start, copying, written, synced, failed, audited })
+      return YnabRepo.of({ copy, start, stop, copying, written, synced, failed, audited })
     })
   )
 }

@@ -17,6 +17,7 @@ import {
   withCleared
 } from "../../domains/transactions/Register.ts"
 import type { YnabCopy } from "../../features/ynab/contract.ts"
+import { BudgetList } from "../../features/budgets/contract.ts"
 import * as SampleAccounts from "../sample/accounts.ts"
 import { Account } from "../../domains/configuration/Account.ts"
 import { Memo, Payee, Transaction, adjustmentFor, adjustmentPayee } from "../../domains/transactions/Transaction.ts"
@@ -393,7 +394,8 @@ const AppStory = Schema.Struct({
   account: AccountUi.Model,
   earlier: Schema.Array(Schema.Array(Transaction)),
   later: Schema.Array(Schema.Array(Transaction)),
-  budget: BudgetStory
+  budget: BudgetStory,
+  budgets: BudgetList
 })
 type AppStory = typeof AppStory.Type
 
@@ -435,7 +437,9 @@ const shellStep = (story: AppStory, message: ShellUi.Message): AppStory => {
 
   return ShellUi.OutMessage.match(next.outMessage, {
     Navigate: ({ destination }) => ({ ...moved, at: destination, account: AccountUi.initial }),
-    AddAccount: ({ name, balance }) => opening(moved, name, balance)
+    AddAccount: ({ name, balance }) => opening(moved, name, balance),
+    OpenBudget: ({ budgetId }) => ({ ...moved, budgets: { ...moved.budgets, open: budgetId } }),
+    NewBudget: () => moved
   })
 }
 
@@ -635,6 +639,7 @@ const shellView = (story: AppStory, h: HtmlBuilder<AppMessage>, phone: boolean) 
     view: ShellView.view,
     model: {
       budgetName: "My Budget",
+      budgets: story.budgets,
       accounts: story.accounts,
       transactions: story.transactions,
       at: story.at,
@@ -678,6 +683,7 @@ const appProgram = (accounts: ReadonlyArray<Account>, at: ShellUi.Destination) =
     account: AccountUi.initial,
     earlier: [],
     later: [],
+    budgets: Sample.budgets,
     budget: {
       ui: BudgetUi.initial,
       groups: SampleBudget.groups,

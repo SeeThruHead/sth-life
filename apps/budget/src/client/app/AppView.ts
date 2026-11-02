@@ -44,6 +44,7 @@ import { isWide } from "./model.ts"
 import { destinationOf, phoneTabs, tabOf } from "./pages.ts"
 import type { Tab } from "./pages.ts"
 import type { BudgetData, Model, Ready } from "./model.ts"
+import { copyPlaceOf } from "../lib/budgets.ts"
 
 export const title = "Budget"
 
@@ -68,6 +69,7 @@ const shell = (h: HtmlBuilder<Message>, session: Ready, budget: BudgetData, phon
     view: ShellPage.view,
     model: {
       budgetName: budget.name,
+      budgets: session.data.budgets,
       accounts: budget.accounts,
       transactions: budget.transactions,
       at: session.at,
@@ -203,7 +205,11 @@ const startPage = (h: HtmlBuilder<Message>, session: Ready): Html =>
   h.submodel({
     slotId: "start",
     view: StartPage.view,
-    model: { ui: session.ui.start, ynab: session.data.ynab },
+    model: {
+      ui: session.ui.start,
+      ynab: session.data.ynab,
+      copyElsewhere: copyPlaceOf(session.data.ynab, session.data.budgets)._tag === "Elsewhere"
+    },
     toParentMessage: (message) => Message.GotStart({ message })
   })
 

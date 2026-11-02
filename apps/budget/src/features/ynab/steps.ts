@@ -5,6 +5,8 @@ import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Today } from "@sth-life/kernel/Today.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { monthOf } from "../../kernel/Month.ts"
+import type { Month } from "../../kernel/Month.ts"
+import { Budgets, ChosenBudget } from "../../domains/budgets/Budgets.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
 import { BudgetExists } from "../../domains/configuration/Budget.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
@@ -14,12 +16,9 @@ import { audit } from "./Audit.ts"
 import { copyPlan } from "./Copy.ts"
 import type { ConnectYnab, GetYnabCopy, StartYnabCopy, SyncFromYnab } from "./contract.ts"
 
-export const syncCopy = Effect.fn("YnabCopy.sync")(function* (userId: UserId, audited = true) {
+const syncInto = Effect.fnUntraced(function* (userId: UserId, start: Month, audited: boolean) {
   const ynab = yield* Ynab
   const transactions = yield* Transactions
-  const copy = yield* ynab.copy(userId)
-  if (Option.isNone(copy)) return
-  const start = copy.value.start
   const read = yield* ynab.read(userId, start).pipe(Effect.tapError((error) => ynab.failed(userId, error.message)))
   const planned = copyPlan(read.plan, start, yield* ynab.written(userId))
   yield* ynab.apply(userId, planned.events, planned.written, read.plan.planName)
@@ -27,6 +26,15 @@ export const syncCopy = Effect.fn("YnabCopy.sync")(function* (userId: UserId, au
   const standing = yield* transactions.standing(userId, read.month)
 
   yield* ynab.audited(userId, { month: read.month, differences: audit(read.plan, read.month, standing) })
+})
+
+export const syncCopy = Effect.fn("YnabCopy.sync")(function* (userId: UserId, audited = true) {
+  const ynab = yield* Ynab
+  const copy = yield* ynab.copy(userId)
+  if (Option.isNone(copy)) return
+  yield* syncInto(userId, copy.value.start, audited).pipe(
+    Effect.provideService(ChosenBudget, Option.some(copy.value.budgetId))
+  )
 })
 
 export const connection = Effect.fnUntraced(function* () {
@@ -72,7 +80,8 @@ export const startCopy = Effect.fnUntraced(function* (input: Action.Input<typeof
   if (Option.isSome(yield* ynab.copy(actor.userId))) return yield* new CopyStarted()
   if (Option.isSome(yield* Effect.option(configuration.setup(actor.userId)))) return yield* new BudgetExists()
   const today = yield* (yield* Today).of(actor.userId)
-  yield* ynab.start(actor.userId, input.start ?? monthOf(today))
+  const budgetId = yield* (yield* Budgets).opened(actor.userId)
+  yield* ynab.start(actor.userId, input.start ?? monthOf(today), budgetId)
 
   yield* (yield* Outbox).enqueue(Ynab.syncing, { userId: actor.userId })
 })

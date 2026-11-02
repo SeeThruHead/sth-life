@@ -28,7 +28,8 @@ import { Transactions } from "../domains/transactions/Transactions.ts"
 import type { Model as AppModel } from "./app/model.ts"
 import { init, update } from "./app/update.ts"
 import type { Phone } from "./app/update.ts"
-import { ownStore } from "@sth-life/kernel/Ids.ts"
+import { StoreId } from "@sth-life/kernel/Ids.ts"
+import { openStoreOf } from "./lib/budgets.ts"
 
 const origin = globalThis.location.origin
 
@@ -41,6 +42,13 @@ const Phone = Layer.mergeAll(Configuration.layer, Transactions.layer, LocalDays.
 const signedIn = (model: AppModel): { readonly userId: UserId | null } => ({
   userId: model.session._tag === "Ready" ? model.session.data.profile.profile.userId : null
 })
+
+const openStore = (model: AppModel): { readonly storeId: StoreId | null } => ({
+  storeId: model.session._tag === "Ready" ? openStoreOf(model.session.data.budgets) : null
+})
+
+const whenOpen = <A>(storeId: StoreId | null, stream: (storeId: StoreId) => Stream.Stream<A, never, Phone>) =>
+  storeId === null ? Stream.empty : stream(storeId)
 
 const whenSignedIn = <A>(userId: UserId | null, stream: (userId: UserId) => Stream.Stream<A, never, Phone>) =>
   userId === null ? Stream.empty : stream(userId)
@@ -85,12 +93,12 @@ const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => (
     }
   ),
   connection: entry(
-    { userId: Schema.NullOr(UserId) },
+    { storeId: Schema.NullOr(StoreId) },
     {
-      modelToDependencies: signedIn,
-      dependenciesToStream: ({ userId }) =>
-        whenSignedIn(userId, (user) =>
-          Stream.unwrap(Effect.map(LocalStore, (local) => local.online(ownStore(user)))).pipe(
+      modelToDependencies: openStore,
+      dependenciesToStream: ({ storeId }) =>
+        whenOpen(storeId, (store) =>
+          Stream.unwrap(Effect.map(LocalStore, (local) => local.online(store))).pipe(
             Stream.changes,
             Stream.map((online) => Message.ConnectionChanged({ online }))
           )
@@ -98,12 +106,12 @@ const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => (
     }
   ),
   stored: entry(
-    { userId: Schema.NullOr(UserId) },
+    { storeId: Schema.NullOr(StoreId) },
     {
-      modelToDependencies: signedIn,
-      dependenciesToStream: ({ userId }) =>
-        whenSignedIn(userId, (user) =>
-          Stream.unwrap(Effect.map(LocalStore, (local) => local.changes(ownStore(user)))).pipe(
+      modelToDependencies: openStore,
+      dependenciesToStream: ({ storeId }) =>
+        whenOpen(storeId, (store) =>
+          Stream.unwrap(Effect.map(LocalStore, (local) => local.changes(store))).pipe(
             Stream.debounce(Duration.millis(150)),
             Stream.map(() => Message.StoreChanged())
           )

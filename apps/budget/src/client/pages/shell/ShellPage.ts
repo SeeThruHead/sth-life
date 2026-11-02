@@ -5,6 +5,7 @@ import { accountTypeFrom, accountTypes, groupAccounts } from "../../../domains/c
 import type { Account } from "../../../domains/configuration/Account.ts"
 import { balancesOf } from "../../../domains/transactions/Transaction.ts"
 import type { Transaction } from "../../../domains/transactions/Transaction.ts"
+import type { BudgetList } from "../../../features/budgets/contract.ts"
 import { milliunits } from "../../../kernel/Money.ts"
 import { AddAccountForm } from "../../components/accounts/AddAccountForm.ts"
 import { Modal } from "../../components/controls/Modal.ts"
@@ -17,6 +18,7 @@ import type { AccountGroup, Destination, Model } from "./update.ts"
 
 export type ShellProps = {
   readonly budgetName: string
+  readonly budgets: BudgetList
   readonly accounts: ReadonlyArray<Account>
   readonly transactions: ReadonlyArray<Transaction>
   readonly at: Destination
@@ -89,6 +91,16 @@ export const sidebar = (props: ShellProps, h: HtmlBuilder<Message>): Html => {
 
   return Sidebar(h, {
     budgetName: props.budgetName,
+    switcher: {
+      open: props.ui.switching,
+      budgets: props.budgets.budgets.map((budget) => ({
+        name: budget.name ?? "Not started yet",
+        current: budget.id === props.budgets.open,
+        onPress: Message.ChoseBudget({ budgetId: budget.id })
+      })),
+      onToggle: Message.ToggledSwitcher(),
+      onNew: Message.PressedNewBudget()
+    },
     phone: props.phone === true,
     links: [
       ...(props.phone === true

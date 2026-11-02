@@ -112,6 +112,48 @@ export const SettingsBeforeBudget: StoryObj = {
   }
 }
 
+const copiedElsewhere = {
+  ...Sample.copying,
+  copy: Sample.copying.copy === null ? null : { ...Sample.copying.copy, budgetId: Sample.otherBudget }
+}
+
+export const SettingsBudget: StoryObj = {
+  name: "Settings, renaming, a fresh start and deleting the budget",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(appearanceOf(globals), "phone", Settings.initial, Sample.data(appearanceOf(globals))),
+  play: async ({ canvas, userEvent }) => {
+    await expect(await canvas.findByRole("textbox", { name: "Budget name" })).toHaveAttribute(
+      "placeholder",
+      "My Budget"
+    )
+    await userEvent.click(canvas.getByRole("button", { name: "Rename" }))
+    await expect(await canvas.findByText("Name the budget")).toBeVisible()
+    await userEvent.type(canvas.getByRole("textbox", { name: "Budget name" }), "Household")
+    await waitFor(() => expect(canvas.queryByText("Name the budget")).toBeNull())
+    await userEvent.type(canvas.getByRole("textbox", { name: "New budget's name" }), "Household 2027")
+    await userEvent.click(canvas.getByRole("button", { name: "Fresh start" }))
+    await userEvent.click(canvas.getByRole("button", { name: "Delete" }))
+    await expect(await canvas.findByText("Delete My Budget?")).toBeVisible()
+    await userEvent.click(canvas.getByRole("button", { name: "Keep it" }))
+    await expect(await canvas.findByText("Delete this budget")).toBeVisible()
+  }
+}
+
+export const SettingsYnabElsewhere: StoryObj = {
+  name: "Settings, YNAB copied into another budget",
+  render: (_args, { globals }: Context) =>
+    Programs.settings(
+      appearanceOf(globals),
+      "phone",
+      Settings.initial,
+      Sample.data(appearanceOf(globals), copiedElsewhere)
+    ),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByText("YNAB is copied into Household 2025")).toBeVisible()
+    await expect(canvas.queryByRole("button", { name: "Sync now" })).toBeNull()
+  }
+}
+
 export const SettingsYnabNotConnected: StoryObj = {
   name: "Settings, YNAB not connected",
   render: (_args, { globals }: Context) =>
@@ -466,6 +508,16 @@ export const StartAppYnabConnected: StoryObj = {
     await expect(await canvas.findByRole("heading", { name: "Copy Household from YNAB" })).toBeVisible()
     await userEvent.click(canvas.getByRole("button", { name: "Start the copy" }))
     await expect(await canvas.findByRole("button", { name: "Working…" })).toBeVisible()
+  }
+}
+
+export const StartAppYnabElsewhere: StoryObj = {
+  name: "App, a new budget while YNAB is copied into another",
+  render: (_args, { globals }: Context) =>
+    Programs.app(appearanceOf(globals), 390, false, Option.none(), false, {}, copiedElsewhere),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole("heading", { name: "Start fresh" })).toBeVisible()
+    await expect(canvas.queryByRole("heading", { name: /YNAB/ })).toBeNull()
   }
 }
 

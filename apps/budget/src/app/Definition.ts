@@ -6,8 +6,11 @@ import { AdminHandlers, AdminToolHandlers } from "@sth-life/framework/AdminBacku
 import { AdminTools } from "@sth-life/framework/AdminBackupContract.ts"
 import * as Life from "@sth-life/framework/Life.ts"
 import * as App from "@sth-life/platform/App.ts"
+import { Budgets } from "../domains/budgets/Budgets.ts"
 import { Configuration } from "../domains/configuration/Configuration.ts"
 import { Transactions } from "../domains/transactions/Transactions.ts"
+import { BudgetsTools } from "../features/budgets/contract.ts"
+import { BudgetsHandlers, BudgetsToolHandlers } from "../features/budgets/handlers.ts"
 import { ConfigurationTools } from "../features/configuration/contract.ts"
 import { ConfigurationHandlers, ConfigurationToolHandlers } from "../features/configuration/handlers.ts"
 import { MoneyTools } from "../features/money/contract.ts"
@@ -35,21 +38,31 @@ export const declaration = {
   handlers: Layer.mergeAll(
     AccountHandlers,
     AdminHandlers,
+    BudgetsHandlers,
     ConfigurationHandlers,
     MoneyHandlers,
     TransactionsHandlers,
     YnabHandlers
   ),
-  tools: Toolkit.merge(AccountTools, AdminTools, ConfigurationTools, MoneyTools, TransactionsTools, YnabTools),
+  tools: Toolkit.merge(
+    AccountTools,
+    AdminTools,
+    BudgetsTools,
+    ConfigurationTools,
+    MoneyTools,
+    TransactionsTools,
+    YnabTools
+  ),
   toolHandlers: Layer.mergeAll(
     AccountToolHandlers,
     AdminToolHandlers,
+    BudgetsToolHandlers,
     ConfigurationToolHandlers,
     MoneyToolHandlers,
     TransactionsToolHandlers,
     YnabToolHandlers
   ),
-  domains: Layer.mergeAll(Configuration.layer, Transactions.layer, Ynab.layer),
+  domains: Budgets.routing(Layer.mergeAll(Configuration.layer, Transactions.layer, Ynab.layer)),
   deliverers: Effect.zipWith(syncing, iconFetching, (ynab, icons) => [...ynab, ...icons]),
   jobs: Layer.mergeAll(scheduledSync, scheduledEntering),
   newUserPreferences: Life.standardPreferences
