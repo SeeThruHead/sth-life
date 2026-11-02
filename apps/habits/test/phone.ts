@@ -16,6 +16,7 @@ import { Dashboards } from "../src/domains/dashboards/Dashboards.ts"
 import { Tracking } from "../src/domains/tracking/Tracking.ts"
 import * as StoreCache from "@sth-life/framework/StoreCache.ts"
 import type { UserId } from "../src/kernel/Ids.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 const schema: LiveStoreSchema = liveSchema
 
@@ -37,7 +38,7 @@ const memory: Layer.Layer<LocalStore> = Layer.effect(
 
     return LocalStore.of({
       open: storeFor,
-      use: (userId) => Effect.tap(storeFor(userId), () => Ref.set(current, Option.some(userId))),
+      use: (userId) => Effect.tap(storeFor(ownStore(userId)), () => Ref.set(current, Option.some(userId))),
       user: Effect.flatMap(Ref.get(current), (found) => Effect.fromOption(found, () => new NotSignedIn())),
       changes: () => Stream.empty,
       online: () => Stream.make(true)

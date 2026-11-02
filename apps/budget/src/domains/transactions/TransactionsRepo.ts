@@ -20,6 +20,7 @@ import type { LaterLine } from "./Assigning.ts"
 import { assignmentOf } from "./Register.ts"
 import { Schedule } from "./Schedule.ts"
 import type { StoredSchedule } from "./Schedule.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 export class TransactionsRepoError extends Schema.TaggedError<
   TransactionsRepoError,
@@ -205,7 +206,7 @@ export class TransactionsRepo extends Context.Service<
 
       const record = Effect.fn("TransactionsRepo.record")(
         function* (userId: UserId, ...changes: ReadonlyArray<Event>) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           yield* commit(store, ...changes)
         },
@@ -215,7 +216,7 @@ export class TransactionsRepo extends Context.Service<
 
       const payees = Effect.fn("TransactionsRepo.payees")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           return yield* read(
             store,
@@ -230,7 +231,7 @@ export class TransactionsRepo extends Context.Service<
 
       const quickPayees = Effect.fn("TransactionsRepo.quickPayees")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           return yield* read(
             store,
@@ -245,7 +246,7 @@ export class TransactionsRepo extends Context.Service<
 
       const readyAfter = Effect.fn("TransactionsRepo.readyAfter")(
         function* (userId: UserId, month: Month) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const rows = yield* read(
             store,
             "SELECT ready FROM transactions_months WHERE month > $month ORDER BY month",
@@ -261,7 +262,7 @@ export class TransactionsRepo extends Context.Service<
 
       const ahead = Effect.fn("TransactionsRepo.ahead")(
         function* (userId: UserId, month: Month) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const rows = yield* read(
             store,
             "SELECT month, category_id, assigned, available FROM transactions_category_months WHERE month > $month ORDER BY month, rowid",
@@ -282,7 +283,7 @@ export class TransactionsRepo extends Context.Service<
 
       const cards = Effect.fn("TransactionsRepo.cards")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const rows = yield* read(
             store,
             "SELECT account_id, payment_category FROM transactions_cards ORDER BY rowid",
@@ -298,7 +299,7 @@ export class TransactionsRepo extends Context.Service<
 
       const siteIcons = Effect.fn("TransactionsRepo.siteIcons")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           return yield* read(store, "SELECT domain, image FROM transactions_site_icons ORDER BY domain", {}, SiteRows)
         },
@@ -308,7 +309,7 @@ export class TransactionsRepo extends Context.Service<
 
       const entries = Effect.fn("TransactionsRepo.entries")(
         function* (userId: UserId, filter: EntryFilter) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const rows = yield* read(
             store,
             `SELECT ${columns} FROM transactions_entries WHERE ($account IS NULL OR account_id = $account) AND ($from IS NULL OR date >= $from) AND ($through IS NULL OR date <= $through) ORDER BY date, rowid`,
@@ -324,7 +325,7 @@ export class TransactionsRepo extends Context.Service<
 
       const partner = Effect.fn("TransactionsRepo.partner")(
         function* (userId: UserId, id: TransactionId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const rows = yield* read(
             store,
             "SELECT partner.id, partner.account_id FROM transactions_entries side JOIN transactions_entries partner ON partner.id = side.transfer_id WHERE side.id = $id",
@@ -340,7 +341,7 @@ export class TransactionsRepo extends Context.Service<
 
       const entry = Effect.fn("TransactionsRepo.entry")(
         function* (userId: UserId, id: TransactionId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const rows = yield* read(
             store,
             `SELECT ${columns} FROM transactions_entries WHERE id = $id`,
@@ -356,7 +357,7 @@ export class TransactionsRepo extends Context.Service<
 
       const standing = Effect.fn("TransactionsRepo.standing")(
         function* (userId: UserId, month: Month) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const accounts = yield* read(
             store,
             "SELECT account_id, cleared, working FROM transactions_account_months a WHERE month = (SELECT max(month) FROM transactions_account_months b WHERE b.account_id = a.account_id AND b.month <= $month)",
@@ -398,7 +399,7 @@ export class TransactionsRepo extends Context.Service<
 
       const rollup = Effect.fn("TransactionsRepo.rollup")(
         function* (userId: UserId, month: Month) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const months = yield* read(
             store,
             "SELECT month, inflows, assigned, overspent, ready_carried, ready FROM transactions_months WHERE month = (SELECT max(month) FROM transactions_months WHERE month <= $month)",
@@ -437,7 +438,7 @@ export class TransactionsRepo extends Context.Service<
 
       const spending = Effect.fn("TransactionsRepo.spending")(
         function* (userId: UserId, month: Month) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const rows = yield* read(
             store,
             "SELECT l.category_id, coalesce(p.name, '') AS payee, l.amount FROM transactions_lines l JOIN transactions_entries e ON e.id = l.transaction_id LEFT JOIN transactions_payees p ON p.id = e.payee_id WHERE l.month = $month AND l.category_id IS NOT NULL ORDER BY e.date, e.rowid",
@@ -453,7 +454,7 @@ export class TransactionsRepo extends Context.Service<
 
       const balances = Effect.fn("TransactionsRepo.balances")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const rows = yield* read(
             store,
             "SELECT account_id, month, cleared, working FROM transactions_account_months ORDER BY account_id, month",
@@ -474,7 +475,7 @@ export class TransactionsRepo extends Context.Service<
 
       const activity = Effect.fn("TransactionsRepo.activity")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const rows = yield* read(
             store,
             "SELECT category_id, month, activity FROM transactions_category_months WHERE activity != 0 ORDER BY month, category_id",
@@ -490,7 +491,7 @@ export class TransactionsRepo extends Context.Service<
 
       const register = Effect.fn("TransactionsRepo.register")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const rows = yield* read(
             store,
             "SELECT e.id, e.account_id, e.date, coalesce(p.name, '') AS payee, e.amount, e.memo, e.flag, e.cleared, e.placement, partner.account_id AS transfer_account FROM transactions_entries e LEFT JOIN transactions_payees p ON p.id = e.payee_id LEFT JOIN transactions_entries partner ON partner.id = e.transfer_id ORDER BY e.date, e.rowid",
@@ -516,7 +517,7 @@ export class TransactionsRepo extends Context.Service<
 
       const schedules = Effect.fn("TransactionsRepo.schedules")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const rows = yield* read(
             store,
             "SELECT s.data, coalesce(p.name, '') AS payee, (SELECT max(e.\"on\") FROM transactions_schedule_entries e WHERE e.schedule_id = s.id) AS last_entered FROM transactions_schedules s LEFT JOIN transactions_payees p ON p.id = json_extract(s.data, '$.payeeId') WHERE s.removed = 0 ORDER BY s.rowid",

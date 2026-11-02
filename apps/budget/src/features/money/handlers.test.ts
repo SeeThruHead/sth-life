@@ -11,6 +11,7 @@ import { CategoryName, GroupName } from "../../domains/configuration/Category.ts
 import { MovedAmount } from "../../domains/transactions/Assigning.ts"
 import * as Configuration from "../configuration/handlers.ts"
 import * as Money from "./handlers.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 const october = Month.make("2026-10")
 const missing = CategoryId.make("01900000-0000-7000-8000-0000000000cc")
@@ -20,7 +21,7 @@ const Assigned = Schema.Array(Schema.Struct({ category_id: Schema.String, amount
 
 const assignedIn = Effect.fnUntraced(function* (userId: UserId, month: Month) {
   const stores = yield* Stores
-  const store = yield* stores.forStore(userId)
+  const store = yield* stores.forStore(ownStore(userId))
 
   return yield* Schema.decodeUnknownEffect(Assigned)(
     store.query({

@@ -30,6 +30,7 @@ import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { PushEndpoint, PushKey } from "../src/domains/notifications/Push.ts"
 import type { UserId } from "../src/kernel/Ids.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 export const Crypto = TestCrypto.layer("habits").pipe(Layer.provide(BunCrypto.layer))
 
@@ -212,7 +213,7 @@ export const loggedEvents = (userId: UserId, expected: number) =>
 
 export const breakStoreTable = Effect.fnUntraced(function* (userId: UserId, table: string) {
   const stores = yield* Stores
-  const store = yield* stores.forStore(userId)
+  const store = yield* stores.forStore(ownStore(userId))
 
   store.query({ query: `DROP TABLE ${table}`, bindValues: {} })
 })

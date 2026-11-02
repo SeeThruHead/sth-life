@@ -19,3 +19,8 @@ export type OutboxId = typeof OutboxId.Type
 
 export const EventId = Uuid7.pipe(Schema.brand("EventId"))
 export type EventId = typeof EventId.Type
+
+export const StoreId = Uuid7.pipe(Schema.brand("StoreId"))
+export type StoreId = typeof StoreId.Type
+
+export const ownStore = (userId: UserId): StoreId => StoreId.make(userId)

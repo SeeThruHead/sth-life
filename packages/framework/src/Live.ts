@@ -2,6 +2,7 @@ import type { Store } from "@livestore/livestore"
 import { Context, Effect, Option, Ref, Schema } from "effect"
 import type { Event, Reverse } from "./Reversal.ts"
 import { Stores } from "./Stores.ts"
+import type { StoreId } from "@sth-life/kernel/Ids.ts"
 
 export type { Event } from "./Reversal.ts"
 
@@ -11,7 +12,7 @@ export class LiveError extends Schema.TaggedError<LiveError, { readonly brand: u
   cause: Schema.Defect()
 }) {}
 
-export const storeOf = (storeId: string) => Effect.flatMap(Stores, (stores) => stores.forStore(storeId))
+export const storeOf = (storeId: StoreId) => Effect.flatMap(Stores, (stores) => stores.forStore(storeId))
 
 export const read = <S extends Schema.Top>(
   store: Store,

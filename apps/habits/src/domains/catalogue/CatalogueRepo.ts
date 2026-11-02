@@ -24,6 +24,7 @@ import {
   Weight
 } from "./Habit.ts"
 import { Hue } from "./Hue.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 export class CatalogueRepoError extends Schema.TaggedError<CatalogueRepoError, { readonly brand: unique symbol }>()(
   "CatalogueRepoError",
@@ -105,7 +106,7 @@ const Categories = Schema.Array(CategoryRow)
 const Habits = Schema.Array(HabitRow)
 
 const categoriesWhere = (userId: UserId, where: string, bind: { readonly [key: string]: string }) =>
-  Effect.flatMap(storeOf(userId), (store) =>
+  Effect.flatMap(storeOf(ownStore(userId)), (store) =>
     read(
       store,
       `SELECT id, name, hue FROM catalogue_categories WHERE archived_at IS NULL ${where} ORDER BY created_at, rowid`,
@@ -115,7 +116,7 @@ const categoriesWhere = (userId: UserId, where: string, bind: { readonly [key: s
   )
 
 const habitsWhere = (userId: UserId, where: string, bind: { readonly [key: string]: string | number }) =>
-  Effect.flatMap(storeOf(userId), (store) =>
+  Effect.flatMap(storeOf(ownStore(userId)), (store) =>
     read(store, `SELECT * FROM catalogue_habits WHERE 1 = 1 ${where} ORDER BY created_at, rowid`, bind, Habits)
   ).pipe(Effect.map((rows) => rows.map(toHabit)))
 
@@ -177,7 +178,7 @@ export class CatalogueRepo extends Context.Service<
 
       const insertCategory = Effect.fn("CatalogueRepo.insertCategory")(
         function* (userId: UserId, category: Category, now: DateTime.Utc) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           yield* commit(store, events.categoryCreated({ category, createdAt: iso(now) }))
         },
@@ -187,7 +188,7 @@ export class CatalogueRepo extends Context.Service<
 
       const updateCategory = Effect.fn("CatalogueRepo.updateCategory")(
         function* (userId: UserId, category: Category) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           yield* commit(store, events.categoryUpdated({ category }))
         },
@@ -213,7 +214,7 @@ export class CatalogueRepo extends Context.Service<
 
       const insertHabit = Effect.fn("CatalogueRepo.insertHabit")(
         function* (userId: UserId, habit: Habit, now: DateTime.Utc) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           yield* commit(store, events.habitCreated({ habit, createdAt: iso(now) }))
         },
@@ -231,7 +232,7 @@ export class CatalogueRepo extends Context.Service<
 
       const updateHabit = Effect.fn("CatalogueRepo.updateHabit")(
         function* (userId: UserId, habit: Habit) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const before = (yield* habitsWhere(userId, "AND id = $id", { id: habit.id }))[0]
           if (before === undefined) return
           const patch = changes(configOf(before), configOf(habit))
@@ -244,7 +245,7 @@ export class CatalogueRepo extends Context.Service<
 
       const archiveHabit = Effect.fn("CatalogueRepo.archiveHabit")(
         function* (userId: UserId, id: HabitId, now: DateTime.Utc) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           yield* commit(store, events.habitArchived({ habitId: id, archivedAt: iso(now) }))
         },
@@ -262,7 +263,7 @@ export class CatalogueRepo extends Context.Service<
 
       const saveGroup = Effect.fn("CatalogueRepo.saveGroup")(
         function* (userId: UserId, group: Group, now: DateTime.Utc) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           yield* commit(store, events.groupSaved({ group, savedAt: iso(now) }))
         },
@@ -272,7 +273,7 @@ export class CatalogueRepo extends Context.Service<
 
       const removeGroup = Effect.fn("CatalogueRepo.removeGroup")(
         function* (userId: UserId, id: GroupId, now: DateTime.Utc) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           yield* commit(store, events.groupRemoved({ groupId: id, removedAt: iso(now) }))
         },
@@ -282,7 +283,7 @@ export class CatalogueRepo extends Context.Service<
 
       const listGroups = Effect.fn("CatalogueRepo.listGroups")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const rows = yield* read(
             store,
             "SELECT id, name, habit_ids, rest_days, starts_on FROM catalogue_groups WHERE removed_at IS NULL ORDER BY created_at, rowid",
@@ -298,7 +299,7 @@ export class CatalogueRepo extends Context.Service<
 
       const backup = Effect.fn("CatalogueRepo.backup")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const categories = yield* read(
             store,
             "SELECT id, name, hue, created_at FROM catalogue_categories ORDER BY created_at, rowid",

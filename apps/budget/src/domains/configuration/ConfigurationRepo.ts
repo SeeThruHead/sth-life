@@ -9,6 +9,7 @@ import { AccountKind, AccountName } from "./Account.ts"
 import type { Account } from "./Account.ts"
 import { BudgetName, Currency, Position } from "./Budget.ts"
 import { CategoryName, GroupName, Target } from "./Category.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 export class ConfigurationRepoError extends Schema.TaggedError<
   ConfigurationRepoError,
@@ -90,7 +91,7 @@ export class ConfigurationRepo extends Context.Service<
 
       const stored = Effect.fn("ConfigurationRepo.stored")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const budgets = yield* read(
             store,
             "SELECT name, currency, first_month, entered_cleared FROM configuration_budget WHERE key = 'budget'",
@@ -155,7 +156,7 @@ export class ConfigurationRepo extends Context.Service<
 
       const record = Effect.fn("ConfigurationRepo.record")(
         function* (userId: UserId, ...changes: ReadonlyArray<Event>) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           yield* commit(store, ...changes)
         },

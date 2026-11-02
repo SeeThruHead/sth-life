@@ -10,6 +10,7 @@ import { Income, LumpSum, PaySchedule } from "./Income.ts"
 import { Wish } from "./Wish.ts"
 import { Allocation } from "./Allocation.ts"
 import { PurchasePick, TaggedPurchase } from "./Purchase.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 export class PlanRepoError extends Schema.TaggedError<PlanRepoError, { readonly brand: unique symbol }>()(
   "PlanRepoError",
@@ -38,7 +39,7 @@ const Rows = <S extends Schema.Top>(schema: S) => Schema.Array(Schema.Struct({ d
 const Found = Schema.Array(Schema.Struct({ id: Schema.String }))
 
 const committed = (userId: UserId, ...changes: ReadonlyArray<Event>) =>
-  Effect.flatMap(storeOf(userId), (store) => commit(store, ...changes))
+  Effect.flatMap(storeOf(ownStore(userId)), (store) => commit(store, ...changes))
 
 const first = <A>(rows: ReadonlyArray<{ readonly data: A }>): Option.Option<A> =>
   Option.map(Option.fromNullishOr(rows[0]), (row) => row.data)
@@ -69,7 +70,7 @@ export class PlanRepo extends Context.Service<
       const context = yield* Effect.context<Stores>()
 
       const exists = Effect.fnUntraced(function* (userId: UserId, table: string, id: string) {
-        const store = yield* storeOf(userId)
+        const store = yield* storeOf(ownStore(userId))
 
         return (
           (yield* read(store, `SELECT id FROM ${table} WHERE id = $id AND closed_on IS NULL`, { id }, Found)).length > 0
@@ -78,7 +79,7 @@ export class PlanRepo extends Context.Service<
 
       const saved = Effect.fn("PlanRepo.saved")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const setting = <S extends Schema.Top>(key: string, schema: S) =>
             read(store, "SELECT data FROM plan_settings WHERE key = $key", { key }, Setting(schema))
           const open = <S extends Schema.Top>(table: string, schema: S) =>

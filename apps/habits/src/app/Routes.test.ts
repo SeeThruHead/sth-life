@@ -20,6 +20,9 @@ import * as Life from "@sth-life/framework/Life.ts"
 import { Passwords } from "@sth-life/framework/identity/Passwords.ts"
 import { Api } from "./Api.ts"
 import { declaration } from "./Definition.ts"
+import { StoreId, ownStore } from "@sth-life/kernel/Ids.ts"
+
+const someoneElse = StoreId.make("01900000-0000-7000-8000-00000000e15e")
 
 const sessionCookie = "habits_session"
 
@@ -316,16 +319,16 @@ describe("Routes", () => {
         sessionId: "session"
       }
 
-      const pushed = yield* phone.Push({ storeId: actor.userId, batch: [event] })
-      const pulled = yield* Stream.runCollect(phone.Pull({ storeId: actor.userId, after: 0, live: false }))
+      const pushed = yield* phone.Push({ storeId: ownStore(actor.userId), batch: [event] })
+      const pulled = yield* Stream.runCollect(phone.Pull({ storeId: ownStore(actor.userId), after: 0, live: false }))
       const live = yield* Stream.runCollect(
-        phone.Pull({ storeId: actor.userId, after: 0, live: true }).pipe(Stream.take(1))
+        phone.Pull({ storeId: ownStore(actor.userId), after: 0, live: true }).pipe(Stream.take(1))
       )
-      const elsewhere = yield* phone.Push({ storeId: "someone-else", batch: [event] }).pipe(Effect.flip)
-      const peeking = yield* Stream.runCollect(phone.Pull({ storeId: "someone-else", after: 0, live: false })).pipe(
+      const elsewhere = yield* phone.Push({ storeId: someoneElse, batch: [event] }).pipe(Effect.flip)
+      const peeking = yield* Stream.runCollect(phone.Pull({ storeId: someoneElse, after: 0, live: false })).pipe(
         Effect.flip
       )
-      const anonymous = yield* stranger.Push({ storeId: actor.userId, batch: [event] }).pipe(Effect.flip)
+      const anonymous = yield* stranger.Push({ storeId: ownStore(actor.userId), batch: [event] }).pipe(Effect.flip)
 
       assert.strictEqual(pushed.head, 1)
       assert.deepStrictEqual(
@@ -351,18 +354,21 @@ describe("Routes", () => {
       const session = yield* identity.issueSession(actor.userId)
       const phone = yield* syncClient(withHeader(yield* server, "cookie", `${sessionCookie}=${session}`))
 
-      yield* phone.Push({ storeId: actor.userId, batch: [syncEvent(1, "v1.First"), syncEvent(2, "v1.Second")] })
+      yield* phone.Push({
+        storeId: ownStore(actor.userId),
+        batch: [syncEvent(1, "v1.First"), syncEvent(2, "v1.Second")]
+      })
       assert.deepInclude(yield* traces.attributesOf("Sync.Push"), { events: "v1.First,v1.Second" })
 
       const watching = yield* Effect.forkChild(
         Stream.runCollect(
-          phone.Pull({ storeId: actor.userId, after: 2, live: true }).pipe(
+          phone.Pull({ storeId: ownStore(actor.userId), after: 2, live: true }).pipe(
             Stream.filter((page) => page.batch.length > 0),
             Stream.take(1)
           )
         )
       )
-      yield* phone.Push({ storeId: actor.userId, batch: [syncEvent(3, "v1.Third")] })
+      yield* phone.Push({ storeId: ownStore(actor.userId), batch: [syncEvent(3, "v1.Third")] })
       const pages = yield* Fiber.join(watching)
 
       assert.deepStrictEqual(

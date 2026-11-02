@@ -25,7 +25,11 @@ const server = "server-1"
 const noPush: Transport["send"] = () => Effect.succeed({ backendId: server })
 
 const connected = (transport: Transport) =>
-  backend(Effect.succeed(transport))({ storeId: "user", clientId: "phone", payload: undefined })
+  backend(Effect.succeed(transport))({
+    storeId: "01900000-0000-7000-8000-000000000001",
+    clientId: "phone",
+    payload: undefined
+  })
 
 describe("SyncBackend", () => {
   it.effect("pages carry how many events remain, and a cursor resumes after its event", () =>

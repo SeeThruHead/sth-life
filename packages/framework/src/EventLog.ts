@@ -2,10 +2,11 @@ import { Context, DateTime, Effect, Layer, Option, PubSub, Ref, Semaphore, Strea
 import { EventLogRepo } from "./EventLogRepo.ts"
 import type { Event } from "./EventLogRepo.ts"
 import { SyncRejected } from "./SyncProtocol.ts"
+import type { StoreId } from "@sth-life/kernel/Ids.ts"
 
 export type Page = { readonly batch: ReadonlyArray<Event>; readonly remaining: number; readonly backendId: string }
 
-type Appended = { readonly storeId: string; readonly batch: ReadonlyArray<Event> }
+type Appended = { readonly storeId: StoreId; readonly batch: ReadonlyArray<Event> }
 
 const pageSize = 200
 
@@ -28,10 +29,10 @@ export class EventLog extends Context.Service<
   EventLog,
   {
     readonly backendId: string
-    head(storeId: string): Effect.Effect<number>
-    append(storeId: string, batch: ReadonlyArray<Event>): Effect.Effect<number, SyncRejected>
-    pull(storeId: string, after: number, live: boolean): Stream.Stream<Page, SyncRejected>
-    storesWith(name: string): Effect.Effect<ReadonlyArray<string>>
+    head(storeId: StoreId): Effect.Effect<number>
+    append(storeId: StoreId, batch: ReadonlyArray<Event>): Effect.Effect<number, SyncRejected>
+    pull(storeId: StoreId, after: number, live: boolean): Stream.Stream<Page, SyncRejected>
+    storesWith(name: string): Effect.Effect<ReadonlyArray<StoreId>>
   }
 >()("sth-life/framework/EventLog") {
   static readonly layer: Layer.Layer<EventLog, never, EventLogRepo> = Layer.effect(
@@ -42,9 +43,9 @@ export class EventLog extends Context.Service<
       const writer = yield* Semaphore.make(1)
       const appended = yield* PubSub.unbounded<Appended>()
 
-      const head = (storeId: string) => repo.head(storeId).pipe(Effect.orDie)
+      const head = (storeId: StoreId) => repo.head(storeId).pipe(Effect.orDie)
 
-      const append = Effect.fn("EventLog.append")(function* (storeId: string, batch: ReadonlyArray<Event>) {
+      const append = Effect.fn("EventLog.append")(function* (storeId: StoreId, batch: ReadonlyArray<Event>) {
         const current = yield* head(storeId)
         const refused = rejection(batch, current)
         if (Option.isSome(refused)) return yield* refused.value
@@ -55,7 +56,7 @@ export class EventLog extends Context.Service<
         return current + batch.length
       }, writer.withPermits(1))
 
-      const history = (storeId: string, after: number): Stream.Stream<Page> =>
+      const history = (storeId: StoreId, after: number): Stream.Stream<Page> =>
         Stream.paginate(
           after,
           Effect.fnUntraced(function* (cursor: number) {
@@ -67,7 +68,7 @@ export class EventLog extends Context.Service<
           }, Effect.orDie)
         )
 
-      const live = (storeId: string, after: number): Stream.Stream<Page> =>
+      const live = (storeId: StoreId, after: number): Stream.Stream<Page> =>
         Stream.unwrap(
           Effect.gen(function* () {
             const subscription = yield* PubSub.subscribe(appended)
@@ -89,12 +90,12 @@ export class EventLog extends Context.Service<
           })
         )
 
-      const reachable = (storeId: string, after: number) =>
+      const reachable = (storeId: StoreId, after: number) =>
         Effect.flatMap(head(storeId), (known) =>
           after > known ? Effect.fail(new SyncRejected({ reason: "Behind", head: known })) : Effect.void
         )
 
-      const pull = (storeId: string, after: number, isLive: boolean): Stream.Stream<Page, SyncRejected> =>
+      const pull = (storeId: StoreId, after: number, isLive: boolean): Stream.Stream<Page, SyncRejected> =>
         Stream.unwrap(Effect.as(reachable(storeId, after), isLive ? live(storeId, after) : history(storeId, after)))
 
       const storesWith = (name: string) => repo.storesWith(name).pipe(Effect.orDie)

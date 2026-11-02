@@ -10,6 +10,7 @@ import { Deferral } from "./Deferral.ts"
 import type { DeferredDay } from "./Deferral.ts"
 import { Entry } from "./Entry.ts"
 import { activeCountSql, activeDeferral, events } from "./Events.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 export class TrackingRepoError extends Schema.TaggedError<TrackingRepoError, { readonly brand: unique symbol }>()(
   "TrackingRepoError",
@@ -52,7 +53,7 @@ const Total = Schema.Tuple([Schema.Struct({ count: Count })])
 const active = "kind = 'done' AND NOT EXISTS (SELECT 1 FROM tracking_entries r WHERE r.retracts = e.id)"
 
 const rows = (userId: UserId, query: string, bind: { readonly [key: string]: string }) =>
-  Effect.flatMap(storeOf(userId), (store) => read(store, query, bind, Rows))
+  Effect.flatMap(storeOf(ownStore(userId)), (store) => read(store, query, bind, Rows))
 
 const first = (userId: UserId, query: string, bind: { readonly [key: string]: string }) =>
   Effect.flatMap(rows(userId, query, bind), (found) =>
@@ -83,7 +84,7 @@ const DeferralRows = Schema.Array(DeferralRow)
 const DeferredRows = Schema.Array(Schema.Struct({ habit_id: HabitId, for_day: Day }))
 
 const firstDeferral = (userId: UserId, query: string, bind: { readonly [key: string]: string }) =>
-  Effect.flatMap(storeOf(userId), (store) =>
+  Effect.flatMap(storeOf(ownStore(userId)), (store) =>
     Effect.flatMap(read(store, query, bind, DeferralRows), (found) =>
       found[0] === undefined ? Effect.succeed(Option.none<Deferral>()) : Effect.asSome(toDeferral(found[0]))
     )
@@ -129,7 +130,7 @@ export class TrackingRepo extends Context.Service<
 
       const insertEntry = Effect.fn("TrackingRepo.insertEntry")(
         function* (userId: UserId, entry: Entry, now: DateTime.Utc, limit: number | null) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           yield* commit(store, events.entryRecorded({ entry, recordedAt: DateTime.formatIso(now), limit }))
 
@@ -176,7 +177,7 @@ export class TrackingRepo extends Context.Service<
 
       const dayCounts = Effect.fn("TrackingRepo.dayCounts")(
         function* (userId: UserId, from: DayValue, to: DayValue) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const found = yield* read(
             store,
             `SELECT habit_id, for_day, COUNT(*) AS count FROM tracking_entries e
@@ -194,7 +195,7 @@ export class TrackingRepo extends Context.Service<
 
       const countOn = Effect.fn("TrackingRepo.countOn")(
         function* (userId: UserId, habitId: HabitId, day: DayValue) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const found = yield* read(store, activeCountSql, { habitId, forDay: day }, Total)
 
           return found[0].count
@@ -205,7 +206,7 @@ export class TrackingRepo extends Context.Service<
 
       const allEntries = Effect.fn("TrackingRepo.allEntries")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const found = yield* read(store, "SELECT * FROM tracking_entries ORDER BY recorded_at, rowid", {}, BackupRows)
 
           return yield* Effect.forEach(found, (row) =>
@@ -218,7 +219,7 @@ export class TrackingRepo extends Context.Service<
 
       const insertDeferral = Effect.fn("TrackingRepo.insertDeferral")(
         function* (userId: UserId, deferral: Deferral, now: DateTime.Utc) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           yield* commit(store, events.deferralRecorded({ deferral, recordedAt: DateTime.formatIso(now) }))
 
@@ -250,7 +251,7 @@ export class TrackingRepo extends Context.Service<
 
       const deferredDays = Effect.fn("TrackingRepo.deferredDays")(
         function* (userId: UserId, from: DayValue, to: DayValue) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const found = yield* read(
             store,
             `SELECT habit_id, for_day FROM tracking_deferrals d

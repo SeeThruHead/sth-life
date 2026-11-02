@@ -9,6 +9,7 @@ import { UserId } from "../../kernel/Ids.ts"
 import { Month } from "../../kernel/Month.ts"
 import { copyPlan, nameId, targetOf } from "./Copy.ts"
 import type { YnabPlan } from "../../domains/ynab/Plan.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 const november = Month.make("2026-11")
 
@@ -639,7 +640,7 @@ describe("copying the captured YNAB plan", () => {
         }
         const start = Month.make("2026-09")
         const copied = copyPlan(captured, start, new Map())
-        const store = yield* storeOf(userId)
+        const store = yield* storeOf(ownStore(userId))
         yield* commit(store, ...copied.events)
         yield* commit(store, ...copyPlan(captured, start, new Map()).events)
         const rows = yield* read(

@@ -5,6 +5,7 @@ import { BoardId } from "../../kernel/Ids.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import { Board, BoardName, Tile } from "./Board.ts"
 import { events } from "./Events.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 export class DashboardsRepoError extends Schema.TaggedError<DashboardsRepoError, { readonly brand: unique symbol }>()(
   "DashboardsRepoError",
@@ -48,14 +49,14 @@ export class DashboardsRepo extends Context.Service<
       const context = yield* Effect.context<Stores>()
 
       const exists = Effect.fnUntraced(function* (userId: UserId, id: BoardId) {
-        const store = yield* storeOf(userId)
+        const store = yield* storeOf(ownStore(userId))
 
         return (yield* read(store, "SELECT id FROM dashboards_boards WHERE id = $id", { id }, Found)).length > 0
       })
 
       const list = Effect.fn("DashboardsRepo.list")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           return yield* read(
             store,
@@ -70,7 +71,7 @@ export class DashboardsRepo extends Context.Service<
 
       const backup = Effect.fn("DashboardsRepo.backup")(
         function* (userId: UserId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const found = yield* read(
             store,
             "SELECT id, name, tiles, created_at, updated_at FROM dashboards_boards ORDER BY position, rowid",
@@ -90,7 +91,7 @@ export class DashboardsRepo extends Context.Service<
 
       const restore = Effect.fn("DashboardsRepo.restore")(
         function* (userId: UserId, saved: SavedBoard) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           const createdAt = DateTime.formatIso(saved.createdAt)
           const updatedAt = DateTime.formatIso(saved.updatedAt)
 
@@ -105,7 +106,7 @@ export class DashboardsRepo extends Context.Service<
 
       const insert = Effect.fn("DashboardsRepo.insert")(
         function* (userId: UserId, board: Board, now: DateTime.Utc) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
 
           yield* commit(store, events.boardCreated({ board, at: DateTime.formatIso(now) }))
         },
@@ -115,7 +116,7 @@ export class DashboardsRepo extends Context.Service<
 
       const update = Effect.fn("DashboardsRepo.update")(
         function* (userId: UserId, board: Board, now: DateTime.Utc) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           if (!(yield* exists(userId, board.id))) return false
 
           yield* commit(store, events.boardSaved({ board, at: DateTime.formatIso(now) }))
@@ -128,7 +129,7 @@ export class DashboardsRepo extends Context.Service<
 
       const remove = Effect.fn("DashboardsRepo.remove")(
         function* (userId: UserId, id: BoardId) {
-          const store = yield* storeOf(userId)
+          const store = yield* storeOf(ownStore(userId))
           if (!(yield* exists(userId, id))) return false
 
           yield* commit(store, events.boardRemoved({ boardId: id }))

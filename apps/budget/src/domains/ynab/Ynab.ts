@@ -14,6 +14,7 @@ import { YnabUnavailable, auditedMonth, monthOfYnab } from "./Plan.ts"
 import type { CopyState, YnabRead } from "./Plan.ts"
 import { YnabRepo } from "./YnabRepo.ts"
 import type { Audit } from "./YnabRepo.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 export type BudgetCalls = RpcClient.FromGroup<typeof BudgetApi, RpcClientError.RpcClientError>
 
@@ -138,7 +139,7 @@ export class Ynab extends Context.Service<
         entries: ReadonlyMap<string, string>,
         planName: string
       ) {
-        const store = yield* storeOf(userId)
+        const store = yield* storeOf(ownStore(userId))
         yield* commit(store, ...events).pipe(Effect.orDie)
         const at = DateTime.formatIso(yield* DateTime.now)
 

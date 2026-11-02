@@ -1,6 +1,7 @@
 import { LiveStoreEvent } from "@livestore/common/schema"
 import { Cause, Context, DateTime, Effect, Layer, Schema } from "effect"
 import { SqlClient, SqlError, SqlSchema } from "effect/sql"
+import { StoreId } from "@sth-life/kernel/Ids.ts"
 
 export class EventLogRepoError extends Schema.TaggedError<EventLogRepoError, { readonly brand: unique symbol }>()(
   "EventLogRepoError",
@@ -29,12 +30,12 @@ export type Event = LiveStoreEvent.Global.Encoded
 export class EventLogRepo extends Context.Service<
   EventLogRepo,
   {
-    head(storeId: string): Effect.Effect<number, EventLogRepoError>
-    after(storeId: string, seq: number, limit: number): Effect.Effect<ReadonlyArray<Event>, EventLogRepoError>
-    count(storeId: string, after: number): Effect.Effect<number, EventLogRepoError>
-    append(storeId: string, batch: ReadonlyArray<Event>, now: DateTime.Utc): Effect.Effect<void, EventLogRepoError>
+    head(storeId: StoreId): Effect.Effect<number, EventLogRepoError>
+    after(storeId: StoreId, seq: number, limit: number): Effect.Effect<ReadonlyArray<Event>, EventLogRepoError>
+    count(storeId: StoreId, after: number): Effect.Effect<number, EventLogRepoError>
+    append(storeId: StoreId, batch: ReadonlyArray<Event>, now: DateTime.Utc): Effect.Effect<void, EventLogRepoError>
     readonly backendId: Effect.Effect<string, EventLogRepoError>
-    storesWith(name: string): Effect.Effect<ReadonlyArray<string>, EventLogRepoError>
+    storesWith(name: string): Effect.Effect<ReadonlyArray<StoreId>, EventLogRepoError>
   }
 >()("sth-life/framework/EventLogRepo") {
   static readonly layer: Layer.Layer<EventLogRepo, never, SqlClient.SqlClient> = Layer.effect(
@@ -46,20 +47,20 @@ export class EventLogRepo extends Context.Service<
       const encodeArgs = Schema.encodeEffect(Args)
 
       const rows = SqlSchema.findAll({
-        Request: Schema.Struct({ storeId: Schema.String, after: Schema.Int, limit: Schema.Int }),
+        Request: Schema.Struct({ storeId: StoreId, after: Schema.Int, limit: Schema.Int }),
         Result: Row,
         execute: ({ storeId, after, limit }) =>
           sql`SELECT seq, parent, name, args, client_id, session_id FROM framework_events WHERE store_id = ${storeId} AND seq > ${after} ORDER BY seq LIMIT ${limit}`
       })
 
       const headOf = SqlSchema.findOne({
-        Request: Schema.String,
+        Request: StoreId,
         Result: Number,
         execute: (storeId) => sql`SELECT COALESCE(MAX(seq), 0) AS n FROM framework_events WHERE store_id = ${storeId}`
       })
 
       const countOf = SqlSchema.findOne({
-        Request: Schema.Struct({ storeId: Schema.String, after: Schema.Int }),
+        Request: Schema.Struct({ storeId: StoreId, after: Schema.Int }),
         Result: Number,
         execute: ({ storeId, after }) =>
           sql`SELECT COUNT(*) AS n FROM framework_events WHERE store_id = ${storeId} AND seq > ${after}`
@@ -67,7 +68,7 @@ export class EventLogRepo extends Context.Service<
 
       const storesNamed = SqlSchema.findAll({
         Request: Schema.String,
-        Result: Schema.Struct({ store_id: Schema.String }),
+        Result: Schema.Struct({ store_id: StoreId }),
         execute: (name) => sql`SELECT DISTINCT store_id FROM framework_events WHERE name = ${name} ORDER BY store_id`
       })
 
@@ -92,19 +93,19 @@ export class EventLogRepo extends Context.Service<
         })
       })
 
-      const head = Effect.fn("EventLogRepo.head")(function* (storeId: string) {
+      const head = Effect.fn("EventLogRepo.head")(function* (storeId: StoreId) {
         return (yield* headOf(storeId)).n
       }, repoError)
 
-      const after = Effect.fn("EventLogRepo.after")(function* (storeId: string, seq: number, limit: number) {
+      const after = Effect.fn("EventLogRepo.after")(function* (storeId: StoreId, seq: number, limit: number) {
         return yield* Effect.forEach(yield* rows({ storeId, after: seq, limit }), toEvent)
       }, repoError)
 
-      const count = Effect.fn("EventLogRepo.count")(function* (storeId: string, seq: number) {
+      const count = Effect.fn("EventLogRepo.count")(function* (storeId: StoreId, seq: number) {
         return (yield* countOf({ storeId, after: seq })).n
       }, repoError)
 
-      const insert = Effect.fnUntraced(function* (storeId: string, event: Event, at: string) {
+      const insert = Effect.fnUntraced(function* (storeId: StoreId, event: Event, at: string) {
         const args = yield* encodeArgs(event.args)
 
         yield* sql`
@@ -114,7 +115,7 @@ export class EventLogRepo extends Context.Service<
       })
 
       const append = Effect.fn("EventLogRepo.append")(function* (
-        storeId: string,
+        storeId: StoreId,
         batch: ReadonlyArray<Event>,
         now: DateTime.Utc
       ) {

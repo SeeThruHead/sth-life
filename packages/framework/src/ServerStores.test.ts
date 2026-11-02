@@ -7,6 +7,10 @@ import { EventLog } from "./EventLog.ts"
 import { EventLogRepo } from "./EventLogRepo.ts"
 import { commit, encoded, storeOf } from "./Live.ts"
 import * as ServerStores from "./ServerStores.ts"
+import { StoreId } from "@sth-life/kernel/Ids.ts"
+
+const budget1 = StoreId.make("01900000-0000-7000-8000-000000000b01")
+const budget2 = StoreId.make("01900000-0000-7000-8000-000000000b02")
 
 const TestLayer = ServerStores.layer(schema).pipe(
   Layer.provideMerge(EventLog.layer),
@@ -14,7 +18,7 @@ const TestLayer = ServerStores.layer(schema).pipe(
   Layer.provide(Infrastructure)
 )
 
-const pushed = (storeId: string, expected: number) =>
+const pushed = (storeId: StoreId, expected: number) =>
   Effect.gen(function* () {
     const log = yield* EventLog
     yield* TestClock.adjust("50 millis")
@@ -27,16 +31,16 @@ const pushed = (storeId: string, expected: number) =>
 describe("ServerStores", () => {
   it.effect("opens one store per id, keeps it open, and pushes what is committed to the event log", () =>
     Effect.gen(function* () {
-      const first = yield* storeOf("budget-1")
-      const again = yield* storeOf("budget-1")
-      const other = yield* storeOf("budget-2")
+      const first = yield* storeOf(budget1)
+      const again = yield* storeOf(budget1)
+      const other = yield* storeOf(budget2)
 
       yield* commit(first, events.noteAdded({ id: "n1", text: "hello" }))
 
       assert.strictEqual(first, again)
       assert.notStrictEqual(first, other)
-      assert.strictEqual(yield* pushed("budget-1", 1), 1)
-      assert.strictEqual(yield* (yield* EventLog).head("budget-2"), 0)
+      assert.strictEqual(yield* pushed(budget1, 1), 1)
+      assert.strictEqual(yield* (yield* EventLog).head(budget2), 0)
     }).pipe(Effect.provide(TestLayer))
   )
 

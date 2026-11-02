@@ -6,6 +6,7 @@ import type { Unauthenticated } from "../../Auth.ts"
 import { backend, offline, quietIsOffline } from "../../SyncBackend.ts"
 import { Sync } from "../../SyncProtocol.ts"
 import type { SyncRejected } from "../../SyncProtocol.ts"
+import type { StoreId } from "@sth-life/kernel/Ids.ts"
 
 type Failure = RpcClientError.RpcClientError | Unauthenticated | SyncRejected
 
@@ -20,11 +21,11 @@ export const rpcSync = (url: string) =>
       )
 
       return quietIsOffline({
-        pull: (storeId: string, after: number, live: boolean) =>
+        pull: (storeId: StoreId, after: number, live: boolean) =>
           client
             .Pull({ storeId, after, live })
             .pipe(Stream.mapError(unreachable), Stream.provideService(Tracer.DisablePropagation, true)),
-        send: (storeId: string, batch: Parameters<typeof client.Push>[0]["batch"]) =>
+        send: (storeId: StoreId, batch: Parameters<typeof client.Push>[0]["batch"]) =>
           client
             .Push({ storeId, batch })
             .pipe(Effect.mapError(unreachable), Effect.provideService(Tracer.DisablePropagation, true))

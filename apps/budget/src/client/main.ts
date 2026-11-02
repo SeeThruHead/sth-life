@@ -28,6 +28,7 @@ import { Transactions } from "../domains/transactions/Transactions.ts"
 import type { Model as AppModel } from "./app/model.ts"
 import { init, update } from "./app/update.ts"
 import type { Phone } from "./app/update.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 const origin = globalThis.location.origin
 
@@ -89,7 +90,7 @@ const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => (
       modelToDependencies: signedIn,
       dependenciesToStream: ({ userId }) =>
         whenSignedIn(userId, (user) =>
-          Stream.unwrap(Effect.map(LocalStore, (local) => local.online(user))).pipe(
+          Stream.unwrap(Effect.map(LocalStore, (local) => local.online(ownStore(user)))).pipe(
             Stream.changes,
             Stream.map((online) => Message.ConnectionChanged({ online }))
           )
@@ -102,7 +103,7 @@ const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => (
       modelToDependencies: signedIn,
       dependenciesToStream: ({ userId }) =>
         whenSignedIn(userId, (user) =>
-          Stream.unwrap(Effect.map(LocalStore, (local) => local.changes(user))).pipe(
+          Stream.unwrap(Effect.map(LocalStore, (local) => local.changes(ownStore(user)))).pipe(
             Stream.debounce(Duration.millis(150)),
             Stream.map(() => Message.StoreChanged())
           )

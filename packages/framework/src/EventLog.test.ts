@@ -7,6 +7,11 @@ import { migrations } from "./migrations.ts"
 import * as Database from "./Database.ts"
 import { EventLog } from "./EventLog.ts"
 import { EventLogRepo } from "./EventLogRepo.ts"
+import { StoreId } from "@sth-life/kernel/Ids.ts"
+
+const a = StoreId.make("01900000-0000-7000-8000-00000000000a")
+const b = StoreId.make("01900000-0000-7000-8000-00000000000b")
+const c = StoreId.make("01900000-0000-7000-8000-00000000000c")
 
 const event = (seq: number): LiveStoreEvent.Global.Encoded => ({
   name: "v1.Test",
@@ -34,21 +39,21 @@ describe("EventLog", () => {
       Effect.gen(function* () {
         const log = yield* EventLog
 
-        const head = yield* log.append("a", events(1, 2))
-        const again = yield* log.append("a", [event(2)]).pipe(Effect.flip)
-        const gap = yield* log.append("a", [event(3), event(5)]).pipe(Effect.flip)
-        const empty = yield* log.append("a", []).pipe(Effect.flip)
-        const other = yield* log.append("b", [event(1)])
+        const head = yield* log.append(a, events(1, 2))
+        const again = yield* log.append(a, [event(2)]).pipe(Effect.flip)
+        const gap = yield* log.append(a, [event(3), event(5)]).pipe(Effect.flip)
+        const empty = yield* log.append(a, []).pipe(Effect.flip)
+        const other = yield* log.append(b, [event(1)])
 
         assert.strictEqual(head, 2)
         assert.deepStrictEqual([again.reason, again.head], ["ServerAhead", 2])
         assert.strictEqual(gap.reason, "BadBatch")
         assert.strictEqual(empty.reason, "BadBatch")
         assert.strictEqual(other, 1)
-        yield* log.append("c", [{ ...event(1), name: "v1.Other" }])
+        yield* log.append(c, [{ ...event(1), name: "v1.Other" }])
         assert.deepStrictEqual(
           [yield* log.storesWith("v1.Test"), yield* log.storesWith("v1.Other"), yield* log.storesWith("v1.None")],
-          [["a", "b"], ["c"], []]
+          [[a, b], [c], []]
         )
       }).pipe(Effect.provide(TestLayer))
   )
@@ -56,10 +61,10 @@ describe("EventLog", () => {
   it.effect("history comes in pages that say how many events are left", () =>
     Effect.gen(function* () {
       const log = yield* EventLog
-      yield* log.append("a", events(1, 205))
+      yield* log.append(a, events(1, 205))
 
-      const pages = yield* Stream.runCollect(log.pull("a", 0, false))
-      const later = yield* Stream.runCollect(log.pull("a", 204, false))
+      const pages = yield* Stream.runCollect(log.pull(a, 0, false))
+      const later = yield* Stream.runCollect(log.pull(a, 204, false))
 
       assert.deepStrictEqual(
         pages.map((page) => [page.batch.length, page.remaining]),
@@ -75,17 +80,17 @@ describe("EventLog", () => {
   it.effect("a live pull sends history, then each batch the store gets", () =>
     Effect.gen(function* () {
       const log = yield* EventLog
-      yield* log.append("a", [event(1)])
+      yield* log.append(a, [event(1)])
 
       const pulling = yield* Effect.forkChild(
         Stream.runCollect(
-          log.pull("a", 0, true).pipe(Stream.takeUntil((page) => page.batch.some((entry) => entry.seqNum === 3)))
+          log.pull(a, 0, true).pipe(Stream.takeUntil((page) => page.batch.some((entry) => entry.seqNum === 3)))
         )
       )
       yield* Effect.yieldNow
-      yield* log.append("b", [event(1)])
-      yield* log.append("a", [event(2)])
-      yield* log.append("a", [event(3)])
+      yield* log.append(b, [event(1)])
+      yield* log.append(a, [event(2)])
+      yield* log.append(a, [event(3)])
       const pages = yield* Fiber.join(pulling)
 
       assert.deepStrictEqual(seqs(pages), [1, 2, 3])
@@ -98,23 +103,23 @@ describe("EventLog", () => {
       const sql = yield* SqlClient.SqlClient
       yield* sql`DROP TABLE framework_events`
 
-      assert.isTrue(Exit.hasDies(yield* log.append("a", [event(1)]).pipe(Effect.exit)))
+      assert.isTrue(Exit.hasDies(yield* log.append(a, [event(1)]).pipe(Effect.exit)))
     }).pipe(Effect.provide(TestLayer))
   )
 
   it.effect("a phone ahead of the log, as after a restore from an older backup, is told it is ahead", () =>
     Effect.gen(function* () {
       const log = yield* EventLog
-      yield* log.append("a", [event(1)])
+      yield* log.append(a, [event(1)])
 
-      const pulled = yield* Stream.runCollect(log.pull("a", 3, false)).pipe(Effect.flip)
-      const pushed = yield* log.append("a", [event(4)]).pipe(Effect.flip)
+      const pulled = yield* Stream.runCollect(log.pull(a, 3, false)).pipe(Effect.flip)
+      const pushed = yield* log.append(a, [event(4)]).pipe(Effect.flip)
 
       assert.deepStrictEqual([pulled.reason, pulled.head], ["Behind", 1])
       assert.strictEqual(pushed.reason, "Behind")
       assert.isString(log.backendId)
       assert.deepStrictEqual(
-        (yield* Stream.runCollect(log.pull("a", 0, false))).map((page) => page.backendId),
+        (yield* Stream.runCollect(log.pull(a, 0, false))).map((page) => page.backendId),
         [log.backendId]
       )
     }).pipe(Effect.provide(TestLayer))

@@ -1,20 +1,21 @@
 import { BackendIdMismatchError, IsOfflineError, ServerAheadError, SyncBackend } from "@livestore/common"
 import { EventSequenceNumber } from "@livestore/common/schema"
 import type { LiveStoreEvent } from "@livestore/common/schema"
-import { Effect, Option, Ref, Schedule, Stream, SubscriptionRef } from "effect"
+import { Effect, Option, Ref, Schedule, Schema, Stream, SubscriptionRef } from "effect"
 import type { Scope } from "effect"
 import type { HttpClient } from "effect/http"
 import { KeyValueStore } from "effect/persistence"
 import type { SyncRejected } from "./SyncProtocol.ts"
+import { StoreId } from "@sth-life/kernel/Ids.ts"
 
 type Event = LiveStoreEvent.Global.Encoded
 
 type Page = { readonly batch: ReadonlyArray<Event>; readonly remaining: number; readonly backendId: string }
 
 export type Transport = {
-  pull(storeId: string, after: number, live: boolean): Stream.Stream<Page, IsOfflineError | SyncRejected>
+  pull(storeId: StoreId, after: number, live: boolean): Stream.Stream<Page, IsOfflineError | SyncRejected>
   send(
-    storeId: string,
+    storeId: StoreId,
     batch: ReadonlyArray<Event>
   ): Effect.Effect<{ readonly backendId: string }, SyncRejected | IsOfflineError>
 }
@@ -67,7 +68,8 @@ export const quietIsOffline = (transport: Transport): Transport => ({
 export const backend = (
   connect: Effect.Effect<Transport, never, Scope.Scope | HttpClient.HttpClient>
 ): SyncBackend.SyncBackendConstructor =>
-  Effect.fnUntraced(function* ({ storeId }) {
+  Effect.fnUntraced(function* (args) {
+    const storeId = yield* Schema.decodeEffect(StoreId)(args.storeId).pipe(Effect.orDie)
     const transport = yield* connect
     const kv = yield* KeyValueStore.KeyValueStore
     const stored = yield* kv.get(backendKey).pipe(Effect.orDie)

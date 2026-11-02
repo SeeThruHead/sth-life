@@ -6,6 +6,7 @@ import { EventLog } from "./EventLog.ts"
 import * as StoreCache from "./StoreCache.ts"
 import { backend } from "./SyncBackend.ts"
 import { Stores } from "./Stores.ts"
+import type { StoreId } from "@sth-life/kernel/Ids.ts"
 
 export const serverClientId = "server"
 
@@ -18,12 +19,12 @@ export const layer = (schema: LiveStoreSchema): Layer.Layer<Stores, never, Event
 
       const sync = backend(
         Effect.succeed({
-          pull: (storeId: string, after: number, live: boolean) => log.pull(storeId, after, live),
+          pull: (storeId: StoreId, after: number, live: boolean) => log.pull(storeId, after, live),
           send: (storeId, batch) => Effect.as(log.append(storeId, batch), { backendId: log.backendId })
         })
       )
 
-      const make = (storeId: string) =>
+      const make = (storeId: StoreId) =>
         createStore({
           schema,
           storeId,

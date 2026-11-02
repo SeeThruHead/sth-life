@@ -19,6 +19,7 @@ import { editEntry, recordEntry, scheduleEntry, transferEntry } from "./steps.ts
 import { enterEveryBudget } from "./entering.ts"
 import { EventSequenceNumber } from "@livestore/common/schema"
 import { EventLog } from "@sth-life/framework/EventLog.ts"
+import { StoreId } from "@sth-life/kernel/Ids.ts"
 
 const day = Day.make
 const missingAccount = AccountId.make("01900000-0000-7000-8000-0000000000a1")
@@ -622,7 +623,7 @@ describe("scheduled transactions", () => {
     Effect.gen(function* () {
       yield* atNow
       const log = yield* EventLog
-      yield* log.append("01900000-0000-7000-8000-0000000000aa", [
+      yield* log.append(StoreId.make("01900000-0000-7000-8000-0000000000aa"), [
         {
           name: "v1.BudgetCreated",
           args: { name: "Lost", currency: "CAD", firstMonth: "2026-10" },

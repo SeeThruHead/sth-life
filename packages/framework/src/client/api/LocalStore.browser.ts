@@ -3,7 +3,8 @@ import type { WebAdapterOptions } from "@livestore/adapter-web"
 import { createStore, makeShutdownDeferred, provideOtel, queryDb } from "@livestore/livestore"
 import type { LiveStoreSchema, ShutdownDeferred } from "@livestore/livestore"
 import { Deferred, Effect, Layer, Option, Queue, Ref, Schema, Scope, Stream } from "effect"
-import type { UserId } from "@sth-life/kernel/Ids.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
+import type { StoreId, UserId } from "@sth-life/kernel/Ids.ts"
 import * as StoreCache from "../../StoreCache.ts"
 import { LocalStore, NotSignedIn } from "./LocalStore.ts"
 
@@ -41,7 +42,7 @@ export const layer = (browser: Browser): Layer.Layer<LocalStore> =>
           Effect.forkIn(scope)
         )
 
-      const make = Effect.fnUntraced(function* (storeId: string) {
+      const make = Effect.fnUntraced(function* (storeId: StoreId) {
         const shutdown = yield* makeShutdownDeferred
         const store = yield* createStore({
           schema: browser.schema,
@@ -61,13 +62,14 @@ export const layer = (browser: Browser): Layer.Layer<LocalStore> =>
 
       const storeFor = yield* StoreCache.make(make)
 
-      const use = (userId: UserId) => Effect.tap(storeFor(userId), () => Ref.set(current, Option.some(userId)))
+      const use = (userId: UserId) =>
+        Effect.tap(storeFor(ownStore(userId)), () => Ref.set(current, Option.some(userId)))
 
       const user = Effect.flatMap(Ref.get(current), (found) => Effect.fromOption(found, () => new NotSignedIn()))
 
-      const changes = (userId: UserId) =>
+      const changes = (storeId: StoreId) =>
         Stream.unwrap(
-          Effect.map(storeFor(userId), (store) =>
+          Effect.map(storeFor(storeId), (store) =>
             Stream.callback<void>((queue) =>
               Effect.acquireRelease(
                 Effect.sync(() =>
@@ -79,9 +81,9 @@ export const layer = (browser: Browser): Layer.Layer<LocalStore> =>
           )
         )
 
-      const online = (userId: UserId) =>
+      const online = (storeId: StoreId) =>
         Stream.unwrap(
-          Effect.map(storeFor(userId), (store) =>
+          Effect.map(storeFor(storeId), (store) =>
             store.networkStatus.changes.pipe(
               Stream.map((status) => status.isConnected),
               Stream.changes,

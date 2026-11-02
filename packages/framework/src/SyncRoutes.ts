@@ -2,14 +2,17 @@ import { Effect, Layer, Stream } from "effect"
 import { RpcSerialization, RpcServer } from "effect/rpc"
 import * as Authentication from "./Authentication.ts"
 import { EventLog } from "./EventLog.ts"
+import { StoreAccess } from "./StoreAccess.ts"
+import type { Access } from "./StoreAccess.ts"
 import { Page, Sync, SyncRejected } from "./SyncProtocol.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
+import type { StoreId } from "@sth-life/kernel/Ids.ts"
 
 const wrongStore = new SyncRejected({ reason: "WrongStore", head: 0 })
 
-const owned = Effect.fnUntraced(function* (storeId: string) {
+const owned = Effect.fnUntraced(function* (access: Access, storeId: StoreId) {
   const actor = yield* Actor
-  if (actor.userId !== storeId) return yield* wrongStore
+  if (!(yield* access.owns(actor.userId, storeId))) return yield* wrongStore
 
   return storeId
 })
@@ -25,17 +28,18 @@ export const withHeartbeat = <E, R>(
 export const handlers = Sync.toLayer(
   Effect.gen(function* () {
     const log = yield* EventLog
+    const access = yield* StoreAccess
 
     return {
       Pull: ({ storeId, after, live }) =>
         Stream.unwrap(
-          Effect.map(owned(storeId), (store) =>
+          Effect.map(owned(access, storeId), (store) =>
             live ? withHeartbeat(log.pull(store, after, true), log.backendId) : log.pull(store, after, false)
           )
         ),
       Push: Effect.fn("Sync.Push")(function* ({ storeId, batch }) {
         yield* Effect.annotateCurrentSpan("events", batch.map((event) => event.name).join(","))
-        const head = yield* log.append(yield* owned(storeId), batch)
+        const head = yield* log.append(yield* owned(access, storeId), batch)
 
         return { head, backendId: log.backendId }
       })

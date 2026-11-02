@@ -12,6 +12,8 @@ import { EventLog } from "./EventLog.ts"
 import { EventLogRepo } from "./EventLogRepo.ts"
 import { migrations } from "./migrations.ts"
 import { Sync } from "./SyncProtocol.ts"
+import { StoreId, ownStore } from "@sth-life/kernel/Ids.ts"
+import { StoreAccess } from "./StoreAccess.ts"
 import { handlers, withHeartbeat } from "./SyncRoutes.ts"
 
 const event = (seq: number): LiveStoreEvent.Global.Encoded => ({
@@ -33,21 +35,21 @@ const Server = Layer.mergeAll(handlers, signedIn).pipe(
   Layer.provide(Database.layer({ filename: ":memory:", migrations }))
 )
 
-const ownStore = someone.userId
+const mine = ownStore(someone.userId)
+const elsewhere = StoreId.make("01900000-0000-7000-8000-00000000e15e")
+const secondBudget = StoreId.make("01900000-0000-7000-8000-000000000b02")
 
 describe("SyncRoutes", () => {
   it.effect("pushes to and pulls from the caller's own store, and refuses anyone else's", () =>
     Effect.gen(function* () {
       const client = yield* RpcTest.makeClient(Sync)
 
-      const pushed = yield* client.Push({ storeId: ownStore, batch: [event(1)] })
-      const pages = yield* Stream.runCollect(client.Pull({ storeId: ownStore, after: 0, live: false }))
-      const live = yield* client
-        .Pull({ storeId: ownStore, after: 0, live: true })
-        .pipe(Stream.take(1), Stream.runCollect)
-      const pushElsewhere = yield* Effect.exit(client.Push({ storeId: "someone-else", batch: [event(1)] }))
+      const pushed = yield* client.Push({ storeId: mine, batch: [event(1)] })
+      const pages = yield* Stream.runCollect(client.Pull({ storeId: mine, after: 0, live: false }))
+      const live = yield* client.Pull({ storeId: mine, after: 0, live: true }).pipe(Stream.take(1), Stream.runCollect)
+      const pushElsewhere = yield* Effect.exit(client.Push({ storeId: elsewhere, batch: [event(1)] }))
       const pullElsewhere = yield* Effect.exit(
-        Stream.runCollect(client.Pull({ storeId: "someone-else", after: 0, live: false }))
+        Stream.runCollect(client.Pull({ storeId: elsewhere, after: 0, live: false }))
       )
 
       assert.strictEqual(pushed.head, 1)
@@ -62,6 +64,29 @@ describe("SyncRoutes", () => {
       assert.isTrue(Exit.isFailure(pushElsewhere))
       assert.isTrue(Exit.isFailure(pullElsewhere))
     }).pipe(Effect.scoped, Effect.provide(Server))
+  )
+
+  it.effect("an app can let a person reach more stores than their own", () =>
+    Effect.gen(function* () {
+      const client = yield* RpcTest.makeClient(Sync)
+
+      const pushed = yield* client.Push({ storeId: secondBudget, batch: [event(1)] })
+      const refused = yield* Effect.exit(client.Push({ storeId: elsewhere, batch: [event(1)] }))
+
+      assert.strictEqual(pushed.head, 1)
+      assert.isTrue(Exit.isFailure(refused))
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Server.pipe(
+          Layer.provide(
+            Layer.succeed(StoreAccess, {
+              owns: (userId, storeId) => Effect.succeed(userId === someone.userId && storeId === secondBudget)
+            })
+          )
+        )
+      )
+    )
   )
 
   it.effect("a quiet live pull gets an empty page every 5 seconds, so proxies don't close it", () =>

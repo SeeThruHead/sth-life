@@ -18,6 +18,7 @@ import * as Snapshot from "@sth-life/framework/Snapshot.ts"
 import { Stores } from "@sth-life/framework/Stores.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import type { UserId } from "../src/kernel/Ids.ts"
+import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 export const Crypto = TestCrypto.layer("budget").pipe(Layer.provide(BunCrypto.layer))
 
@@ -87,14 +88,14 @@ export const tokensOf = Effect.fnUntraced(function* (userId: UserId) {
 
 export const breakStoreTable = Effect.fnUntraced(function* (userId: UserId, table: string) {
   const stores = yield* Stores
-  const store = yield* stores.forStore(userId)
+  const store = yield* stores.forStore(ownStore(userId))
 
   store.query({ query: `DROP TABLE ${table}`, bindValues: {} })
 })
 
 export const corruptStoreRows = Effect.fnUntraced(function* (userId: UserId, table: string) {
   const stores = yield* Stores
-  const store = yield* stores.forStore(userId)
+  const store = yield* stores.forStore(ownStore(userId))
 
   store.query({ query: `UPDATE ${table} SET data = '{"broken":true}'`, bindValues: {} })
 })
