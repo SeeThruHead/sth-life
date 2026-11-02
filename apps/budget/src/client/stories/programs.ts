@@ -65,6 +65,7 @@ import {
   noted,
   renamed,
   targeted,
+  snoozedFor,
   withGroup
 } from "../../domains/configuration/Category.ts"
 import { BudgetMonth, assign, autoAssigned, movedMoney } from "../../domains/transactions/BudgetMonth.ts"
@@ -256,11 +257,13 @@ const applied = (story: BudgetStory, out: BudgetUi.OutMessage): BudgetStory =>
         month: autoAssigned(
           story.month,
           kind,
-          BudgetProps.goalsOf(story.groups).filter((goal) => categoryIds.includes(goal.categoryId))
+          BudgetProps.goalsOf(story.groups, story.month).filter((goal) => categoryIds.includes(goal.categoryId))
         )
       }),
     SaveTarget: ({ categoryId, target }) =>
       changed(story, { ...snapshot(story), groups: targeted(story.groups, categoryId, target) }),
+    SnoozeTarget: ({ categoryId, month }) =>
+      changed(story, { ...snapshot(story), groups: snoozedFor(story.groups, categoryId, month) }),
     SaveNote: ({ categoryId, note }) =>
       changed(story, { ...snapshot(story), groups: noted(story.groups, categoryId, note) }),
     Undo: () => undone(story),

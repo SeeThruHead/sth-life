@@ -8,6 +8,7 @@ import type { AccountId, CategoryId, TransactionId } from "../../kernel/Ids.ts"
 import type { Milliunits } from "../../kernel/Money.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
+import { neededIn } from "../../domains/configuration/Category.ts"
 import {
   TransferAmount,
   categoriesOf,
@@ -385,7 +386,7 @@ export const autoAssign = Effect.fnUntraced(function* (input: Action.Input<typeo
   const chosen = groups
     .flatMap((group) => group.categories)
     .filter((category) => input.categoryIds.length === 0 || input.categoryIds.includes(category.id))
-  const goals = chosen.map((category) => ({ categoryId: category.id, target: category.target?.amount ?? null }))
+  const goals = chosen.map((category) => ({ categoryId: category.id, target: neededIn(category, input.month) }))
   const amounts = autoAssignments(yield* transactions.month(actor.userId, input.month), input.kind, goals)
   yield* transactions.applyAssignments(actor.userId, input.month, amounts)
 

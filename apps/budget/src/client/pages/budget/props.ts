@@ -3,7 +3,7 @@ import { chosenSource, coverGroups, coverMonths, shortIn, sourcesOf, steppedFrom
 import type { PickerGroup } from "../../components/transactions/CategoryPicker.ts"
 import type { CoverLine, CoverMonths } from "../../components/budget/CoverPanel.ts"
 import * as Form from "@sth-life/framework/Form.ts"
-import { categoriesOf, targetDate } from "../../../domains/configuration/Category.ts"
+import { categoriesOf, neededIn, targetDate, targetIn } from "../../../domains/configuration/Category.ts"
 import type { Category, CategoryGroup, Target } from "../../../domains/configuration/Category.ts"
 import {
   assignedLastMonth,
@@ -121,13 +121,14 @@ export const categoryLine = (ui: Model, data: Data, category: Category): Categor
   const month = data.month
   const entry = monthOf(month, category.id)
   const spent = milliunits(Math.max(0, 0 - entry.activity))
-  const target = category.target?.amount ?? null
+  const target = neededIn(category, month.month)
+  const asked = targetIn(category, month.month)
   const status = statusOf({
     assigned: entry.assigned,
     spent,
     available: entry.available,
     target,
-    targetDate: category.target === null ? null : targetDate(category.target)
+    targetDate: asked === null ? null : targetDate(asked)
   })
 
   return {
@@ -190,7 +191,7 @@ const shown = (ui: Model, month: BudgetMonth, category: Category): boolean => {
   const query = ui.search.trim().toLowerCase()
   if (query !== "" && !category.name.toLowerCase().includes(query)) return false
 
-  return matches(ui.filter, category.target?.amount ?? null, monthOf(month, category.id))
+  return matches(ui.filter, neededIn(category, month.month), monthOf(month, category.id))
 }
 
 const visible = (data: Data, ui: Model): ReadonlyArray<CategoryGroup> =>
@@ -213,10 +214,11 @@ export const tableFrom = (data: Data, ui: Model): Table => ({
   groups: visible(data, ui).map((group) => groupLine(ui, data, group))
 })
 
-const goalsFor = (categories: ReadonlyArray<Category>): ReadonlyArray<Goal> =>
-  categories.map((category) => ({ categoryId: category.id, target: category.target?.amount ?? null }))
+const goalsFor = (categories: ReadonlyArray<Category>, month: BudgetMonth): ReadonlyArray<Goal> =>
+  categories.map((category) => ({ categoryId: category.id, target: neededIn(category, month.month) }))
 
-export const goalsOf = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<Goal> => goalsFor(categoriesOf(groups))
+export const goalsOf = (groups: ReadonlyArray<CategoryGroup>, month: BudgetMonth): ReadonlyArray<Goal> =>
+  goalsFor(categoriesOf(groups), month)
 
 const signed = (value: number): string => (value >= 0 ? `+${money(value)}` : money(value))
 
@@ -267,7 +269,7 @@ export const headerFrom = (data: Data, ui: Model): Header => {
       ui.opened._tag === "AssignMenu"
         ? Option.some({
             tab: ui.opened.tab,
-            underfunded: underfundedTotal(data.month, goalsOf(data.groups)),
+            underfunded: underfundedTotal(data.month, goalsOf(data.groups, data.month)),
             assignedLastMonth: money(assignedLastMonth(data.month, ids)),
             spentLastMonth: money(spentLastMonth(data.month, ids)),
             anyLastMonth: data.month.lastMonth.length > 0,
@@ -317,8 +319,11 @@ export type TargetShown =
       readonly tone: "good" | "warn" | "bad"
       readonly funded: string
       readonly stillNeeded: Option.Option<string>
+      readonly snooze: Snooze
     }
   | { readonly _tag: "Editing"; readonly draft: TargetDraft }
+
+export type Snooze = { readonly snoozed: boolean; readonly month: string }
 
 export type InspectorShown =
   | {
@@ -365,12 +370,12 @@ const toneOfShare = (share: number): "good" | "warn" | "bad" => {
   return share > 0.5 ? "warn" : "bad"
 }
 
-const targetShown = (ui: Model, category: Category, entry: CategoryMonth): TargetShown => {
+const targetShown = (ui: Model, category: Category, entry: CategoryMonth, month: Month): TargetShown => {
   if (Option.isSome(ui.inspector.editing)) return { _tag: "Editing", draft: ui.inspector.editing.value }
   const target = category.target
   if (target === null) return { _tag: "None" }
   const share = target.amount > 0 ? Math.min(1, entry.assigned / target.amount) : 0
-  const short = underfundedBy(target.amount, entry)
+  const short = underfundedBy(neededIn(category, month), entry)
 
   return {
     _tag: "Shown",
@@ -379,7 +384,8 @@ const targetShown = (ui: Model, category: Category, entry: CategoryMonth): Targe
     progress: share,
     tone: toneOfShare(share),
     funded: `${money(entry.assigned)} of ${money(target.amount)}`,
-    stillNeeded: short > 0 ? Option.some(money(short)) : Option.none()
+    stillNeeded: short > 0 ? Option.some(money(short)) : Option.none(),
+    snooze: { snoozed: targetIn(category, month) === null, month: monthTitle(month) }
   }
 }
 
@@ -395,7 +401,7 @@ const selectionOf = (data: Data, ui: Model): ReadonlyArray<Chosen> =>
 const singleShown = (data: Data, ui: Model, category: Category) => ({
   targetOpen: !ui.inspector.closed.includes("target"),
   hasTarget: category.target !== null,
-  target: targetShown(ui, category, monthOf(data.month, category.id)),
+  target: targetShown(ui, category, monthOf(data.month, category.id), data.month.month),
   notesOpen: !ui.inspector.closed.includes("notes"),
   note: Option.getOrElse(ui.inspector.note, () => category.note)
 })
@@ -408,7 +414,7 @@ const summaryOf = (data: Data, ui: Model): InspectorShown => {
     _tag: "Summary",
     totals: totalsShown(["Total Budgeted", "Total Activity", "Total Available"], totals),
     autoOpen: !ui.inspector.closed.includes("auto"),
-    underfunded: underfundedTotal(data.month, goalsOf(data.groups)) > 0,
+    underfunded: underfundedTotal(data.month, goalsOf(data.groups, data.month)) > 0,
     lastMonth: assignedLastMonth(data.month, ids) > 0,
     spentLastMonth: spentLastMonth(data.month, ids) > 0,
     anyAssigned: totals.assigned !== 0,
@@ -432,7 +438,7 @@ export const inspectorFrom = (data: Data, ui: Model): InspectorShown => {
     totals: totalsShown(["Assigned", "Activity", "Available"], totals),
     single: single ? Option.some(singleShown(data, ui, first.category)) : Option.none(),
     autoOpen: !ui.inspector.closed.includes("auto"),
-    underfunded: shownAmount(underfundedTotal(data.month, goalsFor(chosen))),
+    underfunded: shownAmount(underfundedTotal(data.month, goalsFor(chosen, data.month))),
     assignedLastMonth: shownAmount(assignedLastMonth(data.month, ids)),
     spentLastMonth: shownAmount(spentLastMonth(data.month, ids)),
     anyAssigned: totals.assigned !== 0,

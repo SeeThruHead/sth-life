@@ -298,7 +298,7 @@ describe("traces", () => {
     }).pipe(Effect.provide(Traced))
   )
 
-  it.effect("setting a target checks the category exists and records the target on the person's store", () =>
+  it.effect("setting or snoozing a target checks the category exists and records it on the person's store", () =>
     Effect.gen(function* () {
       yield* atNow
       const run = yield* signedUp
@@ -321,6 +321,21 @@ describe("traces", () => {
         ),
         "SetTarget > LiveStore.commit"
       ])
+      assert.deepStrictEqual(
+        yield* traceOf(Configuration.snoozeTarget.run({ categoryId: rent.id, month: Month.make("2026-10") }).pipe(run)),
+        [
+          ...under(
+            "SnoozeTarget",
+            inTransaction(
+              under("Configuration.snoozeTarget", [
+                ...under("Configuration.requireCategory", storedRead),
+                "ConfigurationRepo.record"
+              ])
+            )
+          ),
+          "SnoozeTarget > LiveStore.commit"
+        ]
+      )
     }).pipe(Effect.provide(Traced))
   )
 

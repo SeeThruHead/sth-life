@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Schema } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { dollars } from "../../kernel/Money.ts"
+import { Month } from "../../kernel/Month.ts"
 import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
 import {
   CategoryName,
@@ -9,6 +10,8 @@ import {
   GroupName,
   GroupNameInput,
   TargetDateInput,
+  neededIn,
+  targetIn,
   added,
   categoriesOf,
   groupOf,
@@ -21,6 +24,7 @@ import {
   shownGroups,
   targetDate,
   targeted,
+  snoozedFor,
   withGroup
 } from "./Category.ts"
 
@@ -76,6 +80,16 @@ describe("Category", () => {
     assert.isNull(targetDate({ _tag: "Monthly", amount: dollars(600), dueDay: 0, next: "refill" }))
   })
 
+  it("a snoozed target asks for nothing in the month it is snoozed for, and asks again in any other", () => {
+    const target = { _tag: "Monthly", amount: dollars(245), dueDay: 1, next: "set_aside" } as const
+    const snoozed = { target, snoozed: Month.make("2026-11") }
+    assert.isNull(targetIn(snoozed, Month.make("2026-11")))
+    assert.isNull(neededIn(snoozed, Month.make("2026-11")))
+    assert.deepStrictEqual(targetIn(snoozed, Month.make("2026-12")), target)
+    assert.strictEqual(neededIn({ target }, Month.make("2026-11")), dollars(245))
+    assert.isNull(neededIn({ target: null }, Month.make("2026-11")))
+  })
+
   it("the categories of every group, in order", () => {
     const groups = [group(1, [category(1), category(2)]), group(2, [category(3)])]
     assert.deepStrictEqual(
@@ -96,6 +110,9 @@ describe("Category", () => {
     )
     const target = { _tag: "Custom" as const, amount: dollars(50), behavior: "balance" as const }
     assert.deepStrictEqual(categoriesOf(targeted(groups, category(3).id, target)).at(-1)?.target, target)
+    const snoozed = snoozedFor(groups, category(3).id, Month.make("2026-11"))
+    assert.strictEqual(categoriesOf(snoozed).at(-1)?.snoozed, "2026-11")
+    assert.notProperty(categoriesOf(snoozedFor(snoozed, category(3).id, null)).at(-1), "snoozed")
     assert.strictEqual(categoriesOf(noted(groups, category(1).id, "Costco run")).at(0)?.note, "Costco run")
     assert.strictEqual(groupOf(groups, category(3).id)?.name, "G2")
     assert.isUndefined(groupOf(groups, category(4).id))

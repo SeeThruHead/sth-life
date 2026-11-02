@@ -49,6 +49,7 @@ export const tables = {
       hidden: integer({ default: 0 }),
       note: text({ default: "" }),
       target: text({ nullable: true }),
+      snoozed: text({ nullable: true }),
       position: real(),
       deleted: integer({ default: 0 })
     }
@@ -117,6 +118,8 @@ export const events = {
   }),
   targetSet: Events.synced({ name: "v1.TargetSet", schema: Schema.Struct({ ...category, target: Target }) }),
   targetRemoved: Events.synced({ name: "v1.TargetRemoved", schema: Schema.Struct(category) }),
+  targetSnoozed: Events.synced({ name: "v1.TargetSnoozed", schema: Schema.Struct({ ...category, month: Month }) }),
+  targetWoken: Events.synced({ name: "v1.TargetWoken", schema: Schema.Struct(category) }),
   categoryDeleted: Events.synced({
     name: "v1.CategoryDeleted",
     schema: Schema.Struct({ ...category, replacement: CategoryId })
@@ -161,6 +164,8 @@ export const materializers = State.SQLite.materializers(events, {
     tables.categories.update({ group_id: groupId, position }).where({ id }),
   "v1.TargetSet": ({ id, target }) => tables.categories.update({ target: targetJson(target) }).where({ id }),
   "v1.TargetRemoved": ({ id }) => tables.categories.update({ target: null }).where({ id }),
+  "v1.TargetSnoozed": ({ id, month }) => tables.categories.update({ snoozed: month }).where({ id }),
+  "v1.TargetWoken": ({ id }) => tables.categories.update({ snoozed: null }).where({ id }),
   "v1.CategoryDeleted": ({ id }) => tables.categories.update({ deleted: 1 }).where({ id }),
   "v1.CategoryRestored": ({ id }) => tables.categories.update({ deleted: 0 }).where({ id })
 })

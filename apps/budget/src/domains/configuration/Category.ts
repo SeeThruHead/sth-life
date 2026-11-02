@@ -3,6 +3,7 @@ import * as Private from "@sth-life/framework/Private.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
 import { Milliunits } from "../../kernel/Money.ts"
+import { Month } from "../../kernel/Month.ts"
 import { MoneyInput } from "../../kernel/MoneyInput.ts"
 
 const nameChecks = [
@@ -58,9 +59,18 @@ export const Category = Schema.Struct({
   name: CategoryName,
   hidden: Schema.Boolean,
   note: Schema.String,
-  target: Schema.NullOr(Target)
+  target: Schema.NullOr(Target),
+  snoozed: Schema.optionalKey(Month)
 })
 export type Category = typeof Category.Type
+
+type Targeted = { readonly target: Target | null; readonly snoozed?: Month }
+
+export const targetIn = (category: Targeted, month: Month): Target | null =>
+  category.snoozed === month ? null : category.target
+
+export const neededIn = (category: Targeted, month: Month): Milliunits | null =>
+  targetIn(category, month)?.amount ?? null
 
 export const CategoryGroup = Schema.Struct({
   id: CategoryGroupId,
@@ -134,6 +144,23 @@ export const targeted = (
   categoryId: CategoryId,
   target: Target | null
 ): ReadonlyArray<CategoryGroup> => changing(groups, categoryId, (category) => ({ ...category, target }))
+
+const withoutSnooze = (category: Category): Category => ({
+  id: category.id,
+  name: category.name,
+  hidden: category.hidden,
+  note: category.note,
+  target: category.target
+})
+
+export const snoozedFor = (
+  groups: ReadonlyArray<CategoryGroup>,
+  categoryId: CategoryId,
+  month: Month | null
+): ReadonlyArray<CategoryGroup> =>
+  changing(groups, categoryId, (category) =>
+    month === null ? withoutSnooze(category) : { ...category, snoozed: month }
+  )
 
 export const noted = (
   groups: ReadonlyArray<CategoryGroup>,

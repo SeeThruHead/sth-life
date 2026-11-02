@@ -282,6 +282,8 @@ const budgetCommands = (out: BudgetUi.OutMessage, budget: BudgetData): Update.Co
       return out.moves.map((move) => Commands.MoveMoney({ month: budget.month.month, move, fromMonth: out.fromMonth }))
     case "SaveTarget":
       return [Commands.SetTarget({ categoryId: out.categoryId, target: out.target, month })]
+    case "SnoozeTarget":
+      return [Commands.SnoozeTarget({ categoryId: out.categoryId, snoozed: out.month, month })]
     case "Rename":
       return [Commands.RenameCategory({ categoryId: out.categoryId, name: out.name, month })]
     case "SetHidden":

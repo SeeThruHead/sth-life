@@ -41,6 +41,7 @@ const CategoryRow = Schema.Struct({
   hidden: flag,
   note: Schema.String,
   target: Schema.NullOr(Schema.fromJsonString(Target)),
+  snoozed: Schema.NullOr(Month),
   position: Position
 })
 
@@ -67,6 +68,7 @@ export type StoredCategory = {
   readonly hidden: boolean
   readonly note: string
   readonly target: Target | null
+  readonly snoozed: Month | null
   readonly position: Position
 }
 
@@ -112,7 +114,7 @@ export class ConfigurationRepo extends Context.Service<
           )
           const categories = yield* read(
             store,
-            "SELECT id, group_id, name, hidden, note, target, position FROM configuration_categories WHERE deleted = 0 ORDER BY position",
+            "SELECT id, group_id, name, hidden, note, target, snoozed, position FROM configuration_categories WHERE deleted = 0 ORDER BY position",
             {},
             Schema.Array(CategoryRow)
           )
@@ -146,6 +148,7 @@ export class ConfigurationRepo extends Context.Service<
               hidden: row.hidden === 1,
               note: row.note,
               target: row.target,
+              snoozed: row.snoozed,
               position: row.position
             }))
           }

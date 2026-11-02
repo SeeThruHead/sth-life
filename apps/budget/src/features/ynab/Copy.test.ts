@@ -568,6 +568,29 @@ describe("copying what older or odd YNAB data looks like", () => {
   })
 })
 
+describe("snoozed targets", () => {
+  it("snoozes a target for the month YNAB snoozed it in, wakes it when YNAB does, and leaves an unchanged snooze alone", () => {
+    const snoozing = (at: string | null): YnabPlan => ({
+      ...plan,
+      groups: plan.groups.map((each) => ({
+        ...each,
+        categories: each.categories.map((entry) => (entry.id === "rent" ? { ...entry, goal_snoozed_at: at } : entry))
+      }))
+    })
+    const snoozed = copyPlan(snoozing("2026-11-02T07:50:00.000Z"), november, new Map())
+    const again = copyPlan(snoozing("2026-11-02T07:50:00.000Z"), november, snoozed.written)
+    const woken = copyPlan(snoozing(null), november, snoozed.written)
+    const before = copyPlan(plan, november, new Map())
+    const older = new Map([...before.written].map(([key, json]) => [key, json.replace(',"snoozed":null', "")]))
+    const later = copyPlan(snoozing("2026-11-02T07:50:00.000Z"), november, older)
+
+    expect(ofName(snoozed.events, "v1.TargetSnoozed")).toEqual([{ id: categoryId("rent"), month: "2026-11" }])
+    expect(ofName(again.events, "v1.TargetSnoozed")).toEqual([])
+    expect(ofName(woken.events, "v1.TargetWoken")).toEqual([{ id: categoryId("rent") }])
+    expect(ofName(later.events, "v1.TargetSnoozed")).toEqual([{ id: categoryId("rent"), month: "2026-11" }])
+  })
+})
+
 const goal = (extra: Partial<Category>) => targetOf(category("c", "C", { goal_target: 120000, ...extra }))
 
 describe("YNAB targets in Budget's terms", () => {

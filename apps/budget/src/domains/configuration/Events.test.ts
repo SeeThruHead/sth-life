@@ -87,50 +87,59 @@ describe("configuration events", () => {
     })
   )
 
-  it.effect("groups and categories are added, renamed, noted, hidden, shown, moved and given targets", () =>
-    Effect.gen(function* () {
-      const store = yield* freshStore
-      store.commit(
-        events.groupAdded({ id: bills, name: GroupName.make("Bills"), position: at(1) }),
-        events.groupAdded({ id: fun, name: GroupName.make("Fun"), position: at(2) }),
-        events.groupAdded({ id: fun, name: GroupName.make("Retry"), position: at(9) }),
-        events.groupRenamed({ id: bills, name: GroupName.make("Fixed Bills") }),
-        events.groupHidden({ id: fun }),
-        events.groupHidden({ id: bills }),
-        events.groupShown({ id: bills }),
-        events.groupMoved({ id: fun, position: at(0.5) }),
-        events.categoryAdded({ id: rent, groupId: bills, name: CategoryName.make("Rent"), position: at(1) }),
-        events.categoryAdded({ id: rent, groupId: fun, name: CategoryName.make("Retry"), position: at(9) }),
-        events.categoryAdded({ id: dining, groupId: bills, name: CategoryName.make("Dining"), position: at(2) }),
-        events.categoryRenamed({ id: dining, name: CategoryName.make("Dining Out") }),
-        events.categoryNoted({ id: rent, note: "Due on the 1st" }),
-        events.categoryHidden({ id: dining }),
-        events.categoryHidden({ id: rent }),
-        events.categoryShown({ id: rent }),
-        events.categoryMoved({ id: dining, groupId: fun, position: at(1) }),
-        events.targetSet({ id: rent, target: { _tag: "Monthly", amount: dollars(1800), dueDay: 1, next: "refill" } }),
-        events.targetSet({ id: dining, target: { _tag: "Custom", amount: dollars(150), behavior: "balance" } }),
-        events.targetRemoved({ id: dining })
-      )
+  it.effect(
+    "groups and categories are added, renamed, noted, hidden, shown, moved and given targets, which snooze and wake",
+    () =>
+      Effect.gen(function* () {
+        const store = yield* freshStore
+        store.commit(
+          events.groupAdded({ id: bills, name: GroupName.make("Bills"), position: at(1) }),
+          events.groupAdded({ id: fun, name: GroupName.make("Fun"), position: at(2) }),
+          events.groupAdded({ id: fun, name: GroupName.make("Retry"), position: at(9) }),
+          events.groupRenamed({ id: bills, name: GroupName.make("Fixed Bills") }),
+          events.groupHidden({ id: fun }),
+          events.groupHidden({ id: bills }),
+          events.groupShown({ id: bills }),
+          events.groupMoved({ id: fun, position: at(0.5) }),
+          events.categoryAdded({ id: rent, groupId: bills, name: CategoryName.make("Rent"), position: at(1) }),
+          events.categoryAdded({ id: rent, groupId: fun, name: CategoryName.make("Retry"), position: at(9) }),
+          events.categoryAdded({ id: dining, groupId: bills, name: CategoryName.make("Dining"), position: at(2) }),
+          events.categoryRenamed({ id: dining, name: CategoryName.make("Dining Out") }),
+          events.categoryNoted({ id: rent, note: "Due on the 1st" }),
+          events.categoryHidden({ id: dining }),
+          events.categoryHidden({ id: rent }),
+          events.categoryShown({ id: rent }),
+          events.categoryMoved({ id: dining, groupId: fun, position: at(1) }),
+          events.targetSet({ id: rent, target: { _tag: "Monthly", amount: dollars(1800), dueDay: 1, next: "refill" } }),
+          events.targetSet({ id: dining, target: { _tag: "Custom", amount: dollars(150), behavior: "balance" } }),
+          events.targetRemoved({ id: dining }),
+          events.targetSnoozed({ id: dining, month: Month.make("2026-10") }),
+          events.targetWoken({ id: dining }),
+          events.targetSnoozed({ id: rent, month: Month.make("2026-11") })
+        )
 
-      assert.deepStrictEqual(rows(store, "SELECT name, hidden FROM configuration_groups ORDER BY position"), [
-        { name: "Fun", hidden: 1 },
-        { name: "Fixed Bills", hidden: 0 }
-      ])
-      assert.deepStrictEqual(
-        rows(store, "SELECT name, group_id, hidden, note, target FROM configuration_categories ORDER BY name"),
-        [
-          { name: "Dining Out", group_id: fun, hidden: 1, note: "", target: null },
-          {
-            name: "Rent",
-            group_id: bills,
-            hidden: 0,
-            note: "Due on the 1st",
-            target: '{"_tag":"Monthly","amount":1800000,"dueDay":1,"next":"refill"}'
-          }
-        ]
-      )
-    })
+        assert.deepStrictEqual(rows(store, "SELECT name, hidden FROM configuration_groups ORDER BY position"), [
+          { name: "Fun", hidden: 1 },
+          { name: "Fixed Bills", hidden: 0 }
+        ])
+        assert.deepStrictEqual(
+          rows(
+            store,
+            "SELECT name, group_id, hidden, note, target, snoozed FROM configuration_categories ORDER BY name"
+          ),
+          [
+            { name: "Dining Out", group_id: fun, hidden: 1, note: "", target: null, snoozed: null },
+            {
+              name: "Rent",
+              group_id: bills,
+              hidden: 0,
+              note: "Due on the 1st",
+              target: '{"_tag":"Monthly","amount":1800000,"dueDay":1,"next":"refill"}',
+              snoozed: "2026-11"
+            }
+          ]
+        )
+      })
   )
 
   it.effect("a group is deleted only once it has no categories left, even when the delete arrives first", () =>

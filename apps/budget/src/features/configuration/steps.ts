@@ -23,7 +23,8 @@ import type {
   ReopenAccount,
   SetCategoryHidden,
   SetEnteredCleared,
-  SetTarget
+  SetTarget,
+  SnoozeTarget
 } from "./contract.ts"
 
 export const getBudget = Effect.fnUntraced(function* (input: Action.Input<typeof GetBudget>) {
@@ -144,6 +145,13 @@ export const setCategoryHidden = Effect.fnUntraced(function* (input: Action.Inpu
   const configuration = yield* Configuration
 
   return yield* configuration.setCategoryHidden(actor.userId, input.categoryId, input.hidden)
+})
+
+export const snoozeTarget = Effect.fnUntraced(function* (input: Action.Input<typeof SnoozeTarget>) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+
+  yield* configuration.snoozeTarget(actor.userId, input.categoryId, input.month)
 })
 
 export const setTarget = Effect.fnUntraced(function* (input: Action.Input<typeof SetTarget>) {

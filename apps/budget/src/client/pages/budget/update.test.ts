@@ -18,7 +18,7 @@ import {
 } from "./props.ts"
 import { TargetMessage, draftOf, submitted, typedAmount } from "./target.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { GroupName } from "../../../domains/configuration/Category.ts"
+import { GroupName, snoozedFor } from "../../../domains/configuration/Category.ts"
 import { Message, OutMessage, initial, update } from "./update.ts"
 import type { Model, Return } from "./update.ts"
 
@@ -372,6 +372,21 @@ describe("budget page", () => {
       OutMessage.SaveTarget({ categoryId: gifts, target: null })
     )
     expect(run([Message.SavedTarget(), Message.DeletedTarget()]).outMessage).toBeUndefined()
+    const month = data.month.month
+    expect(run([Message.PressedSnooze()], chosen).outMessage).toEqual(
+      OutMessage.SnoozeTarget({ categoryId: gifts, month })
+    )
+    const sleeping = { ...data, groups: snoozedFor(data.groups, gifts, month) }
+    expect(update(chosen, Message.PressedSnooze(), sleeping).outMessage).toEqual(
+      OutMessage.SnoozeTarget({ categoryId: gifts, month: null })
+    )
+    expect(inspectorFrom(sleeping, chosen)).toMatchObject({
+      single: Option.some({ target: { stillNeeded: Option.none(), snooze: { snoozed: true } } })
+    })
+    expect(inspectorFrom(data, chosen)).toMatchObject({
+      single: Option.some({ target: { snooze: { snoozed: false } } })
+    })
+    expect(run([Message.PressedSnooze()]).outMessage).toBeUndefined()
     expect(run([Message.GotTarget({ message: TargetMessage.LeftAmount() })]).model).toEqual(initial)
 
     const coffeeOnly = run([Message.CheckedRow({ categoryId: Sample.categoryId(7) })]).model

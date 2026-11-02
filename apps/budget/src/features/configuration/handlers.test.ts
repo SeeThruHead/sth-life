@@ -72,6 +72,21 @@ describe("configuration actions", () => {
         const monthly = { _tag: "Monthly", amount: dollars(1200), dueDay: 1, next: "set_aside" } as const
         yield* Configuration.setTarget.run({ categoryId: rent.id, target: monthly }).pipe(run)
         const targeted = Option.getOrThrow(yield* budgetView(Option.none()).pipe(run))
+        yield* Configuration.snoozeTarget.run({ categoryId: rent.id, month: Month.make("2026-10") }).pipe(run)
+        const snoozed = Option.getOrThrow(yield* budgetView(Option.none()).pipe(run))
+        yield* Configuration.snoozeTarget.run({ categoryId: rent.id, month: null }).pipe(run)
+        const woken = Option.getOrThrow(yield* budgetView(Option.none()).pipe(run))
+        assert.deepStrictEqual(
+          [snoozed, woken].map((setup) => {
+            const found = setup.groups[0]?.categories.find((category) => category.id === rent.id)
+
+            return [found?.target, found?.snoozed]
+          }),
+          [
+            [monthly, Month.make("2026-10")],
+            [monthly, undefined]
+          ]
+        )
         yield* Configuration.setTarget.run({ categoryId: rent.id, target: null }).pipe(run)
         const cleared = Option.getOrThrow(yield* budgetView(Option.none()).pipe(run))
         assert.deepStrictEqual(
@@ -96,11 +111,12 @@ describe("configuration actions", () => {
             .run({ categoryId: missingCategory, name: CategoryName.make("Gone") })
             .pipe(run, Effect.flip),
           Configuration.setCategoryHidden.run({ categoryId: missingCategory, hidden: true }).pipe(run, Effect.flip),
-          Configuration.setTarget.run({ categoryId: missingCategory, target: null }).pipe(run, Effect.flip)
+          Configuration.setTarget.run({ categoryId: missingCategory, target: null }).pipe(run, Effect.flip),
+          Configuration.snoozeTarget.run({ categoryId: missingCategory, month: null }).pipe(run, Effect.flip)
         ])
         assert.deepStrictEqual(
           refused.map((error) => error._tag),
-          ["GroupNotFound", "CategoryNotFound", "CategoryNotFound", "CategoryNotFound"]
+          ["GroupNotFound", "CategoryNotFound", "CategoryNotFound", "CategoryNotFound", "CategoryNotFound"]
         )
 
         const budget = yield* Configuration.getBudget.run({ withHidden: true }).pipe(run)

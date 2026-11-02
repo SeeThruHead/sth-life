@@ -45,7 +45,8 @@ const groupsOf = (stored: Stored): ReadonlyArray<CategoryGroup> =>
         name: category.name,
         hidden: category.hidden,
         note: category.note,
-        target: category.target
+        target: category.target,
+        ...(category.snoozed === null ? {} : { snoozed: category.snoozed })
       }))
   }))
 
@@ -92,6 +93,7 @@ export class Configuration extends Context.Service<
       hidden: boolean
     ): Effect.Effect<CategoryEntry, CategoryNotFound>
     setTarget(userId: UserId, categoryId: CategoryId, target: Target | null): Effect.Effect<void, CategoryNotFound>
+    snoozeTarget(userId: UserId, categoryId: CategoryId, month: Month | null): Effect.Effect<void, CategoryNotFound>
     requireCategory(userId: UserId, categoryId: CategoryId): Effect.Effect<CategoryEntry, CategoryNotFound>
     requireMonth(userId: UserId, month: Month): Effect.Effect<StoredBudget, NoBudget | BeforeBudget>
     requireOpenAccount(userId: UserId, accountId: AccountId): Effect.Effect<Account, AccountNotFound | AccountClosed>
@@ -290,6 +292,17 @@ export class Configuration extends Context.Service<
         yield* repo.record(userId, change).pipe(Effect.orDie)
       })
 
+      const snoozeTarget = Effect.fn("Configuration.snoozeTarget")(function* (
+        userId: UserId,
+        categoryId: CategoryId,
+        month: Month | null
+      ) {
+        yield* requireCategory(userId, categoryId)
+        const change =
+          month === null ? events.targetWoken({ id: categoryId }) : events.targetSnoozed({ id: categoryId, month })
+        yield* repo.record(userId, change).pipe(Effect.orDie)
+      })
+
       const requireMonth = Effect.fn("Configuration.requireMonth")(function* (userId: UserId, month: Month) {
         const { budget } = yield* withBudget(userId)
         if (!budgets(budget.firstMonth, month)) return yield* new BeforeBudget({ month, firstMonth: budget.firstMonth })
@@ -341,6 +354,7 @@ export class Configuration extends Context.Service<
         renameCategory,
         setCategoryHidden,
         setTarget,
+        snoozeTarget,
         requireCategory,
         requireMonth,
         requireOpenAccount,

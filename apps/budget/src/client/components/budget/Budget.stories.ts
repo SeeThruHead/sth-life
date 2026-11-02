@@ -422,6 +422,24 @@ export const CategoryInspector: StoryObj = {
   }
 }
 
+export const SnoozedTarget: StoryObj = {
+  name: "Inspector, a target snoozed for the month",
+  render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "category"),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole("checkbox", { name: "Select 🎄 Gifts" }))
+    const inspector = await inspectorOf(canvasElement)
+    await expect(await inspector.findByText(/^Not needed in /)).toBeVisible()
+    await expect(inspector.getByText("Still Needed")).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Snooze" }))
+    await expect(await inspector.findByText(/^Snoozed for .*: it asks for nothing this month\.$/)).toBeVisible()
+    await expect(inspector.queryByText("Still Needed")).toBeNull()
+    await userEvent.click(inspector.getByRole("button", { name: "Wake" }))
+    await expect(await inspector.findByText("Still Needed")).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Snooze" }))
+    await expect(await inspector.findByRole("button", { name: "Wake" })).toBeVisible()
+  }
+}
+
 export const NewTargets: StoryObj = {
   name: "Inspector, creating each kind of target",
   render: (_args, { globals }: Context) => Programs.budgetScreen(appearanceOf(globals), "targets"),

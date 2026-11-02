@@ -27,7 +27,7 @@ import {
 import type { Header, InspectorShown, TargetShown } from "./props.ts"
 import { Inspector } from "../../components/budget/Inspector.ts"
 import { CoverPanel } from "../../components/budget/CoverPanel.ts"
-import type { ActionRow, InspectorProps, TargetBody } from "../../components/budget/Inspector.ts"
+import type { ActionRow, InspectorProps, Snoozing, TargetBody } from "../../components/budget/Inspector.ts"
 import { TargetEditor } from "../../components/budget/TargetEditor.ts"
 import { TargetMessage } from "./target.ts"
 import type { TargetDraft } from "./target.ts"
@@ -257,6 +257,17 @@ const editor = (look: Look, draft: TargetDraft, h: HtmlBuilder<Message>): Html =
 const body = (look: Look, shown: TargetShown, h: HtmlBuilder<Message>): TargetBody =>
   shown._tag === "Editing" ? { _tag: "Editing", editor: editor(look, shown.draft, h) } : shown
 
+const snoozing = (shown: TargetShown): Option.Option<Snoozing<Message>> => {
+  if (shown._tag !== "Shown") return Option.none()
+  const { snoozed, month } = shown.snooze
+
+  return Option.some({
+    note: snoozed ? `Snoozed for ${month}: it asks for nothing this month.` : `Not needed in ${month}?`,
+    label: snoozed ? "Wake" : "Snooze",
+    onPress: Message.PressedSnooze()
+  })
+}
+
 const auto = (label: string, amount: string, kind: AutoAssign, scope: Scope, enabled: boolean): ActionRow<Message> => ({
   label,
   amount,
@@ -302,7 +313,8 @@ const fromShown = (look: Look, shown: InspectorShown, h: HtmlBuilder<Message>): 
         single.target._tag === "Editing"
           ? Option.none()
           : Option.some({ label: single.hasTarget ? "Edit" : "Create Target", onPress: Message.StartedTarget() }),
-      body: body(look, single.target, h)
+      body: body(look, single.target, h),
+      snooze: snoozing(single.target)
     })),
     auto: section(shown.autoOpen, "auto"),
     autoRows: [

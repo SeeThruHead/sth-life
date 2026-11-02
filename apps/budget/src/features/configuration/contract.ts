@@ -113,6 +113,14 @@ export const SetTarget = Action.command("SetTarget", {
   error: CategoryNotFound
 })
 
+export const SnoozeTarget = Action.command("SnoozeTarget", {
+  description:
+    "Snooze a category's target for a month: that month it asks for nothing, is not underfunded and auto-assign skips it, and from the next month it asks again. month null wakes it. A category has at most one snoozed month.",
+  input: { categoryId: CategoryId, month: Schema.NullOr(Month) },
+  success: Schema.Void,
+  error: CategoryNotFound
+})
+
 export const ConfigurationApi = RpcGroup.make(
   GetBudget.rpc,
   CreateBudget.rpc,
@@ -124,7 +132,8 @@ export const ConfigurationApi = RpcGroup.make(
   AddCategory.rpc,
   RenameCategory.rpc,
   SetCategoryHidden.rpc,
-  SetTarget.rpc
+  SetTarget.rpc,
+  SnoozeTarget.rpc
 )
 
 export const ConfigurationTools = Toolkit.make(
@@ -138,5 +147,6 @@ export const ConfigurationTools = Toolkit.make(
   AddCategory.tool,
   RenameCategory.tool,
   SetCategoryHidden.tool,
-  SetTarget.tool
+  SetTarget.tool,
+  SnoozeTarget.tool
 )

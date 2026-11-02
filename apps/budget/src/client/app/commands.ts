@@ -241,6 +241,13 @@ export const SetTarget = Command.define("SetTarget", {
   execute: ({ categoryId, target, month }) => changed(ConfigurationSteps.setTarget({ categoryId, target }), month)
 })
 
+export const SnoozeTarget = Command.define("SnoozeTarget", {
+  args: { categoryId: CategoryId, snoozed: Schema.NullOr(Month), month: Schema.Option(Month) },
+  messages: [Message.Changed, Message.Failed],
+  execute: ({ categoryId, snoozed, month }) =>
+    changed(ConfigurationSteps.snoozeTarget({ categoryId, month: snoozed }), month)
+})
+
 export const Assign = Command.define("Assign", {
   args: { categoryId: CategoryId, month: Month, amount: Milliunits },
   messages: [Message.Changed, Message.Failed],

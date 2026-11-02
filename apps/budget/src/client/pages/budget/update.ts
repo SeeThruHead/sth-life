@@ -166,6 +166,7 @@ export const Message = defineMessageUnion({
   SavedTarget: {},
   CancelledTarget: {},
   DeletedTarget: {},
+  PressedSnooze: {},
   TypedNote: { text: Schema.String },
   LeftNote: {},
   ChoseFilter: { filter: Filter },
@@ -196,6 +197,7 @@ export const OutMessage = defineMessageUnion({
   StepMonth: { step: Schema.Literals([-1, 1]) },
   AutoAssign: { kind: AutoAssign, categoryIds: Schema.Array(CategoryId) },
   SaveTarget: { categoryId: CategoryId, target: Schema.NullOr(Target) },
+  SnoozeTarget: { categoryId: CategoryId, month: Schema.NullOr(Month) },
   SaveNote: { categoryId: CategoryId, note: Schema.String },
   Undo: {},
   Redo: {},
@@ -456,6 +458,20 @@ const targetOut = (model: Model, target: Target | null): Return =>
     })
   })
 
+const snoozedTarget = (model: Model, data: Data): Return =>
+  Option.match(single(model), {
+    onNone: () => ({ model }),
+    onSome: (categoryId) => {
+      const category = categoriesOf(data.groups).find((each) => each.id === categoryId)
+      const month = data.month.month
+
+      return {
+        model,
+        outMessage: OutMessage.SnoozeTarget({ categoryId, month: category?.snoozed === month ? null : month })
+      }
+    }
+  })
+
 const savedTarget = (model: Model): Return =>
   Option.match(model.inspector.editing, {
     onNone: () => ({ model }),
@@ -589,6 +605,7 @@ const respond = (model: Model, message: Message, data: Data): Return =>
       model: withInspector(model, { editing: Option.map(model.inspector.editing, (draft) => edited(draft, child)) })
     }),
     SavedTarget: () => savedTarget(model),
+    PressedSnooze: () => snoozedTarget(model, data),
     CancelledTarget: () => ({ model: withInspector(model, { editing: Option.none() }) }),
     DeletedTarget: () => targetOut(model, null),
     TypedNote: ({ text }) => ({ model: withInspector(model, { note: Option.some(text) }) }),

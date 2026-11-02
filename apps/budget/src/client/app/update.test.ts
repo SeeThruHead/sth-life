@@ -729,6 +729,11 @@ describe("the live budget", () => {
       Message.GotBudget({ message: BudgetUi.Message.DeletedTarget() })
     ])
     assert.deepStrictEqual(names(targeted), ["SetTarget"])
+    const snoozed = run(started, [
+      Message.GotBudget({ message: BudgetUi.Message.ClickedRow({ categoryId }) }),
+      Message.GotBudget({ message: BudgetUi.Message.PressedSnooze() })
+    ])
+    assert.deepStrictEqual(names(snoozed), ["SnoozeTarget"])
     assert.deepStrictEqual(names(looked), [])
     assert.strictEqual(budgetOf(looked.model).month.month, Sample.budget.month.month)
     assert.deepStrictEqual(

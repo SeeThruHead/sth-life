@@ -14,7 +14,8 @@ import {
   ReopenAccount,
   SetCategoryHidden,
   SetEnteredCleared,
-  SetTarget
+  SetTarget,
+  SnoozeTarget
 } from "./contract.ts"
 import * as Steps from "./steps.ts"
 
@@ -39,6 +40,7 @@ export const renameCategory = Handler.make(RenameCategory, Steps.renameCategory)
 export const setCategoryHidden = Handler.make(SetCategoryHidden, Steps.setCategoryHidden)
 
 export const setTarget = Handler.make(SetTarget, Steps.setTarget)
+export const snoozeTarget = Handler.make(SnoozeTarget, Steps.snoozeTarget)
 
 export const ConfigurationHandlers = ConfigurationApi.toLayer({
   GetBudget: getBudget.run,
@@ -51,7 +53,8 @@ export const ConfigurationHandlers = ConfigurationApi.toLayer({
   AddCategory: addCategory.run,
   RenameCategory: renameCategory.run,
   SetCategoryHidden: setCategoryHidden.run,
-  SetTarget: setTarget.run
+  SetTarget: setTarget.run,
+  SnoozeTarget: snoozeTarget.run
 })
 
 export const ConfigurationToolHandlers = ConfigurationTools.toLayer(
@@ -66,6 +69,7 @@ export const ConfigurationToolHandlers = ConfigurationTools.toLayer(
     AddCategory: Transport.tool(addCategory),
     RenameCategory: Transport.tool(renameCategory),
     SetCategoryHidden: Transport.tool(setCategoryHidden),
-    SetTarget: Transport.tool(setTarget)
+    SetTarget: Transport.tool(setTarget),
+    SnoozeTarget: Transport.tool(snoozeTarget)
   })
 )

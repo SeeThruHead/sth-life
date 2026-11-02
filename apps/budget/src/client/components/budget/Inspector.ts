@@ -113,6 +113,14 @@ const styles = stylex.create({
   rowAmount: { fontWeight: 600, fontVariantNumeric: "tabular-nums" },
   rowsDivider: { height: "1px", marginBlock: "4px", backgroundColor: colors.line },
   quiet: { margin: 0, fontSize: "12px", color: colors.inkFaint },
+  snooze: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "12px",
+    paddingBlockStart: "8px"
+  },
+  snoozeNote: { margin: 0, flex: 1, fontSize: "12px", color: colors.inkSoft },
   bar: { height: "7px", borderRadius: "999px", overflow: "hidden", backgroundColor: colors.empty },
   fill: { height: "100%", width: "var(--share)", borderRadius: "999px" },
   good: { backgroundColor: colors.sage },
@@ -148,6 +156,8 @@ export type Totals = {
 
 export type Section<M> = { readonly open: boolean; readonly toggle: M }
 
+export type Snoozing<M> = { readonly note: string; readonly label: string; readonly onPress: M }
+
 export type TargetBody =
   | { readonly _tag: "None" }
   | {
@@ -180,6 +190,7 @@ export type InspectorProps<M> =
         readonly section: Section<M>
         readonly action: Option.Option<{ readonly label: string; readonly onPress: M }>
         readonly body: TargetBody
+        readonly snooze: Option.Option<Snoozing<M>>
       }>
       readonly auto: Section<M>
       readonly autoRows: ReadonlyArray<ActionRow<M>>
@@ -335,7 +346,18 @@ const selection = <M>(h: HtmlBuilder<M>, props: Extract<InspectorProps<M>, { rea
               onNone: () => [],
               onSome: (action) => [SmallButton(h, { label: action.label, tone: "link", onPress: action.onPress })]
             }),
-            targetBody(h, target.body)
+            [
+              ...targetBody(h, target.body),
+              ...Option.match(target.snooze, {
+                onNone: () => [],
+                onSome: (snooze) => [
+                  h.div(sx(h, styles.snooze), [
+                    h.p(sx(h, styles.snoozeNote), [snooze.note]),
+                    SmallButton(h, { label: snooze.label, tone: "link", onPress: snooze.onPress })
+                  ])
+                ]
+              })
+            ]
           ),
           divider(h)
         ]

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 import type {
   Account as YnabAccount,
   Category as YnabCategory,
@@ -110,6 +110,7 @@ const CategoryValue = Schema.Struct({
   hidden: Schema.Boolean,
   note: Schema.String,
   target: Schema.NullOr(Target),
+  snoozed: Schema.NullOr(Month).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   position: Position
 })
 const PayeeValue = Schema.Struct({ id: PayeeId, name: Payee })
@@ -221,6 +222,9 @@ const groupKind: Kind<typeof GroupValue> = {
 const targetChange = (id: CategoryId, target: Target | null): Event =>
   target === null ? configuration.targetRemoved({ id }) : configuration.targetSet({ id, target })
 
+const snoozeChange = (id: CategoryId, month: Month | null): Event =>
+  month === null ? configuration.targetWoken({ id }) : configuration.targetSnoozed({ id, month })
+
 const categoryKind: Kind<typeof CategoryValue> = {
   prefix: "category:",
   schema: CategoryValue,
@@ -228,7 +232,8 @@ const categoryKind: Kind<typeof CategoryValue> = {
     configuration.categoryAdded({ id: value.id, groupId: value.groupId, name: value.name, position: value.position }),
     ...when(value.note !== "", () => configuration.categoryNoted({ id: value.id, note: value.note })),
     ...when(value.hidden, () => configuration.categoryHidden({ id: value.id })),
-    ...when(value.target !== null, () => targetChange(value.id, value.target))
+    ...when(value.target !== null, () => targetChange(value.id, value.target)),
+    ...when(value.snoozed !== null, () => snoozeChange(value.id, value.snoozed))
   ],
   changed: (before, after) => [
     ...when(before.name !== after.name, () => configuration.categoryRenamed({ id: after.id, name: after.name })),
@@ -239,7 +244,8 @@ const categoryKind: Kind<typeof CategoryValue> = {
     ...when(before.groupId !== after.groupId || before.position !== after.position, () =>
       configuration.categoryMoved({ id: after.id, groupId: after.groupId, position: after.position })
     ),
-    ...when(JSON.stringify(before.target) !== JSON.stringify(after.target), () => targetChange(after.id, after.target))
+    ...when(JSON.stringify(before.target) !== JSON.stringify(after.target), () => targetChange(after.id, after.target)),
+    ...when(before.snoozed !== after.snoozed, () => snoozeChange(after.id, after.snoozed))
   ],
   removed: (before) => when(!before.hidden, () => configuration.categoryHidden({ id: before.id }))
 }
@@ -352,6 +358,11 @@ const groupsWanted = (plan: YnabPlan): ReadonlyArray<Wanted<typeof GroupValue>> 
     }
   }))
 
+const snoozedOf = (category: YnabCategory): Month | null =>
+  category.goal_snoozed_at === undefined || category.goal_snoozed_at === null
+    ? null
+    : monthKey(category.goal_snoozed_at)
+
 const categoriesWanted = (plan: YnabPlan): ReadonlyArray<Wanted<typeof CategoryValue>> =>
   copiedGroups(plan).flatMap((group) =>
     liveCategories(group).map((category, at) => ({
@@ -363,6 +374,7 @@ const categoriesWanted = (plan: YnabPlan): ReadonlyArray<Wanted<typeof CategoryV
         hidden: category.hidden,
         note: category.note ?? "",
         target: targetOf(category),
+        snoozed: snoozedOf(category),
         position: Position.make(at + 1)
       }
     }))
