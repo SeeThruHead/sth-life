@@ -1,11 +1,11 @@
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   utimesSync,
   writeFileSync
 } from "node:fs"
@@ -177,15 +177,15 @@ describe("the real clock and machine", () => {
     rmSync(dir, { recursive: true })
   })
 
-  it("waits when the folder can't be written, until it can", async () => {
+  it("waits while the lock's place holds something that isn't a lock, until it is cleared", async () => {
     const dir = folder()
-    chmodSync(dir, 0o555)
+    symlinkSync(join(dir, "nowhere"), join(dir, "lock"))
     const admission = await admit(
       1,
       "node",
       { CI_GOVERNOR_DIR: dir },
       probe(),
-      clockFrom(1000, () => chmodSync(dir, 0o755))
+      clockFrom(1000, () => rmSync(join(dir, "lock")))
     )
 
     expect(admission.reasons).toEqual(["another run is being admitted"])
