@@ -96,7 +96,7 @@ describe("loading", () => {
     assert.deepStrictEqual(sessionOf(loadedOn(desk)).at, { _tag: "Budget" })
   })
 
-  it("a reload keeps the page you were on and clears any error", () => {
+  it("a reload keeps the page you were on and the error it followed, until it is dismissed", () => {
     const onSettings = update(loadedOn(phone), Message.Navigated({ destination: { _tag: "Settings" } })).model
     const failed = update(onSettings, Message.Failed({ error: "boom" }))
     assert.deepStrictEqual(names(failed), ["LoadAll"])
@@ -104,7 +104,8 @@ describe("loading", () => {
 
     const reloaded = update(failed.model, Message.Loaded({ data })).model
     assert.deepStrictEqual(sessionOf(reloaded).at, { _tag: "Settings" })
-    assert.deepStrictEqual(reloaded.notice, Option.none())
+    assert.deepStrictEqual(reloaded.notice, Option.some("boom"))
+    assert.deepStrictEqual(update(reloaded, Message.DismissedNotice()).model.notice, Option.none())
   })
 
   it("a failure before anything loaded shows a notice without reloading", () => {

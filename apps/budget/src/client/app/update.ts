@@ -77,7 +77,6 @@ const withData = (session: Ready, change: (data: Data) => Data): Ready => ({ ...
 const loaded = (model: Model, data: Data): Return => ({
   model: {
     ...model,
-    notice: Option.none(),
     offline: false,
     session: model.session._tag === "Ready" ? { ...model.session, data } : ready(data)
   },
