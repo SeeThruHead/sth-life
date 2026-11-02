@@ -512,6 +512,43 @@ const nothingToCover = (data: Data, at: Month | null): string => {
   return "No category has money to cover with, and Ready to Assign is empty."
 }
 
+export type AssignSheetShown = {
+  readonly categoryId: CategoryId
+  readonly name: string
+  readonly available: string
+  readonly amount: string
+  readonly typing: boolean
+  readonly need: Option.Option<string>
+  readonly snooze: Option.Option<boolean>
+}
+
+const typedShown = (text: string): string => {
+  const first = text.slice(0, 1)
+  if (first === "+" || first === "-") return `${first === "-" ? "−" : "+"} $${text.slice(1).trim()}`
+
+  return `$${text}`
+}
+
+export const assignSheetFrom = (data: Data, ui: Model): Option.Option<AssignSheetShown> => {
+  const opened = ui.opened
+  if (opened._tag !== "Assigning") return Option.none()
+  const category = categoriesOf(data.groups).find((each) => each.id === opened.categoryId)
+  if (category === undefined) return Option.none()
+  const month = data.month.month
+  const entry = monthOf(data.month, category.id)
+  const short = underfundedBy(neededIn(category, month), entry)
+
+  return Option.some({
+    categoryId: category.id,
+    name: category.name,
+    available: money(entry.available),
+    amount: opened.text === "" ? money(entry.assigned) : typedShown(opened.text),
+    typing: opened.text !== "",
+    need: short > 0 ? Option.some(`Assign ${money(short)} more to reach the target`) : Option.none(),
+    snooze: category.target === null ? Option.none() : Option.some(targetIn(category, month) === null)
+  })
+}
+
 export const coverFrom = (data: Data, ui: Model): Option.Option<CoverShown> => {
   const opened = ui.opened
   if (opened._tag !== "Covering") return Option.none()

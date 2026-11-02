@@ -10,20 +10,23 @@ import {
   GroupName,
   GroupNameInput,
   categoriesOf,
+  neededIn,
   shownGroups
 } from "../../../domains/configuration/Category.ts"
 import type { CategoryGroup } from "../../../domains/configuration/Category.ts"
 import {
   Budgeted,
+  KeypadKey,
   MovedAmount,
   assignedFrom,
   endKey,
   endOf,
   moveEnds,
+  pressedKey,
   sameEnd,
   typedAmount
 } from "../../../domains/transactions/Assigning.ts"
-import { AutoAssign, monthOf } from "../../../domains/transactions/BudgetMonth.ts"
+import { AutoAssign, monthOf, underfundedBy } from "../../../domains/transactions/BudgetMonth.ts"
 import type { BudgetMonth } from "../../../domains/transactions/BudgetMonth.ts"
 import { CategoryGroupId, CategoryId } from "../../../kernel/Ids.ts"
 import { Milliunits, milliunits } from "../../../kernel/Money.ts"
@@ -167,6 +170,9 @@ export const Message = defineMessageUnion({
   CancelledTarget: {},
   DeletedTarget: {},
   PressedSnooze: {},
+  PressedKey: { key: KeypadKey },
+  PressedNeed: {},
+  OpenedDetails: {},
   TypedNote: { text: Schema.String },
   LeftNote: {},
   ChoseFilter: { filter: Filter },
@@ -458,19 +464,50 @@ const targetOut = (model: Model, target: Target | null): Return =>
     })
   })
 
-const snoozedTarget = (model: Model, data: Data): Return =>
-  Option.match(single(model), {
+const assigningId = (model: Model): Option.Option<CategoryId> =>
+  model.opened._tag === "Assigning" ? Option.some(model.opened.categoryId) : Option.none()
+
+const keyed = (model: Model, key: KeypadKey): Model =>
+  model.opened._tag === "Assigning"
+    ? { ...model, opened: { ...model.opened, text: pressedKey(model.opened.text, key) } }
+    : model
+
+const filled = (model: Model, data: Data): Return =>
+  Option.match(assigningId(model), {
     onNone: () => ({ model }),
     onSome: (categoryId) => {
+      const next = { ...model, opened: closed }
       const category = categoriesOf(data.groups).find((each) => each.id === categoryId)
-      const month = data.month.month
+      const entry = monthOf(data.month, categoryId)
+      const short = category === undefined ? 0 : underfundedBy(neededIn(category, data.month.month), entry)
+      if (short <= 0) return { model: next }
 
-      return {
-        model,
-        outMessage: OutMessage.SnoozeTarget({ categoryId, month: category?.snoozed === month ? null : month })
-      }
+      return { model: next, outMessage: OutMessage.Assign({ categoryId, amount: milliunits(entry.assigned + short) }) }
     }
   })
+
+const details = (model: Model): Model =>
+  Option.match(assigningId(model), {
+    onNone: () => model,
+    onSome: (categoryId) => ({ ...model, opened: closed, selected: [categoryId] })
+  })
+
+const snoozedTarget = (model: Model, data: Data): Return =>
+  Option.match(
+    Option.orElse(assigningId(model), () => single(model)),
+    {
+      onNone: () => ({ model }),
+      onSome: (categoryId) => {
+        const category = categoriesOf(data.groups).find((each) => each.id === categoryId)
+        const month = data.month.month
+
+        return {
+          model,
+          outMessage: OutMessage.SnoozeTarget({ categoryId, month: category?.snoozed === month ? null : month })
+        }
+      }
+    }
+  )
 
 const savedTarget = (model: Model): Return =>
   Option.match(model.inspector.editing, {
@@ -606,6 +643,9 @@ const respond = (model: Model, message: Message, data: Data): Return =>
     }),
     SavedTarget: () => savedTarget(model),
     PressedSnooze: () => snoozedTarget(model, data),
+    PressedKey: ({ key }) => ({ model: keyed(model, key) }),
+    PressedNeed: () => filled(model, data),
+    OpenedDetails: () => ({ model: details(model) }),
     CancelledTarget: () => ({ model: withInspector(model, { editing: Option.none() }) }),
     DeletedTarget: () => targetOut(model, null),
     TypedNote: ({ text }) => ({ model: withInspector(model, { note: Option.some(text) }) }),

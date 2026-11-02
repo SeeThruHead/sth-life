@@ -581,10 +581,10 @@ const nameCell = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableMessa
   ])
 }
 
-const assignedCell = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableMessages<M>): Html =>
+const assignedCell = <M>(h: HtmlBuilder<M>, line: CategoryLine, messages: TableMessages<M>, compact: boolean): Html =>
   h.td(
     sx(h, styles.moneyCell),
-    line.opened._tag === "Assigning"
+    line.opened._tag === "Assigning" && !compact
       ? [
           InlineInput(h, {
             label: `Assigned to ${line.name}`,
@@ -723,7 +723,7 @@ const categoryRow = <M>(
         ]
       ),
       nameCell(h, line, messages, compact),
-      assignedCell(h, line, messages),
+      assignedCell(h, line, messages, compact),
       ...unlessCompact(compact, [activityCell(h, line, messages)]),
       availableCell(h, line, messages)
     ]

@@ -20,6 +20,7 @@ import { TargetMessage, draftOf, submitted, typedAmount } from "./target.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { GroupName, snoozedFor } from "../../../domains/configuration/Category.ts"
 import { Message, OutMessage, initial, update } from "./update.ts"
+import { assignSheetFrom } from "./props.ts"
 import type { Model, Return } from "./update.ts"
 
 const data = { groups: Sample.groups, month: Sample.february, ahead: [] }
@@ -95,6 +96,57 @@ describe("budget page", () => {
     expect(saved.model.opened).toEqual({ _tag: "Closed" })
     expect(saved.outMessage).toEqual(OutMessage.Assign({ categoryId: groceries, amount: dollars(510) }))
     expect(run([Message.Saved()], saved.model).outMessage).toBeUndefined()
+  })
+
+  it("on a phone the keypad types the amount, the need fills the target, and details opens the category", () => {
+    const gifts = Sample.categoryId(13)
+    const opened = run([Message.StartedAssigning({ categoryId: gifts })]).model
+    expect(assignSheetFrom(data, opened)).toEqual(
+      Option.some({
+        categoryId: gifts,
+        name: "🎄 Gifts",
+        available: "-$40.00",
+        amount: "$0.00",
+        typing: false,
+        need: Option.some("Assign $400.00 more to reach the target"),
+        snooze: Option.some(false)
+      })
+    )
+    const typed = run([Message.PressedKey({ key: "-" }), Message.PressedKey({ key: "5" })], opened).model
+    expect(assignSheetFrom(data, typed)).toMatchObject(Option.some({ amount: "− $5", typing: true }))
+    expect(assignSheetFrom(data, run([Message.PressedKey({ key: "5" })], opened).model)).toMatchObject(
+      Option.some({ amount: "$5" })
+    )
+    expect(
+      assignSheetFrom(data, run([Message.PressedKey({ key: "+" }), Message.PressedKey({ key: "9" })], opened).model)
+    ).toMatchObject(Option.some({ amount: "+ $9" }))
+    expect(run([Message.PressedNeed()], opened).outMessage).toEqual(
+      OutMessage.Assign({ categoryId: gifts, amount: dollars(400) })
+    )
+    expect(run([Message.PressedSnooze()], opened).outMessage).toEqual(
+      OutMessage.SnoozeTarget({ categoryId: gifts, month: data.month.month })
+    )
+    expect(run([Message.OpenedDetails()], opened).model).toMatchObject({
+      opened: { _tag: "Closed" },
+      selected: [gifts]
+    })
+
+    const funded = run([Message.StartedAssigning({ categoryId: Sample.categoryId(1) })]).model
+    expect(assignSheetFrom(data, funded)).toMatchObject(Option.some({ need: Option.none() }))
+    expect(run([Message.PressedNeed()], funded).outMessage).toBeUndefined()
+    const quiet = run([Message.StartedAssigning({ categoryId: coffee })]).model
+    expect(assignSheetFrom(data, quiet)).toMatchObject(Option.some({ snooze: Option.none() }))
+    expect(assignSheetFrom(data, run([Message.StartedAssigning({ categoryId: Sample.categoryId(99) })]).model)).toEqual(
+      Option.none()
+    )
+    expect(
+      run([Message.PressedNeed()], run([Message.StartedAssigning({ categoryId: Sample.categoryId(99) })]).model)
+        .outMessage
+    ).toBeUndefined()
+    expect(assignSheetFrom(data, initial)).toEqual(Option.none())
+    expect(run([Message.PressedKey({ key: "1" }), Message.PressedNeed(), Message.OpenedDetails()]).model).toEqual(
+      initial
+    )
   })
 
   it("an unchanged amount, an untouched or cleared cell, or nonsense closes the cell without sending anything, and escape cancels", () => {

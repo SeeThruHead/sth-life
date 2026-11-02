@@ -29,9 +29,28 @@ When("I add the category {string} to {string}", async ({ page }, name: string, g
   await page.getByRole("button", { name: "Save" }).click()
 })
 
+const keyNames: Readonly<Record<string, string>> = {
+  ".": "Decimal point",
+  "+": "Add to what's assigned",
+  "-": "Take from what's assigned"
+}
+
+const keyIn = async (page: Page, name: string, amount: string) => {
+  const sheet = page.getByRole("dialog", { name: `Assign to ${name}` })
+  await sheet.getByRole("button", { name: "Delete the last digit" }).waitFor()
+  const keys = amount.replaceAll(",", "").split("")
+  await keys.reduce(
+    (pressed, key) =>
+      pressed.then(() => sheet.getByRole("button", { name: keyNames[key] ?? key, exact: true }).click()),
+    Promise.resolve()
+  )
+  await sheet.getByRole("button", { name: "Done" }).click()
+}
+
 When("I assign {string} to {string}", async ({ page }, amount: string, name: string) => {
   await onBudget(page)
   await page.getByRole("button", { name: new RegExp(`^Assigned to ${name}: `) }).click()
+  if ((page.viewportSize()?.width ?? 0) < 960) return keyIn(page, name, amount)
   await page.getByRole("textbox", { name: `Assigned to ${name}` }).fill(amount)
   await page.getByRole("textbox", { name: `Assigned to ${name}` }).press("Enter")
 })

@@ -55,6 +55,12 @@ const kept = (typed: string, character: string): boolean => {
 export const typedAmount = (raw: string): string =>
   raw.split("").reduce((typed, character) => (kept(typed, character) ? `${typed}${character}` : typed), "")
 
+export const KeypadKey = Schema.Literals(["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "+", "-", "back"])
+export type KeypadKey = typeof KeypadKey.Type
+
+export const pressedKey = (text: string, key: KeypadKey): string =>
+  key === "back" ? text.slice(0, -1) : typedAmount(`${text}${key}`)
+
 export const MovedAmount = Milliunits.check(Schema.isGreaterThan(0, { message: "Move more than zero" }))
 export type MovedAmount = typeof MovedAmount.Type
 

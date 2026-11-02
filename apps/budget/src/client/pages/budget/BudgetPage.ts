@@ -16,6 +16,7 @@ import { CategoryGroupId, CategoryId } from "../../../kernel/Ids.ts"
 import { FocusFirstControl, FocusInput, KeepOnScreen } from "./mounts.ts"
 import {
   addingGroup,
+  assignSheetFrom,
   coverFrom,
   editorChoices,
   escapeClears,
@@ -27,6 +28,7 @@ import {
 import type { Header, InspectorShown, TargetShown } from "./props.ts"
 import { Inspector } from "../../components/budget/Inspector.ts"
 import { CoverPanel } from "../../components/budget/CoverPanel.ts"
+import { AssignSheet } from "../../components/budget/AssignSheet.ts"
 import type { ActionRow, InspectorProps, Snoozing, TargetBody } from "../../components/budget/Inspector.ts"
 import { TargetEditor } from "../../components/budget/TargetEditor.ts"
 import { TargetMessage } from "./target.ts"
@@ -202,6 +204,31 @@ const coverPanel = (props: ScreenProps, h: HtmlBuilder<Message>): ReadonlyArray<
     ]
   })
 
+const assignSheet = (props: ScreenProps, h: HtmlBuilder<Message>): ReadonlyArray<Html> => {
+  if (props.phone !== true) return []
+
+  return Option.match(assignSheetFrom(props.data, props.ui), {
+    onNone: () => [],
+    onSome: (shown) =>
+      AssignSheet(h, {
+        name: shown.name,
+        available: shown.available,
+        amount: shown.amount,
+        typing: shown.typing,
+        need: Option.map(shown.need, (text) => ({ text, onPress: Message.PressedNeed() })),
+        snooze: Option.map(shown.snooze, (snoozed) => ({
+          label: snoozed ? "Wake target" : "Snooze target",
+          onPress: Message.PressedSnooze()
+        })),
+        onMove: Message.ShowedMoveMoney({ categoryId: shown.categoryId }),
+        onDetails: Message.OpenedDetails(),
+        onKey: (key) => Message.PressedKey({ key }),
+        onDone: Message.Saved(),
+        onCancel: Message.Cancelled()
+      })
+  })
+}
+
 const swipeMessages = {
   start: (x: number, y: number) => Message.StartedSwipe({ x, y }),
   end: (x: number, y: number) => Message.EndedSwipe({ x, y })
@@ -216,7 +243,7 @@ export const screen = (everything: ScreenProps, h: HtmlBuilder<Message>): Html =
     bar: categoryBar(props, h),
     table: props.loading === true ? BudgetSkeleton(h) : table(props, h),
     below: props.loading === true ? [] : hidden(everything, h),
-    overlays: coverPanel(props, h),
+    overlays: [...coverPanel(props, h), ...assignSheet(props, h)],
     inspector: inspector(props, h),
     phone: props.phone === true,
     selecting: inspectorFrom(props.data, props.ui)._tag === "Selection",

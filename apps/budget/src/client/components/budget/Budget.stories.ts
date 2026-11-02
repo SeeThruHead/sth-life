@@ -608,6 +608,60 @@ export const Phone: StoryObj = {
   }
 }
 
+export const PhoneAssign: StoryObj = {
+  parameters: { layout: "centered" },
+  name: "Budget screen on a phone, assigning from the keypad sheet",
+  render: (_args, { globals }: Context) => Programs.phoneBudget(appearanceOf(globals), "assign"),
+  play: async ({ canvas, userEvent }) => {
+    const table = within(await canvas.findByRole("table", { name: "Budget" }))
+    await userEvent.click(table.getByRole("button", { name: "Assigned to 🎄 Gifts: $0.00" }))
+    const sheet = within(await canvas.findByRole("dialog", { name: "Assign to 🎄 Gifts" }))
+    await expect(table.queryByRole("textbox")).toBeNull()
+    await waitFor(() => expect(sheet.getByRole("status", { name: "Assigned amount" })).toHaveTextContent("$0.00"))
+    await userEvent.click(sheet.getByRole("button", { name: "Done" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: /^Assign to/ })).toBeNull())
+    await expect(table.getByRole("button", { name: "Assigned to 🎄 Gifts: $0.00" })).toBeVisible()
+
+    await userEvent.click(table.getByRole("button", { name: "Assigned to 🎄 Gifts: $0.00" }))
+    const again = within(await canvas.findByRole("dialog", { name: "Assign to 🎄 Gifts" }))
+    await userEvent.click(again.getByRole("button", { name: "Assign $400.00 more to reach the target" }))
+    await expect(await table.findByRole("button", { name: "Assigned to 🎄 Gifts: $400.00" })).toBeVisible()
+
+    await userEvent.click(table.getByRole("button", { name: "Assigned to 🎄 Gifts: $400.00" }))
+    const typing = within(await canvas.findByRole("dialog", { name: "Assign to 🎄 Gifts" }))
+    await userEvent.click(typing.getByRole("button", { name: "Take from what's assigned" }))
+    await userEvent.click(typing.getByRole("button", { name: "5" }))
+    await userEvent.click(typing.getByRole("button", { name: "0" }))
+    await userEvent.click(typing.getByRole("button", { name: "Delete the last digit" }))
+    await userEvent.click(typing.getByRole("button", { name: "0" }))
+    await waitFor(() => expect(typing.getByRole("status", { name: "Assigned amount" })).toHaveTextContent("− $50"))
+    await userEvent.click(typing.getByRole("button", { name: "Done" }))
+    await expect(await table.findByRole("button", { name: "Assigned to 🎄 Gifts: $350.00" })).toBeVisible()
+
+    await userEvent.click(table.getByRole("button", { name: "Assigned to 🎄 Gifts: $350.00" }))
+    const details = within(await canvas.findByRole("dialog", { name: "Assign to 🎄 Gifts" }))
+    await userEvent.click(details.getByRole("button", { name: "Details" }))
+    const inspector = within(await canvas.findByRole("dialog", { name: "Inspector" }))
+    await expect(await inspector.findByRole("heading", { name: "🎄 Gifts" })).toBeVisible()
+    await userEvent.click(inspector.getByRole("button", { name: "Close inspector" }))
+
+    await userEvent.click(table.getByRole("button", { name: "Assigned to 🎄 Gifts: $350.00" }))
+    const last = within(await canvas.findByRole("dialog", { name: "Assign to 🎄 Gifts" }))
+    await userEvent.click(last.getByRole("button", { name: "Snooze target" }))
+    await expect(await last.findByRole("button", { name: "Wake target" })).toBeVisible()
+    await expect(last.queryByRole("button", { name: /more to reach the target/ })).toBeNull()
+    await userEvent.click(last.getByRole("button", { name: "Cancel" }))
+    await waitFor(() => expect(canvas.queryByRole("dialog", { name: /^Assign to/ })).toBeNull())
+
+    await userEvent.click(table.getByRole("button", { name: "Assigned to 🛒 Groceries: $500.00" }))
+    const open = within(await canvas.findByRole("dialog", { name: "Assign to 🛒 Groceries" }))
+    await userEvent.click(open.getByRole("button", { name: "1" }))
+    await userEvent.click(open.getByRole("button", { name: "2" }))
+    await userEvent.click(open.getByRole("button", { name: "5" }))
+    await waitFor(() => expect(open.getByRole("status", { name: "Assigned amount" })).toHaveTextContent("$125"))
+  }
+}
+
 const swipe = async (element: Element, from: number, to: number) => {
   await fireEvent.pointerDown(element, { screenX: from, screenY: 400, pointerId: 1, isPrimary: true })
   await fireEvent.pointerUp(element, { screenX: to, screenY: 410, pointerId: 1, isPrimary: true })

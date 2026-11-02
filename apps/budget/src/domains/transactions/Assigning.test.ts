@@ -14,8 +14,10 @@ import {
   moveEnds,
   sameEnd,
   shortTotal,
-  typedAmount
+  typedAmount,
+  pressedKey
 } from "./Assigning.ts"
+import type { KeypadKey } from "./Assigning.ts"
 
 const current = dollars(200)
 
@@ -24,6 +26,15 @@ describe("Assigning", () => {
     assert.deepStrictEqual(assignedFrom("350", current), Option.some(dollars(350)))
     assert.deepStrictEqual(assignedFrom(" 12.5 ", current), Option.some(dollars(12.5)))
     assert.deepStrictEqual(assignedFrom("", current), Option.some(dollars(0)))
+  })
+
+  it("the keypad types an amount a key at a time, takes + or - only first, and takes back the last key", () => {
+    const keys: ReadonlyArray<KeypadKey> = ["+", "2", "0", "9", ".", "5", ".", "-"]
+    const typed = keys.reduce(pressedKey, "")
+    assert.strictEqual(typed, "+209.5")
+    assert.strictEqual(pressedKey(typed, "back"), "+209.")
+    assert.strictEqual(pressedKey("", "back"), "")
+    assert.deepStrictEqual(assignedFrom(typed, current), Option.some(dollars(409.5)))
   })
 
   it("starting with an operator works from what is assigned now", () => {
