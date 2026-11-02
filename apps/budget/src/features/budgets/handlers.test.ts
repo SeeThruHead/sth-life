@@ -21,43 +21,45 @@ const missing = BudgetId.make("01900000-0000-7000-8000-0000000000dd")
 const named = (budgets: ReadonlyArray<{ readonly name: string | null }>) => budgets.map((budget) => budget.name)
 
 describe("budget actions", () => {
-  it.effect("a person starts with one budget, adds an empty and a named one, and switches between them", () =>
-    Effect.gen(function* () {
-      yield* atNow
-      const actor = yield* signedIn
-      const run = asActor(actor)
-      const first = firstBudget(actor.userId)
+  it.effect(
+    "a person starts with one budget, adds one called New budget and a named one, and switches between them",
+    () =>
+      Effect.gen(function* () {
+        yield* atNow
+        const actor = yield* signedIn
+        const run = asActor(actor)
+        const first = firstBudget(actor.userId)
 
-      assert.deepStrictEqual(yield* Budget.listBudgets.run({}).pipe(run), {
-        open: first,
-        budgets: [{ id: first, name: null }]
-      })
-      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+        assert.deepStrictEqual(yield* Budget.listBudgets.run({}).pipe(run), {
+          open: first,
+          budgets: [{ id: first, name: null }]
+        })
+        yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
 
-      const empty = yield* Budget.newBudget.run({}).pipe(run)
-      const emptyRead = yield* Configuration.getBudget.run({}).pipe(run, Effect.flip)
-      const side = yield* Budget.newBudget.run({ name: BudgetName.make("Side") }).pipe(run)
-      const sideRead = yield* Configuration.getBudget.run({}).pipe(run)
-      const listed = yield* Budget.listBudgets.run({}).pipe(run)
-      const unnamed = yield* Budget.listBudgets.run({ names: false }).pipe(run)
+        const empty = yield* Budget.newBudget.run({}).pipe(run)
+        const emptyRead = yield* Configuration.getBudget.run({}).pipe(run)
+        const side = yield* Budget.newBudget.run({ name: BudgetName.make("Side") }).pipe(run)
+        const sideRead = yield* Configuration.getBudget.run({}).pipe(run)
+        const listed = yield* Budget.listBudgets.run({}).pipe(run)
+        const unnamed = yield* Budget.listBudgets.run({ names: false }).pipe(run)
 
-      yield* Budget.openBudget.run({ budgetId: first }).pipe(run)
-      const home = yield* Configuration.getBudget.run({}).pipe(run)
-      const refused = yield* Budget.openBudget.run({ budgetId: missing }).pipe(run, Effect.flip)
+        yield* Budget.openBudget.run({ budgetId: first }).pipe(run)
+        const home = yield* Configuration.getBudget.run({}).pipe(run)
+        const refused = yield* Budget.openBudget.run({ budgetId: missing }).pipe(run, Effect.flip)
 
-      assert.strictEqual(emptyRead._tag, "NoBudget")
-      assert.strictEqual(sideRead.name, "Side")
-      assert.strictEqual(sideRead.firstMonth, Month.make("2026-10"))
-      assert.deepStrictEqual(listed.open, side.budgetId)
-      assert.deepStrictEqual(
-        listed.budgets.map((budget) => budget.id),
-        [first, empty.budgetId, side.budgetId]
-      )
-      assert.deepStrictEqual(named(listed.budgets), ["Home", null, "Side"])
-      assert.deepStrictEqual(named(unnamed.budgets), [null, null, null])
-      assert.strictEqual(home.name, "Home")
-      assert.strictEqual(refused._tag, "BudgetNotFound")
-    }).pipe(Effect.provide(TestServices))
+        assert.strictEqual(emptyRead.name, "New budget")
+        assert.strictEqual(sideRead.name, "Side")
+        assert.strictEqual(sideRead.firstMonth, Month.make("2026-10"))
+        assert.deepStrictEqual(listed.open, side.budgetId)
+        assert.deepStrictEqual(
+          listed.budgets.map((budget) => budget.id),
+          [first, empty.budgetId, side.budgetId]
+        )
+        assert.deepStrictEqual(named(listed.budgets), ["Home", "New budget", "Side"])
+        assert.deepStrictEqual(named(unnamed.budgets), [null, null, null])
+        assert.strictEqual(home.name, "Home")
+        assert.strictEqual(refused._tag, "BudgetNotFound")
+      }).pipe(Effect.provide(TestServices))
   )
 
   it.effect("a fresh start keeps the groups and categories, hidden ones too, but no accounts or card payments", () =>
@@ -65,6 +67,7 @@ describe("budget actions", () => {
       yield* atNow
       const actor = yield* signedIn
       const run = asActor(actor)
+      const fromNothing = yield* Budget.copyBudget.run({ name: BudgetName.make("Again") }).pipe(run, Effect.flip)
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
       yield* Configuration.openAccount
         .run({ name: AccountName.make("Visa"), kind: "credit_card", onBudget: true, balance: dollars(-100) })
@@ -79,9 +82,8 @@ describe("budget actions", () => {
       const fresh = yield* Budget.copyBudget.run({ name: BudgetName.make("Fresh") }).pipe(run)
       const copied = yield* Configuration.getBudget.run({ withHidden: true }).pipe(run)
       const listed = yield* Budget.listBudgets.run({}).pipe(run)
+      yield* (yield* Budgets).add(actor.userId)
 
-      yield* Budget.newBudget.run({}).pipe(run)
-      const fromNothing = yield* Budget.copyBudget.run({ name: BudgetName.make("Again") }).pipe(run, Effect.flip)
       const attic = {
         id: bills.id,
         name: GroupName.make("Attic"),
@@ -156,12 +158,15 @@ describe("budget actions", () => {
       assert.strictEqual(renamed.name, "Household")
       assert.strictEqual(afterSide.open, first)
       assert.notStrictEqual(keptOpen.open, first)
-      assert.deepStrictEqual(listed, { open: last.open, budgets: [{ id: last.open, name: null }] })
+      assert.deepStrictEqual(listed, {
+        open: last.open,
+        budgets: [{ id: last.open, name: BudgetName.make("New budget") }]
+      })
       assert.strictEqual(gone._tag, "BudgetNotFound")
     }).pipe(Effect.provide(TestServices))
   )
 
-  it.effect("deleting the first budget straight away leaves an empty one", () =>
+  it.effect("deleting the first budget straight away leaves an empty one named New budget", () =>
     Effect.gen(function* () {
       yield* atNow
       const actor = yield* signedIn
@@ -170,7 +175,10 @@ describe("budget actions", () => {
       const next = yield* Budget.deleteBudget.run({ budgetId: firstBudget(actor.userId) }).pipe(run)
       const listed = yield* Budget.listBudgets.run({}).pipe(run)
 
-      assert.deepStrictEqual(listed, { open: next.open, budgets: [{ id: next.open, name: null }] })
+      assert.deepStrictEqual(listed, {
+        open: next.open,
+        budgets: [{ id: next.open, name: BudgetName.make("New budget") }]
+      })
     }).pipe(Effect.provide(TestServices))
   )
 

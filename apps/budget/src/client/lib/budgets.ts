@@ -10,6 +10,9 @@ export type CopyPlace =
 
 export const openStoreOf = (budgets: BudgetList): StoreId => storeOfBudget(budgets.open)
 
+export const unstarted = (budgets: BudgetList): boolean =>
+  budgets.budgets.some((budget) => budget.id === budgets.open && budget.name === null)
+
 export const copyPlaceOf = (ynab: YnabCopy, budgets: BudgetList): CopyPlace => {
   if (ynab.copy === null) return { _tag: "None" }
   const into = ynab.copy.budgetId

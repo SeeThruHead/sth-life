@@ -29,7 +29,7 @@ export const OpenBudget = Action.command("OpenBudget", {
 
 export const NewBudget = Action.command("NewBudget", {
   description:
-    "Add a budget and open it. Given a name it starts this month with that name; without one it is empty, and is started like a first budget: CreateBudget names it, or StartYnabCopy copies YNAB into it.",
+    'Add an empty budget, starting this month, and open it. It is named name, or "New budget" without one; RenameBudget changes it later.',
   input: { name: Schema.optionalKey(BudgetName) },
   success: Schema.Struct({ budgetId: BudgetId }),
   error: Schema.Never
@@ -52,7 +52,7 @@ export const RenameBudget = Action.command("RenameBudget", {
 
 export const DeleteBudget = Action.command("DeleteBudget", {
   description:
-    "Delete one of the person's budgets: it no longer lists or opens. If it was open, the oldest remaining one opens, and deleting the last one leaves an empty budget to start. Deleting the budget the YNAB copy writes into stops the copy; YNAB itself is never changed.",
+    'Delete one of the person\'s budgets: it no longer lists or opens. If it was open, the oldest remaining one opens, and deleting the last one leaves an empty budget named "New budget" starting this month. Deleting the budget the YNAB copy writes into stops the copy; YNAB itself is never changed.',
   input: { budgetId: BudgetId },
   success: Schema.Struct({ open: BudgetId }),
   error: BudgetNotFound

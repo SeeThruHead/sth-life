@@ -10,6 +10,8 @@ export const BudgetName = Schema.String.check(
 ).pipe(Schema.brand("BudgetName"), Private.name)
 export type BudgetName = typeof BudgetName.Type
 
+export const newBudgetName = BudgetName.make("New budget")
+
 export const BudgetNameInput = Schema.Trim.pipe(Schema.decodeTo(BudgetName))
 
 export const Currency = Schema.String.check(

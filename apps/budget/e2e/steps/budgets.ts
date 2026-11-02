@@ -21,7 +21,7 @@ const showSwitcher = async (page: Page) => {
 When("I add a new budget", async ({ page }) => {
   await openSwitcher(page)
   await page.getByRole("menuitem", { name: "New budget" }).click()
-  await expect(page.getByRole("heading", { name: "Start your budget" })).toBeVisible()
+  await expect(page.getByRole("menu", { name: "Budgets" })).toHaveCount(0)
 })
 
 When("I switch to the budget {string}", async ({ page }, name: string) => {
@@ -48,4 +48,8 @@ When("I rename the budget to {string}", async ({ page }, name: string) => {
 When("I delete the budget", async ({ page }) => {
   await page.getByRole("button", { name: "Delete", exact: true }).click()
   await page.getByRole("button", { name: "Delete", exact: true }).click()
+})
+
+Then("I never see the start page", async ({ page }) => {
+  await expect(page.getByRole("heading", { name: "Start your budget" })).toHaveCount(0)
 })

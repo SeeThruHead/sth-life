@@ -3,9 +3,10 @@ import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Today } from "@sth-life/kernel/Today.ts"
 import type { BudgetId, UserId } from "../../kernel/Ids.ts"
+import type { BudgetName } from "../../domains/configuration/Budget.ts"
 import { monthOf } from "../../kernel/Month.ts"
 import { Budgets, ChosenBudget } from "../../domains/budgets/Budgets.ts"
-import { Currency } from "../../domains/configuration/Budget.ts"
+import { Currency, newBudgetName } from "../../domains/configuration/Budget.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
 import { Ynab } from "../../domains/ynab/Ynab.ts"
 import { cardPaymentsGroup } from "../configuration/steps.ts"
@@ -43,13 +44,16 @@ export const openBudget = Effect.fnUntraced(function* (input: Action.Input<typeo
   yield* (yield* Budgets).open(actor.userId, input.budgetId)
 })
 
+const startEmpty = Effect.fnUntraced(function* (userId: UserId, budgetId: BudgetId, name: BudgetName) {
+  const today = yield* (yield* Today).of(userId)
+  const budget = { name, currency: Currency.make("CAD"), firstMonth: monthOf(today) }
+  yield* (yield* Configuration).createBudget(userId, budget).pipe(Effect.orDie, inBudget(budgetId))
+})
+
 export const newBudget = Effect.fnUntraced(function* (input: Action.Input<typeof NewBudget>) {
   const actor = yield* Actor
   const budgetId = yield* (yield* Budgets).add(actor.userId)
-  if (input.name === undefined) return { budgetId }
-  const today = yield* (yield* Today).of(actor.userId)
-  const budget = { name: input.name, currency: Currency.make("CAD"), firstMonth: monthOf(today) }
-  yield* (yield* Configuration).createBudget(actor.userId, budget).pipe(Effect.orDie, inBudget(budgetId))
+  yield* startEmpty(actor.userId, budgetId, input.name ?? newBudgetName)
 
   return { budgetId }
 })
@@ -78,7 +82,10 @@ export const deleteBudget = Effect.fnUntraced(function* (input: Action.Input<typ
   const ynab = yield* Ynab
   const copy = yield* ynab.copy(actor.userId)
   const copiedInto = Option.map(copy, (found) => found.budgetId)
-  const open = yield* (yield* Budgets).remove(actor.userId, input.budgetId)
+  const budgets = yield* Budgets
+  const last = (yield* budgets.list(actor.userId)).length === 1
+  const open = yield* budgets.remove(actor.userId, input.budgetId)
+  if (last) yield* startEmpty(actor.userId, open, newBudgetName)
   if (Option.contains(copiedInto, input.budgetId)) yield* ynab.stop(actor.userId)
 
   return { open }

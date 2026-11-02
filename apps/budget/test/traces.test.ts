@@ -733,7 +733,7 @@ describe("traces", () => {
   )
 
   it.effect(
-    "adding a budget records and opens it, opening checks it is the person's, and listing reads each one's setup",
+    "adding a budget records it, starts it and opens it, opening checks it is the person's, and listing reads each one's setup",
     () =>
       Effect.gen(function* () {
         yield* atNow
@@ -741,9 +741,8 @@ describe("traces", () => {
         const listing = (root: string) => [root, ...sql("BudgetsRepo.live").map((step) => `${root} > ${step}`)]
         const setupRead = ["Configuration.setup", ...storedRead.map((step) => `Configuration.setup > ${step}`)]
 
-        assert.deepStrictEqual(
-          yield* traceOf(Budgets.newBudget.run({}).pipe(run)),
-          under(
+        assert.deepStrictEqual(yield* traceOf(Budgets.newBudget.run({}).pipe(run)), [
+          ...under(
             "NewBudget",
             inTransaction([
               "Budgets.add",
@@ -752,10 +751,15 @@ describe("traces", () => {
                 ...sql("BudgetsRepo.insert"),
                 ...sql("BudgetsRepo.insert"),
                 ...sql("BudgetsRepo.open")
-              ].map((step) => `Budgets.add > ${step}`)
+              ].map((step) => `Budgets.add > ${step}`),
+              ...under("Identity.today", [
+                ...under("Identity.dayClock", ["IdentityRepo.findUser", "IdentityRepo.findUser > sqlite"])
+              ]),
+              ...under("Configuration.createBudget", [...storedRead, "ConfigurationRepo.record"])
             ])
-          )
-        )
+          ),
+          "NewBudget > LiveStore.commit"
+        ])
         const added = (yield* Budgets.listBudgets.run({}).pipe(run)).open
         assert.deepStrictEqual(
           yield* traceOf(Budgets.openBudget.run({ budgetId: added }).pipe(run)),

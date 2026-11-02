@@ -44,7 +44,7 @@ import { isWide } from "./model.ts"
 import { destinationOf, phoneTabs, tabOf } from "./pages.ts"
 import type { Tab } from "./pages.ts"
 import type { BudgetData, Model, Ready } from "./model.ts"
-import { copyPlaceOf } from "../lib/budgets.ts"
+import { unstarted, copyPlaceOf } from "../lib/budgets.ts"
 
 export const title = "Budget"
 
@@ -284,7 +284,7 @@ const ready = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html =>
     hint: keyHint(model, session),
     overlays: [...entry(h, session), ...palette(h, model), ...help(h, model, session)],
     child: Option.match(session.data.budget, {
-      onNone: () => startPage(h, session),
+      onNone: () => (unstarted(session.data.budgets) ? startPage(h, session) : Centered(h, { title, children: [] })),
       onSome: (budget) => started(h, model, session, budget)
     })
   })
