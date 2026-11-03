@@ -1,4 +1,5 @@
-import { Config, Context, Crypto, Effect, Layer, Option, Redacted, Result, Schema } from "effect"
+import { Config, Context, Effect, Layer, Option, Redacted, Result, Schema } from "effect"
+import { SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 
 export class VaultError extends Schema.TaggedError<VaultError, { readonly brand: unique symbol }>()("VaultError", {
@@ -25,11 +26,11 @@ export class Vault extends Context.Service<
     open(sealed: string): Effect.Effect<string, VaultError>
   }
 >()("@sth-life/framework/Vault") {
-  static readonly layer = (key: Redacted.Redacted): Layer.Layer<Vault, VaultError, Crypto.Crypto> =>
+  static readonly layer = (key: Redacted.Redacted): Layer.Layer<Vault, VaultError, SecureRandom.SecureRandom> =>
     Layer.effect(
       Vault,
       Effect.gen(function* () {
-        const crypto = yield* Crypto.Crypto
+        const secure = yield* SecureRandom.SecureRandom
         const raw = yield* bytesOf(Redacted.value(key))
         const aes = yield* subtle(
           () => globalThis.crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]),
@@ -37,7 +38,7 @@ export class Vault extends Context.Service<
         )
 
         const seal = Effect.fn("Vault.seal")(function* (plain: string) {
-          const iv = new Uint8Array(yield* crypto.randomBytes(12).pipe(Effect.orDie))
+          const iv = new Uint8Array(yield* secure.randomBytes(12))
           const sealed = yield* subtle(
             () => globalThis.crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, new TextEncoder().encode(plain)),
             "encryption failed"
@@ -72,7 +73,9 @@ export class Vault extends Context.Service<
     })
   )
 
-  static readonly fromConfig = (name: string): Layer.Layer<Vault, VaultError | Config.ConfigError, Crypto.Crypto> =>
+  static readonly fromConfig = (
+    name: string
+  ): Layer.Layer<Vault, VaultError | Config.ConfigError, SecureRandom.SecureRandom> =>
     Layer.unwrap(
       Effect.map(Config.option(Config.Redacted(name)), (key) =>
         Option.match(key, { onNone: () => Vault.unset, onSome: Vault.layer })

@@ -19,7 +19,7 @@ import type { Dashboards } from "../../domains/dashboards/Dashboards.ts"
 import type { Tracking } from "../../domains/tracking/Tracking.ts"
 import type { Today as Days } from "@sth-life/kernel/Today.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
-import type { Crypto } from "effect"
+import type { SecureRandom } from "effect/crypto"
 import { adjust, countOn } from "../../domains/tracking/DayCount.ts"
 import * as Log from "../../domains/tracking/Log.ts"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
@@ -46,7 +46,7 @@ export type Phone =
   | Tracking
   | Dashboards
   | Days
-  | Crypto.Crypto
+  | SecureRandom.SecureRandom
   | OtlpExporter.Flusher
 
 export type Return = Update.Return<Model, Message, Phone>

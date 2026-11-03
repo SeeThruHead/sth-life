@@ -3,7 +3,8 @@ import { Base64Url } from "effect/encoding"
 import { Context, DateTime, Effect, Layer, Option, Ref } from "effect"
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 import type { HttpClientRequest } from "effect/http"
-import { TestClock, TestCrypto } from "effect/testing"
+import { TestClock } from "effect/testing"
+import * as SeededRandom from "@sth-life/framework/SeededRandom.ts"
 import { SqlClient } from "effect/sql"
 import { migrations as own } from "../src/app/migrations.ts"
 import { withPlatform } from "@sth-life/platform/Migrations.ts"
@@ -32,7 +33,7 @@ import { PushEndpoint, PushKey } from "../src/domains/notifications/Push.ts"
 import type { UserId } from "../src/kernel/Ids.ts"
 import { ownStore } from "@sth-life/kernel/Ids.ts"
 
-export const Crypto = TestCrypto.layer("habits").pipe(Layer.provide(BunCrypto.layer))
+export const Crypto = Layer.merge(SeededRandom.layer("habits"), BunCrypto.layerDigest)
 
 const broken = () =>
   new ReadableStream({

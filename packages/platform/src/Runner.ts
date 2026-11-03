@@ -1,16 +1,5 @@
-import {
-  Cause,
-  Config,
-  ConfigProvider,
-  Crypto,
-  Duration,
-  Effect,
-  FileSystem,
-  Layer,
-  Option,
-  Schedule,
-  Schema
-} from "effect"
+import { Cause, Config, ConfigProvider, Duration, Effect, FileSystem, Layer, Option, Schedule, Schema } from "effect"
+import { SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import * as App from "./App.ts"
 import * as BusLog from "./BusLog.ts"
@@ -66,8 +55,8 @@ type Suite = { readonly key: string; readonly peers: string }
 export const peersOf = (entries: ReadonlyArray<Entry>): string =>
   entries.map((entry) => `${entry.name}=http://127.0.0.1:${entry.port}`).join(",")
 
-const freshKey = Effect.flatMap(Crypto.Crypto, (crypto) =>
-  Effect.map(crypto.randomBytes(32).pipe(Effect.orDie), Base64Url.encode)
+const freshKey = Effect.flatMap(SecureRandom.SecureRandom, (secure) =>
+  Effect.map(secure.randomBytes(32), Base64Url.encode)
 )
 
 const keyFor = (settings: Settings) =>

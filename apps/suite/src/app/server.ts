@@ -1,4 +1,4 @@
-import { BunRuntime, BunServices } from "@effect/platform-bun"
+import { BunCrypto, BunRuntime, BunServices } from "@effect/platform-bun"
 import { Config, Effect } from "effect"
 import * as App from "@sth-life/platform/App.ts"
 import * as Runner from "@sth-life/platform/Runner.ts"
@@ -30,4 +30,4 @@ const suite = Effect.gen(function* () {
   ])
 })
 
-suite.pipe(Effect.provide(BunServices.layer), BunRuntime.runMain)
+suite.pipe(Effect.provide([BunServices.layer, BunCrypto.layer]), BunRuntime.runMain)

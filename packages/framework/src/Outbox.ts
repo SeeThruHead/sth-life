@@ -1,5 +1,5 @@
 import { Context, DateTime, Duration, Effect, Exit, Layer, Option, Queue, Schema } from "effect"
-import type { Crypto } from "effect"
+import type { SecureRandom } from "effect/crypto"
 import { OutboxId } from "@sth-life/kernel/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { OutboxRepo } from "./OutboxRepo.ts"
@@ -63,7 +63,7 @@ export class Outbox extends Context.Service<
       Outbox,
       Effect.gen(function* () {
         const repo = yield* OutboxRepo
-        const context = yield* Effect.context<Crypto.Crypto>()
+        const context = yield* Effect.context<SecureRandom.SecureRandom>()
         const signal = yield* Queue.sliding<void>(1)
         const byTopic = new Map(deliverers.map((d) => [d.topic, d] as const))
 

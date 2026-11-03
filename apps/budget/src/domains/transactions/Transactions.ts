@@ -1,5 +1,5 @@
 import { Array, Context, Effect, Layer, Option } from "effect"
-import type { Crypto } from "effect"
+import type { SecureRandom } from "effect/crypto"
 import type { Event } from "@sth-life/framework/Live.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
@@ -176,453 +176,460 @@ export class Transactions extends Context.Service<
     enterNext(userId: UserId, scheduleId: ScheduledTransactionId, today: Day): Effect.Effect<Recorded, ScheduleNotFound>
   }
 >()("budget/domains/transactions/Transactions") {
-  static readonly layerNoDeps: Layer.Layer<Transactions, never, TransactionsRepo | Crypto.Crypto> = Layer.effect(
-    Transactions,
-    Effect.gen(function* () {
-      const repo = yield* TransactionsRepo
-      const context = yield* Effect.context<Crypto.Crypto>()
+  static readonly layerNoDeps: Layer.Layer<Transactions, never, TransactionsRepo | SecureRandom.SecureRandom> =
+    Layer.effect(
+      Transactions,
+      Effect.gen(function* () {
+        const repo = yield* TransactionsRepo
+        const context = yield* Effect.context<SecureRandom.SecureRandom>()
 
-      const recorded = (userId: UserId, ...changes: ReadonlyArray<Event>) =>
-        repo.record(userId, ...changes).pipe(Effect.orDie)
+        const recorded = (userId: UserId, ...changes: ReadonlyArray<Event>) =>
+          repo.record(userId, ...changes).pipe(Effect.orDie)
 
-      const assign = Effect.fn("Transactions.assign")(function* (
-        userId: UserId,
-        categoryId: CategoryId,
-        month: Month,
-        amount: Milliunits
-      ) {
-        yield* recorded(userId, events.moneyAssigned({ categoryId, month, amount }))
+        const assign = Effect.fn("Transactions.assign")(function* (
+          userId: UserId,
+          categoryId: CategoryId,
+          month: Month,
+          amount: Milliunits
+        ) {
+          yield* recorded(userId, events.moneyAssigned({ categoryId, month, amount }))
+        })
+
+        const moveAcross = Effect.fn("Transactions.moveAcross")(function* (userId: UserId, change: MoveAcross) {
+          const source = yield* month(userId, change.fromMonth)
+          const target = yield* month(userId, change.toMonth)
+          yield* recorded(
+            userId,
+            events.assignmentsApplied({
+              month: change.fromMonth,
+              amounts: [
+                { categoryId: change.from, amount: milliunits(monthOf(source, change.from).assigned - change.amount) }
+              ]
+            }),
+            events.assignmentsApplied({
+              month: change.toMonth,
+              amounts: [
+                { categoryId: change.to, amount: milliunits(monthOf(target, change.to).assigned + change.amount) }
+              ]
+            })
+          )
+        })
+
+        const applyAssignments = Effect.fn("Transactions.applyAssignments")(function* (
+          userId: UserId,
+          month: Month,
+          amounts: ReadonlyArray<Assignment>
+        ) {
+          if (amounts.length === 0) return
+          yield* recorded(userId, events.assignmentsApplied({ month, amounts }))
+        })
+
+        const move = Effect.fn("Transactions.move")(function* (userId: UserId, change: Move) {
+          if (sameEnd(change.from, change.to)) return yield* new MoveToItself()
+          yield* recorded(userId, events.moneyMoved(change))
+        })
+
+        const payees = Effect.fn("Transactions.payees")(function* (userId: UserId) {
+          return yield* repo.payees(userId).pipe(Effect.orDie)
+        })
+
+        const findPayee = Effect.fnUntraced(function* (userId: UserId, payeeId: PayeeId) {
+          const all = yield* payees(userId)
+
+          return yield* Effect.fromOption(
+            Array.findFirst(all, (payee) => payee.id === payeeId),
+            () => new PayeeNotFound({ payeeId })
+          )
+        })
+
+        const addPayee = Effect.fn("Transactions.addPayee")(function* (userId: UserId, name: Payee) {
+          const all = yield* payees(userId)
+          const same = existingPayee(all, name, null)
+          if (Option.isSome(same)) return same.value
+          const id = yield* newId(PayeeId)
+          yield* recorded(userId, events.payeeAdded({ id, name }))
+
+          return { id, name }
+        }, Effect.provideContext(context))
+
+        const renamePayee = Effect.fn("Transactions.renamePayee")(function* (
+          userId: UserId,
+          payeeId: PayeeId,
+          name: Payee
+        ) {
+          yield* findPayee(userId, payeeId)
+          const same = existingPayee(yield* payees(userId), name, payeeId)
+          if (Option.isSome(same)) return yield* new PayeeExists({ payeeId: same.value.id })
+          yield* recorded(userId, events.payeeRenamed({ id: payeeId, name }))
+
+          return { id: payeeId, name }
+        })
+
+        const quickPayees = Effect.fn("Transactions.quickPayees")(function* (userId: UserId) {
+          return yield* repo.quickPayees(userId).pipe(Effect.orDie)
+        })
+
+        const cards = Effect.fn("Transactions.cards")(function* (userId: UserId) {
+          return yield* repo.cards(userId).pipe(Effect.orDie)
+        })
+
+        const siteIcons = Effect.fn("Transactions.siteIcons")(function* (userId: UserId) {
+          return yield* repo.siteIcons(userId).pipe(Effect.orDie)
+        })
+
+        const pinPayee = Effect.fn("Transactions.pinPayee")(function* (
+          userId: UserId,
+          payeeId: PayeeId,
+          position: number | null
+        ) {
+          yield* findPayee(userId, payeeId)
+          const at = position ?? nextPin(yield* quickPayees(userId))
+          yield* recorded(userId, events.payeePinned({ id: payeeId, position: at }))
+        })
+
+        const unpinPayee = Effect.fn("Transactions.unpinPayee")(function* (userId: UserId, payeeId: PayeeId) {
+          yield* findPayee(userId, payeeId)
+          yield* recorded(userId, events.payeeUnpinned({ id: payeeId }))
+        })
+
+        const setPayeeIcon = Effect.fn("Transactions.setPayeeIcon")(function* (
+          userId: UserId,
+          payeeId: PayeeId,
+          icon: PayeeIcon | null
+        ) {
+          yield* findPayee(userId, payeeId)
+          yield* recorded(userId, events.payeeIconSet({ id: payeeId, icon }))
+        })
+
+        const keepSiteIcon = Effect.fn("Transactions.keepSiteIcon")(function* (userId: UserId, icon: SiteIcon) {
+          yield* recorded(userId, events.siteIconFetched(icon))
+        })
+
+        const openCard = Effect.fn("Transactions.openCard")(function* (
+          userId: UserId,
+          accountId: AccountId,
+          paymentCategoryId: CategoryId
+        ) {
+          yield* recorded(userId, events.cardOpened({ accountId, paymentCategoryId }))
+        })
+
+        const allowed = Effect.fnUntraced(function* (userId: UserId, transaction: Recorded, onBudget: boolean) {
+          const tracked = offBudget(transaction.accountId, onBudget, transaction.placement)
+          if (Option.isSome(tracked)) return yield* tracked.value
+          if (transaction.payeeId !== null) yield* findPayee(userId, transaction.payeeId)
+          const problem = unbalanced(transaction.placement, transaction.amount)
+          if (Option.isSome(problem)) return yield* problem.value
+        })
+
+        const record = Effect.fn("Transactions.record")(function* (userId: UserId, draft: Draft, onBudget: boolean) {
+          const transaction: Recorded = {
+            ...draft,
+            id: yield* newId(TransactionId),
+            flag: "none",
+            approved: true,
+            externalId: null
+          }
+          yield* allowed(userId, transaction, onBudget)
+          yield* recorded(userId, events.transactionRecorded({ transaction }))
+
+          return transaction
+        }, Effect.provideContext(context))
+
+        const find = Effect.fn("Transactions.find")(function* (userId: UserId, id: TransactionId) {
+          return yield* Effect.fromOption(
+            yield* repo.entry(userId, id).pipe(Effect.orDie),
+            () => new TransactionNotFound({ transactionId: id })
+          )
+        })
+
+        const edit = Effect.fn("Transactions.edit")(function* (
+          userId: UserId,
+          current: Recorded,
+          changes: Edit,
+          onBudget: boolean,
+          partnerOnBudget: Option.Option<boolean>
+        ) {
+          const next = edited(current, changes)
+          const transfer = Option.flatMap(partnerOnBudget, (partnerBudget) =>
+            transferEditRefused(current, next, partnerBudget, onBudget)
+          )
+          if (Option.isSome(transfer)) return yield* transfer.value
+          yield* allowed(userId, next, onBudget)
+          yield* recorded(userId, events.transactionEdited({ id: current.id, changes }))
+
+          return next
+        })
+
+        const partner = Effect.fn("Transactions.partner")(function* (userId: UserId, id: TransactionId) {
+          return yield* repo.partner(userId, id).pipe(Effect.orDie)
+        })
+
+        const list = Effect.fn("Transactions.list")(function* (userId: UserId, filter: EntryFilter) {
+          return yield* repo.entries(userId, filter).pipe(Effect.orDie)
+        })
+
+        const requireAll = Effect.fnUntraced(function* (userId: UserId, ids: ReadonlyArray<TransactionId>) {
+          yield* Effect.forEach(ids, (id) => find(userId, id), { discard: true })
+        })
+
+        const remove = Effect.fn("Transactions.remove")(function* (userId: UserId, ids: ReadonlyArray<TransactionId>) {
+          yield* requireAll(userId, ids)
+          yield* recorded(userId, events.transactionDeleted({ ids }))
+        })
+
+        const setCleared = Effect.fn("Transactions.setCleared")(function* (
+          userId: UserId,
+          ids: ReadonlyArray<TransactionId>,
+          cleared: boolean
+        ) {
+          yield* requireAll(userId, ids)
+          yield* recorded(userId, cleared ? events.transactionCleared({ ids }) : events.transactionUncleared({ ids }))
+        })
+
+        const approve = Effect.fn("Transactions.approve")(function* (
+          userId: UserId,
+          ids: ReadonlyArray<TransactionId>
+        ) {
+          yield* requireAll(userId, ids)
+          yield* recorded(userId, events.transactionApproved({ ids }))
+        })
+
+        const flag = Effect.fn("Transactions.flag")(function* (
+          userId: UserId,
+          ids: ReadonlyArray<TransactionId>,
+          chosen: Flag
+        ) {
+          yield* requireAll(userId, ids)
+          yield* recorded(userId, events.transactionFlagged({ ids, flag: chosen }))
+        })
+
+        const transfer = Effect.fn("Transactions.transfer")(function* (userId: UserId, change: Transfer) {
+          const out = yield* newId(TransactionId)
+          const into = yield* newId(TransactionId)
+          yield* recorded(
+            userId,
+            events.transferRecorded({
+              date: change.date,
+              amount: change.amount,
+              memo: change.memo,
+              out: { id: out, accountId: change.from, placement: change.placements.out },
+              in: { id: into, accountId: change.to, placement: change.placements.in }
+            })
+          )
+
+          return { out, in: into }
+        }, Effect.provideContext(context))
+
+        const standing = Effect.fn("Transactions.standing")(function* (userId: UserId, month: Month) {
+          return yield* repo.standing(userId, month).pipe(Effect.orDie)
+        })
+
+        const month = Effect.fn("Transactions.month")(function* (userId: UserId, at: Month) {
+          const before = addMonths(at, -1)
+          const current = Option.map(yield* repo.rollup(userId, at), (latest) => carriedTo(latest, at))
+          const previous = Option.map(yield* repo.rollup(userId, before), (latest) => carriedTo(latest, before))
+          const spent = yield* repo.spending(userId, at)
+          const later = yield* repo.readyAfter(userId, at)
+          const own = Option.match(current, { onNone: () => 0, onSome: (rolled) => rolled.readyToAssign })
+
+          return budgetMonthFrom(
+            at,
+            Option.getOrUndefined(current),
+            Option.getOrUndefined(previous),
+            spent,
+            neededLater(own, later)
+          )
+        }, Effect.orDie)
+
+        const ahead = Effect.fn("Transactions.ahead")(function* (userId: UserId, at: Month) {
+          return heldAhead(yield* repo.ahead(userId, at))
+        }, Effect.orDie)
+
+        const startingBalance = Effect.fn("Transactions.startingBalance")(function* (
+          userId: UserId,
+          starting: Starting
+        ) {
+          const name = Payee.make(startingPayee)
+          const found = existingPayee(yield* payees(userId), name, null)
+          const payeeId = Option.isSome(found) ? found.value.id : yield* newId(PayeeId)
+          const transaction: Recorded = {
+            id: yield* newId(TransactionId),
+            accountId: starting.accountId,
+            date: starting.date,
+            payeeId,
+            amount: starting.amount,
+            memo: Memo.make(""),
+            flag: "none",
+            cleared: "cleared",
+            approved: true,
+            externalId: null,
+            placement: starting.onBudget && !starting.card ? { _tag: "ReadyToAssign" } : { _tag: "None" }
+          }
+          yield* recorded(
+            userId,
+            ...(Option.isSome(found) ? [] : [events.payeeAdded({ id: payeeId, name })]),
+            events.transactionRecorded({ transaction })
+          )
+
+          return transaction
+        }, Effect.provideContext(context))
+
+        const register = Effect.fn("Transactions.register")(function* (userId: UserId) {
+          return yield* repo.register(userId).pipe(Effect.orDie)
+        })
+
+        const balances = Effect.fn("Transactions.balances")(function* (userId: UserId) {
+          return yield* repo.balances(userId).pipe(Effect.orDie)
+        })
+
+        const activity = Effect.fn("Transactions.activity")(function* (userId: UserId) {
+          return yield* repo.activity(userId).pipe(Effect.orDie)
+        })
+
+        const working = Effect.fn("Transactions.working")(function* (userId: UserId, accountId: AccountId) {
+          return balancesOf(yield* register(userId), accountId).working
+        })
+
+        const upcoming = Effect.fn("Transactions.upcoming")(function* (userId: UserId) {
+          return upcomingOf(yield* repo.schedules(userId).pipe(Effect.orDie))
+        })
+
+        const schedule = Effect.fn("Transactions.schedule")(function* (
+          userId: UserId,
+          draft: ScheduleDraft,
+          onBudget: boolean,
+          today: Day
+        ) {
+          if (!startsInFuture(draft.start, today)) return yield* new ScheduleNotInFuture({ start: draft.start })
+          const saved: Schedule = { ...draft, id: yield* newId(ScheduledTransactionId) }
+          const asTransaction = entryOn(saved, saved.start, yield* newId(TransactionId), saved.start).transaction
+          yield* allowed(userId, asTransaction, onBudget)
+          yield* recorded(userId, events.scheduleSaved({ schedule: saved }))
+
+          return saved
+        }, Effect.provideContext(context))
+
+        const enterDue = Effect.fn("Transactions.enterDue")(function* (userId: UserId, today: Day) {
+          const stored = yield* repo.schedules(userId).pipe(Effect.orDie)
+          const due = stored.flatMap(({ schedule: saved, lastEntered }) =>
+            dueBetween(saved, lastEntered, today).map((on) => ({ saved, on }))
+          )
+          const entries = yield* Effect.forEach(due, ({ saved, on }) =>
+            Effect.map(newId(TransactionId), (id) => entryOn(saved, on, id, on))
+          )
+          if (entries.length === 0) return 0
+          yield* recorded(userId, ...entries.map((entry) => events.scheduledEntered(entry)))
+
+          return entries.length
+        }, Effect.provideContext(context))
+
+        const enterNext = Effect.fn("Transactions.enterNext")(function* (
+          userId: UserId,
+          scheduleId: ScheduledTransactionId,
+          today: Day
+        ) {
+          const missing = () => new ScheduleNotFound({ scheduleId })
+          const stored = yield* Effect.fromOption(
+            Array.findFirst(
+              yield* repo.schedules(userId).pipe(Effect.orDie),
+              (entry) => entry.schedule.id === scheduleId
+            ),
+            missing
+          )
+          const next = yield* Effect.fromOption(
+            Option.fromNullishOr(nextOn(stored.schedule, stored.lastEntered)),
+            missing
+          )
+          const entry = entryOn(stored.schedule, next, yield* newId(TransactionId), enteredOn(next, today))
+          yield* recorded(
+            userId,
+            events.scheduledEntered(entry),
+            events.transactionApproved({ ids: [entry.transaction.id] })
+          )
+
+          return { ...entry.transaction, approved: true }
+        }, Effect.provideContext(context))
+
+        const reconcile = Effect.fn("Transactions.reconcile")(function* (
+          userId: UserId,
+          reconciling: Reconciling,
+          onBudget: boolean,
+          today: Day
+        ) {
+          const entries = yield* list(userId, { accountId: reconciling.accountId, from: null, through: today })
+          const difference = adjustmentFor(clearedBalance(entries), reconciling.balance)
+          if (difference !== 0 && !reconciling.adjust) return yield* new ReconcileMismatch({ difference })
+          const adjustment: Recorded | null =
+            difference === 0
+              ? null
+              : {
+                  id: yield* newId(TransactionId),
+                  accountId: reconciling.accountId,
+                  date: today,
+                  payeeId: (yield* addPayee(userId, Payee.make(adjustmentPayee))).id,
+                  amount: difference,
+                  memo: Memo.make(""),
+                  flag: "none",
+                  cleared: "reconciled",
+                  approved: true,
+                  externalId: null,
+                  placement: onBudget ? { _tag: "ReadyToAssign" } : { _tag: "None" }
+                }
+          yield* recorded(
+            userId,
+            events.accountReconciled({
+              accountId: reconciling.accountId,
+              on: today,
+              balance: reconciling.balance,
+              adjustment
+            })
+          )
+
+          return { on: today, adjustment }
+        }, Effect.provideContext(context))
+
+        return Transactions.of({
+          reconcile,
+          upcoming,
+          schedule,
+          enterDue,
+          enterNext,
+          assign,
+          move,
+          moveAcross,
+          applyAssignments,
+          payees,
+          quickPayees,
+          siteIcons,
+          cards,
+          pinPayee,
+          unpinPayee,
+          setPayeeIcon,
+          keepSiteIcon,
+          openCard,
+          addPayee,
+          renamePayee,
+          record,
+          find,
+          edit,
+          partner,
+          list,
+          remove,
+          setCleared,
+          approve,
+          flag,
+          transfer,
+          standing,
+          startingBalance,
+          month,
+          ahead,
+          register,
+          working,
+          balances,
+          activity
+        })
       })
-
-      const moveAcross = Effect.fn("Transactions.moveAcross")(function* (userId: UserId, change: MoveAcross) {
-        const source = yield* month(userId, change.fromMonth)
-        const target = yield* month(userId, change.toMonth)
-        yield* recorded(
-          userId,
-          events.assignmentsApplied({
-            month: change.fromMonth,
-            amounts: [
-              { categoryId: change.from, amount: milliunits(monthOf(source, change.from).assigned - change.amount) }
-            ]
-          }),
-          events.assignmentsApplied({
-            month: change.toMonth,
-            amounts: [
-              { categoryId: change.to, amount: milliunits(monthOf(target, change.to).assigned + change.amount) }
-            ]
-          })
-        )
-      })
-
-      const applyAssignments = Effect.fn("Transactions.applyAssignments")(function* (
-        userId: UserId,
-        month: Month,
-        amounts: ReadonlyArray<Assignment>
-      ) {
-        if (amounts.length === 0) return
-        yield* recorded(userId, events.assignmentsApplied({ month, amounts }))
-      })
-
-      const move = Effect.fn("Transactions.move")(function* (userId: UserId, change: Move) {
-        if (sameEnd(change.from, change.to)) return yield* new MoveToItself()
-        yield* recorded(userId, events.moneyMoved(change))
-      })
-
-      const payees = Effect.fn("Transactions.payees")(function* (userId: UserId) {
-        return yield* repo.payees(userId).pipe(Effect.orDie)
-      })
-
-      const findPayee = Effect.fnUntraced(function* (userId: UserId, payeeId: PayeeId) {
-        const all = yield* payees(userId)
-
-        return yield* Effect.fromOption(
-          Array.findFirst(all, (payee) => payee.id === payeeId),
-          () => new PayeeNotFound({ payeeId })
-        )
-      })
-
-      const addPayee = Effect.fn("Transactions.addPayee")(function* (userId: UserId, name: Payee) {
-        const all = yield* payees(userId)
-        const same = existingPayee(all, name, null)
-        if (Option.isSome(same)) return same.value
-        const id = yield* newId(PayeeId)
-        yield* recorded(userId, events.payeeAdded({ id, name }))
-
-        return { id, name }
-      }, Effect.provideContext(context))
-
-      const renamePayee = Effect.fn("Transactions.renamePayee")(function* (
-        userId: UserId,
-        payeeId: PayeeId,
-        name: Payee
-      ) {
-        yield* findPayee(userId, payeeId)
-        const same = existingPayee(yield* payees(userId), name, payeeId)
-        if (Option.isSome(same)) return yield* new PayeeExists({ payeeId: same.value.id })
-        yield* recorded(userId, events.payeeRenamed({ id: payeeId, name }))
-
-        return { id: payeeId, name }
-      })
-
-      const quickPayees = Effect.fn("Transactions.quickPayees")(function* (userId: UserId) {
-        return yield* repo.quickPayees(userId).pipe(Effect.orDie)
-      })
-
-      const cards = Effect.fn("Transactions.cards")(function* (userId: UserId) {
-        return yield* repo.cards(userId).pipe(Effect.orDie)
-      })
-
-      const siteIcons = Effect.fn("Transactions.siteIcons")(function* (userId: UserId) {
-        return yield* repo.siteIcons(userId).pipe(Effect.orDie)
-      })
-
-      const pinPayee = Effect.fn("Transactions.pinPayee")(function* (
-        userId: UserId,
-        payeeId: PayeeId,
-        position: number | null
-      ) {
-        yield* findPayee(userId, payeeId)
-        const at = position ?? nextPin(yield* quickPayees(userId))
-        yield* recorded(userId, events.payeePinned({ id: payeeId, position: at }))
-      })
-
-      const unpinPayee = Effect.fn("Transactions.unpinPayee")(function* (userId: UserId, payeeId: PayeeId) {
-        yield* findPayee(userId, payeeId)
-        yield* recorded(userId, events.payeeUnpinned({ id: payeeId }))
-      })
-
-      const setPayeeIcon = Effect.fn("Transactions.setPayeeIcon")(function* (
-        userId: UserId,
-        payeeId: PayeeId,
-        icon: PayeeIcon | null
-      ) {
-        yield* findPayee(userId, payeeId)
-        yield* recorded(userId, events.payeeIconSet({ id: payeeId, icon }))
-      })
-
-      const keepSiteIcon = Effect.fn("Transactions.keepSiteIcon")(function* (userId: UserId, icon: SiteIcon) {
-        yield* recorded(userId, events.siteIconFetched(icon))
-      })
-
-      const openCard = Effect.fn("Transactions.openCard")(function* (
-        userId: UserId,
-        accountId: AccountId,
-        paymentCategoryId: CategoryId
-      ) {
-        yield* recorded(userId, events.cardOpened({ accountId, paymentCategoryId }))
-      })
-
-      const allowed = Effect.fnUntraced(function* (userId: UserId, transaction: Recorded, onBudget: boolean) {
-        const tracked = offBudget(transaction.accountId, onBudget, transaction.placement)
-        if (Option.isSome(tracked)) return yield* tracked.value
-        if (transaction.payeeId !== null) yield* findPayee(userId, transaction.payeeId)
-        const problem = unbalanced(transaction.placement, transaction.amount)
-        if (Option.isSome(problem)) return yield* problem.value
-      })
-
-      const record = Effect.fn("Transactions.record")(function* (userId: UserId, draft: Draft, onBudget: boolean) {
-        const transaction: Recorded = {
-          ...draft,
-          id: yield* newId(TransactionId),
-          flag: "none",
-          approved: true,
-          externalId: null
-        }
-        yield* allowed(userId, transaction, onBudget)
-        yield* recorded(userId, events.transactionRecorded({ transaction }))
-
-        return transaction
-      }, Effect.provideContext(context))
-
-      const find = Effect.fn("Transactions.find")(function* (userId: UserId, id: TransactionId) {
-        return yield* Effect.fromOption(
-          yield* repo.entry(userId, id).pipe(Effect.orDie),
-          () => new TransactionNotFound({ transactionId: id })
-        )
-      })
-
-      const edit = Effect.fn("Transactions.edit")(function* (
-        userId: UserId,
-        current: Recorded,
-        changes: Edit,
-        onBudget: boolean,
-        partnerOnBudget: Option.Option<boolean>
-      ) {
-        const next = edited(current, changes)
-        const transfer = Option.flatMap(partnerOnBudget, (partnerBudget) =>
-          transferEditRefused(current, next, partnerBudget, onBudget)
-        )
-        if (Option.isSome(transfer)) return yield* transfer.value
-        yield* allowed(userId, next, onBudget)
-        yield* recorded(userId, events.transactionEdited({ id: current.id, changes }))
-
-        return next
-      })
-
-      const partner = Effect.fn("Transactions.partner")(function* (userId: UserId, id: TransactionId) {
-        return yield* repo.partner(userId, id).pipe(Effect.orDie)
-      })
-
-      const list = Effect.fn("Transactions.list")(function* (userId: UserId, filter: EntryFilter) {
-        return yield* repo.entries(userId, filter).pipe(Effect.orDie)
-      })
-
-      const requireAll = Effect.fnUntraced(function* (userId: UserId, ids: ReadonlyArray<TransactionId>) {
-        yield* Effect.forEach(ids, (id) => find(userId, id), { discard: true })
-      })
-
-      const remove = Effect.fn("Transactions.remove")(function* (userId: UserId, ids: ReadonlyArray<TransactionId>) {
-        yield* requireAll(userId, ids)
-        yield* recorded(userId, events.transactionDeleted({ ids }))
-      })
-
-      const setCleared = Effect.fn("Transactions.setCleared")(function* (
-        userId: UserId,
-        ids: ReadonlyArray<TransactionId>,
-        cleared: boolean
-      ) {
-        yield* requireAll(userId, ids)
-        yield* recorded(userId, cleared ? events.transactionCleared({ ids }) : events.transactionUncleared({ ids }))
-      })
-
-      const approve = Effect.fn("Transactions.approve")(function* (userId: UserId, ids: ReadonlyArray<TransactionId>) {
-        yield* requireAll(userId, ids)
-        yield* recorded(userId, events.transactionApproved({ ids }))
-      })
-
-      const flag = Effect.fn("Transactions.flag")(function* (
-        userId: UserId,
-        ids: ReadonlyArray<TransactionId>,
-        chosen: Flag
-      ) {
-        yield* requireAll(userId, ids)
-        yield* recorded(userId, events.transactionFlagged({ ids, flag: chosen }))
-      })
-
-      const transfer = Effect.fn("Transactions.transfer")(function* (userId: UserId, change: Transfer) {
-        const out = yield* newId(TransactionId)
-        const into = yield* newId(TransactionId)
-        yield* recorded(
-          userId,
-          events.transferRecorded({
-            date: change.date,
-            amount: change.amount,
-            memo: change.memo,
-            out: { id: out, accountId: change.from, placement: change.placements.out },
-            in: { id: into, accountId: change.to, placement: change.placements.in }
-          })
-        )
-
-        return { out, in: into }
-      }, Effect.provideContext(context))
-
-      const standing = Effect.fn("Transactions.standing")(function* (userId: UserId, month: Month) {
-        return yield* repo.standing(userId, month).pipe(Effect.orDie)
-      })
-
-      const month = Effect.fn("Transactions.month")(function* (userId: UserId, at: Month) {
-        const before = addMonths(at, -1)
-        const current = Option.map(yield* repo.rollup(userId, at), (latest) => carriedTo(latest, at))
-        const previous = Option.map(yield* repo.rollup(userId, before), (latest) => carriedTo(latest, before))
-        const spent = yield* repo.spending(userId, at)
-        const later = yield* repo.readyAfter(userId, at)
-        const own = Option.match(current, { onNone: () => 0, onSome: (rolled) => rolled.readyToAssign })
-
-        return budgetMonthFrom(
-          at,
-          Option.getOrUndefined(current),
-          Option.getOrUndefined(previous),
-          spent,
-          neededLater(own, later)
-        )
-      }, Effect.orDie)
-
-      const ahead = Effect.fn("Transactions.ahead")(function* (userId: UserId, at: Month) {
-        return heldAhead(yield* repo.ahead(userId, at))
-      }, Effect.orDie)
-
-      const startingBalance = Effect.fn("Transactions.startingBalance")(function* (userId: UserId, starting: Starting) {
-        const name = Payee.make(startingPayee)
-        const found = existingPayee(yield* payees(userId), name, null)
-        const payeeId = Option.isSome(found) ? found.value.id : yield* newId(PayeeId)
-        const transaction: Recorded = {
-          id: yield* newId(TransactionId),
-          accountId: starting.accountId,
-          date: starting.date,
-          payeeId,
-          amount: starting.amount,
-          memo: Memo.make(""),
-          flag: "none",
-          cleared: "cleared",
-          approved: true,
-          externalId: null,
-          placement: starting.onBudget && !starting.card ? { _tag: "ReadyToAssign" } : { _tag: "None" }
-        }
-        yield* recorded(
-          userId,
-          ...(Option.isSome(found) ? [] : [events.payeeAdded({ id: payeeId, name })]),
-          events.transactionRecorded({ transaction })
-        )
-
-        return transaction
-      }, Effect.provideContext(context))
-
-      const register = Effect.fn("Transactions.register")(function* (userId: UserId) {
-        return yield* repo.register(userId).pipe(Effect.orDie)
-      })
-
-      const balances = Effect.fn("Transactions.balances")(function* (userId: UserId) {
-        return yield* repo.balances(userId).pipe(Effect.orDie)
-      })
-
-      const activity = Effect.fn("Transactions.activity")(function* (userId: UserId) {
-        return yield* repo.activity(userId).pipe(Effect.orDie)
-      })
-
-      const working = Effect.fn("Transactions.working")(function* (userId: UserId, accountId: AccountId) {
-        return balancesOf(yield* register(userId), accountId).working
-      })
-
-      const upcoming = Effect.fn("Transactions.upcoming")(function* (userId: UserId) {
-        return upcomingOf(yield* repo.schedules(userId).pipe(Effect.orDie))
-      })
-
-      const schedule = Effect.fn("Transactions.schedule")(function* (
-        userId: UserId,
-        draft: ScheduleDraft,
-        onBudget: boolean,
-        today: Day
-      ) {
-        if (!startsInFuture(draft.start, today)) return yield* new ScheduleNotInFuture({ start: draft.start })
-        const saved: Schedule = { ...draft, id: yield* newId(ScheduledTransactionId) }
-        const asTransaction = entryOn(saved, saved.start, yield* newId(TransactionId), saved.start).transaction
-        yield* allowed(userId, asTransaction, onBudget)
-        yield* recorded(userId, events.scheduleSaved({ schedule: saved }))
-
-        return saved
-      }, Effect.provideContext(context))
-
-      const enterDue = Effect.fn("Transactions.enterDue")(function* (userId: UserId, today: Day) {
-        const stored = yield* repo.schedules(userId).pipe(Effect.orDie)
-        const due = stored.flatMap(({ schedule: saved, lastEntered }) =>
-          dueBetween(saved, lastEntered, today).map((on) => ({ saved, on }))
-        )
-        const entries = yield* Effect.forEach(due, ({ saved, on }) =>
-          Effect.map(newId(TransactionId), (id) => entryOn(saved, on, id, on))
-        )
-        if (entries.length === 0) return 0
-        yield* recorded(userId, ...entries.map((entry) => events.scheduledEntered(entry)))
-
-        return entries.length
-      }, Effect.provideContext(context))
-
-      const enterNext = Effect.fn("Transactions.enterNext")(function* (
-        userId: UserId,
-        scheduleId: ScheduledTransactionId,
-        today: Day
-      ) {
-        const missing = () => new ScheduleNotFound({ scheduleId })
-        const stored = yield* Effect.fromOption(
-          Array.findFirst(
-            yield* repo.schedules(userId).pipe(Effect.orDie),
-            (entry) => entry.schedule.id === scheduleId
-          ),
-          missing
-        )
-        const next = yield* Effect.fromOption(
-          Option.fromNullishOr(nextOn(stored.schedule, stored.lastEntered)),
-          missing
-        )
-        const entry = entryOn(stored.schedule, next, yield* newId(TransactionId), enteredOn(next, today))
-        yield* recorded(
-          userId,
-          events.scheduledEntered(entry),
-          events.transactionApproved({ ids: [entry.transaction.id] })
-        )
-
-        return { ...entry.transaction, approved: true }
-      }, Effect.provideContext(context))
-
-      const reconcile = Effect.fn("Transactions.reconcile")(function* (
-        userId: UserId,
-        reconciling: Reconciling,
-        onBudget: boolean,
-        today: Day
-      ) {
-        const entries = yield* list(userId, { accountId: reconciling.accountId, from: null, through: today })
-        const difference = adjustmentFor(clearedBalance(entries), reconciling.balance)
-        if (difference !== 0 && !reconciling.adjust) return yield* new ReconcileMismatch({ difference })
-        const adjustment: Recorded | null =
-          difference === 0
-            ? null
-            : {
-                id: yield* newId(TransactionId),
-                accountId: reconciling.accountId,
-                date: today,
-                payeeId: (yield* addPayee(userId, Payee.make(adjustmentPayee))).id,
-                amount: difference,
-                memo: Memo.make(""),
-                flag: "none",
-                cleared: "reconciled",
-                approved: true,
-                externalId: null,
-                placement: onBudget ? { _tag: "ReadyToAssign" } : { _tag: "None" }
-              }
-        yield* recorded(
-          userId,
-          events.accountReconciled({
-            accountId: reconciling.accountId,
-            on: today,
-            balance: reconciling.balance,
-            adjustment
-          })
-        )
-
-        return { on: today, adjustment }
-      }, Effect.provideContext(context))
-
-      return Transactions.of({
-        reconcile,
-        upcoming,
-        schedule,
-        enterDue,
-        enterNext,
-        assign,
-        move,
-        moveAcross,
-        applyAssignments,
-        payees,
-        quickPayees,
-        siteIcons,
-        cards,
-        pinPayee,
-        unpinPayee,
-        setPayeeIcon,
-        keepSiteIcon,
-        openCard,
-        addPayee,
-        renamePayee,
-        record,
-        find,
-        edit,
-        partner,
-        list,
-        remove,
-        setCleared,
-        approve,
-        flag,
-        transfer,
-        standing,
-        startingBalance,
-        month,
-        ahead,
-        register,
-        working,
-        balances,
-        activity
-      })
-    })
-  )
+    )
 
   static readonly layer = this.layerNoDeps.pipe(Layer.provide(TransactionsRepo.layer))
 }

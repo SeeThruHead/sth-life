@@ -1,5 +1,5 @@
 import { Array, Context, DateTime, Effect, Layer, Option, Ref } from "effect"
-import type { Crypto } from "effect"
+import type { SecureRandom } from "effect/crypto"
 import { StoreAccess } from "@sth-life/framework/StoreAccess.ts"
 import { Stores } from "@sth-life/framework/Stores.ts"
 import type { StoreId } from "@sth-life/kernel/Ids.ts"
@@ -29,11 +29,11 @@ export class Budgets extends Context.Service<
     ownerOf(budgetId: BudgetId): Effect.Effect<UserId>
   }
 >()("budget/domains/budgets/Budgets") {
-  static readonly layerNoDeps: Layer.Layer<Budgets, never, BudgetsRepo | Crypto.Crypto> = Layer.effect(
+  static readonly layerNoDeps: Layer.Layer<Budgets, never, BudgetsRepo | SecureRandom.SecureRandom> = Layer.effect(
     Budgets,
     Effect.gen(function* () {
       const repo = yield* BudgetsRepo
-      const context = yield* Effect.context<Crypto.Crypto>()
+      const context = yield* Effect.context<SecureRandom.SecureRandom>()
       const at = Effect.map(DateTime.now, DateTime.formatIso)
       const openNow = yield* Ref.make(yield* repo.everyOpen.pipe(Effect.orDie))
 

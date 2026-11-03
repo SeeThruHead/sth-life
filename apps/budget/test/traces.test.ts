@@ -53,7 +53,7 @@ const sessionIssued = [
   "Identity.issueSession > IdentityRepo.insertSession > sqlite"
 ]
 
-const inTransaction = (steps: ReadonlyArray<string>) => under("sql.transaction", steps)
+const inTransaction = (steps: ReadonlyArray<string>) => under("sql.transaction", ["BEGIN", ...steps, "COMMIT"])
 
 const storedRead = [
   "ConfigurationRepo.stored",

@@ -1,5 +1,5 @@
 import { Array as Arr, Context, Effect, Layer, Option, Schema, Struct } from "effect"
-import type { Crypto } from "effect"
+import type { SecureRandom } from "effect/crypto"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { monthStart } from "../../kernel/Calendar.ts"
@@ -139,11 +139,11 @@ export class Plan extends Context.Service<
     pickPurchase(userId: UserId, pick: PurchasePick): Effect.Effect<void, WishNotFound>
   }
 >()("wish-farm/domains/plan/Plan") {
-  static readonly layerNoDeps: Layer.Layer<Plan, never, PlanRepo | Crypto.Crypto> = Layer.effect(
+  static readonly layerNoDeps: Layer.Layer<Plan, never, PlanRepo | SecureRandom.SecureRandom> = Layer.effect(
     Plan,
     Effect.gen(function* () {
       const repo = yield* PlanRepo
-      const context = yield* Effect.context<Crypto.Crypto>()
+      const context = yield* Effect.context<SecureRandom.SecureRandom>()
 
       const saved = Effect.fn("Plan.saved")(function* (userId: UserId) {
         return yield* repo.saved(userId)
