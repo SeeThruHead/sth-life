@@ -35,9 +35,7 @@ const call = (key: string, peers: string, text: string) =>
         return yield* client.Echo({ text })
       }).pipe(
         Effect.scoped,
-        Effect.provide(
-          Layer.mergeAll(throughHandler(handler), environment({ SUITE_INTERNAL_KEY: key, SUITE_PEERS: peers }))
-        )
+        Effect.provide([throughHandler(handler), environment({ SUITE_INTERNAL_KEY: key, SUITE_PEERS: peers })])
       ),
     ({ dispose }) => Effect.promise(dispose)
   )

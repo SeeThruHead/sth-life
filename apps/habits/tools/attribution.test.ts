@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { main, offendingLines } from "./attribution.ts"
 
 const git = (args: ReadonlyArray<string>) =>
-  Effect.tryPromise(() => new Response(Bun.spawn(["git", ...args], { stdout: "pipe", stderr: "ignore" }).stdout).text())
+  Effect.promise(() => new Response(Bun.spawn(["git", ...args], { stdout: "pipe", stderr: "ignore" }).stdout).text())
 
 const guardFiles = new Set(["tools/attribution.ts", "tools/attribution.test.ts"])
 
@@ -13,7 +13,7 @@ const trackedText = Effect.gen(function* () {
     .filter((file) => file.length > 0)
     .filter((file) => !guardFiles.has(file))
 
-  return yield* Effect.forEach(files, (file) => Effect.tryPromise(() => Bun.file(file).text()), { concurrency: 16 })
+  return yield* Effect.forEach(files, (file) => Effect.promise(() => Bun.file(file).text()), { concurrency: 16 })
 })
 
 describe("AI attribution guard", () => {

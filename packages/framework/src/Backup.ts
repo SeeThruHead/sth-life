@@ -59,8 +59,13 @@ const formatOf = <A, I>(app: string, schema: Schema.Codec<A, I>, readers: Readon
 
   const write = (data: A, exportedAt: string, options?: { readonly readable?: boolean }) =>
     Schema.encodeEffect(schema)(data).pipe(
-      Effect.map((encoded) =>
-        JSON.stringify({ format: name, version, exportedAt, data: encoded }, null, options?.readable === true ? 2 : 0)
+      Effect.flatMap((encoded) =>
+        Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown, { space: options?.readable === true ? 2 : 0 }))({
+          format: name,
+          version,
+          exportedAt,
+          data: encoded
+        })
       ),
       Effect.orDie
     )

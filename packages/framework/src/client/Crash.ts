@@ -1,4 +1,4 @@
-import { Option } from "effect"
+import { Option, Schema } from "effect"
 import type { CrashConfig, CrashContext } from "foldkit/runtime"
 import { CrashScreen } from "./components/layout/CrashScreen.ts"
 import { crashSpan, messageName, reloads } from "./CrashReport.ts"
@@ -18,12 +18,14 @@ const storedNumber = (key: string): Option.Option<number> =>
     (value) => Number.isFinite(value)
   )
 
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))
+
 const send = (origin: string, serviceName: string, crash: Crash): void => {
   void fetch(`${origin}/otel/v1/traces`, {
     method: "POST",
     keepalive: true,
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(crashSpan(serviceName, crash))
+    body: toJson(crashSpan(serviceName, crash))
   }).catch(() => undefined)
 }
 

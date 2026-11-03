@@ -1,4 +1,4 @@
-import { Effect, Option, Result } from "effect"
+import { Effect, Option } from "effect"
 import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Today } from "@sth-life/kernel/Today.ts"
@@ -255,9 +255,8 @@ export const recordTransfer = Effect.fnUntraced(function* (input: Action.Input<t
   const from = yield* configuration.requireOpenAccount(actor.userId, input.from)
   const to = yield* configuration.requireOpenAccount(actor.userId, input.to)
   const cards = yield* transactions.cards(actor.userId)
-  const placements = yield* Result.match(
-    transferPlacements(endOf(from, cards), endOf(to, cards), input.placement ?? null),
-    { onFailure: Effect.fail, onSuccess: Effect.succeed }
+  const placements = yield* Effect.fromResult(
+    transferPlacements(endOf(from, cards), endOf(to, cards), input.placement ?? null)
   )
   yield* placementChecked(actor.userId, placements.out)
   yield* placementChecked(actor.userId, placements.in)

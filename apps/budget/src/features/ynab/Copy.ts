@@ -138,6 +138,8 @@ type Wanted<S extends Schema.Top> = { readonly key: string; readonly value: S["T
 
 type Diffed = { readonly events: ReadonlyArray<Event>; readonly written: ReadonlyArray<readonly [string, string]> }
 
+const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))
+
 const when = (condition: boolean, change: () => Event): ReadonlyArray<Event> => (condition ? [change()] : [])
 
 const diff = <S extends Schema.Codec<unknown, unknown>>(
@@ -149,7 +151,7 @@ const diff = <S extends Schema.Codec<unknown, unknown>>(
   const keys = new Set(wanted.map((entry) => entry.key))
   const gone = [...written.entries()].filter(([key]) => key.startsWith(kind.prefix) && !keys.has(key))
   const changes = wanted.flatMap((entry) => {
-    const json = JSON.stringify(entry.value)
+    const json = toJson(entry.value)
     const before = written.get(entry.key)
     if (before === undefined) return kind.created(entry.value)
     if (before === json) return []
@@ -159,7 +161,7 @@ const diff = <S extends Schema.Codec<unknown, unknown>>(
 
   return {
     events: [...changes, ...gone.flatMap(([, json]) => kind.removed(decode(json)))],
-    written: wanted.map((entry) => [entry.key, JSON.stringify(entry.value)] as const)
+    written: wanted.map((entry) => [entry.key, toJson(entry.value)] as const)
   }
 }
 
@@ -244,7 +246,7 @@ const categoryKind: Kind<typeof CategoryValue> = {
     ...when(before.groupId !== after.groupId || before.position !== after.position, () =>
       configuration.categoryMoved({ id: after.id, groupId: after.groupId, position: after.position })
     ),
-    ...when(JSON.stringify(before.target) !== JSON.stringify(after.target), () => targetChange(after.id, after.target)),
+    ...when(toJson(before.target) !== toJson(after.target), () => targetChange(after.id, after.target)),
     ...when(before.snoozed !== after.snoozed, () => snoozeChange(after.id, after.snoozed))
   ],
   removed: (before) => when(!before.hidden, () => configuration.categoryHidden({ id: before.id }))
@@ -461,7 +463,7 @@ const payeeOf = (lookup: Lookup, payeeId: string | null | undefined): PayeeId | 
 
 const withId = (key: string, entry: Omit<Recorded, "id">): Recorded => ({
   ...entry,
-  id: TransactionId.make(nameId(`${key}:${JSON.stringify(entry)}`))
+  id: TransactionId.make(nameId(`${key}:${toJson(entry)}`))
 })
 
 const entryOf = (lookup: Lookup, transaction: YnabTransaction): Wanted<typeof Recorded> => {
@@ -519,7 +521,7 @@ const transferOf = (lookup: Lookup, out: YnabTransaction, incoming: YnabTransact
     out: sideOf(out, placements.out),
     in: sideOf(incoming, placements.in)
   }
-  const content = JSON.stringify(base)
+  const content = toJson(base)
 
   return {
     key,

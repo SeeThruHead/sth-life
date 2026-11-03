@@ -194,7 +194,7 @@ export const connector = Effect.gen(function* () {
   const { handler, dispose } = HttpRouter.toWebHandler(routes, { disableLogger: true })
   yield* Effect.addFinalizer(() => Effect.promise(dispose))
   const callAs = (key: string) =>
-    Internal.client("ynab", BudgetApi).pipe(Effect.provide(Layer.mergeAll(throughHandler(handler), environment(key))))
+    Internal.client("ynab", BudgetApi).pipe(Effect.provide([throughHandler(handler), environment(key)]))
 
   return { fake, budget: yield* callAs("s3cret"), stranger: yield* callAs("guess") }
 })

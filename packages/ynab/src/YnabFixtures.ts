@@ -1,4 +1,4 @@
-import { Config, Effect, Layer, Option } from "effect"
+import { Config, Effect, Layer, Option, Schema } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import type { HttpClientRequest } from "effect/http"
 import { YnabClient } from "./YnabClient.ts"
@@ -70,8 +70,10 @@ const answer = (routes: ReadonlyArray<Route>, path: string, sent: unknown): Opti
     ({ route, match }) => Option.fromNullishOr(route.body(Array.from(match), sent))
   )
 
+const fromJson = Schema.decodeSync(Schema.fromJsonString(Schema.Unknown))
+
 const sentBody = (request: HttpClientRequest.HttpClientRequest): unknown =>
-  request.body._tag === "Uint8Array" ? JSON.parse(new TextDecoder().decode(request.body.body)) : undefined
+  request.body._tag === "Uint8Array" ? fromJson(new TextDecoder().decode(request.body.body)) : undefined
 
 const notFound = (path: string) => ({ error: { id: "404", name: "not_found", detail: `no fixture for ${path}` } })
 
@@ -83,7 +85,7 @@ const respond = (files: Files, request: HttpClientRequest.HttpClientRequest, url
 
   return HttpClientResponse.fromWeb(
     request,
-    new Response(JSON.stringify(body), {
+    Response.json(body, {
       status: deleted || Option.isSome(found) ? 200 : 404,
       headers: { "content-type": "application/json" }
     })

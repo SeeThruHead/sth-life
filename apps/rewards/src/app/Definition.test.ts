@@ -125,7 +125,7 @@ describe("the rewards unit", () => {
         handler(new Request("http://rewards.test/healthz")).then((answer) => answer.text())
       )
       const client = yield* Internal.client("rewards", RewardsApi).pipe(
-        Effect.provide(Layer.mergeAll(through(handler), settings("rewards=http://rewards.test")))
+        Effect.provide([through(handler), settings("rewards=http://rewards.test")])
       )
       const reward = yield* client.StartReward({
         person: shane,

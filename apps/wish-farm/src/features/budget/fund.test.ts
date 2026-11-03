@@ -236,9 +236,7 @@ describe("funding the wish Wish Farm is funding now", () => {
           })
         )
       )
-      const wishFarm = yield* Internal.client("wish-farm", WishFarmApi).pipe(
-        Effect.provide(Layer.mergeAll(throughHandler, settings))
-      )
+      const wishFarm = yield* Internal.client("wish-farm", WishFarmApi).pipe(Effect.provide([throughHandler, settings]))
 
       assert.deepStrictEqual(yield* wishFarm.HoldTreat({ person: shane, holdId: "week-2:hold", amount: 100 }), {
         held: 0,

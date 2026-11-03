@@ -22,13 +22,21 @@ const isSupported = (): boolean => {
   return "Notification" in globalThis
 }
 
-const registration = Effect.tryPromise(async () => {
+class PushUnavailable extends Schema.TaggedError<PushUnavailable, { readonly brand: unique symbol }>()(
+  "PushUnavailable",
+  {}
+) {}
+
+const attempt = <A>(evaluate: () => Promise<A>) =>
+  Effect.tryPromise({ try: evaluate, catch: () => new PushUnavailable({}) })
+
+const registration = attempt(async () => {
   await navigator.serviceWorker.register("/sw.js")
 
   return navigator.serviceWorker.ready
 })
 
-const current = Effect.flatMap(registration, (worker) => Effect.tryPromise(() => worker.pushManager.getSubscription()))
+const current = Effect.flatMap(registration, (worker) => attempt(() => worker.pushManager.getSubscription()))
 
 const keyBytes = (key: string): Uint8Array<ArrayBuffer> =>
   new Uint8Array(Result.getOrElse(Base64Url.decode(key), () => new Uint8Array()))
@@ -62,7 +70,7 @@ export class BrowserPush extends Context.Service<
         if (!isSupported()) return { state: "unsupported", subscription: Option.none() } satisfies Current
         if (Notification.permission === "denied")
           return { state: "blocked", subscription: Option.none() } satisfies Current
-        const existing = yield* Effect.tryPromise(() => worker.pushManager.getSubscription())
+        const existing = yield* attempt(() => worker.pushManager.getSubscription())
         const subscription = existing === null ? Option.none() : decodeSubscription(existing.toJSON())
 
         return { state: Option.isSome(subscription) ? "on" : "off", subscription } satisfies Current
@@ -71,9 +79,9 @@ export class BrowserPush extends Context.Service<
         Effect.gen(function* () {
           if (!isSupported()) return { _tag: "Refused", state: "unsupported" } satisfies Enabled
           const worker = yield* registration
-          const existing = yield* Effect.tryPromise(() => worker.pushManager.getSubscription())
+          const existing = yield* attempt(() => worker.pushManager.getSubscription())
           if (existing !== null) return subscribed(existing)
-          const created = yield* Effect.tryPromise(() =>
+          const created = yield* attempt(() =>
             worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) })
           ).pipe(Effect.option)
 
@@ -85,7 +93,7 @@ export class BrowserPush extends Context.Service<
         if (existing === null) return Option.none()
         const endpoint = Option.map(decodeSubscription(existing.toJSON()), (decoded) => decoded.endpoint)
 
-        yield* Effect.tryPromise(() => existing.unsubscribe())
+        yield* attempt(() => existing.unsubscribe())
 
         return endpoint
       }).pipe(Effect.orElseSucceed(() => Option.none<PushEndpoint>()))

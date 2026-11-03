@@ -2,7 +2,7 @@ import { Events, State } from "@livestore/livestore"
 import { Schema } from "effect"
 import { GroupId, HabitId } from "../../kernel/Ids.ts"
 import { Category } from "./Category.ts"
-import { Group } from "./Group.ts"
+import { Group, GroupMembers } from "./Group.ts"
 import { Habit, HabitPatch } from "./Habit.ts"
 import type { Habit as HabitValue } from "./Habit.ts"
 
@@ -123,6 +123,8 @@ export const patchColumns = (patch: HabitPatch) => ({
 
 const isEmpty = (columns: object): boolean => Object.keys(columns).length === 0
 
+const membersJson = Schema.encodeSync(Schema.fromJsonString(GroupMembers))
+
 export const materializers = State.SQLite.materializers(events, {
   "v1.CategoryCreated": ({ category, createdAt }) =>
     tables.categories.insert({ id: category.id, name: category.name, hue: category.hue, created_at: createdAt }),
@@ -139,7 +141,7 @@ export const materializers = State.SQLite.materializers(events, {
   "v1.GroupSaved": ({ group, savedAt }) => {
     const fields = {
       name: group.name,
-      habit_ids: JSON.stringify(group.habitIds),
+      habit_ids: membersJson(group.habitIds),
       rest_days: group.restDays,
       starts_on: group.startsOn
     }

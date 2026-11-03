@@ -243,8 +243,10 @@ const handlersOver = (ynab: YnabClient["Service"]) =>
   BudgetApi.of({
     Connect: () =>
       ynab.plans("t").pipe(
-        Effect.map((plans) => ({ planName: plans.map((plan) => plan.name).join(", ") })),
-        Effect.mapError(refusal)
+        Effect.mapBoth({
+          onSuccess: (plans) => ({ planName: plans.map((plan) => plan.name).join(", ") }),
+          onFailure: refusal
+        })
       ),
     Disconnect: () => Effect.void,
     Connection: () => Effect.succeed(null),

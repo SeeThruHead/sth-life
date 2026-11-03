@@ -186,8 +186,7 @@ const refused = (response: HttpClientResponse.HttpClientResponse): Effect.Effect
 
 const oneScheduled = (body: unknown) =>
   Schema.decodeUnknownEffect(OneScheduledBody)(body).pipe(
-    Effect.mapError(unreadable),
-    Effect.map((decoded) => decoded.data.scheduled_transaction)
+    Effect.mapBoth({ onSuccess: (decoded) => decoded.data.scheduled_transaction, onFailure: unreadable })
   )
 
 const unreachable = (error: HttpClientError.HttpClientError) => new YnabError({ status: 0, detail: error.message })

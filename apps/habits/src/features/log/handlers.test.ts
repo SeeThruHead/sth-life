@@ -133,7 +133,7 @@ describe("log handlers", () => {
       const tap = (habitId: typeof gym.id) =>
         logHabit.run({ habitId }).pipe(
           run,
-          Effect.map(() => "logged"),
+          Effect.as("logged"),
           Effect.catchTag("DayFull", () => Effect.succeed("full"))
         )
 

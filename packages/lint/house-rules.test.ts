@@ -57,7 +57,7 @@ class NoReport extends Schema.TaggedError<NoReport, { readonly brand: unique sym
   stderr: Schema.String
 }) {}
 
-const textOf = (stream: ReadableStream<Uint8Array>) => Effect.tryPromise(() => new Response(stream).text())
+const textOf = (stream: ReadableStream<Uint8Array>) => Effect.promise(() => new Response(stream).text())
 
 const lintFixtures = Effect.gen(function* () {
   const child = Bun.spawn(

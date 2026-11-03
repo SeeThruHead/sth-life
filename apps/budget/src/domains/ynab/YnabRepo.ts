@@ -11,6 +11,8 @@ export class YnabRepoError extends Schema.TaggedError<YnabRepoError, { readonly 
   { cause: Schema.Defect() }
 ) {}
 
+const DifferencesJson = Schema.fromJsonString(Schema.Array(Difference))
+
 const repoError = Effect.mapError((cause: SqlError.SqlError | Schema.SchemaError) => new YnabRepoError({ cause }))
 
 const CopyRow = Schema.Struct({
@@ -21,7 +23,7 @@ const CopyRow = Schema.Struct({
   plan_name: Schema.NullOr(Schema.String),
   error: Schema.NullOr(Schema.String),
   audited_month: Schema.NullOr(Month),
-  differences: Schema.NullOr(Schema.fromJsonString(Schema.Array(Difference)))
+  differences: Schema.NullOr(DifferencesJson)
 })
 
 const WrittenRow = Schema.Struct({ key: Schema.String, value: Schema.String })
@@ -156,7 +158,7 @@ export class YnabRepo extends Context.Service<
       })
 
       const audited = Effect.fn("YnabRepo.audited")(function* (userId: UserId, audit: Audit) {
-        const differences = JSON.stringify(audit.differences)
+        const differences = yield* Schema.encodeEffect(DifferencesJson)(audit.differences).pipe(repoError)
 
         yield* sql`
           UPDATE ynab_copies SET audited_month = ${audit.month}, differences = ${differences} WHERE user_id = ${userId}

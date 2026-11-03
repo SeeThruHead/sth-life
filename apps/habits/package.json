@@ -53,7 +53,7 @@
     "openid-client": "6.8.8"
   },
   "devDependencies": {
-    "@effect/tsgo": "0.53.4",
+    "@effect/tsgo": "0.64.1",
     "@effect/vitest": "4.0.5",
     "@moonrepo/cli": "2.6.4",
     "@playwright/test": "1.64.1",

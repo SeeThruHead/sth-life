@@ -71,6 +71,6 @@ describe("HttpTracing spans", () => {
       )
 
       assert.deepStrictEqual(yield* traces.paths, ["POST /rpc"])
-    }).pipe(Effect.provide(Layer.mergeAll(Traces.layer, HttpTracing.layer)))
+    }).pipe(Effect.provide([Traces.layer, HttpTracing.layer]))
   )
 })

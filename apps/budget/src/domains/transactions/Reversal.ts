@@ -13,7 +13,9 @@ import { PayeeIcon, SiteImage } from "./QuickEntry.ts"
 import { Schedule } from "./Schedule.ts"
 import { Cleared, Flag, Memo, Payee } from "./Transaction.ts"
 
-const listed = (ids: ReadonlyArray<string>) => ({ ids: JSON.stringify(ids) })
+const IdsJson = Schema.fromJsonString(Schema.Array(Schema.String))
+
+const listed = (ids: ReadonlyArray<string>) => ({ ids: Schema.encodeSync(IdsJson)(ids) })
 
 const inList = "IN (SELECT value FROM json_each($ids))"
 

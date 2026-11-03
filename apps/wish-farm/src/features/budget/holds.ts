@@ -24,8 +24,10 @@ const categoriesFor = Effect.fnUntraced(function* (userId: UserId) {
   const snapshot = yield* budget.snapshot(userId, null).pipe(Effect.mapError((error) => refused(error.reason)))
 
   return yield* Effect.fromOption(snapshot).pipe(
-    Effect.map((found) => found.wishCategories),
-    Effect.mapError(() => refused("no budget is connected"))
+    Effect.mapBoth({
+      onSuccess: (found) => found.wishCategories,
+      onFailure: () => refused("no budget is connected")
+    })
   )
 })
 

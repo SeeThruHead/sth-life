@@ -108,14 +108,20 @@ export const encrypt = Effect.fnUntraced(function* (subscription: PushSubscripti
   return concat(salt, uint32(recordSize), Uint8Array.of(localPublic.length), localPublic, new Uint8Array(sealed))
 })
 
+const JwtHeaderJson = Schema.fromJsonString(Schema.Struct({ typ: Schema.String, alg: Schema.String }))
+
+const ClaimsJson = Schema.fromJsonString(Schema.Struct({ aud: Schema.String, exp: Schema.Finite, sub: Schema.String }))
+
+const jwtHeader = Schema.encodeSync(JwtHeaderJson)({ typ: "JWT", alg: "ES256" })
+
 export const authorization = Effect.fnUntraced(function* (keys: VapidKeys, subject: string, endpoint: string) {
   const now = yield* DateTime.now
-  const claims = {
+  const claims = yield* Schema.encodeEffect(ClaimsJson)({
     aud: new URL(endpoint).origin,
     exp: Math.floor(DateTime.toEpochMillis(now) / 1000) + lifetime,
     sub: subject
-  }
-  const unsigned = `${Base64Url.encode(JSON.stringify({ typ: "JWT", alg: "ES256" }))}.${Base64Url.encode(JSON.stringify(claims))}`
+  }).pipe(Effect.orDie)
+  const unsigned = `${Base64Url.encode(jwtHeader)}.${Base64Url.encode(claims)}`
   const key = yield* Effect.promise(() => subtle.importKey("jwk", keys.signingKey, ecdsa, false, ["sign"]))
   const signature = yield* Effect.promise(() => subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, utf8(unsigned)))
 
