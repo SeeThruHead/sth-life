@@ -174,7 +174,7 @@ const column = (label: string, png: Buffer) =>
 const componentHtml = (story: Entry, shots: ReadonlyArray<Buffer>) =>
   `<section style="padding:16px;display:grid;gap:10px"><h1 style="margin:0;font-size:18px">${story.title} / ${story.name}</h1><div style="display:flex;gap:16px;align-items:flex-start">${views.map((view, i) => column(view.label, shots[i] ?? Buffer.alloc(0))).join("")}</div></section>`
 
-const browser = await chromium.launch()
+const browser = await chromium.launch({ channel: "chrome", chromiumSandbox: true })
 const together = 6
 const batches = Array.from({ length: Math.ceil(stories.length / together) }, (_, i) =>
   stories.slice(i * together, (i + 1) * together)

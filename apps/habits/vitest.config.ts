@@ -30,7 +30,13 @@ export default select({
     test: {
       testTimeout: 20_000,
       name: "components",
-      browser: { enabled: true, headless: true, provider: playwright(), instances: [{ browser: "chromium" }] }
+      browser: {
+        enabled: true,
+        headless: true,
+        connectTimeout: 180_000,
+        provider: playwright({ launchOptions: { channel: "chrome", chromiumSandbox: true } }),
+        instances: [{ browser: "chromium" }]
+      }
     }
   }
 })

@@ -34,8 +34,10 @@ export const test = base.extend<{ traces: Traces; user: User }>({
   baseURL: async ({}, use, testInfo) =>
     use(testInfo.tags.includes("@travel") ? readStack().travelUrl : readStack().baseUrl),
   context: async ({ playwright, browserName, baseURL }, use, testInfo) => {
-    const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = testInfo.project.use
+    const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, channel, launchOptions } = testInfo.project.use
     const context = await playwright[browserName].launchPersistentContext(testInfo.outputPath("profile"), {
+      ...launchOptions,
+      ...(channel === undefined ? {} : { channel }),
       ...(baseURL === undefined ? {} : { baseURL }),
       ...(viewport === undefined ? {} : { viewport }),
       ...(userAgent === undefined ? {} : { userAgent }),

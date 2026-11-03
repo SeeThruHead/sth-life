@@ -53,6 +53,7 @@ export class SthLifeCi {
       .withEnvVariable("MOON_TOOLCHAIN_FORCE_GLOBALS", "true")
       .withEnvVariable("MOON_CACHE", moonCache)
       .withEnvVariable("PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT", "120000")
+      .withEnvVariable("PLAYWRIGHT_BROWSERS_PATH", "/ms-playwright")
       .withExec([
         "sh",
         "-c",
@@ -63,6 +64,8 @@ export class SthLifeCi {
       .withExec(["bun", "install", "--frozen-lockfile", "--ignore-scripts"])
       .withExec(["bun", "run", "patch"])
       .withExec(["sh", "-c", `cd apps/${app} && if grep -q '"browsers:install"' package.json; then bun run browsers:install; fi`])
+      .withExec(["sh", "-c", "mkdir -p /reports /ms-playwright && chown -R bun:bun /repo /reports /ms-playwright"])
+      .withUser("bun")
     const steps = [
       "status=0",
       "echo 1000 > /proc/self/oom_score_adj 2>/dev/null || true",

@@ -19,7 +19,7 @@
     "test:components": "VITEST_SUITE=components bun --bun vitest run",
     "test:e2e": "vite build && bddgen && playwright test",
     "build:client": "vite build",
-    "browsers:install": "playwright install --with-deps chromium webkit"
+    "browsers:install": "playwright install --with-deps chrome webkit"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

@@ -33,8 +33,10 @@ const hidePush = () => Reflect.deleteProperty(globalThis, "PushManager")
 export const test = base.extend<{ traces: Traces; user: User }>({
   baseURL: async ({}, use) => use(readStack().baseUrl),
   context: async ({ playwright, browserName, baseURL }, use, testInfo) => {
-    const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = testInfo.project.use
+    const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, channel, launchOptions } = testInfo.project.use
     const context = await playwright[browserName].launchPersistentContext(testInfo.outputPath("profile"), {
+      ...launchOptions,
+      ...(channel === undefined ? {} : { channel }),
       ...(baseURL === undefined ? {} : { baseURL }),
       ...(viewport === undefined ? {} : { viewport }),
       ...(userAgent === undefined ? {} : { userAgent }),

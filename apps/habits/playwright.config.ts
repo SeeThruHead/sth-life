@@ -20,7 +20,10 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   use: { trace: "retain-on-failure" },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "desktop",
+      use: { ...devices["Desktop Chrome"], channel: "chrome", launchOptions: { chromiumSandbox: true } }
+    },
     { name: "iphone", use: { ...devices["iPhone 15"] } }
   ]
 })

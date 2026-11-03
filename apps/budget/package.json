@@ -24,7 +24,7 @@
     "test:e2e": "vite build && bddgen && playwright test",
     "build:client": "vite build",
     "build:watch": "vite build --watch",
-    "browsers:install": "playwright install --with-deps chromium webkit"
+    "browsers:install": "playwright install --with-deps chrome webkit"
   },
   "dependencies": {
     "@effect/opentelemetry": "4.0.5",
