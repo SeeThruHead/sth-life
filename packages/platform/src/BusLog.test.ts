@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
-import { BunServices } from "@effect/platform-bun"
-import { Crypto, Effect, Fiber, FileSystem, Layer, Option, Ref, Schedule, Schema, Scope, Stream } from "effect"
+import { BunCrypto, BunServices } from "@effect/platform-bun"
+import { Effect, Fiber, FileSystem, Layer, Option, Ref, Schedule, Schema, Scope, Stream } from "effect"
+import { SecureRandom } from "effect/crypto"
 import { SqlClient } from "effect/sql"
 import { EventId } from "@sth-life/kernel/Ids.ts"
 import { Bus } from "@sth-life/framework/Bus.ts"
@@ -29,14 +30,14 @@ const eventually = <E, R>(check: Effect.Effect<boolean, E, R>) =>
   )
 
 const inTemp = <A, E>(
-  body: (folder: string) => Effect.Effect<A, E, FileSystem.FileSystem | Scope.Scope | Crypto.Crypto>
+  body: (folder: string) => Effect.Effect<A, E, FileSystem.FileSystem | Scope.Scope | SecureRandom.SecureRandom>
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem
     const folder = yield* fs.makeTempDirectoryScoped()
 
     return yield* body(folder)
-  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))
+  }).pipe(Effect.scoped, Effect.provide([BunServices.layer, BunCrypto.layer]))
 
 describe("the bus log", () => {
   it.live(

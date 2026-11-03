@@ -1,13 +1,14 @@
 import { BunCrypto } from "@effect/platform-bun"
 import { DateTime, Effect, Layer } from "effect"
 import { SqlClient } from "effect/sql"
-import { TestClock, TestCrypto } from "effect/testing"
+import { TestClock } from "effect/testing"
+import * as SeededRandom from "../src/SeededRandom.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { UserId } from "@sth-life/kernel/Ids.ts"
 import * as Database from "../src/Database.ts"
 import { migrations } from "../src/migrations.ts"
 
-export const Crypto = TestCrypto.layer("sth-life").pipe(Layer.provide(BunCrypto.layer))
+export const Crypto = Layer.merge(SeededRandom.layer("sth-life"), BunCrypto.layerDigest)
 
 export const Infrastructure = Layer.mergeAll(Database.layer({ filename: ":memory:", migrations }), Crypto)
 

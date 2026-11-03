@@ -1,5 +1,5 @@
 import { Context, DateTime, Effect, Layer, Option } from "effect"
-import type { Crypto } from "effect"
+import type { SecureRandom } from "effect/crypto"
 import { AuditId, CategoryId, GroupId, HabitId } from "../../kernel/Ids.ts"
 import type { UserId } from "../../kernel/Ids.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
@@ -38,11 +38,11 @@ export class Catalogue extends Context.Service<
     restore(userId: UserId, backup: CatalogueBackup): Effect.Effect<void>
   }
 >()("habits/domains/catalogue/Catalogue") {
-  static readonly layerNoDeps: Layer.Layer<Catalogue, never, CatalogueRepo | Crypto.Crypto> = Layer.effect(
+  static readonly layerNoDeps: Layer.Layer<Catalogue, never, CatalogueRepo | SecureRandom.SecureRandom> = Layer.effect(
     Catalogue,
     Effect.gen(function* () {
       const repo = yield* CatalogueRepo
-      const context = yield* Effect.context<Crypto.Crypto>()
+      const context = yield* Effect.context<SecureRandom.SecureRandom>()
 
       const audit = Effect.fnUntraced(
         function* (userId: UserId, subjectId: string, change: Change) {

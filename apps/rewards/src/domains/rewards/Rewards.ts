@@ -1,4 +1,5 @@
-import { Context, Crypto, DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
+import { SecureRandom } from "effect/crypto"
 import { WorkflowRepo } from "@sth-life/framework/WorkflowRepo.ts"
 import { RewardId, RewardsRefused } from "@sth-life/rewards-contract/Rewards.ts"
 import type { Cents, RewardView } from "@sth-life/rewards-contract/Rewards.ts"
@@ -50,7 +51,7 @@ export class Rewards extends Context.Service<
     Effect.gen(function* () {
       const repo = yield* RewardRepo
       const runs = yield* WorkflowRepo
-      const crypto = yield* Crypto.Crypto
+      const secure = yield* SecureRandom.SecureRandom
       const now = Effect.map(DateTime.now, DateTime.formatIso)
 
       const begin = Effect.fnUntraced(function* (reward: RewardRow, week: Day) {
@@ -64,7 +65,7 @@ export class Rewards extends Context.Service<
         const existing = yield* repo.active(person, habit.habitId)
         if (existing.length > 0) return yield* new RewardsRefused({ reason: `${habit.habitName} already has a reward` })
         const reward: RewardRow = {
-          id: yield* newId(RewardId).pipe(Effect.provideService(Crypto.Crypto, crypto)),
+          id: yield* newId(RewardId).pipe(Effect.provideService(SecureRandom.SecureRandom, secure)),
           person,
           habit_id: habit.habitId,
           habit_name: habit.habitName,

@@ -1,4 +1,5 @@
-import { Clock, Context, Crypto, Effect, HashMap, Layer, Option, Redacted, Ref, Schema } from "effect"
+import { Clock, Context, Effect, HashMap, Layer, Option, Redacted, Ref, Schema } from "effect"
+import { Digest, SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
 import * as client from "openid-client"
 
@@ -21,8 +22,8 @@ type Attempt = { readonly verifier: string; readonly nonce: string; readonly exp
 const failed = () => new OidcError({ message: "Pocket ID login failed. Please start again." })
 
 const random = Effect.gen(function* () {
-  const crypto = yield* Crypto.Crypto
-  return Base64Url.encode(yield* crypto.randomBytes(32).pipe(Effect.orDie))
+  const secure = yield* SecureRandom.SecureRandom
+  return Base64Url.encode(yield* secure.randomBytes(32))
 })
 
 export class Oidc extends Context.Service<
@@ -43,7 +44,7 @@ export class Oidc extends Context.Service<
       Oidc,
       Effect.gen(function* () {
         const pending = yield* Ref.make(HashMap.empty<string, Attempt>())
-        const context = yield* Effect.context<Crypto.Crypto>()
+        const context = yield* Effect.context<SecureRandom.SecureRandom | Digest.Digest>()
         const discovery = yield* Effect.tryPromise({
           try: () =>
             client.discovery(config.issuer, config.clientId, Redacted.value(config.clientSecret), undefined, {
@@ -59,10 +60,8 @@ export class Oidc extends Context.Service<
           const verifier = yield* random
           const nonce = yield* random
           const now = yield* Clock.currentTimeMillis
-          const crypto = yield* Crypto.Crypto
-          const challenge = Base64Url.encode(
-            yield* crypto.digest("SHA-256", new TextEncoder().encode(verifier)).pipe(Effect.orDie)
-          )
+          const digests = yield* Digest.Digest
+          const challenge = Base64Url.encode(yield* digests.digest(Digest.sha256, new TextEncoder().encode(verifier)))
           yield* Ref.update(pending, (attempts) =>
             HashMap.set(
               HashMap.filter(attempts, (attempt) => attempt.expiresAt > now),

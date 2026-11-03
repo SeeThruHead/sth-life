@@ -1,19 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
-import { BunServices } from "@effect/platform-bun"
-import {
-  Config,
-  ConfigProvider,
-  Crypto,
-  DateTime,
-  Effect,
-  Exit,
-  FileSystem,
-  Layer,
-  Option,
-  Ref,
-  Schedule,
-  Scope
-} from "effect"
+import { BunCrypto, BunServices } from "@effect/platform-bun"
+import { Config, ConfigProvider, DateTime, Effect, Exit, FileSystem, Layer, Option, Ref, Schedule, Scope } from "effect"
+import { SecureRandom } from "effect/crypto"
 import { FetchHttpClient, HttpClient, HttpClientResponse, HttpRouter, HttpServerResponse } from "effect/http"
 import * as App from "./App.ts"
 import { freePort } from "./App.testing.ts"
@@ -69,8 +57,8 @@ const strangerOn = (port: number) =>
   )
 
 const withServices = <A, E>(
-  effect: Effect.Effect<A, E, FileSystem.FileSystem | HttpClient.HttpClient | Scope.Scope | Crypto.Crypto>
-) => effect.pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
+  effect: Effect.Effect<A, E, FileSystem.FileSystem | HttpClient.HttpClient | Scope.Scope | SecureRandom.SecureRandom>
+) => effect.pipe(Effect.scoped, Effect.provide([BunServices.layer, BunCrypto.layer, FetchHttpClient.layer]))
 
 const tenYears = 10 * 365 * 86_400_000
 
