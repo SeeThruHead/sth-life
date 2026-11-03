@@ -22,6 +22,7 @@ export default select({
     optimizeDeps: {
       include: [
         "effect/ai",
+        "effect/crypto",
         "effect/encoding",
         "effect/http",
         "effect/rpc",
