@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import {
   componentCoverage,
   domainLayout,
@@ -74,7 +74,12 @@ describe("packageSuite", () => {
       coverage: { include: ["src/**"] }
     })
     expect((await packageSuite({ name: "kernel" }, quiet)).test?.sequence).toBeUndefined()
-    expect((await packageSuite({ name: "kernel" })).test?.maxWorkers).toBeGreaterThan(0)
+  })
+
+  it("reads the process environment unless given one", async () => {
+    vi.stubEnv("CI_GOVERNOR", "off")
+    expect((await packageSuite({ name: "kernel" })).test?.maxWorkers).toBeUndefined()
+    vi.unstubAllEnvs()
   })
 
   it("takes its own tests, coverage and one-at-a-time running", async () => {
