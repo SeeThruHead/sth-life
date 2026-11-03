@@ -50,7 +50,7 @@ tasks:
     command: bun run format:check
     inputs: ["**/*", /.oxfmtrc.json]
   test:
-    deps: [test-pure, test-logic, test-server, test-components]
+    deps: [test-pure, test-logic, test-server, test-components, dev-smoke]
   test-pure:
     command: bun run test:pure
     inputs:
@@ -87,6 +87,16 @@ tasks:
       - src/features/**/contract.ts
       - src/app/Api.ts
       - .storybook/**/*
+    options:
+      mutex: browser
+  dev-smoke:
+    command: bun run dev:smoke
+    inputs:
+      - "@group(config)"
+      - "@group(upstream)"
+      - src/**/*
+      - vite.config.ts
+      - index.html
     options:
       mutex: browser
   e2e:

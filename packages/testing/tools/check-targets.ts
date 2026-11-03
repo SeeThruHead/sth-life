@@ -3,7 +3,7 @@ import { Schema } from "effect"
 
 type Targets = { readonly plain: ReadonlyArray<string>; readonly browser: ReadonlyArray<string> }
 
-const browserSuites = ["test-components"]
+const browserSuites = ["test-components", "dev-smoke"]
 
 const plainSuites = ["typecheck", "lint", "format", "test-pure", "test-logic", "test-server"]
 

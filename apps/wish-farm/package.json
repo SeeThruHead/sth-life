@@ -26,7 +26,8 @@
     "build:client": "vite build",
     "build:watch": "vite build --watch",
     "browsers:install": "playwright install --with-deps chrome webkit",
-    "sheets": "bun ../../packages/framework/tools/sheets.ts --app wish-farm --storybook http://localhost:6007"
+    "sheets": "bun ../../packages/framework/tools/sheets.ts --app wish-farm --storybook http://localhost:6007",
+    "dev:smoke": "bun ../../packages/framework/tools/dev-smoke.ts 3294 5194 'Nothing planned yet'"
   },
   "dependencies": {
     "@effect/opentelemetry": "4.1.2",

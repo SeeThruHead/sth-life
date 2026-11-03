@@ -1,3 +1,4 @@
+import { liveStoreWorkerDeps } from "@sth-life/framework/client/api/workerDeps.ts"
 import { foldkit } from "@foldkit/vite-plugin"
 import stylex from "@stylexjs/unplugin/vite"
 import { defineConfig, loadEnv } from "vite"
@@ -10,7 +11,7 @@ export default defineConfig(({ mode }) => {
     plugins: [foldkit(), stylex({ devMode: "full" })],
     build: { outDir: "dist/client", emptyOutDir: true, target: "es2022" },
     worker: { format: "es" },
-    optimizeDeps: { exclude: ["@livestore/wa-sqlite"] },
+    optimizeDeps: { exclude: ["@livestore/wa-sqlite"], include: [...liveStoreWorkerDeps] },
     server: {
       port: Number(env["DEV_PORT"] ?? "5173"),
       proxy: {
