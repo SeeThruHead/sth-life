@@ -32,7 +32,9 @@ export const SettingsPage: StoryObj = {
     await expect(await canvas.findByText("Name the token after the agent that will use it")).toBeVisible()
     await expect(canvas.getByRole("textbox", { name: "Token name" })).toHaveAttribute("aria-invalid", "true")
 
-    await userEvent.type(canvas.getByRole("textbox", { name: "Token name" }), "Codex")
+    await userEvent.click(canvas.getByRole("textbox", { name: "Token name" }))
+    await userEvent.paste("Codex")
+    await waitFor(() => expect(canvas.getByRole("textbox", { name: "Token name" })).toHaveValue("Codex"))
     await waitFor(() => expect(canvas.queryByText("Name the token after the agent that will use it")).toBeNull())
     await userEvent.click(canvas.getByRole("button", { name: "Create token" }))
     await waitFor(() => expect(canvas.getByRole("textbox", { name: "Token name" })).toHaveValue(""))
@@ -619,6 +621,7 @@ export const QuickEntryKnownPayee: StoryObj = {
     await userEvent.type(form.getByRole("textbox", { name: "Amount" }), "42.18")
     await userEvent.type(form.getByRole("textbox", { name: "Memo" }), "weekly shop")
     await userEvent.click(form.getByRole("button", { name: "Received" }))
+    await waitFor(() => expect(form.getByRole("button", { name: "Received" })).toHaveAttribute("aria-pressed", "true"))
     await userEvent.click(form.getByRole("button", { name: "Spent" }))
     const cleared = form.getByRole("switch", { name: "Cleared" }).getAttribute("aria-checked")
     await userEvent.click(form.getByRole("switch", { name: "Cleared" }))
