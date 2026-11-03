@@ -8,7 +8,7 @@ import type { ApiClient } from "../api/ApiClient.ts"
 import type { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import type { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import type { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
-import type { SecureRandom } from "effect/crypto"
+import type { Crypto } from "effect"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import type { Today } from "@sth-life/kernel/Today.ts"
 import type { TimeTravel } from "@sth-life/framework/client/api/TimeTravel.ts"
@@ -46,7 +46,7 @@ export type Phone =
   | AuthClient
   | AppVersion
   | LocalStore
-  | SecureRandom.SecureRandom
+  | Crypto.Crypto
   | OtlpExporter.Flusher
   | Configuration
   | Transactions

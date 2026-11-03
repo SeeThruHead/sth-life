@@ -1,4 +1,4 @@
-import { BunCrypto, BunHttpServer, BunServices } from "@effect/platform-bun"
+import { BunHttpServer, BunServices } from "@effect/platform-bun"
 import { Config, Deferred, Duration, Effect, FileSystem, Layer, Option } from "effect"
 import { FetchHttpClient } from "effect/http"
 import type { Bus } from "@sth-life/framework/Bus.ts"
@@ -35,14 +35,12 @@ const files = (folder: string) =>
     })
   ).pipe(Layer.provide(BunServices.layer))
 
-const platform = Layer.merge(BunServices.layer, BunCrypto.layer)
-
 const services = (name: string, migrations: Database.Migrations, settings: Settings) => {
   const database = Database.layer({
     filename: `${settings.folder}/${name}.db`,
     migrations: withPlatform(migrations)
   })
-  const bus = Layer.provideMerge(Publisher.layer, BusRepo.layer).pipe(Layer.provide([database, platform]))
+  const bus = Layer.provideMerge(Publisher.layer, BusRepo.layer).pipe(Layer.provide([database, BunServices.layer]))
 
   const snapshots = Snapshot.layer(name, settings.restart).pipe(Layer.provide(database))
 
@@ -51,7 +49,7 @@ const services = (name: string, migrations: Database.Migrations, settings: Setti
     bus,
     snapshots,
     BunHttpServer.layer({ port: settings.port, gracefulShutdownTimeout: shutdownGrace }),
-    platform,
+    BunServices.layer,
     FetchHttpClient.layer,
     files(settings.folder)
   )

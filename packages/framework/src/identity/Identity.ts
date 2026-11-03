@@ -2,7 +2,7 @@ import { Context, DateTime, Duration, Effect, Layer, Option } from "effect"
 import { dayOf } from "@sth-life/kernel/Day.ts"
 import type { Day, DayClock } from "@sth-life/kernel/Day.ts"
 import { Today } from "@sth-life/kernel/Today.ts"
-import type { Digest, SecureRandom } from "effect/crypto"
+import type { Crypto } from "effect"
 import { ActorResolver, AgentPrivacy } from "../Authentication.ts"
 import { realNow } from "../TimeTravel.ts"
 import { ApiTokenId, SessionId, UserId } from "@sth-life/kernel/Ids.ts"
@@ -47,16 +47,12 @@ export class Identity extends Context.Service<
     revokeApiToken(userId: UserId, tokenId: ApiTokenId): Effect.Effect<void, ApiTokenNotFound>
   }
 >()("sth-life/framework/identity/Identity") {
-  static readonly layerNoDeps: Layer.Layer<
-    Identity,
-    never,
-    IdentityRepo | Passwords | SecureRandom.SecureRandom | Digest.Digest
-  > = Layer.effect(
+  static readonly layerNoDeps: Layer.Layer<Identity, never, IdentityRepo | Passwords | Crypto.Crypto> = Layer.effect(
     Identity,
     Effect.gen(function* () {
       const repo = yield* IdentityRepo
       const passwords = yield* Passwords
-      const context = yield* Effect.context<SecureRandom.SecureRandom | Digest.Digest>()
+      const context = yield* Effect.context<Crypto.Crypto>()
       const newUser = yield* NewUserPreferences
 
       const requireUser = Effect.fnUntraced(function* (userId: UserId) {
@@ -231,11 +227,11 @@ export class Identity extends Context.Service<
     Effect.map(Identity, (identity) => Today.of({ of: identity.today }))
   )
 
-  static readonly actorResolverNoDeps: Layer.Layer<ActorResolver, never, IdentityRepo | Digest.Digest> = Layer.effect(
+  static readonly actorResolverNoDeps: Layer.Layer<ActorResolver, never, IdentityRepo | Crypto.Crypto> = Layer.effect(
     ActorResolver,
     Effect.gen(function* () {
       const repo = yield* IdentityRepo
-      const context = yield* Effect.context<Digest.Digest>()
+      const context = yield* Effect.context<Crypto.Crypto>()
 
       const fromApiToken = Effect.fn("ActorResolver.fromApiToken")(
         function* (token: string) {

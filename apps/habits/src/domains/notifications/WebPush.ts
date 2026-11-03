@@ -1,5 +1,4 @@
-import { DateTime, Effect, Result, Schema } from "effect"
-import { SecureRandom } from "effect/crypto"
+import { Crypto, DateTime, Effect, Result, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
 import { InvalidPushKeys, VapidPublicKey } from "./Push.ts"
 import type { NoticeTag, PushSubscription } from "./Push.ts"
@@ -89,14 +88,14 @@ export const checkKeys = (subscription: PushSubscription): Effect.Effect<void, I
   Effect.asVoid(browserKeys(subscription))
 
 export const encrypt = Effect.fnUntraced(function* (subscription: PushSubscription, plaintext: Uint8Array) {
-  const secure = yield* SecureRandom.SecureRandom
+  const crypto = yield* Crypto.Crypto
   const browser = yield* browserKeys(subscription)
   const local = yield* Effect.promise(() => subtle.generateKey(ecdh, true, ["deriveBits"]))
   const localPublic = new Uint8Array(yield* Effect.promise(() => subtle.exportKey("raw", local.publicKey)))
   const shared = new Uint8Array(
     yield* Effect.promise(() => subtle.deriveBits({ name: "ECDH", public: browser.publicKey }, local.privateKey, 256))
   )
-  const salt = owned(yield* secure.randomBytes(16))
+  const salt = owned(yield* crypto.randomBytes(16).pipe(Effect.orDie))
   const keyInfo = concat(utf8("WebPush: info\0"), browser.publicBytes, localPublic)
   const material = yield* hkdf(browser.secret, shared, keyInfo, 32)
   const contentKey = yield* hkdf(salt, material, utf8("Content-Encoding: aes128gcm\0"), 16)

@@ -15,12 +15,12 @@
     "capacity:summary": "bun tools/summary.ts"
   },
   "dependencies": {
-    "@effect/platform-bun": "4.1.2",
-    "effect": "4.1.2",
+    "@effect/platform-bun": "4.0.5",
+    "effect": "4.0.5",
     "vitest": "5.0.5"
   },
   "devDependencies": {
-    "@effect/vitest": "4.1.2",
+    "@effect/vitest": "4.0.5",
     "@types/bun": "1.4.3",
     "@vitest/coverage-istanbul": "5.0.5",
     "oxfmt": "0.73.0",

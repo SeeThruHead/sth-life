@@ -37,14 +37,18 @@ export const limitedTo =
     const globbing = (pattern: string, root: string) =>
       escapes(pattern) ? denied("glob", pattern) : check("glob", root)
 
-    const guarded = FileSystem.make({
+    return FileSystem.make({
       access: (path, options) => Effect.andThen(check("access", path), fs.access(path, options)),
       copy: (from, to, options) => Effect.andThen(check("copy", from, to), fs.copy(from, to, options)),
       copyFile: (from, to) => Effect.andThen(check("copyFile", from, to), fs.copyFile(from, to)),
       chmod: (path, mode) => Effect.andThen(check("chmod", path), fs.chmod(path, mode)),
       chown: (path, uid, gid) => Effect.andThen(check("chown", path), fs.chown(path, uid, gid)),
+      glob: (pattern, options) => {
+        const root = options?.root ?? home
+
+        return Effect.andThen(globbing(pattern, root), fs.glob(pattern, { ...options, root }))
+      },
       link: (from, to) => Effect.andThen(check("link", from, to), fs.link(from, to)),
-      lstat: (path) => Effect.andThen(check("lstat", path), fs.lstat(path)),
       makeDirectory: (path, options) => Effect.andThen(check("makeDirectory", path), fs.makeDirectory(path, options)),
       makeTempDirectory: (options) => {
         const placed = inHome(options)
@@ -68,8 +72,6 @@ export const limitedTo =
       },
       open: (path, options) => Effect.andThen(check("open", path), fs.open(path, options)),
       readDirectory: (path, options) => Effect.andThen(check("readDirectory", path), fs.readDirectory(path, options)),
-      readDirectoryEntries: (path) =>
-        Effect.andThen(check("readDirectoryEntries", path), fs.readDirectoryEntries(path)),
       readFile: (path) => Effect.andThen(check("readFile", path), fs.readFile(path)),
       readLink: (path) => Effect.andThen(check("readLink", path), fs.readLink(path)),
       realPath: (path) => Effect.andThen(check("realPath", path), fs.realPath(path)),
@@ -82,11 +84,4 @@ export const limitedTo =
       watch: (path, options) => Stream.unwrap(Effect.as(check("watch", path), fs.watch(path, options))),
       writeFile: (path, data, options) => Effect.andThen(check("writeFile", path), fs.writeFile(path, data, options))
     })
-    const glob: FileSystem.FileSystem["glob"] = (pattern, options) => {
-      const root = options?.root ?? home
-
-      return Effect.andThen(globbing(pattern, root), fs.glob(pattern, { ...options, root }))
-    }
-
-    return { ...guarded, glob }
   }

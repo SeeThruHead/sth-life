@@ -57,7 +57,7 @@ const readingPlan = (prefix: string) => [
   ...Array.from({ length: 9 }, () => `${prefix}Plan.saved > PlanRepo.saved > LiveStore.query`)
 ]
 
-const inTransaction = (steps: ReadonlyArray<string>) => under("sql.transaction", ["BEGIN", ...steps, "COMMIT"])
+const inTransaction = (steps: ReadonlyArray<string>) => under("sql.transaction", steps)
 
 const queueing = ["Outbox.enqueue", "Outbox.enqueue > OutboxRepo.insert", "Outbox.enqueue > OutboxRepo.insert > sqlite"]
 

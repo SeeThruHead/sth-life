@@ -1,5 +1,4 @@
-import { Effect, Layer } from "effect"
-import { SecureRandom } from "effect/crypto"
+import { Crypto, Effect, Layer } from "effect"
 import type { HttpClient } from "effect/http"
 import type { RpcClient, RpcClientError } from "effect/rpc"
 import { BudgetApi, CommandId } from "@sth-life/budget-contract/Budget.ts"
@@ -334,15 +333,14 @@ export const unconnected = BudgetSource.of({
   ensureCategory: notInSuite
 })
 
-export const ConnectorSource: Layer.Layer<BudgetSource, never, HttpClient.HttpClient | SecureRandom.SecureRandom> =
-  Layer.effect(
-    BudgetSource,
-    Effect.gen(function* () {
-      const secure = yield* SecureRandom.SecureRandom
-      const commandIds = secure.uuidV7().pipe(Effect.map(CommandId.make))
+export const ConnectorSource: Layer.Layer<BudgetSource, never, HttpClient.HttpClient | Crypto.Crypto> = Layer.effect(
+  BudgetSource,
+  Effect.gen(function* () {
+    const crypto = yield* Crypto.Crypto
+    const commandIds = crypto.randomUUIDv7().pipe(Effect.orDie, Effect.map(CommandId.make))
 
-      return yield* Internal.client("ynab", BudgetApi).pipe(
-        Effect.match({ onFailure: () => unconnected, onSuccess: (calls) => sourceOver(calls, commandIds) })
-      )
-    })
-  )
+    return yield* Internal.client("ynab", BudgetApi).pipe(
+      Effect.match({ onFailure: () => unconnected, onSuccess: (calls) => sourceOver(calls, commandIds) })
+    )
+  })
+)

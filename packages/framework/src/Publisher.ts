@@ -1,5 +1,5 @@
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
-import type { SecureRandom } from "effect/crypto"
+import type { Crypto } from "effect"
 import { EventId } from "@sth-life/kernel/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { BusRepo } from "./BusRepo.ts"
@@ -11,11 +11,11 @@ export class Publisher extends Context.Service<
     readonly publish: <Name extends string, A, I>(topic: Topic<Name, A, I>, payload: A) => Effect.Effect<void>
   }
 >()("sth-life/framework/Publisher") {
-  static readonly layer: Layer.Layer<Publisher, never, BusRepo | SecureRandom.SecureRandom> = Layer.effect(
+  static readonly layer: Layer.Layer<Publisher, never, BusRepo | Crypto.Crypto> = Layer.effect(
     Publisher,
     Effect.gen(function* () {
       const repo = yield* BusRepo
-      const context = yield* Effect.context<SecureRandom.SecureRandom>()
+      const context = yield* Effect.context<Crypto.Crypto>()
 
       const publish = Effect.fn("Publisher.publish")(function* <Name extends string, A, I>(
         topic: Topic<Name, A, I>,

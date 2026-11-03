@@ -13,13 +13,13 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
-    "@effect/platform-bun": "4.1.2",
-    "@effect/sql-sqlite-bun": "4.1.2",
+    "@effect/platform-bun": "4.0.5",
+    "@effect/sql-sqlite-bun": "4.0.5",
     "@sth-life/framework": "workspace:*",
-    "effect": "4.1.2"
+    "effect": "4.0.5"
   },
   "devDependencies": {
-    "@effect/vitest": "4.1.2",
+    "@effect/vitest": "4.0.5",
     "@sth-life/kernel": "workspace:*",
     "@sth-life/lint": "workspace:*",
     "@sth-life/testing": "workspace:*",

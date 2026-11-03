@@ -1,8 +1,7 @@
 import { BunCrypto } from "@effect/platform-bun"
 import { DateTime, Effect, Layer, Option, Redacted } from "effect"
 import { Base64Url } from "effect/encoding"
-import { TestClock } from "effect/testing"
-import * as SeededRandom from "@sth-life/framework/SeededRandom.ts"
+import { TestClock, TestCrypto } from "effect/testing"
 import { SqlClient } from "effect/sql"
 import { migrations as own } from "../src/app/migrations.ts"
 import { withPlatform } from "@sth-life/platform/Migrations.ts"
@@ -26,7 +25,7 @@ import { cents, signedCents } from "../src/kernel/Money.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { ownStore } from "@sth-life/kernel/Ids.ts"
 
-export const Crypto = Layer.merge(SeededRandom.layer("wish-farm"), BunCrypto.layerDigest)
+export const Crypto = TestCrypto.layer("wish-farm").pipe(Layer.provide(BunCrypto.layer))
 
 const Storage = Layer.mergeAll(Life.live(schema), Snapshot.layer("wish-farm", Effect.void)).pipe(
   Layer.provideMerge(Database.layer({ filename: ":memory:", migrations }))

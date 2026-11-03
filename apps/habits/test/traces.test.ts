@@ -48,7 +48,7 @@ const seedingDashboards = [
   ]).flat()
 ]
 
-const inTransaction = (steps: ReadonlyArray<string>) => under("sql.transaction", ["BEGIN", ...steps, "COMMIT"])
+const inTransaction = (steps: ReadonlyArray<string>) => under("sql.transaction", steps)
 
 const signedUp = Effect.gen(function* () {
   const identity = yield* Identity

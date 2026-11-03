@@ -2,7 +2,7 @@ import { BunHttpPlatform, BunServices } from "@effect/platform-bun"
 import type { Snapshots } from "@sth-life/framework/Snapshot.ts"
 import { assert, describe, it } from "@effect/vitest"
 import { Context, Effect, Layer, Option, Queue, Redacted, Ref, Schema, Stream } from "effect"
-import type { Digest, SecureRandom } from "effect/crypto"
+import type { Crypto } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientResponse, HttpRouter } from "effect/http"
 import type { HttpClientRequest } from "effect/http"
 import { RpcClient, RpcSerialization } from "effect/rpc"
@@ -62,9 +62,7 @@ const collectorClient = Layer.effect(
 const serverWith = (options: { readonly oidc?: typeof pocketId; readonly collector?: URL } = {}) =>
   Effect.acquireRelease(
     Effect.gen(function* () {
-      const context = yield* Effect.context<
-        SqlClient.SqlClient | SecureRandom.SecureRandom | Digest.Digest | Collector | Snapshots
-      >()
+      const context = yield* Effect.context<SqlClient.SqlClient | Crypto.Crypto | Collector | Snapshots>()
 
       return HttpRouter.toWebHandler(
         Life.routes(

@@ -11,7 +11,7 @@ import type { ApiClient } from "../api/ApiClient.ts"
 import type { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import type { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
 import type { LocalStore } from "@sth-life/framework/client/api/LocalStore.ts"
-import type { SecureRandom } from "effect/crypto"
+import type { Crypto } from "effect"
 import * as Auth from "@sth-life/framework/client/signin/update.ts"
 import * as PlanUi from "../pages/plan/update.ts"
 import * as Settings from "../pages/settings/update.ts"
@@ -23,14 +23,7 @@ import { Message } from "./messages.ts"
 import { ready } from "./model.ts"
 import type { Data, Model, Ready } from "./model.ts"
 
-export type Phone =
-  | ApiClient
-  | AuthClient
-  | AppVersion
-  | LocalStore
-  | SecureRandom.SecureRandom
-  | OtlpExporter.Flusher
-  | TimeTravel
+export type Phone = ApiClient | AuthClient | AppVersion | LocalStore | Crypto.Crypto | OtlpExporter.Flusher | TimeTravel
 
 export type Return = Update.Return<Model, Message, Phone>
 

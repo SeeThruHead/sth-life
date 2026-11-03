@@ -14,10 +14,10 @@
   },
   "dependencies": {
     "@sth-life/framework": "workspace:*",
-    "effect": "4.1.2"
+    "effect": "4.0.5"
   },
   "devDependencies": {
-    "@effect/vitest": "4.1.2",
+    "@effect/vitest": "4.0.5",
     "@sth-life/lint": "workspace:*",
     "@sth-life/testing": "workspace:*",
     "@types/bun": "1.4.3",

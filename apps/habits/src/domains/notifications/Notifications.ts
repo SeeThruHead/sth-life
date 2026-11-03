@@ -1,5 +1,5 @@
 import { Config, Context, DateTime, Effect, Layer, Option, Schema } from "effect"
-import type { SecureRandom } from "effect/crypto"
+import type { Crypto } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 import { DeliveryFailed, defineTopic } from "@sth-life/framework/Outbox.ts"
 import { PushDeviceId } from "../../kernel/Ids.ts"
@@ -44,13 +44,13 @@ export class Notifications extends Context.Service<
   static readonly layerNoDeps: Layer.Layer<
     Notifications,
     never,
-    NotificationsRepo | SecureRandom.SecureRandom | HttpClient.HttpClient
+    NotificationsRepo | Crypto.Crypto | HttpClient.HttpClient
   > = Layer.effect(
     Notifications,
     Effect.gen(function* () {
       const repo = yield* NotificationsRepo
       const client = yield* HttpClient.HttpClient
-      const context = yield* Effect.context<SecureRandom.SecureRandom>()
+      const context = yield* Effect.context<Crypto.Crypto>()
       const subject = yield* Config.String("PUSH_SUBJECT").pipe(
         Config.withDefault("https://habits.sthloc.vip"),
         Effect.orDie

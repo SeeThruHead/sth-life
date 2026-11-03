@@ -15,18 +15,18 @@
     "dev": "DATA_DIR=./.data PORT=3104 bun --watch src/app/server.ts"
   },
   "dependencies": {
-    "@effect/platform-bun": "4.1.2",
-    "@effect/sql-sqlite-bun": "4.1.2",
+    "@effect/platform-bun": "4.0.5",
+    "@effect/sql-sqlite-bun": "4.0.5",
     "@sth-life/budget-contract": "workspace:*",
     "@sth-life/framework": "workspace:*",
     "@sth-life/kernel": "workspace:*",
     "@sth-life/platform": "workspace:*",
     "@sth-life/ynab": "workspace:*",
-    "effect": "4.1.2"
+    "effect": "4.0.5"
   },
   "devDependencies": {
     "@effect/tsgo": "0.64.1",
-    "@effect/vitest": "4.1.2",
+    "@effect/vitest": "4.0.5",
     "@sth-life/lint": "workspace:*",
     "@sth-life/testing": "workspace:*",
     "@types/bun": "1.4.3",
