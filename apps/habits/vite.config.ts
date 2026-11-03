@@ -1,3 +1,4 @@
+import { foldkit } from "@foldkit/vite-plugin"
 import stylex from "@stylexjs/unplugin/vite"
 import { defineConfig, loadEnv } from "vite"
 
@@ -6,7 +7,7 @@ export default defineConfig(({ mode }) => {
   const server = env["DEV_SERVER"] ?? "http://127.0.0.1:3000"
 
   return {
-    plugins: [stylex({ devMode: "full" })],
+    plugins: [foldkit(), stylex({ devMode: "full" })],
     build: { outDir: "dist/client", emptyOutDir: true, target: "es2022" },
     worker: { format: "es" },
     optimizeDeps: { exclude: ["@livestore/wa-sqlite"] },

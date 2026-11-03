@@ -111,6 +111,7 @@ Runtime.run(
         )
       ),
     update,
+    devTools: { Message },
     view: (model, h) => ({ title, body: view(model, h) }),
     crash: crashHandling(origin, "wish-farm-web", title),
     subscriptions,

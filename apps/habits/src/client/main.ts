@@ -127,6 +127,7 @@ Runtime.run(
     Model,
     init: () => init(initial(globalThis.innerWidth, origin, import.meta.env["VITE_POCKET_ID"] === "true")),
     update,
+    devTools: { Message },
     view: (model, h) => ({ title: "habits", body: view(model, h) }),
     crash: crashHandling(origin, "habits-web", "habits"),
     subscriptions,
