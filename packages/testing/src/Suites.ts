@@ -20,7 +20,7 @@ export const fullCoverage = (include: ReadonlyArray<string>, exclude: ReadonlyAr
   provider: "istanbul",
   include: [...include],
   exclude: ["**/*.test.ts", "**/*.testing.ts", "**/*.stories.ts", ...exclude],
-  reporter: ["text-summary", "json-summary"],
+  reporter: ["text-summary", "json-summary", ["text", { skipFull: true }]],
   thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 }
 })
 
