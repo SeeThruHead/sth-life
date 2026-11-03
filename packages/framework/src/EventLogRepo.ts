@@ -42,6 +42,8 @@ export class EventLogRepo extends Context.Service<
     EventLogRepo,
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
+      const ownTransaction = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+        Effect.updateContext(effect, (context: Context.Context<never>) => Context.omit(sql.transactionService)(context))
       const decodeArgs = Schema.decodeEffect(Args)
       const decodeEvent = Schema.decodeUnknownEffect(LiveStoreEvent.Global.Encoded)
       const encodeArgs = Schema.encodeEffect(Args)
@@ -114,15 +116,15 @@ export class EventLogRepo extends Context.Service<
         `
       })
 
-      const append = Effect.fn("EventLogRepo.append")(function* (
-        storeId: StoreId,
-        batch: ReadonlyArray<Event>,
-        now: DateTime.Utc
-      ) {
-        const at = DateTime.formatIso(now)
+      const append = Effect.fn("EventLogRepo.append")(
+        function* (storeId: StoreId, batch: ReadonlyArray<Event>, now: DateTime.Utc) {
+          const at = DateTime.formatIso(now)
 
-        yield* sql.withTransaction(Effect.forEach(batch, (event) => insert(storeId, event, at), { discard: true }))
-      }, repoError)
+          yield* sql.withTransaction(Effect.forEach(batch, (event) => insert(storeId, event, at), { discard: true }))
+        },
+        repoError,
+        ownTransaction
+      )
 
       const backendId = Effect.gen(function* () {
         yield* sql`INSERT INTO framework_backend (id) SELECT lower(hex(randomblob(16))) WHERE NOT EXISTS (SELECT 1 FROM framework_backend)`
