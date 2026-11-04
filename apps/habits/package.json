@@ -26,7 +26,10 @@
     "build:watch": "vite build --watch",
     "browsers:install": "playwright install --with-deps chrome webkit",
     "sheets": "bun ../../packages/framework/tools/sheets.ts --app habits --storybook http://localhost:6006",
-    "dev:smoke": "bun ../../packages/framework/tools/dev-smoke.ts 3293 5193 'days with everything done'"
+    "dev:smoke": "bun ../../packages/framework/tools/dev-smoke.ts 3293 5193 'days with everything done'",
+    "test:watch:pure": "VITEST_SUITE=pure bun --bun vitest",
+    "test:watch:logic": "VITEST_SUITE=logic bun --bun vitest",
+    "test:watch:server": "VITEST_SUITE=server bun --bun vitest"
   },
   "dependencies": {
     "@effect/opentelemetry": "4.1.2",

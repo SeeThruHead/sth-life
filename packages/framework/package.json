@@ -10,7 +10,8 @@
     "lint": "oxlint -c ../lint/oxlintrc.json src test",
     "test": "bun --bun vitest run",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "test:watch": "bun --bun vitest"
   },
   "dependencies": {
     "@effect/sql-sqlite-bun": "4.1.2",

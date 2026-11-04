@@ -10,7 +10,8 @@
     "lint": "oxlint -c ../lint/oxlintrc.json src",
     "test": "bun --bun vitest run",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "test:watch": "bun --bun vitest"
   },
   "dependencies": {
     "@effect/platform-bun": "4.1.2",

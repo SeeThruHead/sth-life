@@ -20,6 +20,8 @@ tasks:
     inputs: ["**/*", "@group(upstream)"]
   test-pure:
     command: bun run test:pure
+    env:
+      VITEST_COVERAGE: "on"
     inputs: ["src/**/*", "vitest.config.ts", "package.json", "@group(upstream)"]
   format:
     command: bun run format:check

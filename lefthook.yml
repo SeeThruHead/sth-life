@@ -1,7 +1,15 @@
 pre-commit:
+  piped: true
   commands:
-    affected:
-      run: bun run moon run :typecheck :lint :format --affected
+    format:
+      glob: "*.{ts,tsx,js,json,md,yml,yaml}"
+      run: bun run --silent format:staged {staged_files}
+      stage_fixed: true
+    lint:
+      glob: "*.{ts,tsx}"
+      run: bun run --silent lint:staged {staged_files}
+    typecheck:
+      run: bun run moon run :typecheck
 
 commit-msg:
   commands:
@@ -10,5 +18,5 @@ commit-msg:
 
 pre-push:
   commands:
-    test:
-      run: bun run moon run :test --affected
+    check:
+      run: bun run moon run :check :e2e

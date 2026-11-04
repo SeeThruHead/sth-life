@@ -54,7 +54,12 @@ describe("suites", () => {
   })
 
   it("covers components and page views", () => {
-    expect(componentCoverage).toMatchObject({ reportsDirectory: "coverage/components" })
+    expect(componentCoverage).toMatchObject({ enabled: true, reportsDirectory: "coverage/components" })
+  })
+
+  it("measures coverage only when asked to, so a plain test run stays fast", () => {
+    expect(fullCoverage(["src/**"], [], {}).enabled).toBe(false)
+    expect(fullCoverage(["src/**"], [], { VITEST_COVERAGE: "on" }).enabled).toBe(true)
   })
 
   it("holds every suite to full coverage", () => {

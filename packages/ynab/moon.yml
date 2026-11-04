@@ -16,6 +16,8 @@ tasks:
     inputs: ["**/*", "@group(upstream)"]
   test:
     command: bun run test
+    env:
+      VITEST_COVERAGE: "on"
     inputs: ["**/*", "@group(upstream)"]
   format:
     command: bun run format:check

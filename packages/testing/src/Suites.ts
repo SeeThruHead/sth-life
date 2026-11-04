@@ -15,8 +15,12 @@ export type Layout = {
 
 const testTimeout = 20_000
 
-export const fullCoverage = (include: ReadonlyArray<string>, exclude: ReadonlyArray<string> = []): Coverage => ({
-  enabled: true,
+export const fullCoverage = (
+  include: ReadonlyArray<string>,
+  exclude: ReadonlyArray<string> = [],
+  environment: Environment = env
+): Coverage => ({
+  enabled: environment["VITEST_COVERAGE"] === "on",
   provider: "istanbul",
   include: [...include],
   exclude: ["**/*.test.ts", "**/*.testing.ts", "**/*.stories.ts", ...exclude],
@@ -92,6 +96,7 @@ export const serverSuite = (layout: Layout, extra: Test = {}): Config => ({
 
 export const componentCoverage: Coverage = {
   ...fullCoverage(["src/client/components/**", "src/client/pages/**/*Page.ts"]),
+  enabled: true,
   reportsDirectory: "coverage/components"
 }
 

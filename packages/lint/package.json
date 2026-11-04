@@ -7,7 +7,8 @@
     "lint": "oxlint -c oxlintrc.json .",
     "test": "bun --bun vitest run",
     "format": "oxfmt",
-    "format:check": "oxfmt --check"
+    "format:check": "oxfmt --check",
+    "test:watch": "bun --bun vitest"
   },
   "dependencies": {
     "@stryker-mutator/api": "10.1.1"

@@ -37,12 +37,16 @@ tasks:
     deps: [test-pure, test-logic, test-server, test-components]
   test-pure:
     command: bun run test:pure
+    env:
+      VITEST_COVERAGE: "on"
     inputs:
       - "@group(config)"
       - "@group(upstream)"
       - "@group(pure)"
   test-logic:
     command: bun run test:logic
+    env:
+      VITEST_COVERAGE: "on"
     inputs:
       - "@group(config)"
       - "@group(upstream)"
@@ -53,6 +57,8 @@ tasks:
       - .oxlintrc.json
   test-server:
     command: bun run test:server
+    env:
+      VITEST_COVERAGE: "on"
     inputs:
       - "@group(config)"
       - "@group(upstream)"
