@@ -8,7 +8,7 @@ const domainFileOf = (path: string): DomainFile | undefined => {
   const found = domainFile.exec(path)
   if (found === null) return undefined
 
-  return { domain: found[1] ?? "", name: found[2] ?? "" }
+  return { domain: String(found[1]), name: String(found[2]) }
 }
 
 const isServiceName = ({ domain, name }: DomainFile): boolean => {
