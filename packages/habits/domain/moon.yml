@@ -1,4 +1,5 @@
 $schema: https://moonrepo.dev/schemas/project.json
+id: habits-domain
 fileGroups:
   upstream:
     - /package.json

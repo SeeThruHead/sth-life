@@ -93,15 +93,9 @@ const edits: ReadonlyArray<Edit> = [
   }
 ]
 
-const timed = (line: string, name: string): number => {
-  const found = new RegExp(`([\\d.]+)\\s+${name}`).exec(line)
-
-  return found === null ? 0 : Number(found[1])
-}
-
 const run = async (command: ReadonlyArray<string>, cwd: string): Promise<Ran> => {
   const started = performance.now()
-  const child = Bun.spawn(["nice", "/usr/bin/time", "-l", ...command], {
+  const child = Bun.spawn(["nice", ...command], {
     cwd,
     env: { ...env, GIT_EDITOR: "true", PAGER: "cat" },
     stdout: "pipe",
@@ -109,14 +103,13 @@ const run = async (command: ReadonlyArray<string>, cwd: string): Promise<Ran> =>
   })
   const [out, err] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
   const code = await child.exited
-  const summary = err.split("\n").find((line) => line.includes(" real ")) ?? ""
-  const resident = /(\d+)\s+maximum resident set size/.exec(err)
+  const usage = child.resourceUsage()
 
   return {
     code,
     seconds: (performance.now() - started) / 1000,
-    cpu: timed(summary, "user") + timed(summary, "sys"),
-    peakMb: resident === null ? 0 : Math.round(Number(resident[1]) / 1_000_000),
+    cpu: usage === undefined ? 0 : Number(usage.cpuTime.total) / 1_000_000,
+    peakMb: usage === undefined ? 0 : Math.round(usage.maxRSS / 1_000_000),
     output: `${out}\n${err}`
   }
 }
