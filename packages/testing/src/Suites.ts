@@ -119,11 +119,17 @@ const wanted = (config: Config, cpus: number): number => {
 const scaled = (base: number | undefined, fallback: number, scale: number): number =>
   Math.round((base ?? fallback) * scale)
 
-export const governedBy = (config: Config, admission: Admission): Config => ({
+const workerCap = (environment: Environment): number | undefined => {
+  const cap = Number(environment["VITEST_MAX_WORKERS"])
+
+  return Number.isInteger(cap) && cap > 0 ? cap : undefined
+}
+
+export const governedBy = (config: Config, admission: Admission, environment: Environment): Config => ({
   ...config,
   test: {
     ...config.test,
-    maxWorkers: admission.workers,
+    maxWorkers: Math.min(admission.workers, workerCap(environment) ?? admission.workers),
     testTimeout: scaled(config.test?.testTimeout, 5_000, admission.timeoutScale),
     hookTimeout: scaled(config.test?.hookTimeout, 10_000, admission.timeoutScale)
   }
@@ -140,7 +146,7 @@ export const governed = async (config: Config, environment: Environment, admitti
     .join(".")
   record(admission, name === "" ? "vitest" : name, environment)
 
-  return governedBy(config, admission)
+  return governedBy(config, admission, environment)
 }
 
 export const packageSuite = (suite: PackageSuite, environment: Environment = env): Promise<Config> =>

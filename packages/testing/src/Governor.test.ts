@@ -229,12 +229,18 @@ describe("recording an admission", () => {
   })
 
   it("sizes a suite's workers and stretches its timeouts by what was granted", () => {
-    expect(governedBy({ test: { testTimeout: 20_000 } }, admission).test).toMatchObject({
+    expect(governedBy({ test: { testTimeout: 20_000 } }, admission, {}).test).toMatchObject({
       maxWorkers: 2,
       testTimeout: 30_000,
       hookTimeout: 15_000
     })
-    expect(governedBy({}, admission).test).toMatchObject({ testTimeout: 7500 })
+    expect(governedBy({}, admission, {}).test).toMatchObject({ testTimeout: 7500 })
+  })
+
+  it("never runs more workers than VITEST_MAX_WORKERS allows, and ignores a value that isn't a count", () => {
+    expect(governedBy({}, admission, { VITEST_MAX_WORKERS: "1" }).test?.maxWorkers).toBe(1)
+    expect(governedBy({}, admission, { VITEST_MAX_WORKERS: "8" }).test?.maxWorkers).toBe(2)
+    expect(governedBy({}, admission, { VITEST_MAX_WORKERS: "lots" }).test?.maxWorkers).toBe(2)
   })
 
   it("asks for a browser suite's or a fixed suite's workers, records it, and can be turned off", async () => {

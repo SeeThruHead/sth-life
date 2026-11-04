@@ -14,7 +14,7 @@
     "capacity:concurrency": "bun tools/concurrency.ts",
     "capacity:summary": "bun tools/summary.ts",
     "check:targets": "bun tools/check-targets.ts",
-    "test:watch": "bun --bun vitest"
+    "test:related": "bun --bun vitest related --run"
   },
   "dependencies": {
     "@effect/platform-bun": "4.1.2",

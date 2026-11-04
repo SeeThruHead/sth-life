@@ -8,7 +8,7 @@
     "test": "bun --bun vitest run",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "test:watch": "bun --bun vitest"
+    "test:related": "bun --bun vitest related --run"
   },
   "dependencies": {
     "@stryker-mutator/api": "10.1.1"

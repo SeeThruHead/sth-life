@@ -13,7 +13,7 @@
     "test": "bun --bun vitest run",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test",
     "dev": "DATA_DIR=./.data PORT=3105 bun --watch src/app/server.ts",
-    "test:watch": "bun --bun vitest"
+    "test:related": "bun --bun vitest related --run"
   },
   "dependencies": {
     "@effect/platform-bun": "4.1.2",
