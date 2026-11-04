@@ -1,4 +1,4 @@
-import type { Habit } from "../../../domains/catalogue/Habit.ts"
+import type { Habit } from "@sth-life/habits-domain/catalogue/Habit.ts"
 import { counted } from "../../lib/wording.ts"
 import type { Catalogue } from "../../../features/habits/contract.ts"
 

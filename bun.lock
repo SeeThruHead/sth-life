@@ -175,6 +175,7 @@
         "@livestore/wa-sqlite": "0.5.0",
         "@sth-life/framework": "workspace:*",
         "@sth-life/habits-contract": "workspace:*",
+        "@sth-life/habits-domain": "workspace:*",
         "@sth-life/kernel": "workspace:*",
         "@sth-life/platform": "workspace:*",
         "@sth-life/rewards-contract": "workspace:*",
@@ -416,6 +417,30 @@
       },
       "devDependencies": {
         "@effect/vitest": "4.1.2",
+        "@sth-life/lint": "workspace:*",
+        "@sth-life/testing": "workspace:*",
+        "@types/bun": "1.4.3",
+        "@vitest/coverage-istanbul": "5.0.5",
+        "oxfmt": "0.73.0",
+        "oxlint": "1.88.0",
+        "oxlint-tsgolint": "7.0.2004",
+        "typescript": "7.0.2",
+        "vitest": "5.0.5",
+      },
+    },
+    "packages/habits/domain": {
+      "name": "@sth-life/habits-domain",
+      "dependencies": {
+        "@livestore/livestore": "0.5.0",
+        "@sth-life/framework": "workspace:*",
+        "@sth-life/kernel": "workspace:*",
+        "@sth-life/rewards-contract": "workspace:*",
+        "effect": "4.1.2",
+      },
+      "devDependencies": {
+        "@effect/platform-bun": "4.1.2",
+        "@effect/vitest": "4.1.2",
+        "@livestore/adapter-node": "0.5.0",
         "@sth-life/lint": "workspace:*",
         "@sth-life/testing": "workspace:*",
         "@types/bun": "1.4.3",
@@ -1169,6 +1194,8 @@
     "@sth-life/framework": ["@sth-life/framework@workspace:packages/framework"],
 
     "@sth-life/habits-contract": ["@sth-life/habits-contract@workspace:packages/habits-contract"],
+
+    "@sth-life/habits-domain": ["@sth-life/habits-domain@workspace:packages/habits/domain"],
 
     "@sth-life/kernel": ["@sth-life/kernel@workspace:packages/kernel"],
 

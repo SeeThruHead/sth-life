@@ -1,4 +1,4 @@
-import type { Slot } from "../../domains/catalogue/Habit.ts"
+import type { Slot } from "@sth-life/habits-domain/catalogue/Habit.ts"
 
 export const slotLabels: { readonly [slot in Slot]: string } = {
   morning: "Morning",

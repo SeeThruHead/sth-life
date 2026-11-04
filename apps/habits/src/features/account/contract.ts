@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { Toolkit } from "effect/ai"
 import { RpcGroup } from "effect/rpc"
 import { ApiTokenSummary } from "@sth-life/framework/identity/ApiToken.ts"
-import { Preferences, PreferencesPatch, Profile } from "../../domains/settings/Preferences.ts"
+import { Preferences, PreferencesPatch, Profile } from "@sth-life/habits-domain/settings/Preferences.ts"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 

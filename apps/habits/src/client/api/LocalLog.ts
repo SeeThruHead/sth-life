@@ -3,7 +3,7 @@ import { Context, Effect, Layer, Option } from "effect"
 import type { SecureRandom } from "effect/crypto"
 import { KeyValueStore } from "effect/persistence"
 import { ProfileView } from "../../features/account/contract.ts"
-import { DeviceId } from "../../kernel/Ids.ts"
+import { DeviceId } from "@sth-life/habits-domain/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 
 export class LocalLog extends Context.Service<

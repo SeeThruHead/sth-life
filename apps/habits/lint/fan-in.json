@@ -1,11 +1,11 @@
 {
-  "domains/catalogue/Category.ts": 4,
-  "domains/catalogue/Group.ts": 4,
-  "domains/catalogue/Habit.ts": 8,
-  "domains/catalogue/Hue.ts": 5,
-  "domains/dashboards/Board.ts": 4,
-  "domains/progress/Summary.ts": 3,
-  "domains/settings/Preferences.ts": 4,
-  "domains/tracking/DayCount.ts": 2,
-  "domains/tracking/Entry.ts": 2
+  "habits-domain/catalogue/Category.ts": 4,
+  "habits-domain/catalogue/Group.ts": 4,
+  "habits-domain/catalogue/Habit.ts": 8,
+  "habits-domain/catalogue/Hue.ts": 5,
+  "habits-domain/dashboards/Board.ts": 4,
+  "habits-domain/progress/Summary.ts": 3,
+  "habits-domain/settings/Preferences.ts": 4,
+  "habits-domain/tracking/DayCount.ts": 2,
+  "habits-domain/tracking/Entry.ts": 2
 }

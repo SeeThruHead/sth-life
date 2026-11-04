@@ -17,6 +17,9 @@ describe("layout", () => {
     assert.isFalse(isPureDomainModule("domains/tracking/Tracking.ts"))
     assert.isFalse(isPureDomainModule("domains/tracking/Entry.test.ts"))
     assert.isFalse(isPureDomainModule("client/lib/derive.ts"))
+    assert.isTrue(isPureDomainModule("habits-domain/progress/Streak.ts"))
+    assert.isFalse(isPureDomainModule("habits-domain/Ids.ts"))
+    assert.isTrue(isServerOnlyDomainFile("habits-domain/progress/ProgressRepo.ts"))
   })
 
   it("services of the shared domains other than their migrations may be used across features", () => {

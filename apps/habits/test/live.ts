@@ -2,7 +2,7 @@ import { makeAdapter } from "@livestore/adapter-node"
 import { createStore, provideOtel } from "@livestore/livestore"
 import type { LiveStoreSchema } from "@livestore/livestore"
 import { Effect, Schema } from "effect"
-import { schema as liveSchema } from "../src/app/LiveSchema.ts"
+import { schema as liveSchema } from "@sth-life/habits-domain/LiveSchema.ts"
 
 const schema: LiveStoreSchema = liveSchema
 

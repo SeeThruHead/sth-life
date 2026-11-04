@@ -3,9 +3,9 @@ import * as AppSettings from "@sth-life/framework/identity/AppSettings.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
 import { defineTopic } from "@sth-life/framework/Outbox.ts"
 import { UserId } from "@sth-life/kernel/Ids.ts"
-import { StoredSettings, newUserPreferences } from "./Preferences.ts"
-import type { Settings as HabitSettings } from "./Preferences.ts"
-import type { Schedule } from "./ReminderTimes.ts"
+import { StoredSettings, newUserPreferences } from "@sth-life/habits-domain/settings/Preferences.ts"
+import type { Settings as HabitSettings } from "@sth-life/habits-domain/settings/Preferences.ts"
+import type { Schedule } from "@sth-life/habits-domain/settings/ReminderTimes.ts"
 
 export class Settings extends Context.Service<Settings, AppSettings.AppSettings<HabitSettings>>()(
   "habits/domains/settings/Settings"

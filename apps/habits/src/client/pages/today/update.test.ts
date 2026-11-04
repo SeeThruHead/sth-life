@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Fiber, Option } from "effect"
 import { TestClock } from "effect/testing"
-import { HabitId } from "../../../kernel/Ids.ts"
+import { HabitId } from "@sth-life/habits-domain/Ids.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { Message, OutMessage, initial, isHolding, isPressing, isToday, openMenu, shown, update } from "./update.ts"
 import type { Model } from "./update.ts"

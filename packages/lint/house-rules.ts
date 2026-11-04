@@ -61,12 +61,15 @@ const reportAll =
 
 const posix = (file: string): string => file.split(Path.sep).join("/")
 
-const packageSource = /\/packages\/([^/]+)\/src\/(.+)$/
+const packageSource = /\/packages\/(?:shared\/([^/]+)|([^/]+)\/(domain|server|ui)|([^/]+))\/src\/(.+)$/
+
+const packageName = (found: RegExpExecArray): string =>
+  found[1] ?? (found[2] === undefined ? (found[4] ?? "") : `${found[2]}-${found[3] ?? ""}`)
 
 const srcPath = (file: string): string | undefined => {
   const normalized = posix(Path.resolve(file))
   const inPackage = packageSource.exec(normalized)
-  if (inPackage !== null) return `${inPackage[1]}/${inPackage[2]}`
+  if (inPackage !== null) return `${packageName(inPackage)}/${inPackage[5]}`
   const index = normalized.lastIndexOf("/src/")
 
   return index === -1 ? undefined : normalized.slice(index + "/src/".length)
@@ -104,8 +107,10 @@ const duplicatesByRoot = new Map(
   })
 )
 
+const domainPath = /^(?:domains|[^/]+-domain)\/([^/]+)\//
+
 const domainOf = (path: string | undefined): string | undefined =>
-  path?.startsWith("domains/") === true ? path.split("/")[1] : undefined
+  path === undefined ? undefined : domainPath.exec(path)?.[1]
 
 const packageClient = /^[^/]+\/(client\/.*)$/
 

@@ -1,6 +1,6 @@
 import { DateTime, Effect } from "effect"
-import { DeviceId, EntryId } from "../../kernel/Ids.ts"
-import type { DeviceId as Device, EntryId as Entry } from "../../kernel/Ids.ts"
+import { DeviceId, EntryId } from "@sth-life/habits-domain/Ids.ts"
+import type { DeviceId as Device, EntryId as Entry } from "@sth-life/habits-domain/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 
 export type Stamp = {

@@ -1,10 +1,10 @@
 import { Toolkit } from "effect/ai"
 import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
-import { ReminderSlot } from "../../domains/settings/ReminderTimes.ts"
+import { ReminderSlot } from "@sth-life/habits-domain/settings/ReminderTimes.ts"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { HabitId } from "../../kernel/Ids.ts"
+import { HabitId } from "@sth-life/habits-domain/Ids.ts"
 
 export const Standing = Schema.Literals([
   "Untracked",

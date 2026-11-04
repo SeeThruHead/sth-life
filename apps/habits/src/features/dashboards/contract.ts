@@ -1,9 +1,9 @@
 import { Toolkit } from "effect/ai"
 import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
-import { Board, BoardName, BoardNotFound, Tile } from "../../domains/dashboards/Board.ts"
+import { Board, BoardName, BoardNotFound, Tile } from "@sth-life/habits-domain/dashboards/Board.ts"
 import * as Action from "@sth-life/framework/Action.ts"
-import { BoardId } from "../../kernel/Ids.ts"
+import { BoardId } from "@sth-life/habits-domain/Ids.ts"
 
 export const ListBoards = Action.query("ListBoards", {
   description: "List the desktop dashboards and their tiles, in order. Pass boardId for just one.",

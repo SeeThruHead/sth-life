@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "apps/*",
-    "packages/*"
+    "packages/*",
+    "packages/habits/*"
   ],
   "type": "module",
   "scripts": {
@@ -16,7 +17,9 @@
     "check:affected": "moon run :check --affected",
     "devtools-mcp": "foldkit-devtools-mcp",
     "format:staged": "oxfmt --no-error-on-unmatched-pattern",
-    "lint:staged": "oxlint -c packages/lint/oxlintrc.staged.json"
+    "lint:staged": "oxlint -c packages/lint/oxlintrc.staged.json",
+    "bench:feedback": "bun tools/feedback-bench.ts",
+    "hook:push": "lefthook run pre-push"
   },
   "devDependencies": {
     "@effect/tsgo": "0.64.1",

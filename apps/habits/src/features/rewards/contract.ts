@@ -3,7 +3,7 @@ import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Cents, Overview, RewardId, RewardView, RewardsRefused } from "@sth-life/rewards-contract/Rewards.ts"
-import { HabitId } from "../../kernel/Ids.ts"
+import { HabitId } from "@sth-life/habits-domain/Ids.ts"
 
 export const GetRewards = Action.query("GetRewards", {
   description:

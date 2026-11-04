@@ -1,12 +1,12 @@
 import { Context, DateTime, Effect, Layer } from "effect"
 import type { SecureRandom } from "effect/crypto"
-import { BoardId } from "../../kernel/Ids.ts"
-import type { UserId } from "../../kernel/Ids.ts"
+import { BoardId } from "@sth-life/habits-domain/Ids.ts"
+import type { UserId } from "@sth-life/habits-domain/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { DashboardsRepo } from "./DashboardsRepo.ts"
 import type { SavedBoard } from "./DashboardsRepo.ts"
-import { BoardNotFound, defaultLayouts } from "./Board.ts"
-import type { Board, BoardLayout } from "./Board.ts"
+import { BoardNotFound, defaultLayouts } from "@sth-life/habits-domain/dashboards/Board.ts"
+import type { Board, BoardLayout } from "@sth-life/habits-domain/dashboards/Board.ts"
 
 export class Dashboards extends Context.Service<
   Dashboards,

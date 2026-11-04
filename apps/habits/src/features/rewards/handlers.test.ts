@@ -4,7 +4,7 @@ import { Rewards } from "@sth-life/rewards-contract/Remote.ts"
 import { Cents, RewardId, RewardsRefused } from "@sth-life/rewards-contract/Rewards.ts"
 import type { RewardView } from "@sth-life/rewards-contract/Rewards.ts"
 import { asActor, atNow, givenCategory, givenHabit, signedIn, TestServices } from "../../../test/support.ts"
-import { HabitId } from "../../kernel/Ids.ts"
+import { HabitId } from "@sth-life/habits-domain/Ids.ts"
 import { changeReward, getRewards, startReward, stopReward } from "./handlers.ts"
 
 const rewardId = RewardId.make("01900000-0000-7000-8000-000000000001")

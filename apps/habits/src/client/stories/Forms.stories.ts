@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/html-vite"
 import { Option } from "effect"
 import * as Form from "@sth-life/framework/Form.ts"
-import { CategoryNameInput } from "../../domains/catalogue/Category.ts"
+import { CategoryNameInput } from "@sth-life/habits-domain/catalogue/Category.ts"
 import { TextField } from "@sth-life/framework/client/components/controls/TextField.ts"
 import { Stack } from "@sth-life/framework/client/components/layout/Stack.ts"
 import { appearanceOf } from "@sth-life/framework/client/stories/globals.ts"

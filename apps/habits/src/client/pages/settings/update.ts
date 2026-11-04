@@ -12,11 +12,11 @@ import {
   Percent,
   PreferencesPatch,
   ReminderSlot
-} from "../../../domains/settings/Preferences.ts"
-import type { Preferences } from "../../../domains/settings/Preferences.ts"
+} from "@sth-life/habits-domain/settings/Preferences.ts"
+import type { Preferences } from "@sth-life/habits-domain/settings/Preferences.ts"
 import { DayCutoffHour } from "@sth-life/kernel/Day.ts"
 import { PushState } from "../../api/BrowserPush.ts"
-import { ApiTokenId } from "../../../kernel/Ids.ts"
+import { ApiTokenId } from "@sth-life/habits-domain/Ids.ts"
 
 const tokenForm = Form.make({ tokenName: ApiTokenNameInput })
 

@@ -1,6 +1,6 @@
 import type { Html, HtmlBuilder } from "foldkit/html"
-import { Slot } from "../../../../domains/catalogue/Habit.ts"
-import { TileKind } from "../../../../domains/dashboards/Board.ts"
+import { Slot } from "@sth-life/habits-domain/catalogue/Habit.ts"
+import { TileKind } from "@sth-life/habits-domain/dashboards/Board.ts"
 import { slotLabels } from "../../../lib/wording.ts"
 import type { View } from "../data.ts"
 import { Message } from "../update.ts"

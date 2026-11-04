@@ -9,7 +9,7 @@ import { RewardsRefused } from "@sth-life/rewards-contract/Rewards.ts"
 import type { Cents, RewardId } from "@sth-life/rewards-contract/Rewards.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Catalogue } from "../../domains/catalogue/Catalogue.ts"
-import type { HabitId } from "../../kernel/Ids.ts"
+import type { HabitId } from "@sth-life/habits-domain/Ids.ts"
 import { ChangeReward, GetRewards, RewardsApi, RewardsTools, StartReward, StopReward } from "./contract.ts"
 
 const off = new RewardsRefused({ reason: "Rewards aren't running alongside Habits" })

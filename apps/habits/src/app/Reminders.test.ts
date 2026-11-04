@@ -16,7 +16,7 @@ import {
 } from "../../test/support.ts"
 import { DisplayName, Subject } from "@sth-life/framework/identity/Account.ts"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
-import { MinuteOfDay, defaultReminders } from "../domains/settings/Preferences.ts"
+import { MinuteOfDay, defaultReminders } from "@sth-life/habits-domain/settings/Preferences.ts"
 import { updatePreferences } from "../features/account/handlers.ts"
 import { enablePush } from "../features/notifications/handlers.ts"
 import { Outbox } from "@sth-life/framework/Outbox.ts"

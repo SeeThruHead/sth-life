@@ -13,9 +13,9 @@ import {
   signedIn
 } from "../../../test/support.ts"
 import { Notifications } from "../../domains/notifications/Notifications.ts"
-import { NoticeBody, NoticeTag, PushKey, testNotice } from "../../domains/notifications/Push.ts"
+import { NoticeBody, NoticeTag, PushKey, testNotice } from "@sth-life/habits-domain/notifications/Push.ts"
 import { Outbox } from "@sth-life/framework/Outbox.ts"
-import { PushDeviceId } from "../../kernel/Ids.ts"
+import { PushDeviceId } from "@sth-life/habits-domain/Ids.ts"
 import { disablePush, enablePush, getPushKey, sendTestNotification } from "./handlers.ts"
 
 const lastErrors = Effect.gen(function* () {

@@ -1,15 +1,14 @@
-const domainFile = /^domains\/[^/]+\/[^/.]+\.ts$/
+const domainFile = /^(?:domains|[^/]+-domain)\/([^/]+)\/([^/.]+)\.ts$/
 
 const extraServices = new Set(["notifications/WebPush", "budget/ConnectorSource"])
 
 type DomainFile = { readonly domain: string; readonly name: string }
 
 const domainFileOf = (path: string): DomainFile | undefined => {
-  if (!domainFile.test(path)) return undefined
-  const key = path.slice("domains/".length, -".ts".length)
-  const slash = key.indexOf("/")
+  const found = domainFile.exec(path)
+  if (found === null) return undefined
 
-  return { domain: key.slice(0, slash), name: key.slice(slash + 1) }
+  return { domain: found[1] ?? "", name: found[2] ?? "" }
 }
 
 const isServiceName = ({ domain, name }: DomainFile): boolean => {

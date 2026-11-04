@@ -1,10 +1,10 @@
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
 import { LiveError, commit, read, storeOf } from "@sth-life/framework/Live.ts"
 import { Stores } from "@sth-life/framework/Stores.ts"
-import { BoardId } from "../../kernel/Ids.ts"
-import type { UserId } from "../../kernel/Ids.ts"
-import { Board, BoardName, Tile } from "./Board.ts"
-import { events } from "./Events.ts"
+import { BoardId } from "@sth-life/habits-domain/Ids.ts"
+import type { UserId } from "@sth-life/habits-domain/Ids.ts"
+import { Board, BoardName, Tile } from "@sth-life/habits-domain/dashboards/Board.ts"
+import { events } from "@sth-life/habits-domain/dashboards/Events.ts"
 import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 export class DashboardsRepoError extends Schema.TaggedError<DashboardsRepoError, { readonly brand: unique symbol }>()(

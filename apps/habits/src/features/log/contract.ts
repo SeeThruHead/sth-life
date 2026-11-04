@@ -1,13 +1,20 @@
 import { Toolkit } from "effect/ai"
 import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
-import { HabitNotFound } from "../../domains/catalogue/Habit.ts"
-import { DayCount } from "../../domains/tracking/DayCount.ts"
-import { CantDefer, Deferral, DeferredDay, NothingDeferred } from "../../domains/tracking/Deferral.ts"
-import { DayFull, Entry, EntryNotFound, FutureDay, NotUndoable, NothingToUndo } from "../../domains/tracking/Entry.ts"
+import { HabitNotFound } from "@sth-life/habits-domain/catalogue/Habit.ts"
+import { DayCount } from "@sth-life/habits-domain/tracking/DayCount.ts"
+import { CantDefer, Deferral, DeferredDay, NothingDeferred } from "@sth-life/habits-domain/tracking/Deferral.ts"
+import {
+  DayFull,
+  Entry,
+  EntryNotFound,
+  FutureDay,
+  NotUndoable,
+  NothingToUndo
+} from "@sth-life/habits-domain/tracking/Entry.ts"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { DeviceId, EntryId, HabitId } from "../../kernel/Ids.ts"
+import { DeviceId, EntryId, HabitId } from "@sth-life/habits-domain/Ids.ts"
 
 const Stamp = {
   entryId: Schema.optionalKey(EntryId),

@@ -9,11 +9,11 @@ import {
   breakStoreTable,
   loggedEvents
 } from "../../../test/support.ts"
-import { CategoryId, HabitId, UserId } from "../../kernel/Ids.ts"
+import { CategoryId, HabitId, UserId } from "@sth-life/habits-domain/Ids.ts"
 import { Catalogue } from "./Catalogue.ts"
 import { CatalogueRepo } from "./CatalogueRepo.ts"
-import { CategoryName } from "./Category.ts"
-import { HabitName, PerWeek, configOf, withDefaults } from "./Habit.ts"
+import { CategoryName } from "@sth-life/habits-domain/catalogue/Category.ts"
+import { HabitName, PerWeek, configOf, withDefaults } from "@sth-life/habits-domain/catalogue/Habit.ts"
 
 const TestLayer = Catalogue.layer.pipe(Layer.provideMerge(Infrastructure))
 

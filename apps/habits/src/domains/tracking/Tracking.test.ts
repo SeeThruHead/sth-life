@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { DateTime, Effect, Exit, Layer } from "effect"
 import { atNow, Infrastructure, now, breakStoreTable } from "../../../test/support.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { DeviceId, EntryId, HabitId, UserId } from "../../kernel/Ids.ts"
+import { DeviceId, EntryId, HabitId, UserId } from "@sth-life/habits-domain/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { Tracking } from "./Tracking.ts"
 

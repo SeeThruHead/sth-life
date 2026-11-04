@@ -1,12 +1,19 @@
 import { Toolkit } from "effect/ai"
 import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
-import { Category, CategoryName, CategoryNotFound } from "../../domains/catalogue/Category.ts"
-import { Habit, HabitKind, HabitName, HabitNotFound, HabitOptions, HabitPatch } from "../../domains/catalogue/Habit.ts"
-import { Hue } from "../../domains/catalogue/Hue.ts"
-import { Group, GroupFields, GroupNotFound, HabitInAnotherGroup } from "../../domains/catalogue/Group.ts"
+import { Category, CategoryName, CategoryNotFound } from "@sth-life/habits-domain/catalogue/Category.ts"
+import {
+  Habit,
+  HabitKind,
+  HabitName,
+  HabitNotFound,
+  HabitOptions,
+  HabitPatch
+} from "@sth-life/habits-domain/catalogue/Habit.ts"
+import { Hue } from "@sth-life/habits-domain/catalogue/Hue.ts"
+import { Group, GroupFields, GroupNotFound, HabitInAnotherGroup } from "@sth-life/habits-domain/catalogue/Group.ts"
 import * as Action from "@sth-life/framework/Action.ts"
-import { CategoryId, GroupId, HabitId } from "../../kernel/Ids.ts"
+import { CategoryId, GroupId, HabitId } from "@sth-life/habits-domain/Ids.ts"
 
 export const Catalogue = Schema.Struct({
   categories: Schema.Array(Category),

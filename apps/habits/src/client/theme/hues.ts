@@ -1,4 +1,4 @@
-import { Hue } from "../../domains/catalogue/Hue.ts"
+import { Hue } from "@sth-life/habits-domain/catalogue/Hue.ts"
 
 export type { Hue }
 import { colors } from "@sth-life/framework/client/theme/tokens.stylex.ts"

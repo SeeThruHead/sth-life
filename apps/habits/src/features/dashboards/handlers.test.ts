@@ -1,8 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { asActor, atNow, signedIn, TestServices } from "../../../test/support.ts"
-import { BoardName } from "../../domains/dashboards/Board.ts"
-import { BoardId } from "../../kernel/Ids.ts"
+import { BoardName } from "@sth-life/habits-domain/dashboards/Board.ts"
+import { BoardId } from "@sth-life/habits-domain/Ids.ts"
 import { createBoard, deleteBoard, listBoards, saveBoard } from "./handlers.ts"
 
 describe("dashboard handlers", () => {

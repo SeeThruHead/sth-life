@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { DateTime, Effect, Result } from "effect"
 import { Base64Url } from "effect/encoding"
 import { Crypto, aBrowser, atNow } from "../../../test/support.ts"
-import { NoticeTag, PushKey } from "./Push.ts"
+import { NoticeTag, PushKey } from "@sth-life/habits-domain/notifications/Push.ts"
 import * as WebPush from "./WebPush.ts"
 
 const subtle = globalThis.crypto.subtle

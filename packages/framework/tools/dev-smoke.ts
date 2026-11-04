@@ -1,5 +1,5 @@
 import { mkdirSync, rmSync } from "node:fs"
-import { argv, cwd, env, exit, stdout } from "node:process"
+import { argv, cwd, env, exit, stderr, stdout } from "node:process"
 import { chromium } from "playwright"
 
 const [apiPort = "3290", vitePort = "5190", started = ""] = argv.slice(2)
@@ -42,6 +42,7 @@ const signsUpWithoutCrashing = async (): Promise<string> => {
   const page = await browser.newPage()
   const crashed = new Promise<string>((resolve) => {
     page.on("console", (message) => {
+      if (message.type() === "error") stderr.write(`browser: ${message.text().slice(0, 600)}\n`)
       if (message.text().includes("Application crash")) resolve(`the app crashed: ${message.text().slice(0, 400)}`)
     })
     page.on("pageerror", (error) => resolve(`the page threw: ${error.message}`))

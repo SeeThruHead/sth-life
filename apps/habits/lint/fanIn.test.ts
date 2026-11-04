@@ -17,10 +17,14 @@ describe("fan-in", () => {
       { path: "features/log/contract.ts", text: `import type { Habit } from "../../domains/catalogue/Habit.ts"` },
       { path: "client/pages/today/TodayPage.ts", text: `import { Habit } from "../../../domains/catalogue/Habit.ts"` },
       { path: "client/pages/today/Row.test.ts", text: `import { Habit } from "../../../domains/catalogue/Habit.ts"` },
-      { path: "domains/catalogue/Catalogue.ts", text: `import { Habit } from "./Habit.ts"` }
+      { path: "domains/catalogue/Catalogue.ts", text: `import { Habit } from "./Habit.ts"` },
+      { path: "features/plan/handlers.ts", text: `import { Plan } from "@sth-life/habits-domain/progress/Plan.ts"` }
     ])
 
-    assert.deepStrictEqual(found, { "domains/catalogue/Habit.ts": ["client/pages/today", "features/log"] })
+    assert.deepStrictEqual(found, {
+      "domains/catalogue/Habit.ts": ["client/pages/today", "features/log"],
+      "habits-domain/progress/Plan.ts": ["features/plan"]
+    })
     assert.strictEqual(consumerOf("client/lib/derive.ts"), "client/lib")
     assert.strictEqual(consumerOf("kernel/Day.ts"), undefined)
   })

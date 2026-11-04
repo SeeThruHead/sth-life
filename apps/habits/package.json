@@ -29,7 +29,8 @@
     "dev:smoke": "bun ../../packages/framework/tools/dev-smoke.ts 3293 5193 'days with everything done'",
     "test:watch:pure": "VITEST_SUITE=pure bun --bun vitest",
     "test:watch:logic": "VITEST_SUITE=logic bun --bun vitest",
-    "test:watch:server": "VITEST_SUITE=server bun --bun vitest"
+    "test:watch:server": "VITEST_SUITE=server bun --bun vitest",
+    "test:watch:components": "VITEST_SUITE=components bun --bun vitest"
   },
   "dependencies": {
     "@effect/opentelemetry": "4.1.2",
@@ -48,6 +49,7 @@
     "@livestore/wa-sqlite": "0.5.0",
     "@sth-life/framework": "workspace:*",
     "@sth-life/habits-contract": "workspace:*",
+    "@sth-life/habits-domain": "workspace:*",
     "@sth-life/kernel": "workspace:*",
     "@sth-life/platform": "workspace:*",
     "@sth-life/rewards-contract": "workspace:*",

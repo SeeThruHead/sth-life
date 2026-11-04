@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { Identity } from "@sth-life/framework/identity/Identity.ts"
-import { changesReminders, combine, split } from "../../domains/settings/Preferences.ts"
+import { changesReminders, combine, split } from "@sth-life/habits-domain/settings/Preferences.ts"
 import { Settings } from "../../domains/settings/Settings.ts"
 import { Outbox } from "@sth-life/framework/Outbox.ts"
 import * as Handler from "@sth-life/framework/Handler.ts"

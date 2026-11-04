@@ -2,7 +2,7 @@ import { Context, Effect, Layer } from "effect"
 import { SqlClient } from "effect/sql"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import type { UserId } from "@sth-life/kernel/Ids.ts"
-import type { HabitId } from "../../kernel/Ids.ts"
+import type { HabitId } from "@sth-life/habits-domain/Ids.ts"
 
 export type Scored = {
   readonly userId: UserId

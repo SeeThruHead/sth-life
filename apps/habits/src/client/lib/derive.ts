@@ -1,5 +1,5 @@
 import { DateTime } from "effect"
-import type { Habit } from "../../domains/catalogue/Habit.ts"
+import type { Habit } from "@sth-life/habits-domain/catalogue/Habit.ts"
 import { addDays, weekStart } from "@sth-life/kernel/Day.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
 

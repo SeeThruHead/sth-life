@@ -1,8 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { CategoryId, GroupId, HabitId } from "../../../kernel/Ids.ts"
-import { GroupName } from "../../../domains/catalogue/Group.ts"
-import { HabitName, PerWeek, RestDays, Target, Unit, withDefaults } from "../../../domains/catalogue/Habit.ts"
+import { CategoryId, GroupId, HabitId } from "@sth-life/habits-domain/Ids.ts"
+import { GroupName } from "@sth-life/habits-domain/catalogue/Group.ts"
+import { HabitName, PerWeek, RestDays, Target, Unit, withDefaults } from "@sth-life/habits-domain/catalogue/Habit.ts"
 import {
   apart,
   crowded,

@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Option, Result, Schema } from "effect"
 import { Base64Url } from "effect/encoding"
-import { PushSubscription } from "../../domains/notifications/Push.ts"
-import type { PushEndpoint } from "../../domains/notifications/Push.ts"
+import { PushSubscription } from "@sth-life/habits-domain/notifications/Push.ts"
+import type { PushEndpoint } from "@sth-life/habits-domain/notifications/Push.ts"
 
 export const PushState = Schema.Literals(["checking", "unsupported", "off", "blocked", "on"])
 

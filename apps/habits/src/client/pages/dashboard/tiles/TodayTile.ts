@@ -7,10 +7,10 @@ import { TileHeader } from "../../../components/dashboard/Tile.ts"
 import { CheckItem } from "../../../components/habits/CheckItem.ts"
 import { Stack } from "@sth-life/framework/client/components/layout/Stack.ts"
 import { hueVar } from "../../../theme/hues.ts"
-import { Slot } from "../../../../domains/catalogue/Habit.ts"
+import { Slot } from "@sth-life/habits-domain/catalogue/Habit.ts"
 import { slotProgress } from "../data.ts"
 import type { View } from "../data.ts"
-import type { HabitId } from "../../../../kernel/Ids.ts"
+import type { HabitId } from "@sth-life/habits-domain/Ids.ts"
 
 export const TodayTile = <M>(
   h: HtmlBuilder<M>,

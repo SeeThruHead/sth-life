@@ -1,6 +1,6 @@
 import { Effect, Schema, Stream } from "effect"
 import * as Mount from "foldkit/mount"
-import { HabitId } from "../../../kernel/Ids.ts"
+import { HabitId } from "@sth-life/habits-domain/Ids.ts"
 import { idle, step } from "../../lib/swipe.ts"
 import type { Effect as Gesture, Touch } from "../../lib/swipe.ts"
 import { Message } from "./update.ts"

@@ -1,12 +1,12 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { asActor, at, atNow, givenCategory, givenHabit, signedIn, TestServices } from "../../../test/support.ts"
-import { CategoryName } from "../../domains/catalogue/Category.ts"
-import { HabitName, PerWeek, Target, Unit } from "../../domains/catalogue/Habit.ts"
+import { CategoryName } from "@sth-life/habits-domain/catalogue/Category.ts"
+import { HabitName, PerWeek, Target, Unit } from "@sth-life/habits-domain/catalogue/Habit.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { CategoryId, GroupId } from "../../kernel/Ids.ts"
-import { GroupName } from "../../domains/catalogue/Group.ts"
-import { RestDays } from "../../domains/catalogue/Habit.ts"
+import { CategoryId, GroupId } from "@sth-life/habits-domain/Ids.ts"
+import { GroupName } from "@sth-life/habits-domain/catalogue/Group.ts"
+import { RestDays } from "@sth-life/habits-domain/catalogue/Habit.ts"
 import {
   archiveHabit,
   createCategory,

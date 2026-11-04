@@ -2,7 +2,7 @@ import { Option, Schema } from "effect"
 import * as Form from "@sth-life/framework/Form.ts"
 import { RewardId } from "@sth-life/rewards-contract/Rewards.ts"
 import type { Overview, RewardView, WeekView } from "@sth-life/rewards-contract/Rewards.ts"
-import { AmountInput, dollarsOf, money } from "../../../domains/rewards/Amount.ts"
+import { AmountInput, dollarsOf, money } from "@sth-life/habits-domain/rewards/Amount.ts"
 
 export const rewardForm = Form.make({ amount: AmountInput })
 

@@ -6,7 +6,7 @@ import { Swatches } from "../../../components/controls/Swatches.ts"
 import { TextField } from "@sth-life/framework/client/components/controls/TextField.ts"
 import { PageHeader } from "@sth-life/framework/client/components/layout/PageHeader.ts"
 import { Stack } from "@sth-life/framework/client/components/layout/Stack.ts"
-import type { Hue } from "../../../../domains/catalogue/Hue.ts"
+import type { Hue } from "@sth-life/habits-domain/catalogue/Hue.ts"
 import { hueVar, hues } from "../../../theme/hues.ts"
 import type { Look } from "@sth-life/framework/client/theme/themes.ts"
 

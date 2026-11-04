@@ -1,5 +1,5 @@
-import type { Board } from "../../../domains/dashboards/Board.ts"
-import type { Habit } from "../../../domains/catalogue/Habit.ts"
+import type { Board } from "@sth-life/habits-domain/dashboards/Board.ts"
+import type { Habit } from "@sth-life/habits-domain/catalogue/Habit.ts"
 import { lastDays } from "@sth-life/kernel/Series.ts"
 import { calendar } from "../../lib/calendar.ts"
 import { longDate, weekdayOf } from "../../lib/derive.ts"

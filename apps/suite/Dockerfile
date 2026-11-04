@@ -32,6 +32,8 @@ COPY packages/wish-farm-contract/package.json packages/wish-farm-contract/
 COPY packages/wish-farm-contract/src packages/wish-farm-contract/src
 COPY packages/rewards-contract/package.json packages/rewards-contract/
 COPY packages/rewards-contract/src packages/rewards-contract/src
+COPY packages/habits/domain/package.json packages/habits/domain/
+COPY packages/habits/domain/src packages/habits/domain/src
 COPY apps/habits/package.json apps/habits/
 COPY apps/habits/src apps/habits/src
 COPY --from=build /repo/apps/habits/dist/client apps/habits/dist/client

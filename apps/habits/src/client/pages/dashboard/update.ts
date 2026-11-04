@@ -1,8 +1,8 @@
 import { Schema } from "effect"
 import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
-import { Board, Span, Tile, TileKey, TileKind, TileRef } from "../../../domains/dashboards/Board.ts"
-import { HabitId } from "../../../kernel/Ids.ts"
+import { Board, Span, Tile, TileKey, TileKind, TileRef } from "@sth-life/habits-domain/dashboards/Board.ts"
+import { HabitId } from "@sth-life/habits-domain/Ids.ts"
 import { Weeks } from "../../lib/range.ts"
 
 export const Model = Schema.Struct({ weeks: Weeks, editing: Schema.Boolean, adding: Schema.Boolean })

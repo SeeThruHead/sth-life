@@ -1,9 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Exit, Layer } from "effect"
 import { atNow, Infrastructure, breakStoreTable } from "../../../test/support.ts"
-import { BoardId, UserId } from "../../kernel/Ids.ts"
+import { BoardId, UserId } from "@sth-life/habits-domain/Ids.ts"
 import { Dashboards } from "./Dashboards.ts"
-import { BoardName, TileKey, TileRef, defaultLayouts } from "./Board.ts"
+import { BoardName, TileKey, TileRef, defaultLayouts } from "@sth-life/habits-domain/dashboards/Board.ts"
 
 const TestLayer = Dashboards.layer.pipe(Layer.provideMerge(Infrastructure))
 

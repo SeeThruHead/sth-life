@@ -1,7 +1,7 @@
 import { Context, DateTime, Effect, Layer } from "effect"
 import type { Day } from "@sth-life/kernel/Day.ts"
 import type { UserId } from "@sth-life/kernel/Ids.ts"
-import type { HabitId } from "../../kernel/Ids.ts"
+import type { HabitId } from "@sth-life/habits-domain/Ids.ts"
 import { ProgressRepo } from "./ProgressRepo.ts"
 
 export class Progress extends Context.Service<

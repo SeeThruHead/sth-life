@@ -1,12 +1,12 @@
 import type { Day } from "@sth-life/kernel/Day.ts"
-import * as History from "../../domains/progress/History.ts"
-import type { DeferredDay, HabitDay } from "../../domains/progress/History.ts"
-import { spaced } from "../../domains/progress/Rules.ts"
-import type { GroupShape, Rules } from "../../domains/progress/Rules.ts"
-import * as Score from "../../domains/progress/Score.ts"
-import * as Summary from "../../domains/progress/Summary.ts"
-import * as Week from "../../domains/progress/Week.ts"
-import type { HabitId } from "../../kernel/Ids.ts"
+import * as History from "@sth-life/habits-domain/progress/History.ts"
+import type { DeferredDay, HabitDay } from "@sth-life/habits-domain/progress/History.ts"
+import { spaced } from "@sth-life/habits-domain/progress/Rules.ts"
+import type { GroupShape, Rules } from "@sth-life/habits-domain/progress/Rules.ts"
+import * as Score from "@sth-life/habits-domain/progress/Score.ts"
+import * as Summary from "@sth-life/habits-domain/progress/Summary.ts"
+import * as Week from "@sth-life/habits-domain/progress/Week.ts"
+import type { HabitId } from "@sth-life/habits-domain/Ids.ts"
 
 export type DayScore = Score.Score
 

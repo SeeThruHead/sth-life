@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { Catalogue } from "../../domains/catalogue/Catalogue.ts"
-import { withDefaults } from "../../domains/catalogue/Habit.ts"
+import { withDefaults } from "@sth-life/habits-domain/catalogue/Habit.ts"
 import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { Today } from "@sth-life/kernel/Today.ts"

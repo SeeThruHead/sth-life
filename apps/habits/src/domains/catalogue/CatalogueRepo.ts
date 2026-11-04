@@ -2,14 +2,14 @@ import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Stores } from "@sth-life/framework/Stores.ts"
 import { LiveError, commit, read, storeOf } from "@sth-life/framework/Live.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { CategoryId, GroupId, HabitId } from "../../kernel/Ids.ts"
-import type { AuditId, UserId } from "../../kernel/Ids.ts"
-import { Category, CategoryName } from "./Category.ts"
-import type { Change } from "./Change.ts"
-import { events } from "./Events.ts"
-import { GroupMembers, GroupName } from "./Group.ts"
-import type { Group } from "./Group.ts"
-import type { Habit } from "./Habit.ts"
+import { CategoryId, GroupId, HabitId } from "@sth-life/habits-domain/Ids.ts"
+import type { AuditId, UserId } from "@sth-life/habits-domain/Ids.ts"
+import { Category, CategoryName } from "@sth-life/habits-domain/catalogue/Category.ts"
+import type { Change } from "@sth-life/habits-domain/catalogue/Change.ts"
+import { events } from "@sth-life/habits-domain/catalogue/Events.ts"
+import { GroupMembers, GroupName } from "@sth-life/habits-domain/catalogue/Group.ts"
+import type { Group } from "@sth-life/habits-domain/catalogue/Group.ts"
+import type { Habit } from "@sth-life/habits-domain/catalogue/Habit.ts"
 import {
   changes,
   configOf,
@@ -22,8 +22,8 @@ import {
   Target,
   Unit,
   Weight
-} from "./Habit.ts"
-import { Hue } from "./Hue.ts"
+} from "@sth-life/habits-domain/catalogue/Habit.ts"
+import { Hue } from "@sth-life/habits-domain/catalogue/Hue.ts"
 import { ownStore } from "@sth-life/kernel/Ids.ts"
 
 export class CatalogueRepoError extends Schema.TaggedError<CatalogueRepoError, { readonly brand: unique symbol }>()(

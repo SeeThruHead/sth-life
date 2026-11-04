@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Day, addDays } from "@sth-life/kernel/Day.ts"
-import { HabitId } from "../../kernel/Ids.ts"
-import * as Plan from "../../domains/progress/Plan.ts"
+import { HabitId } from "@sth-life/habits-domain/Ids.ts"
+import * as Plan from "@sth-life/habits-domain/progress/Plan.ts"
 import * as Progress from "./progress.ts"
 
 const today = Day.make("2026-10-18")

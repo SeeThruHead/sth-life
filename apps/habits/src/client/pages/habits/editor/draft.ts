@@ -1,7 +1,7 @@
 import { Option, Schema } from "effect"
 import { defineMessageUnion } from "foldkit/message"
 import * as Form from "@sth-life/framework/Form.ts"
-import { CategoryChoice } from "../../../../domains/catalogue/Category.ts"
+import { CategoryChoice } from "@sth-life/habits-domain/catalogue/Category.ts"
 import {
   HabitConfig,
   HabitKind,
@@ -10,12 +10,12 @@ import {
   Slot,
   UnitInput,
   configOf
-} from "../../../../domains/catalogue/Habit.ts"
-import { Hue } from "../../../../domains/catalogue/Hue.ts"
-import type { Category } from "../../../../domains/catalogue/Category.ts"
-import type { Habit } from "../../../../domains/catalogue/Habit.ts"
+} from "@sth-life/habits-domain/catalogue/Habit.ts"
+import { Hue } from "@sth-life/habits-domain/catalogue/Hue.ts"
+import type { Category } from "@sth-life/habits-domain/catalogue/Category.ts"
+import type { Habit } from "@sth-life/habits-domain/catalogue/Habit.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
-import { CategoryId, HabitId } from "../../../../kernel/Ids.ts"
+import { CategoryId, HabitId } from "@sth-life/habits-domain/Ids.ts"
 
 const habitForm = Form.make({ name: HabitNameInput, unit: UnitInput, categoryId: CategoryChoice })
 

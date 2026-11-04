@@ -1,9 +1,9 @@
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient, SqlError, SqlSchema } from "effect/sql"
 import type { Day } from "@sth-life/kernel/Day.ts"
-import { PushDeviceId, UserId } from "../../kernel/Ids.ts"
-import { PushEndpoint, PushKey, VapidPublicKey } from "./Push.ts"
-import type { PushDevice, PushSubscription } from "./Push.ts"
+import { PushDeviceId, UserId } from "@sth-life/habits-domain/Ids.ts"
+import { PushEndpoint, PushKey, VapidPublicKey } from "@sth-life/habits-domain/notifications/Push.ts"
+import type { PushDevice, PushSubscription } from "@sth-life/habits-domain/notifications/Push.ts"
 import { SigningKey } from "./WebPush.ts"
 import type { VapidKeys } from "./WebPush.ts"
 

@@ -3,6 +3,8 @@ versionConstraint: "=2.6.4"
 projects:
   - apps/*
   - packages/*
+  - "!packages/habits"
+  - packages/habits/*
 vcs:
   defaultBranch: main
 remote:

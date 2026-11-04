@@ -1,10 +1,10 @@
 import { Option, Schema } from "effect"
 import { defineMessageUnion } from "foldkit/message"
 import * as Form from "@sth-life/framework/Form.ts"
-import { GroupMembersInput, GroupNameInput } from "../../../../domains/catalogue/Group.ts"
-import type { Group, GroupFields } from "../../../../domains/catalogue/Group.ts"
-import { RestDays } from "../../../../domains/catalogue/Habit.ts"
-import { GroupId, HabitId } from "../../../../kernel/Ids.ts"
+import { GroupMembersInput, GroupNameInput } from "@sth-life/habits-domain/catalogue/Group.ts"
+import type { Group, GroupFields } from "@sth-life/habits-domain/catalogue/Group.ts"
+import { RestDays } from "@sth-life/habits-domain/catalogue/Habit.ts"
+import { GroupId, HabitId } from "@sth-life/habits-domain/Ids.ts"
 
 const groupForm = Form.make({ name: GroupNameInput, habitIds: GroupMembersInput })
 

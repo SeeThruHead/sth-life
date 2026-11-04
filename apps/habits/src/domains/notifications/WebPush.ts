@@ -1,8 +1,8 @@
 import { DateTime, Effect, Result, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Base64Url } from "effect/encoding"
-import { InvalidPushKeys, VapidPublicKey } from "./Push.ts"
-import type { NoticeTag, PushSubscription } from "./Push.ts"
+import { InvalidPushKeys, VapidPublicKey } from "@sth-life/habits-domain/notifications/Push.ts"
+import type { NoticeTag, PushSubscription } from "@sth-life/habits-domain/notifications/Push.ts"
 
 export const SigningKey = Schema.Struct({
   kty: Schema.Literal("EC"),

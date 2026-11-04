@@ -8,7 +8,7 @@ import {
   PushEndpoint,
   PushSubscription,
   VapidPublicKey
-} from "../../domains/notifications/Push.ts"
+} from "@sth-life/habits-domain/notifications/Push.ts"
 import * as Action from "@sth-life/framework/Action.ts"
 
 export const GetPushKey = Action.query("GetPushKey", {

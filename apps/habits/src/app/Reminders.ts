@@ -1,10 +1,10 @@
 import { Context, DateTime, Duration, Effect, Layer, Option, Queue, Ref } from "effect"
 import { Settings } from "../domains/settings/Settings.ts"
-import * as ReminderTimes from "../domains/settings/ReminderTimes.ts"
-import type { Due } from "../domains/settings/ReminderTimes.ts"
+import * as ReminderTimes from "@sth-life/habits-domain/settings/ReminderTimes.ts"
+import type { Due } from "@sth-life/habits-domain/settings/ReminderTimes.ts"
 import { sendReminder } from "../features/progress/handlers.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
-import type { UserId } from "../kernel/Ids.ts"
+import type { UserId } from "@sth-life/habits-domain/Ids.ts"
 
 type Next = Due & { readonly userId: UserId }
 

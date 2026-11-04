@@ -31,7 +31,7 @@ import { RewardsHandlers, RewardsToolHandlers } from "../features/rewards/handle
 import { ProgressHandlers, ProgressToolHandlers } from "../features/progress/handlers.ts"
 import { scheduledWeekScores } from "../features/progress/weekScores.ts"
 import { Api } from "./Api.ts"
-import { schema } from "./LiveSchema.ts"
+import { schema } from "@sth-life/habits-domain/LiveSchema.ts"
 import { migrations } from "./migrations.ts"
 import * as Reminders from "./Reminders.ts"
 import { ReminderSignal } from "./Reminders.ts"

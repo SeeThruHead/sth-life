@@ -4,7 +4,7 @@ import * as Command from "foldkit/command"
 import { defineMessageUnion } from "foldkit/message"
 import { Day, addDays, isAfter } from "@sth-life/kernel/Day.ts"
 import { Point, swipeOf } from "@sth-life/framework/client/Swipe.ts"
-import { HabitId } from "../../../kernel/Ids.ts"
+import { HabitId } from "@sth-life/habits-domain/Ids.ts"
 import type { RowAction } from "../../lib/rowActions.ts"
 
 export const holdMillis = 450

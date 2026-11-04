@@ -2,13 +2,20 @@ import { Config, Context, DateTime, Effect, Layer, Option, Schema } from "effect
 import type { SecureRandom } from "effect/crypto"
 import { HttpClient, HttpClientRequest } from "effect/http"
 import { DeliveryFailed, defineTopic } from "@sth-life/framework/Outbox.ts"
-import { PushDeviceId } from "../../kernel/Ids.ts"
+import { PushDeviceId } from "@sth-life/habits-domain/Ids.ts"
 import type { Day } from "@sth-life/kernel/Day.ts"
-import type { UserId } from "../../kernel/Ids.ts"
+import type { UserId } from "@sth-life/habits-domain/Ids.ts"
 import { newId } from "@sth-life/kernel/NewId.ts"
 import { NotificationsRepo } from "./NotificationsRepo.ts"
-import { Notice, NoticeBody, NoticeTitle, isGone, reminderTag } from "./Push.ts"
-import type { InvalidPushKeys, NoticeTag, PushDevice, PushEndpoint, PushSubscription, VapidPublicKey } from "./Push.ts"
+import { Notice, NoticeBody, NoticeTitle, isGone, reminderTag } from "@sth-life/habits-domain/notifications/Push.ts"
+import type {
+  InvalidPushKeys,
+  NoticeTag,
+  PushDevice,
+  PushEndpoint,
+  PushSubscription,
+  VapidPublicKey
+} from "@sth-life/habits-domain/notifications/Push.ts"
 import * as WebPush from "./WebPush.ts"
 
 export const PushPayload = Schema.Struct({ deviceId: PushDeviceId, notice: Notice })

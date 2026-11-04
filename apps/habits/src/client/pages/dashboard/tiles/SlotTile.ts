@@ -5,7 +5,7 @@ import { Dot, Item, ItemBlock, Label, List, Value } from "../../../components/da
 import { TileHeader } from "../../../components/dashboard/Tile.ts"
 import { hueVar } from "../../../theme/hues.ts"
 import { days, laneOf, percentText, scoreOf, slotProgress, slotValues } from "../data.ts"
-import type { Slot } from "../../../../domains/catalogue/Habit.ts"
+import type { Slot } from "@sth-life/habits-domain/catalogue/Habit.ts"
 import type { View } from "../data.ts"
 
 const noteOf = (count: number, score: string, today: { readonly done: number; readonly due: number }): string => {

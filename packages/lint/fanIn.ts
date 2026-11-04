@@ -26,8 +26,12 @@ export const consumerOf = (path: string): string | undefined => {
   return `client/${parts[1]}`
 }
 
+const domainPackage = /^@sth-life\/([^/]+-domain\/.+)$/
+
 const resolve = (from: string, specifier: string): string | undefined =>
-  specifier.startsWith(".") ? Path.posix.normalize(Path.posix.join(Path.posix.dirname(from), specifier)) : undefined
+  specifier.startsWith(".")
+    ? Path.posix.normalize(Path.posix.join(Path.posix.dirname(from), specifier))
+    : domainPackage.exec(specifier)?.[1]
 
 export const fanIn = (sources: ReadonlyArray<Source>): Readonly<Record<string, ReadonlyArray<string>>> => {
   const edges = sources
