@@ -1,6 +1,4 @@
 import { Schema } from "effect"
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import * as Private from "@sth-life/framework/Private.ts"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
@@ -105,22 +103,22 @@ export const KeepBudgetInStep = Action.command("KeepBudgetInStep", {
   error: Schema.Never
 })
 
-export const BudgetApi = RpcGroup.make(
-  ConnectBudget.rpc,
-  DisconnectBudget.rpc,
-  GetBudgetConnection.rpc,
-  GetBudgetCategories.rpc,
-  RefreshFromBudget.rpc,
-  SetBudgetSync.rpc,
-  KeepBudgetInStep.rpc
+export const BudgetApi = Action.rpcs(
+  ConnectBudget,
+  DisconnectBudget,
+  GetBudgetConnection,
+  GetBudgetCategories,
+  RefreshFromBudget,
+  SetBudgetSync,
+  KeepBudgetInStep
 )
 
-export const BudgetTools = Toolkit.make(
-  ConnectBudget.tool,
-  DisconnectBudget.tool,
-  GetBudgetConnection.tool,
-  GetBudgetCategories.tool,
-  RefreshFromBudget.tool,
-  SetBudgetSync.tool,
-  KeepBudgetInStep.tool
+export const BudgetTools = Action.tools(
+  ConnectBudget,
+  DisconnectBudget,
+  GetBudgetConnection,
+  GetBudgetCategories,
+  RefreshFromBudget,
+  SetBudgetSync,
+  KeepBudgetInStep
 )

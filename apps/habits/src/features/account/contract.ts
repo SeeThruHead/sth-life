@@ -1,6 +1,4 @@
 import { Schema } from "effect"
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import { ApiTokenSummary } from "@sth-life/framework/identity/ApiToken.ts"
 import { Preferences, PreferencesPatch, Profile } from "@sth-life/habits-domain/settings/Preferences.ts"
 import * as Action from "@sth-life/framework/Action.ts"
@@ -29,6 +27,6 @@ export const UpdatePreferences = Action.command("UpdatePreferences", {
   error: Schema.Never
 })
 
-export const ProfileApi = RpcGroup.make(GetProfile.rpc, UpdatePreferences.rpc)
+export const ProfileApi = Action.rpcs(GetProfile, UpdatePreferences)
 
-export const ProfileTools = Toolkit.make(GetProfile.tool, UpdatePreferences.tool)
+export const ProfileTools = Action.tools(GetProfile, UpdatePreferences)

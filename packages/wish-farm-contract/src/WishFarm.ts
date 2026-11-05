@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { Rpc, RpcGroup } from "effect/rpc"
+import * as Action from "@sth-life/framework/Action.ts"
 import { Person } from "@sth-life/framework/Internal.ts"
 
 export class WishFarmRefused extends Schema.TaggedError<WishFarmRefused, { readonly brand: unique symbol }>()(
@@ -14,7 +14,7 @@ export class WishFarmRefused extends Schema.TaggedError<WishFarmRefused, { reado
 export const WishKind = Schema.Literals(["treat", "saving"])
 export type WishKind = typeof WishKind.Type
 
-export const FundCurrentWish = Rpc.make("FundCurrentWish", {
+export const FundCurrentWish = Action.procedure("FundCurrentWish", {
   payload: {
     person: Person,
     commandId: Schema.String.check(Schema.isNonEmpty()),
@@ -28,7 +28,7 @@ export const FundCurrentWish = Rpc.make("FundCurrentWish", {
 
 export const HoldId = Schema.String.check(Schema.isNonEmpty())
 
-export const HoldTreat = Rpc.make("HoldTreat", {
+export const HoldTreat = Action.procedure("HoldTreat", {
   payload: { person: Person, holdId: HoldId, amount: Schema.Int.check(Schema.isGreaterThan(0)) },
   success: Schema.Struct({ held: Schema.Int, wishName: Schema.NullOr(Schema.String) }),
   error: WishFarmRefused
@@ -41,10 +41,10 @@ export const Settled = Schema.Struct({
 })
 export type Settled = typeof Settled.Type
 
-export const SettleHold = Rpc.make("SettleHold", {
+export const SettleHold = Action.procedure("SettleHold", {
   payload: { person: Person, holdId: HoldId, perfect: Schema.Boolean },
   success: Settled,
   error: WishFarmRefused
 })
 
-export const WishFarmApi = RpcGroup.make(FundCurrentWish, HoldTreat, SettleHold)
+export const WishFarmApi = Action.procedures(FundCurrentWish, HoldTreat, SettleHold)

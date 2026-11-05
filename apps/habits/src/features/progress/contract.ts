@@ -1,5 +1,3 @@
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
 import { ReminderSlot } from "@sth-life/habits-domain/settings/ReminderTimes.ts"
 import * as Action from "@sth-life/framework/Action.ts"
@@ -50,6 +48,6 @@ export const SendReminder = Action.command("SendReminder", {
   error: Schema.Never
 })
 
-export const ProgressApi = RpcGroup.make(GetProgress.rpc, SendReminder.rpc)
+export const ProgressApi = Action.rpcs(GetProgress, SendReminder)
 
-export const ProgressTools = Toolkit.make(GetProgress.tool, SendReminder.tool)
+export const ProgressTools = Action.tools(GetProgress, SendReminder)

@@ -49,7 +49,12 @@ const expected = [
   "src/domains/catalogue/migrations.ts house(days-from-clock) 5",
   "src/domains/tracking/Limits.ts house(shared-logic) 1",
   "src/domains/tracking/Streak.ts house(boundaries) 2",
-  "src/features/log/handlers.ts house(boundaries) 1"
+  "src/features/log/handlers.ts house(boundaries) 1",
+  "src/features/plan/contract.ts house(transports-from-contracts) 4",
+  "src/features/plan/contract.ts house(transports-from-contracts) 5",
+  "src/features/plan/contract.ts house(transports-from-contracts) 6",
+  "src/features/plan/contract.ts house(transports-from-contracts) 7",
+  "src/features/plan/contract.ts house(transports-from-contracts) 8"
 ]
 
 class NoReport extends Schema.TaggedError<NoReport, { readonly brand: unique symbol }>()("NoReport", {

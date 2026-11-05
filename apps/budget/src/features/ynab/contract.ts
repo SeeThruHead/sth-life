@@ -1,6 +1,4 @@
 import { Schema } from "effect"
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Month } from "../../kernel/Month.ts"
 import { BudgetExists } from "../../domains/configuration/Budget.ts"
@@ -45,6 +43,6 @@ export const SyncFromYnab = Action.command("SyncFromYnab", {
   error: Schema.Union([NoCopy, YnabUnavailable])
 })
 
-export const YnabApi = RpcGroup.make(GetYnabCopy.rpc, ConnectYnab.rpc, StartYnabCopy.rpc, SyncFromYnab.rpc)
+export const YnabApi = Action.rpcs(GetYnabCopy, ConnectYnab, StartYnabCopy, SyncFromYnab)
 
-export const YnabTools = Toolkit.make(GetYnabCopy.tool, ConnectYnab.tool, StartYnabCopy.tool, SyncFromYnab.tool)
+export const YnabTools = Action.tools(GetYnabCopy, ConnectYnab, StartYnabCopy, SyncFromYnab)

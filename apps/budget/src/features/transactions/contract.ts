@@ -1,6 +1,4 @@
 import { Schema } from "effect"
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { AccountId, CategoryId, PayeeId, ScheduledTransactionId, TransactionId } from "../../kernel/Ids.ts"
@@ -271,48 +269,48 @@ export const FetchSiteIcons = Action.command("FetchSiteIcons", {
   error: Schema.Never
 })
 
-export const TransactionsApi = RpcGroup.make(
-  ListPayees.rpc,
-  AddPayee.rpc,
-  RenamePayee.rpc,
-  RecordTransaction.rpc,
-  ListTransactions.rpc,
-  DeleteTransactions.rpc,
-  EditTransaction.rpc,
-  ClearTransactions.rpc,
-  ApproveTransactions.rpc,
-  FlagTransactions.rpc,
-  RecordTransfer.rpc,
-  ScheduleTransaction.rpc,
-  ListScheduled.rpc,
-  EnterScheduled.rpc,
-  ReconcileAccount.rpc,
-  AutoAssign.rpc,
-  PinPayee.rpc,
-  UnpinPayee.rpc,
-  SetPayeeIcon.rpc,
-  FetchSiteIcons.rpc
+export const TransactionsApi = Action.rpcs(
+  ListPayees,
+  AddPayee,
+  RenamePayee,
+  RecordTransaction,
+  ListTransactions,
+  DeleteTransactions,
+  EditTransaction,
+  ClearTransactions,
+  ApproveTransactions,
+  FlagTransactions,
+  RecordTransfer,
+  ScheduleTransaction,
+  ListScheduled,
+  EnterScheduled,
+  ReconcileAccount,
+  AutoAssign,
+  PinPayee,
+  UnpinPayee,
+  SetPayeeIcon,
+  FetchSiteIcons
 )
 
-export const TransactionsTools = Toolkit.make(
-  ListPayees.tool,
-  AddPayee.tool,
-  RenamePayee.tool,
-  RecordTransaction.tool,
-  ListTransactions.tool,
-  DeleteTransactions.tool,
-  EditTransaction.tool,
-  ClearTransactions.tool,
-  ApproveTransactions.tool,
-  FlagTransactions.tool,
-  RecordTransfer.tool,
-  ScheduleTransaction.tool,
-  ListScheduled.tool,
-  EnterScheduled.tool,
-  ReconcileAccount.tool,
-  AutoAssign.tool,
-  PinPayee.tool,
-  UnpinPayee.tool,
-  SetPayeeIcon.tool,
-  FetchSiteIcons.tool
+export const TransactionsTools = Action.tools(
+  ListPayees,
+  AddPayee,
+  RenamePayee,
+  RecordTransaction,
+  ListTransactions,
+  DeleteTransactions,
+  EditTransaction,
+  ClearTransactions,
+  ApproveTransactions,
+  FlagTransactions,
+  RecordTransfer,
+  ScheduleTransaction,
+  ListScheduled,
+  EnterScheduled,
+  ReconcileAccount,
+  AutoAssign,
+  PinPayee,
+  UnpinPayee,
+  SetPayeeIcon,
+  FetchSiteIcons
 )

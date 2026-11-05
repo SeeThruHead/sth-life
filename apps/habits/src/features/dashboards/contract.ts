@@ -1,5 +1,3 @@
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
 import { Board, BoardName, BoardNotFound, Tile } from "@sth-life/habits-domain/dashboards/Board.ts"
 import * as Action from "@sth-life/framework/Action.ts"
@@ -33,6 +31,6 @@ export const DeleteBoard = Action.command("DeleteBoard", {
   error: BoardNotFound
 })
 
-export const DashboardsApi = RpcGroup.make(ListBoards.rpc, CreateBoard.rpc, SaveBoard.rpc, DeleteBoard.rpc)
+export const DashboardsApi = Action.rpcs(ListBoards, CreateBoard, SaveBoard, DeleteBoard)
 
-export const DashboardsTools = Toolkit.make(ListBoards.tool, CreateBoard.tool, SaveBoard.tool, DeleteBoard.tool)
+export const DashboardsTools = Action.tools(ListBoards, CreateBoard, SaveBoard, DeleteBoard)

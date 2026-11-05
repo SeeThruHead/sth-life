@@ -1,5 +1,3 @@
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
 import { HabitNotFound } from "@sth-life/habits-domain/catalogue/Habit.ts"
 import { DayCount } from "@sth-life/habits-domain/tracking/DayCount.ts"
@@ -107,21 +105,6 @@ export const SyncEntries = Action.command("SyncEntries", {
   error: Schema.Never
 })
 
-export const LogApi = RpcGroup.make(
-  LogHabit.rpc,
-  UndoEntry.rpc,
-  UndoLast.rpc,
-  DeferHabit.rpc,
-  UndoDeferral.rpc,
-  GetCounts.rpc,
-  SyncEntries.rpc
-)
+export const LogApi = Action.rpcs(LogHabit, UndoEntry, UndoLast, DeferHabit, UndoDeferral, GetCounts, SyncEntries)
 
-export const LogTools = Toolkit.make(
-  LogHabit.tool,
-  UndoEntry.tool,
-  UndoLast.tool,
-  DeferHabit.tool,
-  UndoDeferral.tool,
-  GetCounts.tool
-)
+export const LogTools = Action.tools(LogHabit, UndoEntry, UndoLast, DeferHabit, UndoDeferral, GetCounts)

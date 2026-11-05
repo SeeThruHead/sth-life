@@ -1,5 +1,6 @@
 {
   "extends": ["./oxlintrc.json"],
+  "ignorePatterns": ["fixtures/**", "packages/lint/fixtures/**"],
   "options": {
     "typeAware": false
   },

@@ -1,6 +1,4 @@
 import { Schema } from "effect"
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import * as Action from "./Action.ts"
 import { BackupUnreadable } from "./Backup.ts"
 import { DisplayName, Password, Username, UsernameTaken } from "./identity/Account.ts"
@@ -91,28 +89,28 @@ export const RevokeUserToken = Action.command("RevokeUserToken", {
   error: Schema.Union([NotAdmin, UserNotFound, ApiTokenNotFound])
 })
 
-export const AdminApi = RpcGroup.make(
-  AdminStatus.rpc,
-  BackUpNow.rpc,
-  RestoreBackup.rpc,
-  ListUsers.rpc,
-  CreateUser.rpc,
-  RenameUser.rpc,
-  DeleteUser.rpc,
-  ListUserTokens.rpc,
-  IssueUserToken.rpc,
-  RevokeUserToken.rpc
+export const AdminApi = Action.rpcs(
+  AdminStatus,
+  BackUpNow,
+  RestoreBackup,
+  ListUsers,
+  CreateUser,
+  RenameUser,
+  DeleteUser,
+  ListUserTokens,
+  IssueUserToken,
+  RevokeUserToken
 )
 
-export const AdminTools = Toolkit.make(
-  AdminStatus.tool,
-  BackUpNow.tool,
-  RestoreBackup.tool,
-  ListUsers.tool,
-  CreateUser.tool,
-  RenameUser.tool,
-  DeleteUser.tool,
-  ListUserTokens.tool,
-  IssueUserToken.tool,
-  RevokeUserToken.tool
+export const AdminTools = Action.tools(
+  AdminStatus,
+  BackUpNow,
+  RestoreBackup,
+  ListUsers,
+  CreateUser,
+  RenameUser,
+  DeleteUser,
+  ListUserTokens,
+  IssueUserToken,
+  RevokeUserToken
 )

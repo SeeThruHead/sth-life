@@ -1,6 +1,4 @@
 import { Schema } from "effect"
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import * as Action from "@sth-life/framework/Action.ts"
 import { BudgetId } from "../../kernel/Ids.ts"
 import { BudgetName, NoBudget } from "../../domains/configuration/Budget.ts"
@@ -58,20 +56,6 @@ export const DeleteBudget = Action.command("DeleteBudget", {
   error: BudgetNotFound
 })
 
-export const BudgetsApi = RpcGroup.make(
-  ListBudgets.rpc,
-  OpenBudget.rpc,
-  NewBudget.rpc,
-  CopyBudget.rpc,
-  RenameBudget.rpc,
-  DeleteBudget.rpc
-)
+export const BudgetsApi = Action.rpcs(ListBudgets, OpenBudget, NewBudget, CopyBudget, RenameBudget, DeleteBudget)
 
-export const BudgetsTools = Toolkit.make(
-  ListBudgets.tool,
-  OpenBudget.tool,
-  NewBudget.tool,
-  CopyBudget.tool,
-  RenameBudget.tool,
-  DeleteBudget.tool
-)
+export const BudgetsTools = Action.tools(ListBudgets, OpenBudget, NewBudget, CopyBudget, RenameBudget, DeleteBudget)

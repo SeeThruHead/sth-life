@@ -2,9 +2,10 @@ import { BunHttpPlatform, BunServices } from "@effect/platform-bun"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Layer, Option, Schema } from "effect"
 import { FetchHttpClient, HttpRouter, HttpServerResponse } from "effect/http"
-import { Rpc, RpcClient, RpcGroup, RpcSerialization, RpcServer } from "effect/rpc"
+import { RpcClient, RpcSerialization, RpcServer } from "effect/rpc"
 import { Actor } from "@sth-life/kernel/Actor.ts"
 import { UserId } from "@sth-life/kernel/Ids.ts"
+import * as Action from "./Action.ts"
 import { Authenticated } from "./Auth.ts"
 import * as Authentication from "./Authentication.ts"
 import * as Private from "./Private.ts"
@@ -25,9 +26,9 @@ const Resolver = Layer.succeed(Authentication.ActorResolver)(
   })
 )
 
-const WhoAmI = Rpc.make("WhoAmI", { success: Schema.String }).middleware(Authenticated)
+const WhoAmI = Action.procedure("WhoAmI", { success: Schema.String }).middleware(Authenticated)
 
-const Group = RpcGroup.make(WhoAmI)
+const Group = Action.procedures(WhoAmI)
 
 const Handlers = Group.toLayer({ WhoAmI: () => Effect.map(Actor, (actor) => actor.userId) })
 

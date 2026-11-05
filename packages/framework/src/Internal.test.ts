@@ -1,11 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
 import { ConfigProvider, Effect, Layer, Option, Schema } from "effect"
 import { HttpClient, HttpClientResponse, HttpRouter } from "effect/http"
-import { Rpc, RpcGroup } from "effect/rpc"
+import * as Action from "./Action.ts"
 import * as Internal from "./Internal.ts"
 
-const Echo = Rpc.make("Echo", { payload: { text: Schema.String }, success: Schema.String })
-const Api = RpcGroup.make(Echo)
+const Echo = Action.procedure("Echo", { payload: { text: Schema.String }, success: Schema.String })
+const Api = Action.procedures(Echo)
 
 const handlers = Api.toLayer({ Echo: ({ text }) => Effect.succeed(`heard ${text}`) })
 

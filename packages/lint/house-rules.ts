@@ -291,6 +291,15 @@ const isAsConst = (node: Node): boolean => nameOf(field(field(node, "typeAnnotat
 
 const runtimes = new Set(["Effect", "BunRuntime", "NodeRuntime"])
 
+const transportBuilders = new Set(["Rpc", "RpcGroup", "Tool", "Toolkit"])
+
+const buildsTransport = (parts: { readonly object: string | undefined; readonly property: string | undefined }) => {
+  if (parts.object === undefined) return false
+  if (parts.object.startsWith("HttpApi")) return true
+
+  return transportBuilders.has(parts.object) && parts.property === "make"
+}
+
 const nondeterministic = new Set(["Date.now", "Math.random", "crypto.randomUUID"])
 
 const dayFormatters = new Set(["formatIsoDate", "formatIsoDateUtc"])
@@ -452,6 +461,19 @@ const rules: Readonly<Record<string, Rule>> = {
       if (isEntryPoint(context.filename)) return
 
       context.report({ node, message: "Effect.run* and runMain belong only in src/app/server.ts and tools/ scripts" })
+    }
+  })),
+
+  "transports-from-contracts": rule((context) => ({
+    MemberExpression: (node) => {
+      if (!buildsTransport(memberParts(node))) return
+      if (srcPath(context.filename) === "framework/Action.ts") return
+
+      context.report({
+        node,
+        message:
+          "declare the contract with Action (command, query, procedure) and build its RPC group and toolkit with Action.rpcs and Action.tools, so each RPC and its MCP tool come from one definition"
+      })
     }
   })),
 

@@ -25,6 +25,7 @@
     "house/deterministic": "error",
     "house/days-from-clock": "error",
     "house/run-at-entry-only": "error",
+    "house/transports-from-contracts": "error",
     "house/no-gen-wrapper": "error",
     "house/boundaries": "error",
     "house/shared-logic": "warn",

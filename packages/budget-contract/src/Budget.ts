@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { Rpc, RpcGroup } from "effect/rpc"
+import * as Action from "@sth-life/framework/Action.ts"
 import { Person } from "@sth-life/framework/Internal.ts"
 import {
   Account,
@@ -38,24 +38,24 @@ const query = <const Tag extends string, P extends Schema.Struct.Fields, S exten
   tag: Tag,
   payload: P,
   success: S
-) => Rpc.make(tag, { payload: { ...asked, ...payload }, success, error: BudgetRefused })
+) => Action.procedure(tag, { payload: { ...asked, ...payload }, success, error: BudgetRefused })
 
 const command = <const Tag extends string, P extends Schema.Struct.Fields, S extends Schema.Top>(
   tag: Tag,
   payload: P,
   success: S
-) => Rpc.make(tag, { payload: { ...commanded, ...payload }, success, error: BudgetRefused })
+) => Action.procedure(tag, { payload: { ...commanded, ...payload }, success, error: BudgetRefused })
 
 export const Connected = Schema.Struct({ planName: Schema.String })
 export type Connected = typeof Connected.Type
 
-export const Connect = Rpc.make("Connect", {
+export const Connect = Action.procedure("Connect", {
   payload: { ...asked, token: Schema.String },
   success: Connected,
   error: BudgetRefused
 })
-export const Disconnect = Rpc.make("Disconnect", { payload: asked, success: Schema.Void })
-export const Connection = Rpc.make("Connection", { payload: asked, success: Schema.NullOr(Connected) })
+export const Disconnect = Action.procedure("Disconnect", { payload: asked, success: Schema.Void })
+export const Connection = Action.procedure("Connection", { payload: asked, success: Schema.NullOr(Connected) })
 
 export const Categories = query("Categories", {}, Schema.Array(CategoryGroup))
 export const Accounts = query("Accounts", {}, Schema.Array(Account))
@@ -80,7 +80,7 @@ export const Assign = command(
   Schema.Struct({ assigned: Schema.Int })
 )
 
-export const BudgetApi = RpcGroup.make(
+export const BudgetApi = Action.procedures(
   Connect,
   Disconnect,
   Connection,

@@ -1,7 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { BunHttpPlatform, BunHttpServer, BunServices } from "@effect/platform-bun"
 import { ConfigProvider, Context, Effect, FileSystem, Layer, Option, Redacted, Ref, Schema } from "effect"
-import { Toolkit } from "effect/ai"
 import { FetchHttpClient, HttpRouter, HttpServer, HttpServerResponse } from "effect/http"
 import { RpcClient, RpcGroup, RpcSerialization } from "effect/rpc"
 import type { Rpc } from "effect/rpc"
@@ -26,9 +25,9 @@ const Ping = Action.query("Ping", {
 
 const ping = Handler.make(Ping, (input) => Effect.succeed(input.n + 1))
 
-const PingApi = RpcGroup.make(Ping.rpc)
+const PingApi = Action.rpcs(Ping)
 
-const PingTools = Toolkit.make(Ping.tool)
+const PingTools = Action.tools(Ping)
 
 const schema = makeSchema({ events: {}, state: State.SQLite.makeState({ tables: {}, materializers: {} }) })
 

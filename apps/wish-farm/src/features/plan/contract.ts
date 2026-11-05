@@ -1,6 +1,4 @@
 import { Schema } from "effect"
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { ExpenseId, IncomeId, LumpSumId, WishId } from "../../kernel/Ids.ts"
@@ -247,48 +245,48 @@ export const PickPurchase = Action.command("PickPurchase", {
   error: WishNotFound
 })
 
-export const PlanApi = RpcGroup.make(
-  GetPlan.rpc,
-  GetForecast.rpc,
-  SetAllocation.rpc,
-  SetPaySchedule.rpc,
-  AddIncome.rpc,
-  ChangeIncome.rpc,
-  RemoveIncome.rpc,
-  CountCash.rpc,
-  AddLumpSum.rpc,
-  RemoveLumpSum.rpc,
-  AddExpense.rpc,
-  ChangeExpense.rpc,
-  ChangeExpenseAmount.rpc,
-  EndExpense.rpc,
-  RemoveExpense.rpc,
-  AddWish.rpc,
-  ChangeWish.rpc,
-  ReorderWishes.rpc,
-  CloseWish.rpc,
-  PickPurchase.rpc
+export const PlanApi = Action.rpcs(
+  GetPlan,
+  GetForecast,
+  SetAllocation,
+  SetPaySchedule,
+  AddIncome,
+  ChangeIncome,
+  RemoveIncome,
+  CountCash,
+  AddLumpSum,
+  RemoveLumpSum,
+  AddExpense,
+  ChangeExpense,
+  ChangeExpenseAmount,
+  EndExpense,
+  RemoveExpense,
+  AddWish,
+  ChangeWish,
+  ReorderWishes,
+  CloseWish,
+  PickPurchase
 )
 
-export const PlanTools = Toolkit.make(
-  GetPlan.tool,
-  GetForecast.tool,
-  SetAllocation.tool,
-  SetPaySchedule.tool,
-  AddIncome.tool,
-  ChangeIncome.tool,
-  RemoveIncome.tool,
-  CountCash.tool,
-  AddLumpSum.tool,
-  RemoveLumpSum.tool,
-  AddExpense.tool,
-  ChangeExpense.tool,
-  ChangeExpenseAmount.tool,
-  EndExpense.tool,
-  RemoveExpense.tool,
-  AddWish.tool,
-  ChangeWish.tool,
-  ReorderWishes.tool,
-  CloseWish.tool,
-  PickPurchase.tool
+export const PlanTools = Action.tools(
+  GetPlan,
+  GetForecast,
+  SetAllocation,
+  SetPaySchedule,
+  AddIncome,
+  ChangeIncome,
+  RemoveIncome,
+  CountCash,
+  AddLumpSum,
+  RemoveLumpSum,
+  AddExpense,
+  ChangeExpense,
+  ChangeExpenseAmount,
+  EndExpense,
+  RemoveExpense,
+  AddWish,
+  ChangeWish,
+  ReorderWishes,
+  CloseWish,
+  PickPurchase
 )

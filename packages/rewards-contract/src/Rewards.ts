@@ -1,5 +1,5 @@
 import { Schema } from "effect"
-import { Rpc, RpcGroup } from "effect/rpc"
+import * as Action from "@sth-life/framework/Action.ts"
 import { Person } from "@sth-life/framework/Person.ts"
 import { Day } from "@sth-life/kernel/Day.ts"
 
@@ -51,23 +51,23 @@ export type Overview = typeof Overview.Type
 
 const asked = { person: Person }
 
-export const GetOverview = Rpc.make("GetOverview", { payload: asked, success: Overview, error: RewardsRefused })
+export const GetOverview = Action.procedure("GetOverview", { payload: asked, success: Overview, error: RewardsRefused })
 
-export const StartReward = Rpc.make("StartReward", {
+export const StartReward = Action.procedure("StartReward", {
   payload: { ...asked, habitId: Schema.String, habitName: Schema.String, amount: Cents, today: Day },
   success: RewardView,
   error: RewardsRefused
 })
 
-export const ChangeReward = Rpc.make("ChangeReward", {
+export const ChangeReward = Action.procedure("ChangeReward", {
   payload: { ...asked, rewardId: RewardId, amount: Cents },
   success: RewardView,
   error: RewardsRefused
 })
 
-export const StopReward = Rpc.make("StopReward", {
+export const StopReward = Action.procedure("StopReward", {
   payload: { ...asked, rewardId: RewardId },
   error: RewardsRefused
 })
 
-export const RewardsApi = RpcGroup.make(GetOverview, StartReward, ChangeReward, StopReward)
+export const RewardsApi = Action.procedures(GetOverview, StartReward, ChangeReward, StopReward)

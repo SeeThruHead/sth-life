@@ -1,6 +1,6 @@
 import { LiveStoreEvent } from "@livestore/common/schema"
 import { Schema } from "effect"
-import { Rpc, RpcGroup } from "effect/rpc"
+import * as Action from "./Action.ts"
 import { Authenticated } from "./Auth.ts"
 import { StoreId } from "@sth-life/kernel/Ids.ts"
 
@@ -13,17 +13,17 @@ export class SyncRejected extends Schema.TaggedError<SyncRejected, { readonly br
 
 export const Page = Schema.Struct({ batch: Batch, remaining: Schema.Int, backendId: Schema.String })
 
-export const Pull = Rpc.make("Pull", {
+export const Pull = Action.procedure("Pull", {
   payload: { storeId: StoreId, after: Schema.Int, live: Schema.Boolean },
   success: Page,
   error: SyncRejected,
   stream: true
 }).middleware(Authenticated)
 
-export const Push = Rpc.make("Push", {
+export const Push = Action.procedure("Push", {
   payload: { storeId: StoreId, batch: Batch },
   success: Schema.Struct({ head: Schema.Int, backendId: Schema.String }),
   error: SyncRejected
 }).middleware(Authenticated)
 
-export const Sync = RpcGroup.make(Pull, Push)
+export const Sync = Action.procedures(Pull, Push)

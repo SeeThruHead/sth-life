@@ -1,5 +1,3 @@
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
 import {
   InvalidPushKeys,
@@ -42,6 +40,6 @@ export const SendTestNotification = Action.command("SendTestNotification", {
   error: NoPushDevices
 })
 
-export const NotificationsApi = RpcGroup.make(GetPushKey.rpc, EnablePush.rpc, DisablePush.rpc, SendTestNotification.rpc)
+export const NotificationsApi = Action.rpcs(GetPushKey, EnablePush, DisablePush, SendTestNotification)
 
-export const NotificationsTools = Toolkit.make(SendTestNotification.tool)
+export const NotificationsTools = Action.tools(SendTestNotification)

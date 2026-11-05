@@ -1,6 +1,4 @@
 import { Schema } from "effect"
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import { Profile } from "../identity/Account.ts"
 import { ApiTokenName, ApiTokenNotFound, ApiTokenSummary, Secret } from "../identity/ApiToken.ts"
 import { Preferences, PreferencesPatch } from "../identity/Preferences.ts"
@@ -40,8 +38,8 @@ export const RevokeApiToken = Action.command("RevokeApiToken", {
   error: ApiTokenNotFound
 })
 
-export const TokenApi = RpcGroup.make(CreateApiToken.rpc, RevokeApiToken.rpc)
+export const TokenApi = Action.rpcs(CreateApiToken, RevokeApiToken)
 
-export const AccountApi = TokenApi.add(GetProfile.rpc, UpdatePreferences.rpc)
+export const AccountApi = Action.rpcs(CreateApiToken, RevokeApiToken, GetProfile, UpdatePreferences)
 
-export const AccountTools = Toolkit.make(GetProfile.tool, UpdatePreferences.tool)
+export const AccountTools = Action.tools(GetProfile, UpdatePreferences)

@@ -1,6 +1,4 @@
 import { Schema } from "effect"
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import * as Action from "@sth-life/framework/Action.ts"
 import { AccountId, CategoryGroupId, CategoryId } from "../../kernel/Ids.ts"
 import { Milliunits } from "../../kernel/Money.ts"
@@ -121,32 +119,32 @@ export const SnoozeTarget = Action.command("SnoozeTarget", {
   error: CategoryNotFound
 })
 
-export const ConfigurationApi = RpcGroup.make(
-  GetBudget.rpc,
-  CreateBudget.rpc,
-  SetEnteredCleared.rpc,
-  OpenAccount.rpc,
-  CloseAccount.rpc,
-  ReopenAccount.rpc,
-  AddGroup.rpc,
-  AddCategory.rpc,
-  RenameCategory.rpc,
-  SetCategoryHidden.rpc,
-  SetTarget.rpc,
-  SnoozeTarget.rpc
+export const ConfigurationApi = Action.rpcs(
+  GetBudget,
+  CreateBudget,
+  SetEnteredCleared,
+  OpenAccount,
+  CloseAccount,
+  ReopenAccount,
+  AddGroup,
+  AddCategory,
+  RenameCategory,
+  SetCategoryHidden,
+  SetTarget,
+  SnoozeTarget
 )
 
-export const ConfigurationTools = Toolkit.make(
-  GetBudget.tool,
-  CreateBudget.tool,
-  SetEnteredCleared.tool,
-  OpenAccount.tool,
-  CloseAccount.tool,
-  ReopenAccount.tool,
-  AddGroup.tool,
-  AddCategory.tool,
-  RenameCategory.tool,
-  SetCategoryHidden.tool,
-  SetTarget.tool,
-  SnoozeTarget.tool
+export const ConfigurationTools = Action.tools(
+  GetBudget,
+  CreateBudget,
+  SetEnteredCleared,
+  OpenAccount,
+  CloseAccount,
+  ReopenAccount,
+  AddGroup,
+  AddCategory,
+  RenameCategory,
+  SetCategoryHidden,
+  SetTarget,
+  SnoozeTarget
 )

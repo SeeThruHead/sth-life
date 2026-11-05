@@ -1,5 +1,3 @@
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Cents, Overview, RewardId, RewardView, RewardsRefused } from "@sth-life/rewards-contract/Rewards.ts"
@@ -35,6 +33,6 @@ export const StopReward = Action.command("StopReward", {
   error: RewardsRefused
 })
 
-export const RewardsApi = RpcGroup.make(GetRewards.rpc, StartReward.rpc, ChangeReward.rpc, StopReward.rpc)
+export const RewardsApi = Action.rpcs(GetRewards, StartReward, ChangeReward, StopReward)
 
-export const RewardsTools = Toolkit.make(GetRewards.tool, StartReward.tool, ChangeReward.tool, StopReward.tool)
+export const RewardsTools = Action.tools(GetRewards, StartReward, ChangeReward, StopReward)

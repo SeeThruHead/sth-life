@@ -1,5 +1,3 @@
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import { Schema } from "effect"
 import * as Action from "@sth-life/framework/Action.ts"
 import { Overview } from "@sth-life/rewards-contract/Rewards.ts"
@@ -12,6 +10,6 @@ export const GetRewards = Action.query("GetRewards", {
   error: Schema.Never
 })
 
-export const RewardsApi = RpcGroup.make(GetRewards.rpc)
+export const RewardsApi = Action.rpcs(GetRewards)
 
-export const RewardsTools = Toolkit.make(GetRewards.tool)
+export const RewardsTools = Action.tools(GetRewards)

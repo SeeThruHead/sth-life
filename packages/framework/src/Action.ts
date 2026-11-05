@@ -1,6 +1,6 @@
 import { Schema } from "effect"
-import { Tool } from "effect/ai"
-import { Rpc } from "effect/rpc"
+import { Tool, Toolkit } from "effect/ai"
+import { Rpc, RpcGroup } from "effect/rpc"
 import { Authenticated } from "./Auth.ts"
 import * as Private from "./Private.ts"
 
@@ -67,6 +67,16 @@ export const query = <
   name: Name,
   options: Options<Fields, SuccessSchema, ErrorSchema>
 ) => define("query", name, options)
+
+export const procedure = Rpc.make
+
+export const procedures = RpcGroup.make
+
+export const rpcs = <const Actions extends ReadonlyArray<{ readonly rpc: Rpc.Any }>>(...actions: Actions) =>
+  RpcGroup.make(...actions.map((action): Actions[number]["rpc"] => action.rpc))
+
+export const tools = <const Actions extends ReadonlyArray<{ readonly tool: Tool.Any }>>(...actions: Actions) =>
+  Toolkit.make(...actions.map((action): Actions[number]["tool"] => action.tool))
 
 export type Definition = {
   readonly name: string

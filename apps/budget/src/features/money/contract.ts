@@ -1,6 +1,4 @@
 import { Schema } from "effect"
-import { Toolkit } from "effect/ai"
-import { RpcGroup } from "effect/rpc"
 import * as Action from "@sth-life/framework/Action.ts"
 import { CategoryId } from "../../kernel/Ids.ts"
 import { Milliunits } from "../../kernel/Money.ts"
@@ -33,6 +31,6 @@ export const MoveMoney = Action.command("MoveMoney", {
   error: Schema.Union([NoBudget, BeforeBudget, CategoryNotFound, MoveToItself])
 })
 
-export const MoneyApi = RpcGroup.make(AssignMoney.rpc, MoveMoney.rpc)
+export const MoneyApi = Action.rpcs(AssignMoney, MoveMoney)
 
-export const MoneyTools = Toolkit.make(AssignMoney.tool, MoveMoney.tool)
+export const MoneyTools = Action.tools(AssignMoney, MoveMoney)
