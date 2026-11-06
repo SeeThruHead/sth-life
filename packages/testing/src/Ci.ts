@@ -22,7 +22,7 @@ const reporters = (environment: Environment, app: string, task: string, suite: s
 
 const skipping = (pattern: RegExp | undefined) => (pattern ? { testNamePattern: pattern } : {})
 
-const suiteName = (name: string | { readonly label: string } | undefined): string =>
+export const suiteName = (name: string | { readonly label: string } | undefined): string =>
   typeof name === "object" ? name.label : (name ?? "test")
 
 export const withCi = (

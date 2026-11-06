@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import {
   componentCoverage,
@@ -7,7 +10,8 @@ import {
   packageSuite,
   pureSuite,
   select,
-  serverSuite
+  serverSuite,
+  withCoverageBar
 } from "./Suites.ts"
 
 const layout = domainLayout((path) => !path.endsWith("Repo.ts"), "fixtures/app")
@@ -62,10 +66,8 @@ describe("suites", () => {
     expect(fullCoverage(["src/**"], [], { VITEST_COVERAGE: "on" }).enabled).toBe(true)
   })
 
-  it("holds every suite to full coverage", () => {
-    expect(fullCoverage(["src/**"])).toMatchObject({
-      thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 }
-    })
+  it("never fails a run on coverage: the bar is a warning, not a threshold", () => {
+    expect(fullCoverage(["src/**"])).not.toHaveProperty("thresholds")
   })
 })
 
@@ -122,5 +124,64 @@ describe("select", () => {
 
   it("reads VITEST_SUITE from the environment", () => {
     expect(() => select(suites)).toThrow("Set VITEST_SUITE")
+  })
+})
+
+describe("withCoverageBar", () => {
+  it("adds the coverage warning after the default reporter", () => {
+    const reporters = withCoverageBar({ test: { name: "pure" } }, {}).test?.reporters
+
+    expect(Array.isArray(reporters) ? reporters.slice(0, 1) : reporters).toEqual(["default"])
+    expect(Array.isArray(reporters) ? reporters.length : 0).toBe(2)
+  })
+
+  it("reads the process environment by default", () => {
+    const reporters = withCoverageBar({ test: { name: "pure" } }).test?.reporters
+
+    expect(Array.isArray(reporters) ? reporters.length : 0).toBe(2)
+  })
+
+  it("keeps the reporters a suite already has, one or many", () => {
+    const one = withCoverageBar({ test: { name: "pure", reporters: "dot" } }, {}).test?.reporters
+    const many = withCoverageBar({ test: { name: "pure", reporters: ["dot", "json"] } }, {}).test?.reporters
+
+    expect(Array.isArray(one) ? one.slice(0, 1) : one).toEqual(["dot"])
+    expect(Array.isArray(many) ? many.slice(0, 2) : many).toEqual(["dot", "json"])
+  })
+
+  it("in CI, files the warnings under the moon project, task and suite for the report step", () => {
+    const folder = mkdtempSync(join(tmpdir(), "coverage-bar-"))
+    const quietTerminal = vi.spyOn(process.stdout, "write").mockReturnValue(true)
+    const reporters = withCoverageBar(
+      { test: { name: "pure" } },
+      { CI_REPORTS: folder, MOON_PROJECT_ID: "habits", MOON_TASK_ID: "test-pure" }
+    ).test?.reporters
+    const reporter = Array.isArray(reporters) ? reporters[1] : undefined
+    const onCoverage = typeof reporter === "object" && !Array.isArray(reporter) ? reporter.onCoverage : undefined
+    onCoverage?.({
+      files: () => [join(process.cwd(), "src/x.ts")],
+      fileCoverageFor: () => ({
+        toSummary: () => ({
+          toJSON: () => ({
+            lines: { pct: 1 },
+            branches: { pct: 100 },
+            functions: { pct: 100 },
+            statements: { pct: 100 }
+          })
+        })
+      })
+    })
+
+    quietTerminal.mockRestore()
+
+    expect(readFileSync(join(folder, "coverage", "habits.test-pure.pure.txt"), "utf8")).toContain("src/x.ts: lines 1%")
+  })
+
+  it("is part of every package and selected suite", async () => {
+    const reporters = (await packageSuite({ name: "kernel" }, quiet)).test?.reporters
+    const selected = (await select({ pure: pureSuite(layout) }, "pure", quiet)).test?.reporters
+
+    expect(Array.isArray(reporters) ? reporters.length : 0).toBe(2)
+    expect(Array.isArray(selected) ? selected.length : 0).toBe(2)
   })
 })

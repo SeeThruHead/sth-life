@@ -4,6 +4,11 @@ if [ ! -d .ci-reports ]; then
   echo "No CI reports to send"
   exit 0
 fi
+shopt -s nullglob
+coverage=(.ci-reports/*/coverage/*.txt)
+if [ ${#coverage[@]} -gt 0 ]; then
+  cat "${coverage[@]}"
+fi
 if ! dagger call report --source . --reports .ci-reports \
   --metrics-token env:CI_METRICS_TOKEN --grafana-token env:CI_GRAFANA_TOKEN \
   --repo "$GITHUB_REPOSITORY" --workflow "$GITHUB_WORKFLOW" --job "$GITHUB_JOB" \

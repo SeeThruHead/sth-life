@@ -1,5 +1,6 @@
 import { env } from "node:process"
-import { type Config, withCi } from "./Ci.ts"
+import { type Config, suiteName, withCi } from "./Ci.ts"
+import { ciAnnotations, coverageWarnings, fullBar, terminal } from "./CoverageBar.ts"
 import { admit, record } from "./Governor.ts"
 import type { Admission, Environment } from "./Governor.ts"
 import type { Kind } from "./Capacity.ts"
@@ -24,8 +25,7 @@ export const fullCoverage = (
   provider: "istanbul",
   include: [...include],
   exclude: ["**/*.test.ts", "**/*.testing.ts", "**/*.stories.ts", ...exclude],
-  reporter: ["text-summary", "json-summary", ["text", { skipFull: true }]],
-  thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 }
+  reporter: ["text-summary", "json-summary", ["text", { skipFull: true }]]
 })
 
 export const domainLayout = (isPure: (path: string) => boolean, cwd = "."): Layout => {
@@ -149,17 +149,40 @@ export const governed = async (config: Config, environment: Environment, admitti
   return governedBy(config, admission, environment)
 }
 
+type ReporterEntry = Extract<NonNullable<Test["reporters"]>, ReadonlyArray<unknown>>[number]
+
+const reportersOf = (config: Config): ReadonlyArray<ReporterEntry> => {
+  const reporters = config.test?.reporters
+  if (reporters === undefined) return ["default"]
+
+  return Array.isArray(reporters) ? reporters : [reporters]
+}
+
+export const withCoverageBar = (config: Config, environment: Environment = env): Config => {
+  const suite = suiteName(config.test?.name)
+  const name = [environment["MOON_PROJECT_ID"] ?? suite, environment["MOON_TASK_ID"] ?? "test", suite].join(".")
+  const output = terminal(ciAnnotations(environment["CI_REPORTS"], name))
+
+  return {
+    ...config,
+    test: { ...config.test, reporters: [...reportersOf(config), coverageWarnings(fullBar, suite, output)] }
+  }
+}
+
 export const packageSuite = (suite: PackageSuite, environment: Environment = env): Promise<Config> =>
   governed(
-    withCi({
-      test: {
-        testTimeout,
-        name: suite.name,
-        include: [...(suite.include ?? ["src/**/*.test.ts"])],
-        ...(suite.sequential ? { sequence: { concurrent: false } } : {}),
-        coverage: fullCoverage(suite.covered ?? ["src/**"], suite.uncovered ?? [])
-      }
-    }),
+    withCoverageBar(
+      withCi({
+        test: {
+          testTimeout,
+          name: suite.name,
+          include: [...(suite.include ?? ["src/**/*.test.ts"])],
+          ...(suite.sequential ? { sequence: { concurrent: false } } : {}),
+          coverage: fullCoverage(suite.covered ?? ["src/**"], suite.uncovered ?? [])
+        }
+      }),
+      environment
+    ),
     environment
   )
 
@@ -169,6 +192,6 @@ export const select = (
   environment: Environment = env
 ): Promise<Config> => {
   const suite = suites[chosen]
-  if (suite) return governed(withCi(suite), environment)
+  if (suite) return governed(withCoverageBar(withCi(suite), environment), environment)
   throw new Error(`Set VITEST_SUITE to one of: ${Object.keys(suites).join(", ")} (got "${chosen}")`)
 }

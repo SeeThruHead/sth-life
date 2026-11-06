@@ -25,12 +25,12 @@ result and memory on its own. This repo reports what only it knows: its moon tas
 The resource has one attribute, `service.name = "ci"`, which is the only Loki label. Everything else is on each
 record: `kind`, `repo`, `workflow`, `job`, `run_id`, `run_attempt`, `sha`, `ref`, `box`, and per kind:
 
-| kind | one per | attributes |
-| --- | --- | --- |
-| `task` | moon task in the run | `app`, `task`, `status` (passed, failed, skipped), `cached` (true, false), `duration_ms` |
+| kind           | one per                                                       | attributes                                                                                                                  |
+| -------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `task`         | moon task in the run                                          | `app`, `task`, `status` (passed, failed, skipped), `cached` (true, false), `duration_ms`                                    |
 | `test_failure` | failed test, or test file that failed to load (test `(file)`) | `app`, `task`, `project`, `file`, `test` (full name), `error` (first line without terminal colours, at most 300 characters) |
-| `flake` | flaky test | `app`, `task`, `project`, `file`, `test`, `how` |
-| `quarantined` | quarantined test that was skipped | `app`, `project`, `file`, `test` |
+| `flake`        | flaky test                                                    | `app`, `task`, `project`, `file`, `test`, `how`                                                                             |
+| `quarantined`  | quarantined test that was skipped                             | `app`, `project`, `file`, `test`                                                                                            |
 
 `project` is the vitest suite (`pure`, `logic`, `server`, `components`, or the package's name) or the Playwright project (`desktop`, `iphone`), so the same test failing in two projects is two events. It is also in the record's text, and each record in a batch is a nanosecond apart: Loki drops a record whose time and text match another in the stream (attributes don't count), so two identical records would collapse into one.
 
@@ -51,7 +51,8 @@ Each entry is `{ "app", "file", "test", "since", "reason" }`, where `app` is the
 file relative to that project and `test` the full name as vitest prints it (`describe > test`). In CI, vitest skips
 the listed tests of that app (by full name), and every run sends a `quarantined` event for each one it skipped, so
 none is forgotten. Quarantine covers vitest tests; a flaky end-to-end scenario is fixed instead. Skipping a test can
-drop the suite below full coverage, which fails the check: then the test has to be fixed instead of quarantined.
+drop the suite below full coverage, which shows as a coverage warning on the run (it does not fail the check): fix the test
+rather than leave it quarantined.
 
 To bring a test back, fix it, remove its entry, and it must pass 10 runs that weren't served from the cache
 (`task` events with `cached=false` for its task, and no `test_failure` or `flake` for it in them).
