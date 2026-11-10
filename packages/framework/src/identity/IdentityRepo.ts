@@ -42,6 +42,20 @@ const UsernameRow = Schema.Struct({ username: Username })
 
 const TokenRow = Schema.Struct({ id: ApiTokenId, name: ApiTokenName, created_at: Schema.String })
 
+const ListedRow = Schema.Struct({
+  id: UserId,
+  subject: Subject,
+  display_name: DisplayName,
+  username: Schema.NullOr(Username)
+})
+
+export type ListedUser = {
+  readonly id: UserId
+  readonly subject: Subject
+  readonly displayName: DisplayName
+  readonly username: Username | null
+}
+
 const coreSettingsOf = (preferences: Preferences): typeof StoredSettings.Type => ({
   appearance: preferences.appearance,
   hideFromAgents: preferences.hideFromAgents,
@@ -75,6 +89,10 @@ export class IdentityRepo extends Context.Service<
     findUserIdByApiToken(tokenHash: SecretHash): Effect.Effect<Option.Option<UserId>, IdentityRepoError>
     listApiTokens(userId: UserId): Effect.Effect<ReadonlyArray<ApiTokenSummary>, IdentityRepoError>
     revokeApiToken(userId: UserId, id: ApiTokenId, now: DateTime.Utc): Effect.Effect<boolean, IdentityRepoError>
+    revokeAllApiTokens(userId: UserId, now: DateTime.Utc): Effect.Effect<void, IdentityRepoError>
+    readonly listUsers: Effect.Effect<ReadonlyArray<ListedUser>, IdentityRepoError>
+    renameUser(id: UserId, displayName: DisplayName): Effect.Effect<boolean, IdentityRepoError>
+    deleteUser(id: UserId): Effect.Effect<boolean, IdentityRepoError>
     insertSession(session: {
       readonly id: SessionId
       readonly userId: UserId
@@ -239,6 +257,51 @@ export class IdentityRepo extends Context.Service<
         return rows.length > 0
       }, repoError)
 
+      const revokeAllApiTokens = Effect.fn("IdentityRepo.revokeAllApiTokens")(function* (
+        userId: UserId,
+        now: DateTime.Utc
+      ) {
+        yield* sql`UPDATE identity_api_tokens SET revoked_at = ${DateTime.formatIso(now)} WHERE user_id = ${userId} AND revoked_at IS NULL`
+      }, repoError)
+
+      const everyUser = SqlSchema.findAll({
+        Request: Schema.Void,
+        Result: ListedRow,
+        execute: () => sql`
+          SELECT u.id, u.subject, u.display_name, p.username
+          FROM identity_users u LEFT JOIN identity_passwords p ON p.user_id = u.id
+          ORDER BY u.created_at, u.id
+        `
+      })
+
+      const listUsers = Effect.map(everyUser(undefined), (rows) =>
+        rows.map((row) => ({
+          id: row.id,
+          subject: row.subject,
+          displayName: row.display_name,
+          username: row.username
+        }))
+      ).pipe(repoError, Effect.withSpan("IdentityRepo.listUsers"))
+
+      const renameUser = Effect.fn("IdentityRepo.renameUser")(function* (id: UserId, displayName: DisplayName) {
+        const rows = yield* sql`UPDATE identity_users SET display_name = ${displayName} WHERE id = ${id} RETURNING id`
+
+        return rows.length > 0
+      }, repoError)
+
+      const deleteUser = Effect.fn("IdentityRepo.deleteUser")(function* (id: UserId) {
+        return yield* sql.withTransaction(
+          Effect.gen(function* () {
+            yield* sql`DELETE FROM identity_api_tokens WHERE user_id = ${id}`
+            yield* sql`DELETE FROM identity_sessions WHERE user_id = ${id}`
+            yield* sql`DELETE FROM identity_passwords WHERE user_id = ${id}`
+            const rows = yield* sql`DELETE FROM identity_users WHERE id = ${id} RETURNING id`
+
+            return rows.length > 0
+          })
+        )
+      }, repoError)
+
       const insertSession = Effect.fn("IdentityRepo.insertSession")(function* (session: {
         readonly id: SessionId
         readonly userId: UserId
@@ -305,6 +368,10 @@ export class IdentityRepo extends Context.Service<
         findUserIdByApiToken,
         listApiTokens,
         revokeApiToken,
+        revokeAllApiTokens,
+        listUsers,
+        renameUser,
+        deleteUser,
         insertSession,
         findUserIdBySession,
         endSession

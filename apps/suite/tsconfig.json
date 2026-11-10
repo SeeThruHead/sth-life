@@ -35,6 +35,6 @@
       }
     ]
   },
-  "include": ["src"],
+  "include": ["src", "tools/admin.ts"],
   "exclude": []
 }

@@ -49,6 +49,8 @@ COPY apps/rewards/package.json apps/rewards/
 COPY apps/rewards/src apps/rewards/src
 COPY apps/suite/package.json apps/suite/
 COPY apps/suite/src apps/suite/src
+COPY apps/suite/tools/admin.ts apps/suite/tools/admin.ts
+RUN printf '#!/bin/sh\nexec bun /repo/apps/suite/tools/admin.ts "$@"\n' > /usr/local/bin/sth-life && chmod 755 /usr/local/bin/sth-life
 RUN mkdir /data && chown bun:bun /data
 USER bun
 WORKDIR /repo/apps/suite

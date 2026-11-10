@@ -46,6 +46,10 @@ describe("admins", () => {
     assert.strictEqual(isAdmin([entry], subject), expected)
   })
 
+  it("the operator's super admin is always an admin, whatever the lists say", () => {
+    assert.isTrue(isAdmin([], "operator|super-admin"))
+  })
+
   it.effect("an app's admins are the suite's list and its own together", () =>
     Effect.gen(function* () {
       assert.deepStrictEqual(

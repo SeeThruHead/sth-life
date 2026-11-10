@@ -16,6 +16,7 @@ import { EventLog } from "./EventLog.ts"
 import { EventLogRepo } from "./EventLogRepo.ts"
 import * as HttpTracing from "./HttpTracing.ts"
 import { Identity } from "./identity/Identity.ts"
+import { UserAdmin } from "./identity/UserAdmin.ts"
 import { IdentityRepo } from "./identity/IdentityRepo.ts"
 import { Passwords } from "./identity/Passwords.ts"
 import { NewUserPreferences, defaultPreferences } from "./identity/Preferences.ts"
@@ -147,7 +148,7 @@ export const services = <
   passwords: Layer.Layer<Passwords>
 ) => {
   const identity = Layer.mergeAll(
-    Identity.today.pipe(Layer.provideMerge(Identity.layerNoDeps)),
+    UserAdmin.layer.pipe(Layer.provideMerge(Identity.today), Layer.provideMerge(Identity.layerNoDeps)),
     Identity.actorResolverNoDeps,
     Identity.agentPrivacyNoDeps,
     Admins.layer.pipe(Layer.provide(Identity.actorResolverNoDeps)),

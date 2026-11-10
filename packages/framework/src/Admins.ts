@@ -1,6 +1,7 @@
 import { Config, Context, Effect, Layer, Option } from "effect"
 import type { UserId } from "@sth-life/kernel/Ids.ts"
 import { ActorResolver } from "./Authentication.ts"
+import { isSuperAdmin } from "./identity/SuperAdmin.ts"
 
 export const passwordPrefix = "password|"
 
@@ -27,7 +28,7 @@ const matches = (entry: string, subject: string): boolean => {
 }
 
 export const isAdmin = (admins: ReadonlyArray<string>, subject: string): boolean =>
-  admins.some((entry) => matches(entry, subject))
+  isSuperAdmin(subject) || admins.some((entry) => matches(entry, subject))
 
 export const AdminsConfig = Config.all({
   own: Config.String("ADMINS").pipe(Config.withDefault("")),
