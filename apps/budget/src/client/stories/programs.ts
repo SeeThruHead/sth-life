@@ -278,7 +278,9 @@ const budgetStep = (story: BudgetStory, message: BudgetUi.Message): BudgetStory 
   const next = BudgetUi.update(story.ui, message, story)
   const moved = { ...story, ui: next.model }
 
-  return next.outMessage === undefined ? moved : applied(moved, next.outMessage)
+  return next.outMessage === undefined
+    ? moved
+    : budgetStep(applied(moved, next.outMessage), BudgetUi.Message.SaveLanded())
 }
 
 const budgetProgram = (
@@ -633,7 +635,9 @@ const accountStep = (story: AppStory, message: AccountUi.Message): AppStory => {
   })
   const updated = { ...story, account: next.model }
 
-  return next.outMessage === undefined ? updated : accountApplied(updated, next.outMessage)
+  return next.outMessage === undefined
+    ? updated
+    : accountStep(accountApplied(updated, next.outMessage), AccountUi.Message.SaveLanded())
 }
 
 const shellView = (story: AppStory, h: HtmlBuilder<AppMessage>, phone: boolean) =>
