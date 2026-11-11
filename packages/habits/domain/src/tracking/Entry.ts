@@ -21,7 +21,11 @@ export type Entry = typeof Entry.Type
 export class FutureDay extends Schema.TaggedError<FutureDay, { readonly brand: unique symbol }>()("FutureDay", {
   forDay: Day,
   today: Day
-}) {}
+}) {
+  override get message() {
+    return `${this.forDay} hasn't started yet; today is ${this.today}`
+  }
+}
 
 export class EntryNotFound extends Schema.TaggedError<EntryNotFound, { readonly brand: unique symbol }>()(
   "EntryNotFound",

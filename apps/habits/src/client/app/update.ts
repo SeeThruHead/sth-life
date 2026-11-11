@@ -357,6 +357,10 @@ export const update = (model: Model, message: Message): Return =>
       commands: model.session._tag === "Ready" ? [Commands.LoadAll()] : []
     }),
     Refused: ({ reason }) => ({ model: { ...model, notice: Option.some(reason) } }),
+    RefusedChange: ({ reason }) => ({
+      model: { ...model, notice: Option.some(reason) },
+      commands: model.session._tag === "Ready" ? [Commands.LoadAll()] : []
+    }),
     DismissedNotice: () => ({ model: { ...model, notice: Option.none() } }),
     Navigated: ({ page, board }) =>
       onReady(model, (session) => ({

@@ -25,6 +25,7 @@ export const Message = defineMessageUnion({
   Authenticated: {},
   Failed: { error: Schema.String },
   Refused: { reason: Schema.String },
+  RefusedChange: { reason: Schema.String },
   Hidden: {},
   Resumed: {},
   VersionChecked: {},

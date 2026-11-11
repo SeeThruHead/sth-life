@@ -46,17 +46,18 @@ describe("offline", () => {
     }).pipe(Effect.provide(Offline))
   )
 
-  it.effect("an undo with nothing to undo changes nothing", () =>
+  it.effect("an undo with nothing to undo changes nothing and is refused, so the screen reloads", () =>
     Effect.gen(function* () {
       if (stretch === undefined) return assert.fail("sample has Stretch")
       yield* onSampleDay
       yield* seeded(userId, data.catalogue)
 
       const undone = yield* Commands.Tap({ habitId: stretch.id, forDay: Sample.today, undo: true }).effect
+      const tracking = yield* Tracking
+      const history = yield* tracking.history(userId, stretch.id)
 
-      assert.strictEqual(undone._tag, "StoreChanged")
-      if (undone._tag !== "StoreChanged") return
-      assert.strictEqual(countOn(undone.counts.counts, stretch.id, Sample.today), 0)
+      assert.strictEqual(undone._tag, "RefusedChange")
+      assert.lengthOf(history, 0)
     }).pipe(Effect.provide(Offline))
   )
 

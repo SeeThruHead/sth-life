@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { DateTime } from "effect"
 import { Day } from "@sth-life/kernel/Day.ts"
 import { DeviceId, EntryId, HabitId } from "../Ids.ts"
-import { DayFull, NotUndoable, NothingToUndo, completedDays } from "./Entry.ts"
+import { DayFull, FutureDay, NotUndoable, NothingToUndo, completedDays } from "./Entry.ts"
 import type { Entry } from "./Entry.ts"
 
 const habitId = HabitId.make("01900000-0000-7000-8000-0000000000c1")
@@ -42,5 +42,9 @@ describe("tracking model", () => {
     )
     assert.include(new DayFull({ habitId, forDay: Day.make("2026-10-18"), limit: 8 }).message, "8 times")
     assert.include(new NothingToUndo({ habitId, forDay: Day.make("2026-10-18") }).message, "nothing logged")
+    assert.strictEqual(
+      new FutureDay({ forDay: Day.make("2026-10-19"), today: Day.make("2026-10-18") }).message,
+      "2026-10-19 hasn't started yet; today is 2026-10-18"
+    )
   })
 })

@@ -126,6 +126,17 @@ describe("loading", () => {
     assert.deepStrictEqual(refused.model.notice, Option.some("It's already done today"))
     assert.deepStrictEqual(names(refused), [])
   })
+
+  it("a refused change the screen already showed says why and reloads, so the screen shows what was kept", () => {
+    const refused = update(
+      loadedOn(phone),
+      Message.RefusedChange({ reason: "There is nothing logged for that day to undo" })
+    )
+
+    assert.deepStrictEqual(refused.model.notice, Option.some("There is nothing logged for that day to undo"))
+    assert.deepStrictEqual(names(refused), ["LoadAll"])
+    assert.deepStrictEqual(names(update(phone, Message.RefusedChange({ reason: "x" }))), [])
+  })
 })
 
 describe("signing in", () => {

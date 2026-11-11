@@ -110,21 +110,45 @@ export const LogOut = Command.define("LogOut", {
 
 const changed = Effect.map(readStore, (data) => Message.StoreChanged(data))
 
+class PhoneStorageFailed extends Schema.TaggedError<PhoneStorageFailed, { readonly brand: unique symbol }>()(
+  "PhoneStorageFailed",
+  {}
+) {}
+
+const isPhoneStorageFailed = Schema.is(PhoneStorageFailed)
+
+const savedOnPhone = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E | PhoneStorageFailed, R> =>
+  effect.pipe(
+    Effect.catchDefect(() => new PhoneStorageFailed()),
+    Effect.retry({ times: 2, while: isPhoneStorageFailed })
+  )
+
+const settled = <E extends Error, R>(change: Effect.Effect<void, E, R>, unsaved: string) =>
+  savedOnPhone(change).pipe(
+    Effect.matchEffect({
+      onFailure: (error) =>
+        Effect.succeed(
+          isPhoneStorageFailed(error)
+            ? Message.Failed({ error: unsaved })
+            : Message.RefusedChange({ reason: error.message })
+        ),
+      onSuccess: () => changed.pipe(Effect.catch(failed))
+    })
+  )
+
 const press = Effect.fnUntraced(function* (habitId: HabitId, forDay: Day, undo: boolean) {
   const local = yield* LocalLog
   const stamp = { entryId: yield* newId(EntryId), occurredAt: yield* DateTime.now, deviceId: yield* local.deviceId }
   const input = { ...stamp, habitId, forDay }
 
-  yield* undo
-    ? asUser(LogSteps.undoLastTap(input)).pipe(Effect.ignore)
-    : asUser(LogSteps.logTap(input)).pipe(Effect.ignore)
+  yield* undo ? asUser(LogSteps.undoLastTap(input)) : asUser(LogSteps.logTap(input))
 })
 
 export const Tap = Command.define("Tap", {
   args: { habitId: HabitId, forDay: Day, undo: Schema.Boolean },
-  messages: [Message.StoreChanged, Message.Failed],
+  messages: [Message.StoreChanged, Message.RefusedChange, Message.Failed],
   execute: ({ habitId, forDay, undo }) =>
-    press(habitId, forDay, undo).pipe(Effect.andThen(changed), Effect.catch(failed))
+    settled(press(habitId, forDay, undo), "That tap couldn't be saved on this phone. Try again.")
 })
 
 const putOff = Effect.fnUntraced(function* (habitId: HabitId, undo: boolean) {
@@ -136,18 +160,14 @@ const putOff = Effect.fnUntraced(function* (habitId: HabitId, undo: boolean) {
     habitId
   }
 
-  yield* undo ? asUser(LogSteps.undeferTap(input)).pipe(Effect.ignore) : asUser(LogSteps.deferTap(input))
+  yield* undo ? asUser(LogSteps.undeferTap(input)) : asUser(LogSteps.deferTap(input))
 })
 
 export const Defer = Command.define("Defer", {
   args: { habitId: HabitId, undo: Schema.Boolean },
-  messages: [Message.StoreChanged, Message.Refused, Message.Failed],
+  messages: [Message.StoreChanged, Message.RefusedChange, Message.Failed],
   execute: ({ habitId, undo }) =>
-    putOff(habitId, undo).pipe(
-      Effect.andThen(changed),
-      Effect.catchTag("CantDefer", (refused) => Effect.succeed(Message.Refused({ reason: refused.message }))),
-      Effect.catch(failed)
-    )
+    settled(putOff(habitId, undo), "Putting that off couldn't be saved on this phone. Try again.")
 })
 
 export const SaveHabit = Command.define("SaveHabit", {
