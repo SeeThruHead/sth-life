@@ -384,8 +384,9 @@ describe("today", () => {
       const fiber = yield* Effect.forkChild(timer.effect.pipe(Effect.provide(clients)))
       yield* TestClock.adjust("450 millis")
 
+      const held = yield* Fiber.join(fiber)
       assert.deepStrictEqual(
-        yield* Fiber.join(fiber),
+        held,
         Message.GotToday({ message: Today.Message.HeldRow({ id: stretch.id, startedAt: 5 }) })
       )
     })

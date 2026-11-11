@@ -41,7 +41,8 @@ describe("offline", () => {
         history.map((entry) => entry.deviceId),
         [device]
       )
-      assert.strictEqual(yield* local.deviceId, device)
+      const deviceId = yield* local.deviceId
+      assert.strictEqual(deviceId, device)
     }).pipe(Effect.provide(Offline))
   )
 

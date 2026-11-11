@@ -37,7 +37,8 @@ describe("notifications handlers", () => {
   it.effect("a test notification goes to every device that turned notifications on, once each", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
       const outbox = yield* Outbox
       const phone = yield* browserAt("https://web.push.apple.com/phone")
       const laptop = yield* browserAt("https://fcm.googleapis.com/fcm/send/laptop")
@@ -52,7 +53,8 @@ describe("notifications handlers", () => {
 
       assert.deepStrictEqual(sent, { devices: 2 })
       assert.strictEqual(delivered, 2)
-      assert.deepStrictEqual(yield* sentTo, [phone.endpoint, laptop.endpoint])
+      const endpoints = yield* sentTo
+      assert.deepStrictEqual(endpoints, [phone.endpoint, laptop.endpoint])
       assert.strictEqual(first?.headers["content-encoding"], "aes128gcm")
       assert.match(first?.headers["authorization"] ?? "", /^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=[\w-]+$/)
       assert.strictEqual(first?.headers["topic"], "test")
@@ -64,7 +66,8 @@ describe("notifications handlers", () => {
       yield* atNow
       const actor = yield* signedIn
       const notifications = yield* Notifications
-      yield* enablePush.run(yield* browserAt("https://web.push.apple.com/phone")).pipe(asActor(actor))
+      const phoneBrowser = yield* browserAt("https://web.push.apple.com/phone")
+      yield* enablePush.run(phoneBrowser).pipe(asActor(actor))
       const devices = yield* notifications.devices(actor.userId)
       const pushes = devices.map((device) => ({ deviceId: device.id, notice: testNotice(undefined) }))
 
@@ -79,7 +82,8 @@ describe("notifications handlers", () => {
   it.effect("browsers get the key to subscribe with, the same after a restart, and learn whether they are known", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
       const phone = yield* browserAt("https://web.push.apple.com/phone")
 
       const fresh = yield* getPushKey.run({ endpoint: phone.endpoint }).pipe(run)
@@ -92,14 +96,16 @@ describe("notifications handlers", () => {
       assert.isTrue(known.known)
       assert.isFalse(anonymous.known)
       assert.strictEqual(fresh.key, restarted.publicKey)
-      assert.strictEqual(yield* rowCount("notifications_vapid"), 1)
+      const vapidRows = yield* rowCount("notifications_vapid")
+      assert.strictEqual(vapidRows, 1)
     }).pipe(Effect.provide(TestServices))
   )
 
   it.effect("with no device turned on, or after turning the only one off, there is nobody to send to", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
       const phone = yield* browserAt("https://web.push.apple.com/phone")
 
       const before = yield* sendTestNotification.run({}).pipe(run, Effect.flip)
@@ -116,7 +122,8 @@ describe("notifications handlers", () => {
   it.effect("keys a browser could not have made are refused", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
       const browser = yield* aBrowser
 
       const refused = yield* enablePush
@@ -125,7 +132,8 @@ describe("notifications handlers", () => {
 
       assert.strictEqual(refused._tag, "InvalidPushKeys")
       assert.match(refused.message, /off and on again/)
-      assert.strictEqual(yield* rowCount("notifications_devices"), 0)
+      const deviceRows = yield* rowCount("notifications_devices")
+      assert.strictEqual(deviceRows, 0)
     }).pipe(Effect.provide(TestServices))
   )
 
@@ -134,7 +142,8 @@ describe("notifications handlers", () => {
     () =>
       Effect.gen(function* () {
         yield* atNow
-        const run = asActor(yield* signedIn)
+        const user = yield* signedIn
+        const run = asActor(user)
         const outbox = yield* Outbox
         const service = yield* PushService
         const phone = yield* browserAt("https://web.push.apple.com/phone")
@@ -170,14 +179,16 @@ describe("notifications handlers", () => {
         notice: testNotice(undefined)
       })
 
-      assert.deepStrictEqual(yield* sentTo, [])
+      const endpoints = yield* sentTo
+      assert.deepStrictEqual(endpoints, [])
     }).pipe(Effect.provide(TestServices))
   )
 
   it.effect("a broken devices table is a defect, not a refusal", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
       yield* breakTable("notifications_devices")
 
       const exit = yield* sendTestNotification.run({}).pipe(run, Effect.exit)

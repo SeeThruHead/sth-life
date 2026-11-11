@@ -107,7 +107,8 @@ describe("rewards in Habits", () => {
       const health = yield* givenCategory(actor.userId, "Health")
       const gym = yield* givenHabit(actor.userId, health, "Gym")
 
-      assert.isNull(yield* getRewards.run({}).pipe(run))
+      const rewards = yield* getRewards.run({}).pipe(run)
+      assert.isNull(rewards)
       assert.deepStrictEqual(
         [
           (yield* Effect.flip(startReward.run({ habitId: gym.id, amount: Cents.make(100) }).pipe(run))).message,

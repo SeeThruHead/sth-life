@@ -65,8 +65,9 @@ describe("traces", () => {
         yield* atNow
         const traces = yield* Traces
 
+        const trace = yield* traceOf(signUp(credentials))
         assert.deepStrictEqual(
-          yield* traceOf(signUp(credentials)),
+          trace,
           under(
             "Account.signUp",
             inTransaction([
@@ -82,7 +83,8 @@ describe("traces", () => {
             ])
           )
         )
-        assert.deepInclude(yield* traces.attributesOf("Identity.signUp"), { "identity.username": "shane" })
+        const attributes = yield* traces.attributesOf("Identity.signUp")
+        assert.deepInclude(attributes, { "identity.username": "shane" })
       }).pipe(Effect.provide(Traced))
   )
 
@@ -92,8 +94,9 @@ describe("traces", () => {
       const traces = yield* Traces
       yield* signUp(credentials)
 
+      const trace = yield* traceOf(logIn(credentials))
       assert.deepStrictEqual(
-        yield* traceOf(logIn(credentials)),
+        trace,
         under(
           "Account.logIn",
           inTransaction([
@@ -105,7 +108,8 @@ describe("traces", () => {
           ])
         )
       )
-      assert.deepInclude(yield* traces.attributesOf("Identity.logIn"), { "identity.username": "shane" })
+      const attributes = yield* traces.attributesOf("Identity.logIn")
+      assert.deepInclude(attributes, { "identity.username": "shane" })
     }).pipe(Effect.provide(Traced))
   )
 
@@ -114,8 +118,9 @@ describe("traces", () => {
       yield* atNow
       const session = yield* signUp(credentials)
 
+      const trace = yield* traceOf(logOut(session))
       assert.deepStrictEqual(
-        yield* traceOf(logOut(session)),
+        trace,
         under(
           "Account.logOut",
           inTransaction([
@@ -134,8 +139,11 @@ describe("traces", () => {
       Effect.gen(function* () {
         yield* atNow
 
+        const trace = yield* traceOf(
+          oidcLogin({ subject: Subject.make("pocket-id|x"), displayName: DisplayName.make("X") })
+        )
         assert.deepStrictEqual(
-          yield* traceOf(oidcLogin({ subject: Subject.make("pocket-id|x"), displayName: DisplayName.make("X") })),
+          trace,
           under("Account.oidcLogin", inTransaction([...provisioning, ...seedingDashboards, ...sessionIssued]))
         )
       }).pipe(Effect.provide(Traced))
@@ -146,15 +154,17 @@ describe("traces", () => {
       yield* atNow
       const resolver = yield* ActorResolver
 
+      const sessionTrace = yield* traceOf(resolver.fromSession("cookie"))
       assert.deepStrictEqual(
-        yield* traceOf(resolver.fromSession("cookie")),
+        sessionTrace,
         under("ActorResolver.fromSession", [
           "IdentityRepo.findUserIdBySession",
           "IdentityRepo.findUserIdBySession > sqlite"
         ])
       )
+      const tokenTrace = yield* traceOf(resolver.fromApiToken("token"))
       assert.deepStrictEqual(
-        yield* traceOf(resolver.fromApiToken("token")),
+        tokenTrace,
         under("ActorResolver.fromApiToken", [
           "IdentityRepo.findUserIdByApiToken",
           "IdentityRepo.findUserIdByApiToken > sqlite"
@@ -181,8 +191,9 @@ describe("traces", () => {
         )
       )
 
+      const profileTrace = yield* traceOf(getProfile.run({ withTokens: true }).pipe(run))
       assert.deepStrictEqual(
-        yield* traceOf(getProfile.run({ withTokens: true }).pipe(run)),
+        profileTrace,
         under(
           "GetProfile",
           inTransaction([
@@ -205,8 +216,9 @@ describe("traces", () => {
         )
       )
 
+      const preferencesTrace = yield* traceOf(updatePreferences.run({}).pipe(run))
       assert.deepStrictEqual(
-        yield* traceOf(updatePreferences.run({}).pipe(run)),
+        preferencesTrace,
         under(
           "UpdatePreferences",
           inTransaction([
@@ -228,8 +240,9 @@ describe("traces", () => {
       const tokens = yield* getProfile.run({ withTokens: true }).pipe(run)
       const tokenId = tokens.tokens[0]?.id
       if (tokenId === undefined) return yield* Effect.die("the token was not created")
+      const revokeTrace = yield* traceOf(revokeApiToken.run({ tokenId }).pipe(run))
       assert.deepStrictEqual(
-        yield* traceOf(revokeApiToken.run({ tokenId }).pipe(run)),
+        revokeTrace,
         under(
           "RevokeApiToken",
           inTransaction([

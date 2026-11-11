@@ -63,7 +63,8 @@ describe("progress handlers", () => {
         yield* logHabit.run({ habitId: stretch.id }).pipe(run)
 
         const before = yield* sendReminder.run({ slot: "morning" }).pipe(run)
-        yield* enablePush.run(yield* browserAt("https://web.push.apple.com/phone")).pipe(run)
+        const phoneBrowser = yield* browserAt("https://web.push.apple.com/phone")
+        yield* enablePush.run(phoneBrowser).pipe(run)
         const morning = yield* sendReminder.run({ slot: "afternoon", onlyOnce: true }).pipe(run)
         const again = yield* sendReminder.run({ slot: "afternoon", onlyOnce: true }).pipe(run)
         const evening = yield* sendReminder.run({ slot: "evening", forDay: Day.make("2026-10-18") }).pipe(run)
@@ -90,7 +91,8 @@ describe("progress handlers", () => {
       const vitamins = yield* givenHabit(actor.userId, health, "Vitamins")
       yield* logHabit.run({ habitId: vitamins.id }).pipe(run)
 
-      assert.deepStrictEqual(yield* sendReminder.run({ slot: "evening" }).pipe(run), {
+      const sent = yield* sendReminder.run({ slot: "evening" }).pipe(run)
+      assert.deepStrictEqual(sent, {
         sent: false,
         devices: 0,
         habits: []

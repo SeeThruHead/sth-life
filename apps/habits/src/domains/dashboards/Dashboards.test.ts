@@ -25,7 +25,8 @@ describe("Dashboards", () => {
         defaultLayouts.map((layout) => layout.name)
       )
       assert.deepStrictEqual(again, seeded)
-      assert.lengthOf(yield* dashboards.list(other), 0)
+      const boards = yield* dashboards.list(other)
+      assert.lengthOf(boards, 0)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -57,7 +58,8 @@ describe("Dashboards", () => {
 
       yield* dashboards.remove(userId, first.id)
 
-      assert.lengthOf(yield* dashboards.list(userId), defaultLayouts.length - 1)
+      const boards = yield* dashboards.list(userId)
+      assert.lengthOf(boards, defaultLayouts.length - 1)
       assert.strictEqual((yield* dashboards.remove(userId, first.id).pipe(Effect.flip))._tag, "BoardNotFound")
       const error = yield* dashboards.save(userId, { ...first, id: missing }).pipe(Effect.flip)
       assert.strictEqual(error._tag, "BoardNotFound")
@@ -71,7 +73,8 @@ describe("Dashboards", () => {
       const dashboards = yield* Dashboards
       yield* breakStoreTable(userId, "dashboards_boards")
 
-      assert.isTrue(Exit.hasDies(yield* dashboards.list(userId).pipe(Effect.exit)))
+      const outcome = yield* dashboards.list(userId).pipe(Effect.exit)
+      assert.isTrue(Exit.hasDies(outcome))
     }).pipe(Effect.provide(TestLayer))
   )
 })

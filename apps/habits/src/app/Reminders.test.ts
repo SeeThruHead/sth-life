@@ -27,7 +27,8 @@ const given = Effect.gen(function* () {
   const actor = yield* signedIn
   const health = yield* givenCategory(actor.userId, "Health")
   yield* givenHabit(actor.userId, health, "Vitamins")
-  yield* enablePush.run(yield* browserAt("https://web.push.apple.com/phone")).pipe(asActor(actor))
+  const phoneBrowser = yield* browserAt("https://web.push.apple.com/phone")
+  yield* enablePush.run(phoneBrowser).pipe(asActor(actor))
 
   return { actor, cursor: yield* Ref.make(now) }
 })
@@ -56,8 +57,10 @@ describe("reminders", () => {
 
       assert.isUndefined(early)
       assert.strictEqual(sent, 1)
-      assert.strictEqual(DateTime.formatIso(yield* Ref.get(cursor)), "2026-10-19T00:30:00.000Z")
-      assert.strictEqual(yield* rowCount("notifications_reminders_sent"), 1)
+      const position = yield* Ref.get(cursor)
+      assert.strictEqual(DateTime.formatIso(position), "2026-10-19T00:30:00.000Z")
+      const remindersSent = yield* rowCount("notifications_reminders_sent")
+      assert.strictEqual(remindersSent, 1)
     }).pipe(Effect.provide(TestServices))
   )
 
@@ -77,7 +80,8 @@ describe("reminders", () => {
       yield* pushes
       yield* Fiber.join(waiting)
 
-      assert.strictEqual(DateTime.formatIso(yield* Ref.get(cursor)), DateTime.formatIso(now))
+      const position = yield* Ref.get(cursor)
+      assert.strictEqual(DateTime.formatIso(position), DateTime.formatIso(now))
     }).pipe(Effect.provide(TestServices))
   )
 
@@ -90,7 +94,8 @@ describe("reminders", () => {
 
       yield* step(cursor)
 
-      assert.strictEqual(DateTime.formatIso(yield* Ref.get(cursor)), "2026-10-19T00:30:00.000Z")
+      const position = yield* Ref.get(cursor)
+      assert.strictEqual(DateTime.formatIso(position), "2026-10-19T00:30:00.000Z")
     }).pipe(Effect.provide(TestServices))
   )
 

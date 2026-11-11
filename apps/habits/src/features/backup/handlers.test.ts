@@ -60,7 +60,8 @@ describe("backup handlers", () => {
     Effect.gen(function* () {
       const run = yield* withHistory
       const original = yield* exportData.run({}).pipe(run)
-      const restoredBy = asActor(yield* someoneElse)
+      const stranger = yield* someoneElse
+      const restoredBy = asActor(stranger)
       yield* createBoard.run({ name: BoardName.make("Seeded") }).pipe(restoredBy)
 
       const restored = yield* importData.run({ file: original.file }).pipe(restoredBy)
@@ -78,7 +79,8 @@ describe("backup handlers", () => {
       Effect.gen(function* () {
         const run = yield* withHistory
         const original = yield* exportData.run({}).pipe(run)
-        const empty = asActor(yield* someoneElse)
+        const stranger = yield* someoneElse
+        const empty = asActor(stranger)
         const unusable = original.file.replace('"kind":"avoid"', '"kind":"sometimes"')
 
         const notEmpty = yield* importData.run({ file: original.file }).pipe(run, Effect.flip)
@@ -101,7 +103,8 @@ describe("backup handlers", () => {
       const original = JSON.parse((yield* exportData.run({}).pipe(run)).file)
       const { groups: _groups, ...withoutGroups } = original.data
       const older = JSON.stringify({ ...original, version: 1, data: withoutGroups })
-      const restoredBy = asActor(yield* someoneElse)
+      const stranger = yield* someoneElse
+      const restoredBy = asActor(stranger)
 
       const restored = yield* importData.run({ file: older }).pipe(restoredBy)
       const again = JSON.parse((yield* exportData.run({}).pipe(restoredBy)).file)

@@ -69,7 +69,8 @@ const TestLayer = Layer.mergeAll(Catalogue.layer, Identity.layer, RecordingOutbo
 )
 
 const actionSpan = Effect.gen(function* () {
-  const span = yield* Ref.get(yield* Seen)
+  const seen = yield* Seen
+  const span = yield* Ref.get(seen)
   if (Option.isNone(span) || span.value._tag !== "Span") return yield* Effect.die("the action ran without a span")
 
   return Object.fromEntries(span.value.attributes)
@@ -129,8 +130,10 @@ describe("Handler.make", () => {
         .pipe(asActor(actor), Effect.flip)
 
       assert.strictEqual(error._tag, "ProbeFailed")
-      assert.strictEqual(yield* categories(actor.userId), 0)
-      assert.strictEqual(yield* count("framework_outbox"), 0)
+      const categoryCount = yield* categories(actor.userId)
+      assert.strictEqual(categoryCount, 0)
+      const outboxRows = yield* count("framework_outbox")
+      assert.strictEqual(outboxRows, 0)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -143,11 +146,16 @@ describe("Handler.make", () => {
 
       yield* probe.run({ name: CategoryName.make("Fitness"), fail: false }).pipe(asActor(actor))
 
-      assert.strictEqual(yield* categories(actor.userId), 1)
-      assert.deepStrictEqual(yield* Ref.get(delivered), [])
-      assert.strictEqual(yield* outbox.deliverDue, 1)
-      assert.deepStrictEqual(yield* Ref.get(delivered), ["Fitness"])
-      assert.strictEqual(yield* outbox.deliverDue, 0)
+      const categoryCount = yield* categories(actor.userId)
+      assert.strictEqual(categoryCount, 1)
+      const deliveredBefore = yield* Ref.get(delivered)
+      assert.deepStrictEqual(deliveredBefore, [])
+      const firstSweep = yield* outbox.deliverDue
+      assert.strictEqual(firstSweep, 1)
+      const deliveredAfter = yield* Ref.get(delivered)
+      assert.deepStrictEqual(deliveredAfter, ["Fitness"])
+      const secondSweep = yield* outbox.deliverDue
+      assert.strictEqual(secondSweep, 0)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -162,7 +170,8 @@ describe("Handler.make", () => {
         .pipe(asActor(actor), Effect.exit)
 
       assert.isTrue(Exit.hasDies(exit))
-      assert.strictEqual(yield* categories(actor.userId), 0)
+      const categoryCount = yield* categories(actor.userId)
+      assert.strictEqual(categoryCount, 0)
     }).pipe(Effect.provide(TestLayer))
   )
 

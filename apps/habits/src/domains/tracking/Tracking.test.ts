@@ -57,8 +57,10 @@ describe("Tracking", () => {
       yield* done(gym, today, 1)
       yield* done(read, yesterday)
 
-      assert.deepStrictEqual(yield* counts(yesterday, today), ["read 2026-10-17 1", "gym 2026-10-18 2"])
-      assert.deepStrictEqual(yield* counts(today, today), ["gym 2026-10-18 2"])
+      const bothDays = yield* counts(yesterday, today)
+      assert.deepStrictEqual(bothDays, ["read 2026-10-17 1", "gym 2026-10-18 2"])
+      const todayOnly = yield* counts(today, today)
+      assert.deepStrictEqual(todayOnly, ["gym 2026-10-18 2"])
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -88,7 +90,8 @@ describe("Tracking", () => {
       yield* tracking.recordDone(userId, entry)
       yield* tracking.recordDone(userId, entry)
 
-      assert.lengthOf(yield* tracking.history(userId, gym), 1)
+      const history = yield* tracking.history(userId, gym)
+      assert.lengthOf(history, 1)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -103,7 +106,8 @@ describe("Tracking", () => {
 
       assert.strictEqual(full._tag, "DayFull")
       assert.strictEqual(full.message, "That's already logged for that day")
-      assert.deepStrictEqual(yield* counts(today, today), ["gym 2026-10-18 1"])
+      const todayOnly = yield* counts(today, today)
+      assert.deepStrictEqual(todayOnly, ["gym 2026-10-18 1"])
       yield* done(gym, today, 3, 2)
       assert.include((yield* done(gym, today, 4, 2).pipe(Effect.flip)).message, "2 times")
     }).pipe(Effect.provide(TestLayer))
@@ -120,11 +124,13 @@ describe("Tracking", () => {
 
       assert.strictEqual(retraction.retracts, second.id)
       assert.strictEqual(retraction.kind, "retracted")
-      assert.deepStrictEqual(yield* counts(yesterday, today), ["gym 2026-10-17 1", "gym 2026-10-18 1"])
+      const bothDays = yield* counts(yesterday, today)
+      assert.deepStrictEqual(bothDays, ["gym 2026-10-17 1", "gym 2026-10-18 1"])
 
       const again = yield* undo(gym, today)
       assert.strictEqual(again.retracts, first.id)
-      assert.deepStrictEqual(yield* counts(today, today), [])
+      const todayOnly = yield* counts(today, today)
+      assert.deepStrictEqual(todayOnly, [])
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -160,7 +166,8 @@ describe("Tracking", () => {
       assert.strictEqual(undoOfUndo._tag, "NotUndoable")
       assert.isString(undoOfUndo.message)
       assert.strictEqual(unknown._tag, "EntryNotFound")
-      assert.lengthOf(yield* tracking.history(userId, gym), 2)
+      const history = yield* tracking.history(userId, gym)
+      assert.lengthOf(history, 2)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -184,13 +191,17 @@ describe("Tracking", () => {
 
         const first = yield* tracking.defer(userId, input)
         const retried = yield* tracking.defer(userId, input)
-        const twice = yield* tracking.defer(userId, yield* stamped(gym, today))
-        yield* tracking.defer(userId, yield* stamped(read, yesterday))
+        const gymToday = yield* stamped(gym, today)
+        const twice = yield* tracking.defer(userId, gymToday)
+        const readYesterday = yield* stamped(read, yesterday)
+        yield* tracking.defer(userId, readYesterday)
 
         assert.strictEqual(retried.id, first.id)
         assert.strictEqual(twice.id, first.id)
-        assert.deepStrictEqual(yield* deferredBetween(yesterday, today), ["read 2026-10-17", "gym 2026-10-18"])
-        assert.deepStrictEqual(yield* deferredBetween(today, today), ["gym 2026-10-18"])
+        const deferredBothDays = yield* deferredBetween(yesterday, today)
+        assert.deepStrictEqual(deferredBothDays, ["read 2026-10-17", "gym 2026-10-18"])
+        const deferredToday = yield* deferredBetween(today, today)
+        assert.deepStrictEqual(deferredToday, ["gym 2026-10-18"])
       }).pipe(Effect.provide(TestLayer))
     )
 
@@ -198,17 +209,20 @@ describe("Tracking", () => {
       Effect.gen(function* () {
         yield* atNow
         const tracking = yield* Tracking
-        const deferral = yield* tracking.defer(userId, yield* stamped(gym, today))
+        const deferStamp = yield* stamped(gym, today)
+        const deferral = yield* tracking.defer(userId, deferStamp)
         const input = yield* stamped(gym, today)
 
         const withdrawal = yield* tracking.withdrawDeferral(userId, input)
         const retried = yield* tracking.withdrawDeferral(userId, input)
-        const again = yield* tracking.withdrawDeferral(userId, yield* stamped(gym, today)).pipe(Effect.flip)
+        const withdrawStamp = yield* stamped(gym, today)
+        const again = yield* tracking.withdrawDeferral(userId, withdrawStamp).pipe(Effect.flip)
 
         assert.strictEqual(withdrawal.withdraws, deferral.id)
         assert.strictEqual(retried.id, withdrawal.id)
         assert.strictEqual(again._tag, "NothingDeferred")
-        assert.deepStrictEqual(yield* deferredBetween(today, today), [])
+        const deferredToday = yield* deferredBetween(today, today)
+        assert.deepStrictEqual(deferredToday, [])
       }).pipe(Effect.provide(TestLayer))
     )
 
@@ -218,7 +232,9 @@ describe("Tracking", () => {
         const tracking = yield* Tracking
         yield* breakStoreTable(userId, "tracking_deferrals")
 
-        assert.isTrue(Exit.hasDies(yield* tracking.defer(userId, yield* stamped(gym, today)).pipe(Effect.exit)))
+        const gymToday = yield* stamped(gym, today)
+        const exitValue = yield* tracking.defer(userId, gymToday).pipe(Effect.exit)
+        assert.isTrue(Exit.hasDies(exitValue))
       }).pipe(Effect.provide(TestLayer))
     )
   })
@@ -228,7 +244,8 @@ describe("Tracking", () => {
       yield* atNow
       yield* breakStoreTable(userId, "tracking_entries")
 
-      assert.isTrue(Exit.hasDies(yield* done(gym, today).pipe(Effect.exit)))
+      const outcome = yield* done(gym, today).pipe(Effect.exit)
+      assert.isTrue(Exit.hasDies(outcome))
     }).pipe(Effect.provide(TestLayer))
   )
 })

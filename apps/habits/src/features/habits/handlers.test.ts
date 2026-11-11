@@ -49,7 +49,8 @@ describe("habit handlers", () => {
     () =>
       Effect.gen(function* () {
         yield* atNow
-        const run = asActor(yield* signedIn)
+        const user = yield* signedIn
+        const run = asActor(user)
         const health = yield* createCategory.run({ name: CategoryName.make("Health"), hue: "sky" }).pipe(run)
         const create = (name: string) =>
           createHabit.run({ categoryId: health.id, name: HabitName.make(name), kind: "do" }).pipe(run)
@@ -67,7 +68,8 @@ describe("habit handlers", () => {
   it.effect("track a new habit from today, or from the day it was said to have started", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
       const health = yield* createCategory.run({ name: CategoryName.make("Health"), hue: "sky" }).pipe(run)
 
       const fresh = yield* createHabit
@@ -92,7 +94,8 @@ describe("habit handlers", () => {
   it.effect("keep a streak for avoided habits unless told not to", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
       const health = yield* createCategory.run({ name: CategoryName.make("Health"), hue: "sky" }).pipe(run)
 
       const candy = yield* createHabit

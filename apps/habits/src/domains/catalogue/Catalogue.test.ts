@@ -45,7 +45,8 @@ describe("Catalogue", () => {
         ]
       )
       assert.strictEqual(renamed.id, fitness.id)
-      assert.strictEqual(yield* loggedEvents(userId, 3), 3)
+      const logged = yield* loggedEvents(userId, 3)
+      assert.strictEqual(logged, 3)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -121,7 +122,8 @@ describe("Catalogue", () => {
 
       assert.strictEqual(updated.categoryId, health.id)
       assert.isTrue((yield* catalogue.requireHabit(userId, gym.id)).streak)
-      assert.deepStrictEqual(yield* catalogue.requireHabit(userId, gym.id), updated)
+      const stored = yield* catalogue.requireHabit(userId, gym.id)
+      assert.deepStrictEqual(stored, updated)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -192,7 +194,8 @@ describe("Catalogue", () => {
       const fitness = yield* givenCategory(userId)
       const gym = yield* givenHabit(userId, fitness)
 
-      assert.lengthOf(yield* catalogue.listHabits(other, { includeArchived: true }), 0)
+      const habits = yield* catalogue.listHabits(other, { includeArchived: true })
+      assert.lengthOf(habits, 0)
       assert.strictEqual((yield* catalogue.requireHabit(other, gym.id).pipe(Effect.flip))._tag, "HabitNotFound")
     }).pipe(Effect.provide(TestLayer))
   )
@@ -203,7 +206,8 @@ describe("Catalogue", () => {
       const catalogue = yield* Catalogue
       yield* breakStoreTable(userId, "catalogue_categories")
 
-      assert.isTrue(Exit.hasDies(yield* catalogue.listCategories(userId).pipe(Effect.exit)))
+      const outcome = yield* catalogue.listCategories(userId).pipe(Effect.exit)
+      assert.isTrue(Exit.hasDies(outcome))
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -228,7 +232,8 @@ describe("Catalogue", () => {
 
       yield* repo.updateHabit(userId, ghost)
 
-      assert.lengthOf(yield* repo.listHabits(userId, true), 0)
+      const habits = yield* repo.listHabits(userId, true)
+      assert.lengthOf(habits, 0)
     }).pipe(Effect.provide(CatalogueRepo.layer.pipe(Layer.provideMerge(Infrastructure))))
   )
 })

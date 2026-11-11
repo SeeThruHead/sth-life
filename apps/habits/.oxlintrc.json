@@ -23,12 +23,6 @@
       "rules": {
         "import/default": "off"
       }
-    },
-    {
-      "files": ["**/*.test.ts", "**/*.test.tsx", "test/**", "e2e/**", "**/*.stories.ts", "**/*.stories.tsx"],
-      "rules": {
-        "effecttsgo/yield-in-call-argument": "off"
-      }
     }
   ]
 }

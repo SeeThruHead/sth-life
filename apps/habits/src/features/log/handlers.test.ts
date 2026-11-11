@@ -60,7 +60,8 @@ describe("log handlers", () => {
 
       assert.strictEqual(gym.trackedSince, "2026-10-18")
       assert.strictEqual(moved, "2026-10-01")
-      assert.strictEqual(yield* trackedSince, "2026-10-01")
+      const since = yield* trackedSince
+      assert.strictEqual(since, "2026-10-01")
     }).pipe(Effect.provide(TestServices))
   )
 
