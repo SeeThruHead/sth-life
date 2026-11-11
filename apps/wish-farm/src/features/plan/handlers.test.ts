@@ -15,7 +15,8 @@ describe("plan actions", () => {
   it.effect("an agent sets up pay, cash, a debt and wishes, and the forecast shows the debt paid off", () =>
     Effect.gen(function* () {
       yield* at("2026-10-23T16:00:00Z")
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
 
       yield* Plan.setPaySchedule
         .run({
@@ -85,7 +86,8 @@ describe("plan actions", () => {
       const plan = yield* Plan.getPlan.run({}).pipe(run)
       assert.deepStrictEqual(plan.allocation, defaultAllocation)
       const greedier = { treatShare: TreatShare.make(70), borrowLimit: dollars(300) }
-      assert.deepStrictEqual(yield* Plan.setAllocation.run(greedier).pipe(run), greedier)
+      const allocation = yield* Plan.setAllocation.run(greedier).pipe(run)
+      assert.deepStrictEqual(allocation, greedier)
       assert.deepStrictEqual((yield* Plan.getPlan.run({}).pipe(run)).allocation, greedier)
       const savings = yield* Plan.addWish
         .run({ name: WishName.make("Savings"), cost: { _tag: "Fixed", amount: dollars(8000) }, kind: "saving" })
@@ -105,7 +107,8 @@ describe("plan actions", () => {
   it.effect("changing, ending, reordering, closing and removing", () =>
     Effect.gen(function* () {
       yield* at("2026-10-23T16:00:00Z")
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
       const gym = yield* Plan.addExpense
         .run({
           name: ExpenseName.make("Gym"),

@@ -13,7 +13,8 @@ describe("budget actions", () => {
   it.effect("connect a budget, refresh the plan from it, see the connection, then disconnect", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
 
       const before = yield* Budget.refreshFromBudget.run({}).pipe(run)
       const connected = yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
@@ -49,18 +50,21 @@ describe("budget actions", () => {
         [["Income Employer"], ["🏠 Housing", "Other budget targets"], 526]
       )
       assert.deepStrictEqual(shown, connected)
-      assert.isNull(yield* Budget.getBudgetConnection.run({}).pipe(run))
+      const connection = yield* Budget.getBudgetConnection.run({}).pipe(run)
+      assert.isNull(connection)
     }).pipe(Effect.provide(TestServices))
   )
 
   it.effect("a token the budget refuses is not connected", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
       const refused = yield* Effect.flip(Budget.connectBudget.run({ token: "nope" }).pipe(run))
 
       assert.strictEqual(refused.message, "The budget can't be reached: YNAB refused the token")
-      assert.isNull(yield* Budget.getBudgetConnection.run({}).pipe(run))
+      const connection = yield* Budget.getBudgetConnection.run({}).pipe(run)
+      assert.isNull(connection)
     }).pipe(Effect.provide(TestServices))
   )
 
@@ -69,7 +73,8 @@ describe("budget actions", () => {
     () =>
       Effect.gen(function* () {
         yield* atNow
-        const run = asActor(yield* signedIn)
+        const user = yield* signedIn
+        const run = asActor(user)
         const day = Day.make
         yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
         const loan = yield* Plan.addExpense
@@ -145,7 +150,8 @@ describe("budget actions", () => {
     () =>
       Effect.gen(function* () {
         yield* atNow
-        const run = asActor(yield* signedIn)
+        const user = yield* signedIn
+        const run = asActor(user)
         const unconnected = yield* Budget.getBudgetCategories.run({}).pipe(run)
         yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
         const listed = yield* Budget.getBudgetCategories.run({ source: "ynab" }).pipe(run)

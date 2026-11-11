@@ -70,7 +70,8 @@ describe("server", () => {
       )
 
       assert.deepStrictEqual(results, { health: "ok", status: 204 })
-      assert.strictEqual(yield* Deferred.await(otlp.received).pipe(Effect.timeout("5 seconds")), "/v1/traces")
+      const receivedPath = yield* Deferred.await(otlp.received).pipe(Effect.timeout("5 seconds"))
+      assert.strictEqual(receivedPath, "/v1/traces")
     }).pipe(Effect.scoped)
   )
 

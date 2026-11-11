@@ -160,7 +160,8 @@ describe("keeping YNAB in step", () => {
           { kind: "unschedule", name: "Tablet", amount: null, date: null }
         ]
       })
-      assert.strictEqual(yield* rowCount("framework_outbox"), 0)
+      const outboxRows = yield* rowCount("framework_outbox")
+      assert.strictEqual(outboxRows, 0)
 
       yield* keepInStep({ userId, force: true })
       const firstSync = yield* lastSync(userId)
@@ -170,8 +171,10 @@ describe("keeping YNAB in step", () => {
       assert.strictEqual(firstSync, "YNAB matched the plan on 2026-10-24, after 2 changes.")
       assert.deepStrictEqual(once.target, { amount: dollars(2203.1), by: null })
       assert.deepStrictEqual(once.schedules, [])
-      assert.deepStrictEqual(yield* Ref.get(ynab), once)
-      assert.strictEqual(yield* lastSync(userId), "YNAB matched the plan on 2026-10-24.")
+      const written = yield* Ref.get(ynab)
+      assert.deepStrictEqual(written, once)
+      const secondSync = yield* lastSync(userId)
+      assert.strictEqual(secondSync, "YNAB matched the plan on 2026-10-24.")
 
       const wishId = (yield* Plan.getPlan.run({}).pipe(run)).wishes[0]?.id
       if (wishId === undefined) return yield* Effect.die("no wish")
@@ -180,7 +183,8 @@ describe("keeping YNAB in step", () => {
       yield* keepInStep({ userId, force: true })
 
       assert.deepStrictEqual(dropped.ynab, { changes: [] })
-      assert.strictEqual(yield* lastSync(userId), "YNAB matched the plan on 2026-10-24.")
+      const thirdSync = yield* lastSync(userId)
+      assert.strictEqual(thirdSync, "YNAB matched the plan on 2026-10-24.")
     }).pipe(Effect.provide(TestYnab))
   )
 
@@ -226,7 +230,8 @@ describe("keeping YNAB in step", () => {
         changes: [{ kind: "target", name: "Tablet", amount: null, date: null }]
       })
       assert.isNull((yield* Ref.get(ynab)).target)
-      assert.strictEqual(yield* lastSync(userId), "YNAB matched the plan on 2026-10-24, after 1 change.")
+      const lastSyncText = yield* lastSync(userId)
+      assert.strictEqual(lastSyncText, "YNAB matched the plan on 2026-10-24, after 1 change.")
     }).pipe(Effect.provide(TestYnab))
   )
 
@@ -279,7 +284,8 @@ describe("keeping YNAB in step", () => {
       yield* keepInStep({ userId, force: true })
 
       assert.deepStrictEqual((yield* Ref.get(ynab)).schedules, [])
-      assert.strictEqual(yield* lastSync(userId), "YNAB matched the plan on 2026-10-24.")
+      const lastSyncText = yield* lastSync(userId)
+      assert.strictEqual(lastSyncText, "YNAB matched the plan on 2026-10-24.")
     }).pipe(Effect.provide(TestYnab))
   )
 
@@ -295,7 +301,8 @@ describe("keeping YNAB in step", () => {
       assert.isTrue(Exit.isFailure(refused))
       assert.strictEqual(refusedSync, "On 2026-10-24, 2 changes to YNAB didn't take; trying again.")
       assert.isTrue(Exit.isFailure(down))
-      assert.strictEqual(yield* lastSync(userId), "Couldn't reach YNAB on 2026-10-24: YNAB is down")
+      const lastSyncText = yield* lastSync(userId)
+      assert.strictEqual(lastSyncText, "Couldn't reach YNAB on 2026-10-24: YNAB is down")
     }).pipe(Effect.provide(TestYnab))
   )
 
@@ -308,7 +315,8 @@ describe("keeping YNAB in step", () => {
       yield* keepInStep({ userId, force: true })
 
       assert.deepStrictEqual(untouched, fresh)
-      assert.deepStrictEqual(yield* Ref.get(ynab), fresh)
+      const written = yield* Ref.get(ynab)
+      assert.deepStrictEqual(written, fresh)
     }).pipe(Effect.provide(TestYnab))
   )
 
@@ -332,7 +340,8 @@ describe("keeping YNAB in step", () => {
       const off = yield* Budget.setBudgetSync.run({ keepInStep: false }).pipe(run)
 
       assert.deepStrictEqual([set?.keepInStep, off?.keepInStep], [true, false])
-      assert.strictEqual(yield* rowCount("framework_outbox"), 3)
+      const outboxRows = yield* rowCount("framework_outbox")
+      assert.strictEqual(outboxRows, 3)
     }).pipe(Effect.provide(TestYnab))
   )
 })

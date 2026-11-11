@@ -74,7 +74,8 @@ const setUp = Effect.gen(function* () {
     funAssigned: dollars(2300)
   })
   yield* atNow
-  const run = asActor(yield* signedIn)
+  const user = yield* signedIn
+  const run = asActor(user)
   yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
   yield* Budget.setBudgetSync.run({ keepInStep: false }).pipe(run)
   yield* Plan.addExpense

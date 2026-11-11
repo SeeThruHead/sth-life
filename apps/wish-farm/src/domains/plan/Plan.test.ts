@@ -395,21 +395,24 @@ describe("Plan", () => {
       const plan = yield* Plan
       yield* plan.addExpense(userId, rent)
       yield* corruptStoreRows(userId, "plan_expenses")
-      assert.isTrue(Exit.hasDies(yield* plan.saved(userId).pipe(Effect.exit)))
+      const outcome = yield* plan.saved(userId).pipe(Effect.exit)
+      assert.isTrue(Exit.hasDies(outcome))
 
       yield* breakStoreTable(other, "plan_wishes")
-      assert.isTrue(yield* dies(plan.saved(other)))
-      assert.isTrue(yield* dies(plan.addWish(other, fixed("x", 1))))
-      assert.isTrue(yield* dies(plan.closeWish(other, missingWish, day("2026-11-01"), "dropped")))
-      assert.isFalse(
-        yield* dies(
-          plan.setSchedule(other, {
-            cadence: { _tag: "SemiMonthly" },
-            landing: "onTheDay",
-            amounts: [{ from: day("2026-01-01"), net: dollars(1) }]
-          })
-        )
+      const savedDies = yield* dies(plan.saved(other))
+      assert.isTrue(savedDies)
+      const addDies = yield* dies(plan.addWish(other, fixed("x", 1)))
+      assert.isTrue(addDies)
+      const closeDies = yield* dies(plan.closeWish(other, missingWish, day("2026-11-01"), "dropped"))
+      assert.isTrue(closeDies)
+      const scheduleDies = yield* dies(
+        plan.setSchedule(other, {
+          cadence: { _tag: "SemiMonthly" },
+          landing: "onTheDay",
+          amounts: [{ from: day("2026-01-01"), net: dollars(1) }]
+        })
       )
+      assert.isFalse(scheduleDies)
     }).pipe(Effect.provide(TestLayer))
   )
 })

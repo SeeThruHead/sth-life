@@ -259,11 +259,13 @@ describe("Routes", () => {
       const anonymousLogout = yield* post(fetch, "/auth/logout", {})
 
       assert.strictEqual(taken.status, 409)
-      assert.include(yield* Effect.promise(() => taken.text()), "already taken")
+      const takenBody = yield* Effect.promise(() => taken.text())
+      assert.include(takenBody, "already taken")
       assert.strictEqual(invalid.status, 400)
       assert.strictEqual(wrong.status, 401)
       assert.strictEqual(malformed.status, 401)
-      assert.include(yield* Effect.promise(() => malformed.text()), "That username and password don't match")
+      const malformedBody = yield* Effect.promise(() => malformed.text())
+      assert.include(malformedBody, "That username and password don't match")
       assert.strictEqual(anonymousLogout.status, 204)
     }).pipe(Effect.provide(TestLayer))
   )
@@ -395,13 +397,15 @@ describe("Routes", () => {
       const identity = yield* Identity
       const traces = yield* Traces
       const session = yield* identity.issueSession(actor.userId)
-      const phone = yield* syncClient(withHeader(yield* server, "cookie", `${sessionCookie}=${session}`))
+      const app = yield* server
+      const phone = yield* syncClient(withHeader(app, "cookie", `${sessionCookie}=${session}`))
 
       yield* phone.Push({
         storeId: ownStore(actor.userId),
         batch: [syncEvent(1, "v1.First"), syncEvent(2, "v1.Second")]
       })
-      assert.deepInclude(yield* traces.attributesOf("Sync.Push"), { events: "v1.First,v1.Second" })
+      const attributes = yield* traces.attributesOf("Sync.Push")
+      assert.deepInclude(attributes, { events: "v1.First,v1.Second" })
 
       const pages = yield* Queue.unbounded<{ readonly batch: ReadonlyArray<{ readonly name: string }> }>()
       yield* Effect.forkChild(
@@ -486,9 +490,12 @@ describe("Routes", () => {
       assert.strictEqual(index.headers.get("cache-control"), "no-cache")
       assert.strictEqual(asset.status, 200)
       assert.strictEqual(asset.headers.get("cache-control"), "public, max-age=31536000, immutable")
-      assert.include(yield* Effect.promise(() => asset.text()), "built")
-      assert.include(yield* Effect.promise(() => index.text()), "<title>wish-farm</title>")
-      assert.strictEqual(yield* Effect.promise(() => health.text()), "ok")
+      const assetBody = yield* Effect.promise(() => asset.text())
+      assert.include(assetBody, "built")
+      const indexBody = yield* Effect.promise(() => index.text())
+      assert.include(indexBody, "<title>wish-farm</title>")
+      const healthBody = yield* Effect.promise(() => health.text())
+      assert.strictEqual(healthBody, "ok")
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -502,7 +509,8 @@ describe("Routes", () => {
 
       assert.strictEqual(signUp.status, 403)
       assert.strictEqual(logIn.status, 403)
-      assert.include(yield* Effect.promise(() => logIn.text()), "Pocket ID")
+      const logInBody = yield* Effect.promise(() => logIn.text())
+      assert.include(logInBody, "Pocket ID")
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -531,7 +539,8 @@ describe("Routes", () => {
       assert.strictEqual(stranger.status, 204)
       assert.strictEqual(signedInUpload.status, 202)
       assert.strictEqual(collectorDown.status, 502)
-      assert.deepStrictEqual((yield* Ref.get(yield* Collector))[0], {
+      const collected = yield* Collector
+      assert.deepStrictEqual((yield* Ref.get(collected))[0], {
         url: "http://alloy:4318/v1/traces",
         contentType: "application/json",
         body: '{"resourceSpans":["tap"]}'
@@ -552,7 +561,9 @@ describe("Routes", () => {
       )
 
       assert.strictEqual(response.status, 204)
-      assert.deepStrictEqual(yield* Ref.get(yield* Collector), [])
+      const collected = yield* Collector
+      const got = yield* Ref.get(collected)
+      assert.deepStrictEqual(got, [])
     }).pipe(Effect.provide(TestLayer))
   )
 })

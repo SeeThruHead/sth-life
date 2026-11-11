@@ -28,13 +28,15 @@ describe("handing stored YNAB tokens to the connector", () => {
           subject: Subject.make("https://id.example/|other"),
           displayName: DisplayName.make("Other")
         })
-        yield* storedToken(shane.userId, yield* (yield* Vault).seal(goodBudgetToken))
+        const sealed = yield* (yield* Vault).seal(goodBudgetToken)
+        yield* storedToken(shane.userId, sealed)
         yield* storedToken(other, "garbage")
         yield* Layer.build(handingOver)
         yield* (yield* Outbox).deliverDue
         const budget = yield* Budget
 
-        assert.deepStrictEqual(yield* budget.tokenHolders, [other])
+        const tokenHolders = yield* budget.tokenHolders
+        assert.deepStrictEqual(tokenHolders, [other])
         assert.strictEqual((yield* budget.connection(shane.userId))._tag, "Some")
       }).pipe(Effect.scoped, Effect.provide(TestServices))
   )

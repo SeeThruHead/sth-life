@@ -137,7 +137,8 @@ describe("funding the wish Wish Farm is funding now", () => {
           [{ wishName: "Tablet" }, { wishName: "Tablet" }, { wishName: "FHSA 2026" }]
         )
         assert.strictEqual(tablet.name, "Tablet")
-        assert.deepStrictEqual(yield* Ref.get(assigned), [
+        const assignments = yield* Ref.get(assigned)
+        assert.deepStrictEqual(assignments, [
           "pocket-id|shane week-1:treat:from c-reward 2026-10-01 -250000",
           "pocket-id|shane week-1:treat:to c-tablet 2026-10-01 250000",
           "pocket-id|shane week-1:treat:from c-reward 2026-10-01 -250000",
@@ -238,25 +239,25 @@ describe("funding the wish Wish Farm is funding now", () => {
       )
       const wishFarm = yield* Internal.client("wish-farm", WishFarmApi).pipe(Effect.provide([throughHandler, settings]))
 
-      assert.deepStrictEqual(yield* wishFarm.HoldTreat({ person: shane, holdId: "week-2:hold", amount: 100 }), {
+      const held = yield* wishFarm.HoldTreat({ person: shane, holdId: "week-2:hold", amount: 100 })
+      assert.deepStrictEqual(held, {
         held: 0,
         wishName: "Tablet"
       })
-      assert.deepStrictEqual(yield* wishFarm.SettleHold({ person: shane, holdId: "week-2:hold", perfect: true }), {
+      const settled = yield* wishFarm.SettleHold({ person: shane, holdId: "week-2:hold", perfect: true })
+      assert.deepStrictEqual(settled, {
         amount: 0,
         to: null,
         wishName: null
       })
-      assert.deepStrictEqual(
-        yield* wishFarm.FundCurrentWish({
-          person: shane,
-          commandId: "week-2:treat",
-          kind: "treat",
-          amount: 1000,
-          fromCategoryId: "c-reward"
-        }),
-        { wishName: "Tablet" }
-      )
+      const funded = yield* wishFarm.FundCurrentWish({
+        person: shane,
+        commandId: "week-2:treat",
+        kind: "treat",
+        amount: 1000,
+        fromCategoryId: "c-reward"
+      })
+      assert.deepStrictEqual(funded, { wishName: "Tablet" })
     }).pipe(Effect.scoped, Effect.provide(TestYnab))
   )
 })
@@ -333,7 +334,8 @@ describe("holding part of the treat for a reward week", () => {
       const { run, tablet } = yield* setUp
       yield* Plan.closeWish.run({ wishId: tablet.id, outcome: "dropped" }).pipe(run)
 
-      assert.deepStrictEqual(yield* holdTreat({ person: shane, holdId: "none", amount: 100 }), {
+      const held = yield* holdTreat({ person: shane, holdId: "none", amount: 100 })
+      assert.deepStrictEqual(held, {
         held: 0,
         wishName: null
       })

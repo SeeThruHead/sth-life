@@ -74,8 +74,9 @@ describe("traces", () => {
       yield* atNow
       const traces = yield* Traces
 
+      const trace = yield* traceOf(signUp(credentials))
       assert.deepStrictEqual(
-        yield* traceOf(signUp(credentials)),
+        trace,
         under(
           "Account.signUp",
           inTransaction([
@@ -90,7 +91,8 @@ describe("traces", () => {
           ])
         )
       )
-      assert.deepInclude(yield* traces.attributesOf("Identity.signUp"), { "identity.username": "shane" })
+      const attributes = yield* traces.attributesOf("Identity.signUp")
+      assert.deepInclude(attributes, { "identity.username": "shane" })
     }).pipe(Effect.provide(Traced))
   )
 
@@ -100,8 +102,9 @@ describe("traces", () => {
       const traces = yield* Traces
       yield* signUp(credentials)
 
+      const trace = yield* traceOf(logIn(credentials))
       assert.deepStrictEqual(
-        yield* traceOf(logIn(credentials)),
+        trace,
         under(
           "Account.logIn",
           inTransaction([
@@ -113,7 +116,8 @@ describe("traces", () => {
           ])
         )
       )
-      assert.deepInclude(yield* traces.attributesOf("Identity.logIn"), { "identity.username": "shane" })
+      const attributes = yield* traces.attributesOf("Identity.logIn")
+      assert.deepInclude(attributes, { "identity.username": "shane" })
     }).pipe(Effect.provide(Traced))
   )
 
@@ -122,8 +126,9 @@ describe("traces", () => {
       yield* atNow
       const session = yield* signUp(credentials)
 
+      const trace = yield* traceOf(logOut(session))
       assert.deepStrictEqual(
-        yield* traceOf(logOut(session)),
+        trace,
         under(
           "Account.logOut",
           inTransaction([
@@ -140,10 +145,10 @@ describe("traces", () => {
     Effect.gen(function* () {
       yield* atNow
 
-      assert.deepStrictEqual(
-        yield* traceOf(oidcLogin({ subject: Subject.make("pocket-id|x"), displayName: DisplayName.make("X") })),
-        under("Account.oidcLogin", inTransaction([...provisioning, ...sessionIssued]))
+      const trace = yield* traceOf(
+        oidcLogin({ subject: Subject.make("pocket-id|x"), displayName: DisplayName.make("X") })
       )
+      assert.deepStrictEqual(trace, under("Account.oidcLogin", inTransaction([...provisioning, ...sessionIssued])))
     }).pipe(Effect.provide(Traced))
   )
 
@@ -152,15 +157,17 @@ describe("traces", () => {
       yield* atNow
       const resolver = yield* ActorResolver
 
+      const sessionTrace = yield* traceOf(resolver.fromSession("cookie"))
       assert.deepStrictEqual(
-        yield* traceOf(resolver.fromSession("cookie")),
+        sessionTrace,
         under("ActorResolver.fromSession", [
           "IdentityRepo.findUserIdBySession",
           "IdentityRepo.findUserIdBySession > sqlite"
         ])
       )
+      const tokenTrace = yield* traceOf(resolver.fromApiToken("token"))
       assert.deepStrictEqual(
-        yield* traceOf(resolver.fromApiToken("token")),
+        tokenTrace,
         under("ActorResolver.fromApiToken", [
           "IdentityRepo.findUserIdByApiToken",
           "IdentityRepo.findUserIdByApiToken > sqlite"
@@ -187,8 +194,9 @@ describe("traces", () => {
         )
       )
 
+      const profileTrace = yield* traceOf(getProfile.run({ withTokens: true }).pipe(run))
       assert.deepStrictEqual(
-        yield* traceOf(getProfile.run({ withTokens: true }).pipe(run)),
+        profileTrace,
         under(
           "GetProfile",
           inTransaction([
@@ -204,8 +212,9 @@ describe("traces", () => {
         )
       )
 
+      const preferencesTrace = yield* traceOf(updatePreferences.run({}).pipe(run))
       assert.deepStrictEqual(
-        yield* traceOf(updatePreferences.run({}).pipe(run)),
+        preferencesTrace,
         under(
           "UpdatePreferences",
           inTransaction([
@@ -221,8 +230,9 @@ describe("traces", () => {
       const tokens = yield* getProfile.run({ withTokens: true }).pipe(run)
       const tokenId = tokens.tokens[0]?.id
       if (tokenId === undefined) return yield* Effect.die("the token was not created")
+      const revokeTrace = yield* traceOf(revokeApiToken.run({ tokenId }).pipe(run))
       assert.deepStrictEqual(
-        yield* traceOf(revokeApiToken.run({ tokenId }).pipe(run)),
+        revokeTrace,
         under(
           "RevokeApiToken",
           inTransaction([
@@ -240,41 +250,37 @@ describe("traces", () => {
       yield* atNow
       const run = yield* signedUp
 
-      assert.deepStrictEqual(
-        yield* traceOf(
-          Plan.addWish.run({ name: WishName.make("Tablet"), cost: { _tag: "Fixed", amount: dollars(1700) } }).pipe(run)
-        ),
-        [
-          ...under(
-            "AddWish",
-            inTransaction([
-              ...findingToday,
-              "Plan.addWish",
-              ...readingPlan("Plan.addWish > "),
-              "Plan.addWish > PlanRepo.saveWish"
-            ])
-          ),
-          "AddWish > LiveStore.commit"
-        ]
+      const addWishTrace = yield* traceOf(
+        Plan.addWish.run({ name: WishName.make("Tablet"), cost: { _tag: "Fixed", amount: dollars(1700) } }).pipe(run)
       )
-      assert.deepStrictEqual(
-        yield* traceOf(
-          Plan.addIncome
-            .run({
-              name: IncomeName.make("Gig"),
-              cadence: { _tag: "Monthly", day: DayOfMonth.make(9) },
-              amount: dollars(192.34)
-            })
-            .pipe(run)
+      assert.deepStrictEqual(addWishTrace, [
+        ...under(
+          "AddWish",
+          inTransaction([
+            ...findingToday,
+            "Plan.addWish",
+            ...readingPlan("Plan.addWish > "),
+            "Plan.addWish > PlanRepo.saveWish"
+          ])
         ),
-        [
-          ...under(
-            "AddIncome",
-            inTransaction([...findingToday, "Plan.addIncome", "Plan.addIncome > PlanRepo.saveIncome"])
-          ),
-          "AddIncome > LiveStore.commit"
-        ]
+        "AddWish > LiveStore.commit"
+      ])
+      const addIncomeTrace = yield* traceOf(
+        Plan.addIncome
+          .run({
+            name: IncomeName.make("Gig"),
+            cadence: { _tag: "Monthly", day: DayOfMonth.make(9) },
+            amount: dollars(192.34)
+          })
+          .pipe(run)
       )
+      assert.deepStrictEqual(addIncomeTrace, [
+        ...under(
+          "AddIncome",
+          inTransaction([...findingToday, "Plan.addIncome", "Plan.addIncome > PlanRepo.saveIncome"])
+        ),
+        "AddIncome > LiveStore.commit"
+      ])
       const gym = yield* Plan.addExpense
         .run({
           name: ExpenseName.make("Gym"),
@@ -283,45 +289,42 @@ describe("traces", () => {
           amount: dollars(329)
         })
         .pipe(run)
-      assert.deepStrictEqual(
-        yield* traceOf(
-          Plan.changeExpense
-            .run({
-              expenseId: gym.id,
-              name: ExpenseName.make("Gym"),
-              kind: "bill",
-              cadence: { _tag: "Biweekly", from: Day.make("2026-10-30") }
-            })
-            .pipe(run)
-        ),
-        [
-          ...under(
-            "ChangeExpense",
-            inTransaction([
-              ...findingToday,
-              "Plan.changeExpense",
-              ...readingPlan("Plan.changeExpense > "),
-              "Plan.changeExpense > PlanRepo.saveExpense"
-            ])
-          ),
-          "ChangeExpense > LiveStore.commit"
-        ]
+      const changeExpenseTrace = yield* traceOf(
+        Plan.changeExpense
+          .run({
+            expenseId: gym.id,
+            name: ExpenseName.make("Gym"),
+            kind: "bill",
+            cadence: { _tag: "Biweekly", from: Day.make("2026-10-30") }
+          })
+          .pipe(run)
       )
-      assert.deepStrictEqual(
-        yield* traceOf(
-          Plan.setAllocation.run({ treatShare: TreatShare.make(70), borrowLimit: dollars(300) }).pipe(run)
+      assert.deepStrictEqual(changeExpenseTrace, [
+        ...under(
+          "ChangeExpense",
+          inTransaction([
+            ...findingToday,
+            "Plan.changeExpense",
+            ...readingPlan("Plan.changeExpense > "),
+            "Plan.changeExpense > PlanRepo.saveExpense"
+          ])
         ),
-        [
-          ...under(
-            "SetAllocation",
-            inTransaction([...findingToday, "Plan.setAllocation", "Plan.setAllocation > PlanRepo.setAllocation"])
-          ),
-          "SetAllocation > LiveStore.commit"
-        ]
+        "ChangeExpense > LiveStore.commit"
+      ])
+      const allocationTrace = yield* traceOf(
+        Plan.setAllocation.run({ treatShare: TreatShare.make(70), borrowLimit: dollars(300) }).pipe(run)
       )
+      assert.deepStrictEqual(allocationTrace, [
+        ...under(
+          "SetAllocation",
+          inTransaction([...findingToday, "Plan.setAllocation", "Plan.setAllocation > PlanRepo.setAllocation"])
+        ),
+        "SetAllocation > LiveStore.commit"
+      ])
       const tablet = (yield* Plan.getPlan.run({}).pipe(run)).wishes[0]
       if (tablet === undefined) return yield* Effect.die("no wish")
-      assert.deepStrictEqual(yield* traceOf(Plan.pickPurchase.run({ lineId: "t-1", wishId: tablet.id }).pipe(run)), [
+      const pickTrace = yield* traceOf(Plan.pickPurchase.run({ lineId: "t-1", wishId: tablet.id }).pipe(run))
+      assert.deepStrictEqual(pickTrace, [
         ...under(
           "PickPurchase",
           inTransaction([
@@ -333,10 +336,8 @@ describe("traces", () => {
         ),
         "PickPurchase > LiveStore.commit"
       ])
-      assert.deepStrictEqual(
-        yield* traceOf(Plan.getForecast.run({ months: 1 }).pipe(run)),
-        under("GetForecast", inTransaction([...findingToday, ...readingPlan("")]))
-      )
+      const forecastTrace = yield* traceOf(Plan.getForecast.run({ months: 1 }).pipe(run))
+      assert.deepStrictEqual(forecastTrace, under("GetForecast", inTransaction([...findingToday, ...readingPlan("")])))
     }).pipe(Effect.provide(Traced))
   )
 
@@ -348,10 +349,8 @@ describe("traces", () => {
         const run = yield* signedUp
         yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
 
-        assert.deepStrictEqual(
-          yield* traceOf(Budget.refreshFromBudget.run({}).pipe(run)),
-          under("RefreshFromBudget", refreshing())
-        )
+        const trace = yield* traceOf(Budget.refreshFromBudget.run({}).pipe(run))
+        assert.deepStrictEqual(trace, under("RefreshFromBudget", refreshing()))
       }).pipe(Effect.provide(Traced))
   )
 
@@ -361,8 +360,9 @@ describe("traces", () => {
       const run = yield* signedUp
       yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
 
+      const trace = yield* traceOf(Budget.getBudgetCategories.run({}).pipe(run))
       assert.deepStrictEqual(
-        yield* traceOf(Budget.getBudgetCategories.run({}).pipe(run)),
+        trace,
         under("GetBudgetCategories", [
           "Budget.snapshot",
           "Budget.snapshot > BudgetRepo.connection",
@@ -382,8 +382,9 @@ describe("traces", () => {
       const run = yield* signedUp
       yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
 
+      const syncTrace = yield* traceOf(Budget.setBudgetSync.run({ keepInStep: true }).pipe(run))
       assert.deepStrictEqual(
-        yield* traceOf(Budget.setBudgetSync.run({ keepInStep: true }).pipe(run)),
+        syncTrace,
         under(
           "SetBudgetSync",
           inTransaction([
@@ -397,10 +398,8 @@ describe("traces", () => {
           ])
         )
       )
-      assert.deepStrictEqual(
-        yield* traceOf(Budget.keepBudgetInStep.run({}).pipe(run)),
-        under("KeepBudgetInStep", inTransaction(queueing))
-      )
+      const keepInStepTrace = yield* traceOf(Budget.keepBudgetInStep.run({}).pipe(run))
+      assert.deepStrictEqual(keepInStepTrace, under("KeepBudgetInStep", inTransaction(queueing)))
     }).pipe(Effect.provide(Traced))
   )
 
@@ -410,8 +409,9 @@ describe("traces", () => {
       const run = yield* signedUp
       yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
 
+      const trace = yield* traceOf(refreshEveryone)
       assert.deepStrictEqual(
-        yield* traceOf(refreshEveryone),
+        trace,
         under("ScheduledBudgetRefresh", [
           "Budget.connectedUsers",
           "Budget.connectedUsers > BudgetRepo.connectedUsers",

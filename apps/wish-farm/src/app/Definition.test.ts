@@ -41,7 +41,8 @@ describe("the app definition", () => {
         )
 
         expect(health).toBe("ok")
-        expect(yield* fs.exists(`${folder}/${definition.name}.db`)).toBe(true)
+        const exists = yield* fs.exists(`${folder}/${definition.name}.db`)
+        expect(exists).toBe(true)
       }).pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
   )
 })

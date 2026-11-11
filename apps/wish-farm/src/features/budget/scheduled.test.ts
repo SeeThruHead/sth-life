@@ -36,24 +36,29 @@ describe("the scheduled refresh", () => {
     Effect.gen(function* () {
       yield* at("2026-10-24T16:00:00Z")
       yield* brokenConnection
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
       yield* BudgetActions.connectBudget.run({ token: goodBudgetToken }).pipe(run)
 
-      assert.deepStrictEqual(yield* incomeNames(run), [])
+      const before = yield* incomeNames(run)
+      assert.deepStrictEqual(before, [])
       yield* refreshEveryone
-      assert.deepStrictEqual(yield* incomeNames(run), ["Income Employer"])
+      const after = yield* incomeNames(run)
+      assert.deepStrictEqual(after, ["Income Employer"])
     }).pipe(Effect.provide(TestServices))
   )
 
   it.effect("runs when the app starts and then at the top of every hour unless BUDGET_REFRESH says otherwise", () =>
     Effect.gen(function* () {
       yield* at("2026-10-24T16:00:00Z")
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
 
       yield* Layer.build(scheduledRefresh)
       yield* TestClock.adjust("1 second")
       yield* BudgetActions.connectBudget.run({ token: goodBudgetToken }).pipe(run)
-      assert.deepStrictEqual(yield* incomeNames(run), [])
+      const before = yield* incomeNames(run)
+      assert.deepStrictEqual(before, [])
 
       yield* TestClock.adjust("1 hour")
       const refreshed = yield* incomeNames(run).pipe(Effect.repeat({ until: (names) => names.length > 0, times: 1000 }))
@@ -66,13 +71,15 @@ describe("the scheduled refresh", () => {
     () =>
       Effect.gen(function* () {
         yield* at("2026-10-24T16:00:00Z")
-        const run = asActor(yield* signedIn)
+        const user = yield* signedIn
+        const run = asActor(user)
 
         yield* Layer.build(scheduledRefresh).pipe(withSetting("0 5 * * *"))
         yield* TestClock.adjust("1 second")
         yield* BudgetActions.connectBudget.run({ token: goodBudgetToken }).pipe(run)
         yield* TestClock.adjust("1 hour")
-        assert.deepStrictEqual(yield* incomeNames(run), [])
+        const names = yield* incomeNames(run)
+        assert.deepStrictEqual(names, [])
 
         const broken = yield* Effect.exit(Layer.build(scheduledRefresh).pipe(withSetting("every hour")))
         assert.isTrue(Exit.isFailure(broken))

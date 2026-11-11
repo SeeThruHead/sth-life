@@ -91,7 +91,8 @@ describe("the budget connection", () => {
       Effect.gen(function* () {
         yield* atNow
         const budget = yield* Budget
-        const connected = yield* budget.remember(userId, yield* budget.verify(userId, "good"))
+        const verified = yield* budget.verify(userId, "good")
+        const connected = yield* budget.remember(userId, verified)
         const sql = yield* SqlClient.SqlClient
         const stored = yield* sql<{ readonly sealed_token: string }>`SELECT sealed_token FROM budget_connections`
         const read = yield* budget.snapshot(userId, null)
@@ -107,14 +108,17 @@ describe("the budget connection", () => {
         })
         assert.strictEqual(stored[0]?.sealed_token, "")
         assert.deepStrictEqual(read, Option.some(snapshot))
-        assert.deepStrictEqual(yield* calls, [
+        const sourceCalls = yield* calls
+        assert.deepStrictEqual(sourceCalls, [
           `connect ${shane} good`,
           `snapshot ${shane}`,
           `apply ${shane} Unschedule`,
           `disconnect ${shane}`
         ])
-        assert.isTrue(Option.isNone(yield* budget.connection(userId)))
-        assert.isTrue(Option.isNone(yield* budget.snapshot(userId, null)))
+        const connection = yield* budget.connection(userId)
+        assert.isTrue(Option.isNone(connection))
+        const latest = yield* budget.snapshot(userId, null)
+        assert.isTrue(Option.isNone(latest))
         assert.strictEqual(
           (yield* Effect.flip(budget.apply(userId, { _tag: "Unschedule", id: "s1", name: "Tablet" }))).reason,
           "no budget is connected"
@@ -159,9 +163,12 @@ describe("the budget connection", () => {
         yield* budget.handOver(stranger)
 
         assert.deepStrictEqual(before, [userId])
-        assert.deepStrictEqual(yield* budget.tokenHolders, [])
-        assert.deepStrictEqual(yield* calls, [`connect ${shane} ynab-token-123`])
-        assert.isTrue(Option.isSome(yield* budget.connection(userId)))
+        const tokenHolders = yield* budget.tokenHolders
+        assert.deepStrictEqual(tokenHolders, [])
+        const sourceCalls = yield* calls
+        assert.deepStrictEqual(sourceCalls, [`connect ${shane} ynab-token-123`])
+        const connection = yield* budget.connection(userId)
+        assert.isTrue(Option.isSome(connection))
       })
     )
   )
@@ -177,7 +184,8 @@ describe("the budget connection", () => {
           (yield* Effect.flip(budget.handOver(userId))).message,
           "The budget can't be reached: The stored token can't be read: it isn't base64url"
         )
-        assert.deepStrictEqual(yield* budget.tokenHolders, [userId])
+        const tokenHolders = yield* budget.tokenHolders
+        assert.deepStrictEqual(tokenHolders, [userId])
       })
     )
   )
@@ -189,7 +197,8 @@ describe("the budget connection", () => {
         yield* budget.remember(userId, { planName: "PAYEE" })
         yield* budget.disconnect(userId)
 
-        assert.isTrue(Option.isNone(yield* budget.connection(userId)))
+        const connection = yield* budget.connection(userId)
+        assert.isTrue(Option.isNone(connection))
       }),
       true
     )

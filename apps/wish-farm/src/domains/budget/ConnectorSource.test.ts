@@ -313,7 +313,8 @@ describe("the budget connector as a budget source", () => {
         const snapshot = yield* source.snapshot(person, Day.make("2026-09-15"))
         const today = yield* source.snapshot(person, null)
 
-        assert.deepStrictEqual(yield* source.connect(person, "token"), { planName: "PAYEE" })
+        const connected = yield* source.connect(person, "token")
+        assert.deepStrictEqual(connected, { planName: "PAYEE" })
         yield* source.disconnect(person)
         assert.strictEqual(snapshot.cash, signedDollars(0 - 50))
         assert.deepStrictEqual(snapshot.held, [{ categoryId: "c-tablet", balance: dollars(1450) }])
@@ -535,16 +536,19 @@ describe("writing the plan to YNAB", () => {
             change: -250000
           })
           assert.isNull((yield* source.snapshot(person, null)).completeGroupId)
-          assert.strictEqual(
-            yield* source.ensureCategory(person, { commandId: "c2", group: "Wish Farm Holds", name: "Habit rewards" }),
-            "Wish Farm Holds/Habit rewards"
-          )
+          const ensured = yield* source.ensureCategory(person, {
+            commandId: "c2",
+            group: "Wish Farm Holds",
+            name: "Habit rewards"
+          })
+          assert.strictEqual(ensured, "Wish Farm Holds/Habit rewards")
 
           return yield* Effect.flip(source.apply(person, { _tag: "Unschedule", id: "refused", name: "Tablet" }))
         }).pipe(Effect.provide(layer))
 
         assert.strictEqual(result.message, "The budget can't be reached: YNAB refused the request (400): Bad request")
-        assert.deepStrictEqual(yield* Ref.get(calls), [
+        const sent = yield* Ref.get(calls)
+        assert.deepStrictEqual(sent, [
           `target c-tablet {"amount":2203100,"date":"2026-10-30"}`,
           "target c-kayak null",
           "move c-landlord to g-done",
