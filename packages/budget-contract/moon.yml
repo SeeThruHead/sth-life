@@ -20,6 +20,8 @@ tasks:
   lint:
     command: bun run lint
     inputs: ["**/*", "@group(upstream)"]
+  unit:
+    deps: [test]
   test:
     command: bun run test
     env:

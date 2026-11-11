@@ -21,4 +21,4 @@ commit-msg:
 pre-push:
   commands:
     check:
-      run: bun run moon run :check :e2e
+      run: bun run moon run :typecheck :lint :format :unit

@@ -50,6 +50,8 @@ tasks:
   format:
     command: bun run format:check
     inputs: ["**/*", /.oxfmtrc.json]
+  unit:
+    deps: [test-pure, test-logic, test-server]
   test:
     deps: [test-pure, test-logic, test-server, test-components, dev-smoke]
   test-pure:
