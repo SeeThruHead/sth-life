@@ -125,7 +125,8 @@ export class Configuration extends Context.Service<
         })
 
         const groups = Effect.fn("Configuration.groups")(function* (userId: UserId) {
-          return groupsOf(yield* stored(userId))
+          const saved = yield* stored(userId)
+          return groupsOf(saved)
         })
 
         const createBudget = Effect.fn("Configuration.createBudget")(function* (userId: UserId, budget: NewBudget) {
@@ -170,7 +171,8 @@ export class Configuration extends Context.Service<
           const copied = yield* Effect.forEach(copiedGroups, copiedGroup)
           yield* repo.record(userId, events.budgetCreated(budget), ...copied.flat()).pipe(Effect.orDie)
 
-          return setupOf({ ...budget, enteredCleared: true }, yield* stored(userId))
+          const saved = yield* stored(userId)
+          return setupOf({ ...budget, enteredCleared: true }, saved)
         }, Effect.provideContext(context))
 
         const renameBudget = Effect.fn("Configuration.renameBudget")(function* (userId: UserId, name: BudgetName) {

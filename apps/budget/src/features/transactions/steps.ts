@@ -71,7 +71,8 @@ export const listPayees = Effect.fnUntraced(function* (input: Action.Input<typeo
   const actor = yield* Actor
   const transactions = yield* Transactions
 
-  return searched(yield* transactions.payees(actor.userId), input.search ?? "")
+  const payees = yield* transactions.payees(actor.userId)
+  return searched(payees, input.search ?? "")
 })
 
 export const addPayee = Effect.fnUntraced(function* (input: Action.Input<typeof AddPayee>) {
@@ -386,7 +387,8 @@ export const autoAssign = Effect.fnUntraced(function* (input: Action.Input<typeo
     .flatMap((group) => group.categories)
     .filter((category) => input.categoryIds.length === 0 || input.categoryIds.includes(category.id))
   const goals = chosen.map((category) => ({ categoryId: category.id, target: neededIn(category, input.month) }))
-  const amounts = autoAssignments(yield* transactions.month(actor.userId, input.month), input.kind, goals)
+  const month = yield* transactions.month(actor.userId, input.month)
+  const amounts = autoAssignments(month, input.kind, goals)
   yield* transactions.applyAssignments(actor.userId, input.month, amounts)
 
   return amounts

@@ -76,7 +76,8 @@ export class BudgetsRepo extends Context.Service<
       }, repoError)
 
       const opened = Effect.fn("BudgetsRepo.opened")(function* (userId: UserId) {
-        return Option.map(yield* openRow(userId), (row) => row.budget_id)
+        const open = yield* openRow(userId)
+        return Option.map(open, (row) => row.budget_id)
       }, repoError)
 
       const open = Effect.fn("BudgetsRepo.open")(function* (userId: UserId, budgetId: BudgetId) {
@@ -87,7 +88,8 @@ export class BudgetsRepo extends Context.Service<
       }, repoError)
 
       const ownerOf = Effect.fn("BudgetsRepo.ownerOf")(function* (budgetId: BudgetId) {
-        return Option.map(yield* ownerRow(budgetId), (row) => row.user_id)
+        const owner = yield* ownerRow(budgetId)
+        return Option.map(owner, (row) => row.user_id)
       }, repoError)
 
       const openRows = SqlSchema.findAll({

@@ -35,7 +35,8 @@ export class Budgets extends Context.Service<
       const repo = yield* BudgetsRepo
       const context = yield* Effect.context<SecureRandom.SecureRandom>()
       const at = Effect.map(DateTime.now, DateTime.formatIso)
-      const openNow = yield* Ref.make(yield* repo.everyOpen.pipe(Effect.orDie))
+      const everyOpen = yield* repo.everyOpen.pipe(Effect.orDie)
+      const openNow = yield* Ref.make(everyOpen)
 
       const current = (userId: UserId) =>
         Effect.map(Ref.get(openNow), (open) => open.get(userId) ?? firstBudget(userId))
@@ -47,7 +48,8 @@ export class Budgets extends Context.Service<
 
       const recordFirst = Effect.fnUntraced(function* (userId: UserId) {
         if (yield* repo.recorded(userId)) return
-        yield* repo.insert(userId, firstBudget(userId), yield* at)
+        const createdAt = yield* at
+        yield* repo.insert(userId, firstBudget(userId), createdAt)
       })
 
       const list = Effect.fn("Budgets.list")(function* (userId: UserId) {
@@ -76,7 +78,8 @@ export class Budgets extends Context.Service<
         function* (userId: UserId) {
           yield* recordFirst(userId)
           const budgetId = yield* newId(BudgetId)
-          yield* repo.insert(userId, budgetId, yield* at)
+          const createdAt = yield* at
+          yield* repo.insert(userId, budgetId, createdAt)
           yield* opening(userId, budgetId)
 
           return budgetId
@@ -88,7 +91,8 @@ export class Budgets extends Context.Service<
       const remove = Effect.fn("Budgets.remove")(function* (userId: UserId, budgetId: BudgetId) {
         yield* owned(userId, budgetId)
         yield* recordFirst(userId).pipe(Effect.orDie)
-        yield* repo.remove(userId, budgetId, yield* at).pipe(Effect.orDie)
+        const removedAt = yield* at
+        yield* repo.remove(userId, budgetId, removedAt).pipe(Effect.orDie)
         const left = yield* repo.live(userId).pipe(Effect.orDie)
         if (left.length === 0) return yield* add(userId)
         const next = yield* opened(userId)
@@ -133,7 +137,8 @@ export class Budgets extends Context.Service<
   static readonly access = Layer.effect(
     StoreAccess,
     Effect.gen(function* () {
-      return accessOf(yield* Budgets)
+      const budgets = yield* Budgets
+      return accessOf(budgets)
     })
   )
 

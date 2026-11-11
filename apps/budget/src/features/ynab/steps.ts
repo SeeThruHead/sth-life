@@ -20,7 +20,8 @@ const syncInto = Effect.fnUntraced(function* (userId: UserId, start: Month, audi
   const ynab = yield* Ynab
   const transactions = yield* Transactions
   const read = yield* ynab.read(userId, start).pipe(Effect.tapError((error) => ynab.failed(userId, error.message)))
-  const planned = copyPlan(read.plan, start, yield* ynab.written(userId))
+  const written = yield* ynab.written(userId)
+  const planned = copyPlan(read.plan, start, written)
   yield* ynab.apply(userId, planned.events, planned.written, read.plan.planName)
   if (!audited) return
   const standing = yield* transactions.standing(userId, read.month)
@@ -52,9 +53,8 @@ type Connected = { readonly connected: string | null; readonly problem: string |
 export const ynabCopy = Effect.fnUntraced(function* (input: Action.Input<typeof GetYnabCopy>, connected: Connected) {
   const actor = yield* Actor
   const ynab = yield* Ynab
-  const copy = Option.map(yield* ynab.copy(actor.userId), (found) =>
-    input.audit === false ? { ...found, audit: null } : found
-  )
+  const stored = yield* ynab.copy(actor.userId)
+  const copy = Option.map(stored, (found) => (input.audit === false ? { ...found, audit: null } : found))
 
   return { ...connected, copy: Option.getOrNull(copy) }
 })
@@ -77,8 +77,10 @@ export const startCopy = Effect.fnUntraced(function* (input: Action.Input<typeof
   const actor = yield* Actor
   const ynab = yield* Ynab
   const configuration = yield* Configuration
-  if (Option.isSome(yield* ynab.copy(actor.userId))) return yield* new CopyStarted()
-  if (Option.isSome(yield* Effect.option(configuration.setup(actor.userId)))) return yield* new BudgetExists()
+  const copy = yield* ynab.copy(actor.userId)
+  if (Option.isSome(copy)) return yield* new CopyStarted()
+  const existing = yield* Effect.option(configuration.setup(actor.userId))
+  if (Option.isSome(existing)) return yield* new BudgetExists()
   const today = yield* (yield* Today).of(actor.userId)
   const budgetId = yield* (yield* Budgets).opened(actor.userId)
   yield* ynab.start(actor.userId, input.start ?? monthOf(today), budgetId)
@@ -89,7 +91,8 @@ export const startCopy = Effect.fnUntraced(function* (input: Action.Input<typeof
 export const syncNow = Effect.fnUntraced(function* (input: Action.Input<typeof SyncFromYnab>) {
   const actor = yield* Actor
   const ynab = yield* Ynab
-  if (Option.isNone(yield* ynab.copy(actor.userId))) return yield* new NoCopy()
+  const copy = yield* ynab.copy(actor.userId)
+  if (Option.isNone(copy)) return yield* new NoCopy()
 
   yield* syncCopy(actor.userId, input.audit !== false)
 })

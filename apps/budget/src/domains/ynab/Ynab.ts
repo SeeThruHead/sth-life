@@ -65,7 +65,8 @@ export class Ynab extends Context.Service<
       )
 
       const personFor = Effect.fnUntraced(function* (userId: UserId) {
-        const subject = yield* Effect.fromOption(yield* resolver.subjectOf(userId)).pipe(
+        const found = yield* resolver.subjectOf(userId)
+        const subject = yield* Effect.fromOption(found).pipe(
           Effect.mapError(() => new YnabUnavailable({ reason: "That person isn't known here" }))
         )
 
@@ -94,7 +95,8 @@ export class Ynab extends Context.Service<
         const calls = yield* callsOf
         const person = yield* personFor(userId)
         const asked = { person }
-        const planName = yield* Effect.fromOption(yield* connection(userId)).pipe(
+        const found = yield* connection(userId)
+        const planName = yield* Effect.fromOption(found).pipe(
           Effect.mapError(() => new YnabUnavailable({ reason: "YNAB isn't connected" }))
         )
         const [accounts, groups, payees, summaries, current, transactions, scheduled] = yield* Effect.all(
@@ -125,7 +127,8 @@ export class Ynab extends Context.Service<
       })
 
       const start = Effect.fn("Ynab.start")(function* (userId: UserId, month: Month, budgetId: BudgetId) {
-        const at = DateTime.formatIso(yield* DateTime.now)
+        const now = yield* DateTime.now
+        const at = DateTime.formatIso(now)
 
         yield* repo.start(userId, month, at, budgetId).pipe(Effect.orDie)
       })
@@ -146,7 +149,8 @@ export class Ynab extends Context.Service<
       ) {
         const store = yield* storeOf(ownStore(userId))
         yield* commit(store, ...events).pipe(Effect.orDie)
-        const at = DateTime.formatIso(yield* DateTime.now)
+        const now = yield* DateTime.now
+        const at = DateTime.formatIso(now)
 
         yield* repo.synced(userId, entries, { at, planName }).pipe(Effect.orDie)
       }, Effect.provideContext(context))

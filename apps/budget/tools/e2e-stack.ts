@@ -71,7 +71,8 @@ const Stack = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem
   const dataDir = yield* fs.makeTempDirectoryScoped({ prefix: "budget-e2e-" })
   const batches = yield* Ref.make<ReadonlyArray<unknown>>([])
-  const collectorUrl = new URL(addressOf(yield* Layer.build(Collector(batches))))
+  const collector = yield* Layer.build(Collector(batches))
+  const collectorUrl = new URL(addressOf(collector))
 
   const app = yield* Layer.build(budgetIn(dataDir, collectorUrl))
   const travelDir = yield* fs.makeTempDirectoryScoped({ prefix: "budget-e2e-travel-" })

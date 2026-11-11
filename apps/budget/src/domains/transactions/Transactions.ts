@@ -258,7 +258,8 @@ export class Transactions extends Context.Service<
           name: Payee
         ) {
           yield* findPayee(userId, payeeId)
-          const same = existingPayee(yield* payees(userId), name, payeeId)
+          const known = yield* payees(userId)
+          const same = existingPayee(known, name, payeeId)
           if (Option.isSome(same)) return yield* new PayeeExists({ payeeId: same.value.id })
           yield* recorded(userId, events.payeeRenamed({ id: payeeId, name }))
 
@@ -283,7 +284,7 @@ export class Transactions extends Context.Service<
           position: number | null
         ) {
           yield* findPayee(userId, payeeId)
-          const at = position ?? nextPin(yield* quickPayees(userId))
+          const at = position ?? (yield* Effect.map(quickPayees(userId), nextPin))
           yield* recorded(userId, events.payeePinned({ id: payeeId, position: at }))
         })
 
@@ -336,10 +337,8 @@ export class Transactions extends Context.Service<
         }, Effect.provideContext(context))
 
         const find = Effect.fn("Transactions.find")(function* (userId: UserId, id: TransactionId) {
-          return yield* Effect.fromOption(
-            yield* repo.entry(userId, id).pipe(Effect.orDie),
-            () => new TransactionNotFound({ transactionId: id })
-          )
+          const entry = yield* repo.entry(userId, id).pipe(Effect.orDie)
+          return yield* Effect.fromOption(entry, () => new TransactionNotFound({ transactionId: id }))
         })
 
         const edit = Effect.fn("Transactions.edit")(function* (
@@ -426,8 +425,10 @@ export class Transactions extends Context.Service<
 
         const month = Effect.fn("Transactions.month")(function* (userId: UserId, at: Month) {
           const before = addMonths(at, -1)
-          const current = Option.map(yield* repo.rollup(userId, at), (latest) => carriedTo(latest, at))
-          const previous = Option.map(yield* repo.rollup(userId, before), (latest) => carriedTo(latest, before))
+          const currentRollup = yield* repo.rollup(userId, at)
+          const current = Option.map(currentRollup, (latest) => carriedTo(latest, at))
+          const previousRollup = yield* repo.rollup(userId, before)
+          const previous = Option.map(previousRollup, (latest) => carriedTo(latest, before))
           const spent = yield* repo.spending(userId, at)
           const later = yield* repo.readyAfter(userId, at)
           const own = Option.match(current, { onNone: () => 0, onSome: (rolled) => rolled.readyToAssign })
@@ -442,7 +443,8 @@ export class Transactions extends Context.Service<
         }, Effect.orDie)
 
         const ahead = Effect.fn("Transactions.ahead")(function* (userId: UserId, at: Month) {
-          return heldAhead(yield* repo.ahead(userId, at))
+          const aheadRows = yield* repo.ahead(userId, at)
+          return heldAhead(aheadRows)
         }, Effect.orDie)
 
         const startingBalance = Effect.fn("Transactions.startingBalance")(function* (
@@ -450,7 +452,8 @@ export class Transactions extends Context.Service<
           starting: Starting
         ) {
           const name = Payee.make(startingPayee)
-          const found = existingPayee(yield* payees(userId), name, null)
+          const known = yield* payees(userId)
+          const found = existingPayee(known, name, null)
           const payeeId = Option.isSome(found) ? found.value.id : yield* newId(PayeeId)
           const transaction: Recorded = {
             id: yield* newId(TransactionId),
@@ -487,11 +490,13 @@ export class Transactions extends Context.Service<
         })
 
         const working = Effect.fn("Transactions.working")(function* (userId: UserId, accountId: AccountId) {
-          return balancesOf(yield* register(userId), accountId).working
+          const entries = yield* register(userId)
+          return balancesOf(entries, accountId).working
         })
 
         const upcoming = Effect.fn("Transactions.upcoming")(function* (userId: UserId) {
-          return upcomingOf(yield* repo.schedules(userId).pipe(Effect.orDie))
+          const schedules = yield* repo.schedules(userId).pipe(Effect.orDie)
+          return upcomingOf(schedules)
         })
 
         const schedule = Effect.fn("Transactions.schedule")(function* (
@@ -502,7 +507,8 @@ export class Transactions extends Context.Service<
         ) {
           if (!startsInFuture(draft.start, today)) return yield* new ScheduleNotInFuture({ start: draft.start })
           const saved: Schedule = { ...draft, id: yield* newId(ScheduledTransactionId) }
-          const asTransaction = entryOn(saved, saved.start, yield* newId(TransactionId), saved.start).transaction
+          const transactionId = yield* newId(TransactionId)
+          const asTransaction = entryOn(saved, saved.start, transactionId, saved.start).transaction
           yield* allowed(userId, asTransaction, onBudget)
           yield* recorded(userId, events.scheduleSaved({ schedule: saved }))
 
@@ -529,18 +535,17 @@ export class Transactions extends Context.Service<
           today: Day
         ) {
           const missing = () => new ScheduleNotFound({ scheduleId })
+          const schedules = yield* repo.schedules(userId).pipe(Effect.orDie)
           const stored = yield* Effect.fromOption(
-            Array.findFirst(
-              yield* repo.schedules(userId).pipe(Effect.orDie),
-              (entry) => entry.schedule.id === scheduleId
-            ),
+            Array.findFirst(schedules, (entry) => entry.schedule.id === scheduleId),
             missing
           )
           const next = yield* Effect.fromOption(
             Option.fromNullishOr(nextOn(stored.schedule, stored.lastEntered)),
             missing
           )
-          const entry = entryOn(stored.schedule, next, yield* newId(TransactionId), enteredOn(next, today))
+          const transactionId = yield* newId(TransactionId)
+          const entry = entryOn(stored.schedule, next, transactionId, enteredOn(next, today))
           yield* recorded(
             userId,
             events.scheduledEntered(entry),

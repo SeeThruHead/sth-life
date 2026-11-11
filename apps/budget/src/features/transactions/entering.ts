@@ -18,7 +18,8 @@ const enterBudget = (budgetId: BudgetId) =>
     const copy = yield* (yield* Ynab).copy(owner)
     if (Option.exists(copy, (found) => found.budgetId === budgetId)) return
     const clock = yield* identity.dayClock(owner)
-    const today = dayOf(yield* DateTime.now, { ...clock, cutoffHour: midnight })
+    const now = yield* DateTime.now
+    const today = dayOf(now, { ...clock, cutoffHour: midnight })
 
     yield* transactions.enterDue(owner, today)
   }).pipe(

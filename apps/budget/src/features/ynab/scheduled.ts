@@ -15,7 +15,8 @@ const syncOne = (userId: UserId) =>
 export const syncEveryone = Effect.gen(function* () {
   const ynab = yield* Ynab
 
-  yield* Effect.forEach(yield* ynab.copying, syncOne, { discard: true })
+  const copying = yield* ynab.copying
+  yield* Effect.forEach(copying, syncOne, { discard: true })
 }).pipe(Effect.withSpan("ScheduledYnabSync"))
 
 export const YnabSync = Config.String("YNAB_SYNC").pipe(Config.withDefault("15 * * * *"))

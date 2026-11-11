@@ -9,7 +9,8 @@ export const layer: Layer.Layer<Today> = Layer.succeed(Today)(
     of: Effect.fnUntraced(function* () {
       const timeZone = yield* DateTime.zoneMakeNamedEffect(zoneName()).pipe(Effect.orDie)
 
-      return dayOf(yield* DateTime.now, { timeZone, cutoffHour: DayCutoffHour.make(2) })
+      const now = yield* DateTime.now
+      return dayOf(now, { timeZone, cutoffHour: DayCutoffHour.make(2) })
     })
   })
 )
