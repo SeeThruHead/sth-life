@@ -55,7 +55,8 @@ export const disconnectBudget = Effect.fnUntraced(function* () {
 export const getBudgetConnection = Effect.fnUntraced(function* () {
   const { userId, budget } = yield* caller
 
-  return Option.getOrNull(yield* budget.connection(userId))
+  const connection = yield* budget.connection(userId)
+  return Option.getOrNull(connection)
 })
 
 export const fetchBudget = Effect.fnUntraced(function* () {
@@ -158,7 +159,8 @@ export const setBudgetSync = Effect.fnUntraced(function* (input: Action.Input<ty
   yield* budget.setSync(userId, input)
   if (input.keepInStep) yield* (yield* Outbox).enqueue(Budget.keepInStep, { userId, force: false })
 
-  return Option.getOrNull(yield* budget.connection(userId))
+  const connection = yield* budget.connection(userId)
+  return Option.getOrNull(connection)
 })
 
 export const keepBudgetInStep = Effect.fnUntraced(function* () {

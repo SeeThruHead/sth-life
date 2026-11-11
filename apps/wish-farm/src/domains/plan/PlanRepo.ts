@@ -85,23 +85,31 @@ export class PlanRepo extends Context.Service<
           const open = <S extends Schema.Top>(table: string, schema: S) =>
             read(store, `SELECT data FROM ${table} WHERE closed_on IS NULL ORDER BY rowid`, {}, Rows(schema))
 
+          const schedule = yield* setting("schedule", PaySchedule)
+          const cash = yield* setting("cash", Cash)
+          const lumpSums = yield* open("plan_lump_sums", LumpSum)
+          const incomes = yield* open("plan_incomes", Income)
+          const expenses = yield* open("plan_expenses", Expense)
+          const wishes = yield* open("plan_wishes", Wish)
+          const allocation = yield* setting("allocation", Allocation)
+          const picks = yield* read(
+            store,
+            "SELECT data FROM plan_settings WHERE key LIKE 'pick:%' ORDER BY key",
+            {},
+            Setting(PurchasePick)
+          )
+          const unmatched = yield* setting("unmatched", Schema.Array(TaggedPurchase))
+
           return {
-            schedule: first(yield* setting("schedule", PaySchedule)),
-            cash: first(yield* setting("cash", Cash)),
-            lumpSums: (yield* open("plan_lump_sums", LumpSum)).map((row) => row.data),
-            incomes: (yield* open("plan_incomes", Income)).map((row) => row.data),
-            expenses: (yield* open("plan_expenses", Expense)).map((row) => row.data),
-            wishes: (yield* open("plan_wishes", Wish))
-              .map((row) => row.data)
-              .toSorted((a, b) => a.priority - b.priority),
-            allocation: first(yield* setting("allocation", Allocation)),
-            picks: (yield* read(
-              store,
-              "SELECT data FROM plan_settings WHERE key LIKE 'pick:%' ORDER BY key",
-              {},
-              Setting(PurchasePick)
-            )).map((row) => row.data),
-            unmatched: Option.getOrElse(first(yield* setting("unmatched", Schema.Array(TaggedPurchase))), () => [])
+            schedule: first(schedule),
+            cash: first(cash),
+            lumpSums: lumpSums.map((row) => row.data),
+            incomes: incomes.map((row) => row.data),
+            expenses: expenses.map((row) => row.data),
+            wishes: wishes.map((row) => row.data).toSorted((a, b) => a.priority - b.priority),
+            allocation: first(allocation),
+            picks: picks.map((row) => row.data),
+            unmatched: Option.getOrElse(first(unmatched), () => [])
           }
         },
         repoError,

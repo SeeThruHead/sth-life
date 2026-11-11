@@ -15,7 +15,8 @@ const refreshOne = (userId: UserId) =>
 export const refreshEveryone = Effect.gen(function* () {
   const budget = yield* Budget
 
-  yield* Effect.forEach(yield* budget.connectedUsers, refreshOne, { discard: true })
+  const connectedUsers = yield* budget.connectedUsers
+  yield* Effect.forEach(connectedUsers, refreshOne, { discard: true })
 }).pipe(Effect.withSpan("ScheduledBudgetRefresh"))
 
 export const BudgetRefresh = Config.String("BUDGET_REFRESH").pipe(Config.withDefault("0 * * * *"))

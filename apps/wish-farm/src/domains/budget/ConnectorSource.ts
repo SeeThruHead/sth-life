@@ -306,7 +306,8 @@ export const sourceOver = (calls: BudgetCalls, commandIds: Effect.Effect<Command
 
   const apply = Effect.fn("ConnectorSource.apply")(function* (person: Person, change: Change) {
     yield* Effect.annotateCurrentSpan({ "budget.change": change._tag })
-    yield* write(calls, person, yield* commandIds, change)
+    const ids = yield* commandIds
+    yield* write(calls, person, ids, change)
   }, Effect.mapError(unavailable))
 
   const assign = Effect.fn("ConnectorSource.assign")(function* (person: Person, assigning: Assigning) {

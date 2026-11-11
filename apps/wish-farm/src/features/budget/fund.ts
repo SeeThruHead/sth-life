@@ -25,9 +25,10 @@ const chosen = Effect.fnUntraced(function* (userId: UserId, funding: Funding) {
   const plan = yield* Plan
   const identity = yield* Identity
   const today = yield* identity.today(userId)
-  const wish = yield* Effect.fromOption(
-    Option.fromNullishOr(wishFundedNow(yield* plan.saved(userId), funding.kind, today))
-  ).pipe(Effect.mapError(() => refused(`no ${funding.kind} is being funded`)))
+  const saved = yield* plan.saved(userId)
+  const wish = yield* Effect.fromOption(Option.fromNullishOr(wishFundedNow(saved, funding.kind, today))).pipe(
+    Effect.mapError(() => refused(`no ${funding.kind} is being funded`))
+  )
   const snapshot = yield* budget.snapshot(userId, null).pipe(Effect.mapError((error) => refused(error.reason)))
   const wishCategories = yield* Effect.fromOption(snapshot).pipe(
     Effect.mapError(() => refused("no budget is connected"))

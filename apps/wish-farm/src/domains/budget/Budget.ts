@@ -102,7 +102,8 @@ export class Budget extends Context.Service<
         const resolver = yield* ActorResolver
 
         const personFor = Effect.fnUntraced(function* (userId: UserId) {
-          const subject = yield* Effect.fromOption(yield* resolver.subjectOf(userId)).pipe(
+          const found = yield* resolver.subjectOf(userId)
+          const subject = yield* Effect.fromOption(found).pipe(
             Effect.mapError(() => new BudgetUnavailable({ reason: "that person isn't known here" }))
           )
 
@@ -110,13 +111,15 @@ export class Budget extends Context.Service<
         })
 
         const verify = Effect.fn("Budget.verify")(function* (userId: UserId, token: string) {
-          const connected = yield* source.connect(yield* personFor(userId), token)
+          const person = yield* personFor(userId)
+          const connected = yield* source.connect(person, token)
 
           return { planName: connected.planName }
         })
 
         const remember = Effect.fn("Budget.remember")(function* (userId: UserId, verified: Verified) {
-          const connectedAt = DateTime.formatIso(yield* DateTime.now)
+          const now = yield* DateTime.now
+          const connectedAt = DateTime.formatIso(now)
           yield* repo.connect(userId, {
             source: source.kind,
             planId: "",
@@ -125,7 +128,9 @@ export class Budget extends Context.Service<
             connectedAt
           })
 
-          return viewOf(yield* Effect.orDie(Effect.fromOption(yield* repo.connection(userId))))
+          const stored = yield* repo.connection(userId)
+          const connection = yield* Effect.orDie(Effect.fromOption(stored))
+          return viewOf(connection)
         }, Effect.orDie)
 
         const disconnect = Effect.fn("Budget.disconnect")(function* (userId: UserId) {
@@ -140,19 +145,23 @@ export class Budget extends Context.Service<
         }, Effect.orDie)
 
         const connected = Effect.fnUntraced(function* (userId: UserId) {
-          return Option.isSome(yield* repo.connection(userId).pipe(Effect.orDie))
+          const stored = yield* repo.connection(userId).pipe(Effect.orDie)
+          return Option.isSome(stored)
         })
 
         const snapshot = Effect.fn("Budget.snapshot")(function* (userId: UserId, since: Day | null) {
           if (!(yield* connected(userId))) return Option.none()
 
-          return Option.some(yield* source.snapshot(yield* personFor(userId), since))
+          const person = yield* personFor(userId)
+          const latest = yield* source.snapshot(person, since)
+          return Option.some(latest)
         })
 
         const apply = Effect.fn("Budget.apply")(function* (userId: UserId, change: Change) {
           if (!(yield* connected(userId))) return yield* new BudgetUnavailable({ reason: "no budget is connected" })
 
-          yield* source.apply(yield* personFor(userId), change)
+          const person = yield* personFor(userId)
+          yield* source.apply(person, change)
         })
 
         const move = Effect.fn("Budget.move")(function* (userId: UserId, moving: Moving) {
@@ -184,7 +193,8 @@ export class Budget extends Context.Service<
         const ensureCategory = Effect.fn("Budget.ensureCategory")(function* (userId: UserId, ensuring: Ensuring) {
           if (!(yield* connected(userId))) return yield* new BudgetUnavailable({ reason: "no budget is connected" })
 
-          return yield* source.ensureCategory(yield* personFor(userId), ensuring)
+          const person = yield* personFor(userId)
+          return yield* source.ensureCategory(person, ensuring)
         })
 
         const hold = Effect.fn("Budget.hold")(function* (holdId: string) {
@@ -206,7 +216,8 @@ export class Budget extends Context.Service<
           const token = yield* vault
             .open(stored.value.sealedToken)
             .pipe(Effect.mapError((error) => new BudgetUnavailable({ reason: error.message })))
-          yield* source.connect(yield* personFor(userId), token)
+          const person = yield* personFor(userId)
+          yield* source.connect(person, token)
           yield* repo.clearToken(userId).pipe(Effect.orDie)
         })
 

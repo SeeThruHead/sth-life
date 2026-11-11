@@ -38,7 +38,9 @@ const candidate = Effect.fnUntraced(function* (
 ) {
   const plan = yield* Plan
   const identity = yield* Identity
-  const wish = wishFundedNow(yield* plan.saved(userId), kind, yield* identity.today(userId))
+  const saved = yield* plan.saved(userId)
+  const today = yield* identity.today(userId)
+  const wish = wishFundedNow(saved, kind, today)
   const categoryId = wish === undefined ? undefined : farmCategoryOf(categories)(wish.name)
 
   if (wish === undefined) return undefined
@@ -55,7 +57,8 @@ const recorded = Effect.fnUntraced(function* (userId: UserId, holding: Holding) 
   const existing = yield* budget.hold(holding.holdId)
   if (Option.isSome(existing)) return existing.value
   const identity = yield* Identity
-  const month = monthStart(yield* identity.today(userId))
+  const today = yield* identity.today(userId)
+  const month = monthStart(today)
   const categories = yield* categoriesFor(userId)
   const treat = (yield* candidate(userId, "treat", categories)) ?? { wishName: "", categoryId: "", balance: 0 }
   const amount = heldOf(holding.amount, treat.balance)
@@ -112,7 +115,8 @@ const settlementOf = Effect.fnUntraced(function* (userId: UserId, hold: Hold, pe
     { treat: yield* candidate(userId, "treat", categories), saving: yield* candidate(userId, "saving", categories) },
     heldFrom
   )
-  const settlement = { ...destination, month: monthStart(yield* identity.today(userId)) }
+  const today = yield* identity.today(userId)
+  const settlement = { ...destination, month: monthStart(today) }
   yield* budget.settleHold(hold.holdId, settlement)
 
   return settlement
@@ -121,9 +125,8 @@ const settlementOf = Effect.fnUntraced(function* (userId: UserId, hold: Hold, pe
 export const settleHold = Effect.fn("SettleHold")(function* (settling: Settling) {
   const userId = yield* userFor(settling.person)
   const budget = yield* Budget
-  const hold = yield* Effect.fromOption(yield* budget.hold(settling.holdId)).pipe(
-    Effect.mapError(() => refused("nothing was held for that week"))
-  )
+  const found = yield* budget.hold(settling.holdId)
+  const hold = yield* Effect.fromOption(found).pipe(Effect.mapError(() => refused("nothing was held for that week")))
   if (hold.amount === 0) return { amount: 0, to: null, wishName: null }
   const settlement = yield* settlementOf(userId, hold, settling.perfect)
   yield* moved(

@@ -11,7 +11,6 @@ export const userFor = Effect.fnUntraced(function* (person: Internal.Person) {
     Effect.mapError(() => refused("that person doesn't use Wish Farm"))
   )
 
-  return yield* Effect.fromOption(yield* resolver.userOf(subject)).pipe(
-    Effect.mapError(() => refused("that person doesn't use Wish Farm"))
-  )
+  const user = yield* resolver.userOf(subject)
+  return yield* Effect.fromOption(user).pipe(Effect.mapError(() => refused("that person doesn't use Wish Farm")))
 })

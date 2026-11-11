@@ -16,7 +16,8 @@ export const handingOver = Layer.effectDiscard(
     const budget = yield* Budget
     const outbox = yield* Outbox
 
-    yield* Effect.forEach(yield* budget.tokenHolders, (userId) => outbox.enqueue(Budget.handingOver, { userId }), {
+    const tokenHolders = yield* budget.tokenHolders
+    yield* Effect.forEach(tokenHolders, (userId) => outbox.enqueue(Budget.handingOver, { userId }), {
       discard: true
     })
   })

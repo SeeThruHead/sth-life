@@ -42,8 +42,9 @@ const round = Effect.fnUntraced(function* (userId: UserId, today: Day) {
     .snapshot(userId, since)
     .pipe(Effect.flatMap((found) => Effect.orDie(Effect.fromOption(found))))
 
+  const wantedPlan = yield* wanted(userId, today)
   return syncPlan(
-    yield* wanted(userId, today),
+    wantedPlan,
     snapshot,
     monthStart(today),
     endedSchedules(saved.expenses, today),
@@ -73,7 +74,8 @@ const settle: (
 const run = Effect.fnUntraced(function* (job: Job) {
   const budget = yield* Budget
   const identity = yield* Identity
-  const connection = Option.getOrNull(yield* budget.connection(job.userId))
+  const found = yield* budget.connection(job.userId)
+  const connection = Option.getOrNull(found)
   if (connection === null) return
   if (!job.force && !connection.keepInStep) return
   const today = yield* identity.today(job.userId)
