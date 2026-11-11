@@ -38,7 +38,7 @@ import * as IncomeExpenseUi from "../pages/reports/update.ts"
 import * as Start from "../pages/start/update.ts"
 import * as Commands from "./commands.ts"
 import { Message } from "./messages.ts"
-import { ready, shownMonth } from "./model.ts"
+import { entrySaving, ready, shownMonth } from "./model.ts"
 import type { BudgetData, Data, Destination, Model, Ready } from "./model.ts"
 
 export type Phone =
@@ -181,7 +181,7 @@ const fetchingFor = (budget: BudgetData, payee: string) => {
 const entryOut = (session: Ready, out: EntryUi.OutMessage, budget: BudgetData, month: Option.Option<Month>): Step =>
   EntryUi.OutMessage.match<Step>(out, {
     Record: (recorded) => ({
-      session: withEntry(session, Option.none()),
+      session,
       commands: [
         ...fetchingFor(budget, recorded.payee),
         Commands.RecordEntry({
@@ -445,6 +445,48 @@ const pickedTravel = (model: Model, text: string): Return => {
   })
 }
 
+const andThen = (step: Step, next: (session: Ready) => Step): Step => {
+  const after = next(step.session)
+
+  return { session: after.session, commands: [...(step.commands ?? []), ...(after.commands ?? [])] }
+}
+
+const whenSaving =
+  (saving: (ui: Ready["ui"]) => boolean, settle: (session: Ready) => Step) =>
+  (session: Ready): Step =>
+    saving(session.ui) ? settle(session) : { session }
+
+type SaveOutcome = {
+  readonly account: AccountUi.Message
+  readonly budget: BudgetUi.Message
+  readonly entry: EntryUi.Message
+}
+
+const saveLanded: SaveOutcome = {
+  account: AccountUi.Message.SaveLanded(),
+  budget: BudgetUi.Message.SaveLanded(),
+  entry: EntryUi.Message.SaveLanded()
+}
+
+const saveFailed: SaveOutcome = {
+  account: AccountUi.Message.SaveFailed(),
+  budget: BudgetUi.Message.SaveFailed(),
+  entry: EntryUi.Message.SaveFailed()
+}
+
+const settledSaves = (session: Ready, outcome: SaveOutcome): Step =>
+  [
+    whenSaving(
+      (ui) => ui.account.saving,
+      (open) => register(open, outcome.account)
+    ),
+    whenSaving(
+      (ui) => ui.budget.saving !== null,
+      (open) => budgetScreen(open, outcome.budget)
+    ),
+    whenSaving(entrySaving, (open) => entryStep(open, outcome.entry))
+  ].reduce(andThen, { session })
+
 const inRegister = (session: Ready): Ready => {
   if (session.at._tag === "Account") return session
   if (session.at._tag === "Accounts") return session
@@ -547,7 +589,11 @@ export const update = (model: Model, message: Message): Return =>
     DemoModeChanged: ({ on }) => ({ model: { ...model, demo: on } }),
     Authenticated: () => ({ model: { ...model, session: { _tag: "Loading" } }, commands: [Commands.LoadAll()] }),
     Failed: ({ error }) => {
-      const settled = onReady(model, (session) => settings(startSettled(session), Settings.Message.YnabSettled()))
+      const settled = onReady(model, (session) =>
+        andThen(settings(startSettled(session), Settings.Message.YnabSettled()), (next) =>
+          settledSaves(next, saveFailed)
+        )
+      )
 
       return {
         model: { ...settled.model, notice: Option.some(error) },
@@ -558,7 +604,9 @@ export const update = (model: Model, message: Message): Return =>
     Navigated: ({ destination }) => onReady(model, (session) => ({ session: navigated(session, destination) })),
     BudgetRead: ({ budget }) => onReady(model, (session) => budgetRead(session, budget)),
     Changed: ({ budget, history }) => {
-      const read = onReady(model, (session) => budgetRead(session, budget))
+      const read = onReady(model, (session) =>
+        andThen(budgetRead(session, budget), (next) => settledSaves(next, saveLanded))
+      )
 
       return { ...read, model: { ...read.model, history } }
     },

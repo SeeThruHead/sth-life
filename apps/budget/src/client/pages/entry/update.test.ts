@@ -55,6 +55,8 @@ const untouchedWhilePicking: ReadonlyArray<Message> = [
   Message.ChoseCategory({ key: "ready" }),
   Message.ChoseFirstCategory({ orClose: true }),
   Message.Saved(),
+  Message.SaveLanded(),
+  Message.SaveFailed(),
   Message.Focused(),
   Message.UsedSite(),
   Message.UsedEmoji({ emoji: "🛒" }),
@@ -307,6 +309,16 @@ describe("entering the amount", () => {
       })
     ])
     expect(received.out[0]).toMatchObject({ amount: 1_250_000, placement: { _tag: "ReadyToAssign" } })
+  })
+
+  it("stays open while the entry is saving, then closes once it lands or reopens for another try if it fails", () => {
+    const sending = run(entering("Loblaws"), [Message.TypedAmount({ text: "8" }), Message.Saved()])
+
+    expect(fieldsOf(sending.model).saving).toBe(true)
+    expect(run(sending.model, [Message.Saved()]).out).toEqual([])
+    expect(run(sending.model, [Message.SaveLanded()]).out).toEqual([OutMessage.Close()])
+    expect(fieldsOf(run(sending.model, [Message.SaveFailed()]).model).saving).toBe(false)
+    expect(run(entering("Loblaws"), [Message.SaveLanded()]).out).toEqual([])
   })
 
   it("goes back to the payees or closes, and ignores what belongs to the grid", () => {

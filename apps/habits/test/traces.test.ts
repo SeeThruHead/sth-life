@@ -44,7 +44,8 @@ const seedingDashboards = [
   ...Array.from({ length: 2 }, () => [
     "Dashboards.seedDefaults > Dashboards.create",
     "Dashboards.seedDefaults > Dashboards.create > DashboardsRepo.insert",
-    "Dashboards.seedDefaults > Dashboards.create > DashboardsRepo.insert > LiveStore.commit"
+    "Dashboards.seedDefaults > Dashboards.create > DashboardsRepo.insert > LiveStore.commit",
+    "Dashboards.seedDefaults > Dashboards.create > DashboardsRepo.insert > LiveStore.reachedLeader"
   ]).flat()
 ]
 

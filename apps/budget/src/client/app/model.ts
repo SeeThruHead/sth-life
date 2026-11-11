@@ -61,6 +61,11 @@ export const initialUi: Ui = {
   entry: Option.none()
 }
 
+export const entrySaving = (ui: Ui): boolean =>
+  Option.exists(ui.entry, (entry) => entry._tag === "Entering" && entry.saving)
+
+export const savingIn = (ui: Ui): boolean => ui.account.saving || ui.budget.saving !== null || entrySaving(ui)
+
 export const History = Schema.Struct({ canUndo: Schema.Boolean, canRedo: Schema.Boolean })
 export type History = typeof History.Type
 

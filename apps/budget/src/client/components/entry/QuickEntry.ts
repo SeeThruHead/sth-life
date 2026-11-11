@@ -514,6 +514,7 @@ export type EntryProps<M> = {
   readonly memo: string
   readonly cleared: boolean
   readonly error: string | null
+  readonly saving: boolean
   readonly messages: {
     readonly back: M
     readonly amount: (text: string) => M
@@ -618,7 +619,10 @@ export const QuickEntryForm = <M>(h: HtmlBuilder<M>, props: EntryProps<M>): Html
         ...(props.error === null ? [] : [h.p([...sx(h, styles.error), h.Role("alert")], [props.error])])
       ]),
       h.div(sx(h, styles.footer), [
-        h.button([...sx(h, styles.save), h.Type("button"), h.OnClick(props.messages.save)], ["Save"])
+        h.button(
+          [...sx(h, styles.save), h.Type("button"), h.Disabled(props.saving), h.OnClick(props.messages.save)],
+          [props.saving ? "Saving…" : "Save"]
+        )
       ])
     ]
   )

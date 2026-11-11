@@ -27,7 +27,7 @@ import * as SamplePayees from "../sample/payees.ts"
 import * as Sample from "../sample/sample.ts"
 import * as SampleAccounts from "../sample/accounts.ts"
 import { Message } from "./messages.ts"
-import { initial } from "./model.ts"
+import { initial, savingIn } from "./model.ts"
 import type { Model, Ready } from "./model.ts"
 import { init, update } from "./update.ts"
 import type { Return } from "./update.ts"
@@ -300,7 +300,8 @@ describe("the shell", () => {
       toEntry(EntryUi.Message.Saved())
     ])
     assert.deepStrictEqual([names(known), names(unknown)], [["FetchSiteIcons", "RecordEntry"], ["RecordEntry"]])
-    assert.isTrue([saved, closed].every((done) => Option.isNone(sessionOf(done.model).ui.entry)))
+    assert.isTrue(savingIn(sessionOf(saved.model).ui))
+    assert.isTrue(Option.isNone(sessionOf(closed.model).ui.entry))
     assert.deepStrictEqual(names(typed), [])
     assert.deepStrictEqual(update(loaded, toEntry(EntryUi.Message.Closed())).model, loaded)
     assert.deepStrictEqual(update(loaded, Message.IconsAsked()).model, loaded)
@@ -934,3 +935,59 @@ describe("saving in the register", () => {
 
 const unstartedWith = (budget: Option.Option<typeof Sample.budget>) =>
   update(desk, Message.Loaded({ data: Sample.data(undefined, Sample.copying, budget) })).model
+
+describe("an editor waits for its save", () => {
+  const started = loadedOn(desk)
+  const first = required(Sample.budget.accounts[0])
+  const categoryId = required(required(Sample.budget.groups[0]).categories[0]).id
+  const loblaws = required(SamplePayees.payees.find((payee) => payee.name === "Loblaws")).id
+  const landed = Message.Changed({ budget: Option.some(Sample.budget), history: { canUndo: true, canRedo: false } })
+  const inAccount = update(started, Message.Navigated({ destination: { _tag: "Account", accountId: first.id } })).model
+  const registerSave = editing(inAccount, [
+    Editor.EditorMessage.TypedPayee({ text: "Corner Store" }),
+    Editor.EditorMessage.TypedOutflow({ text: "45.50" })
+  ]).model
+  const budgetSave = run(started, [
+    Message.GotBudget({ message: BudgetUi.Message.StartedAssigning({ categoryId }) }),
+    Message.GotBudget({ message: BudgetUi.Message.Typed({ text: "400" }) }),
+    Message.GotBudget({ message: BudgetUi.Message.Saved() })
+  ]).model
+  const entrySave = run(started, [
+    Message.OpenedEntry(),
+    Message.GotEntry({ message: EntryUi.Message.Chose({ payeeId: loblaws }) }),
+    Message.GotEntry({ message: EntryUi.Message.TypedAmount({ text: "12" }) }),
+    Message.GotEntry({ message: EntryUi.Message.Saved() })
+  ]).model
+  const saves = [registerSave, budgetSave, entrySave]
+
+  it("keeps the editor open while its save is on the way, and closes it once the save lands", () => {
+    assert.isTrue(saves.every((model) => savingIn(sessionOf(model).ui)))
+    const after = saves.map((model) => sessionOf(update(model, landed).model).ui)
+
+    assert.isTrue(after.every((ui) => !savingIn(ui)))
+    assert.deepStrictEqual(
+      after.map((ui) => [Option.isSome(ui.account.editing), ui.budget.opened._tag, Option.isSome(ui.entry)]),
+      [
+        [false, "Closed", false],
+        [false, "Closed", false],
+        [false, "Closed", false]
+      ]
+    )
+    assert.isFalse(savingIn(sessionOf(started).ui))
+    assert.deepStrictEqual(sessionOf(update(started, landed).model).ui, sessionOf(started).ui)
+  })
+
+  it("leaves the editor open with what was typed when its save fails", () => {
+    const after = saves.map((model) => sessionOf(update(model, Message.Failed({ error: "down" })).model).ui)
+
+    assert.isTrue(after.every((ui) => !savingIn(ui)))
+    assert.deepStrictEqual(
+      after.map((ui) => [Option.isSome(ui.account.editing), ui.budget.opened._tag, Option.isSome(ui.entry)]),
+      [
+        [true, "Closed", false],
+        [false, "Assigning", false],
+        [false, "Closed", true]
+      ]
+    )
+  })
+})

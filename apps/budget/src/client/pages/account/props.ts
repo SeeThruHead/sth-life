@@ -191,7 +191,8 @@ const payeesOf = (page: Page): ReadonlyArray<string> => [
 
 const placeholder = (was: number, label: string): string => (was > 0 ? money(was) : label)
 
-export const editorView = (page: Page, draft: Draft): EditorView => ({
+export const editorView = (page: Page, draft: Draft, saving = false): EditorView => ({
+  saving,
   date: draft.date,
   payee: draft.payee,
   payees: payeesOf(page),
@@ -242,7 +243,7 @@ const lineOf = (page: Page, ui: Model, transaction: Transaction): Line =>
         _tag: "Editing",
         id: transaction.id,
         selected: ui.selected.includes(transaction.id),
-        editor: editorView(page, draft)
+        editor: editorView(page, draft, ui.saving)
       })
     }
   )

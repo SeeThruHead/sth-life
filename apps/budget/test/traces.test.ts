@@ -259,7 +259,8 @@ describe("traces", () => {
           "AddCategory",
           inTransaction(under("Configuration.addCategory", [...storedRead, "ConfigurationRepo.record"]))
         ),
-        "AddCategory > LiveStore.commit"
+        "AddCategory > LiveStore.commit",
+        "AddCategory > LiveStore.reachedLeader"
       ])
     }).pipe(Effect.provide(Traced))
   )
@@ -285,7 +286,8 @@ describe("traces", () => {
             ])
           )
         ),
-        "SetCategoryHidden > LiveStore.commit"
+        "SetCategoryHidden > LiveStore.commit",
+        "SetCategoryHidden > LiveStore.reachedLeader"
       ])
     }).pipe(Effect.provide(Traced))
   )
@@ -302,7 +304,8 @@ describe("traces", () => {
           "SetEnteredCleared",
           inTransaction(under("Configuration.setEnteredCleared", [...storedRead, "ConfigurationRepo.record"]))
         ),
-        "SetEnteredCleared > LiveStore.commit"
+        "SetEnteredCleared > LiveStore.commit",
+        "SetEnteredCleared > LiveStore.reachedLeader"
       ])
     }).pipe(Effect.provide(Traced))
   )
@@ -329,7 +332,8 @@ describe("traces", () => {
             ])
           )
         ),
-        "SetTarget > LiveStore.commit"
+        "SetTarget > LiveStore.commit",
+        "SetTarget > LiveStore.reachedLeader"
       ])
       const snoozeTrace = yield* traceOf(
         Configuration.snoozeTarget.run({ categoryId: rent.id, month: Month.make("2026-10") }).pipe(run)
@@ -344,7 +348,8 @@ describe("traces", () => {
             ])
           )
         ),
-        "SnoozeTarget > LiveStore.commit"
+        "SnoozeTarget > LiveStore.commit",
+        "SnoozeTarget > LiveStore.reachedLeader"
       ])
     }).pipe(Effect.provide(Traced))
   )
@@ -382,7 +387,8 @@ describe("traces", () => {
             ...under("Transactions.move", ["TransactionsRepo.record"])
           ])
         ),
-        "MoveMoney > LiveStore.commit"
+        "MoveMoney > LiveStore.commit",
+        "MoveMoney > LiveStore.reachedLeader"
       ])
       const across = yield* traceOf(
         Money.moveMoney
@@ -422,7 +428,8 @@ describe("traces", () => {
               ])
             ])
           ),
-          "MoveMoney > LiveStore.commit"
+          "MoveMoney > LiveStore.commit",
+          "MoveMoney > LiveStore.reachedLeader"
         ]
       )
     }).pipe(Effect.provide(Traced))
@@ -466,7 +473,8 @@ describe("traces", () => {
             ])
           ])
         ),
-        "RecordTransaction > LiveStore.commit"
+        "RecordTransaction > LiveStore.commit",
+        "RecordTransaction > LiveStore.reachedLeader"
       ])
     }).pipe(Effect.provide(Traced))
   )
@@ -510,7 +518,8 @@ describe("traces", () => {
               ...under("Transactions.schedule", ["TransactionsRepo.record"])
             ])
           ),
-          "ScheduleTransaction > LiveStore.commit"
+          "ScheduleTransaction > LiveStore.commit",
+          "ScheduleTransaction > LiveStore.reachedLeader"
         ])
         assert.deepStrictEqual(entered, [
           ...under(
@@ -526,7 +535,8 @@ describe("traces", () => {
               ])
             ])
           ),
-          "EnterScheduled > LiveStore.commit"
+          "EnterScheduled > LiveStore.commit",
+          "EnterScheduled > LiveStore.reachedLeader"
         ])
       }).pipe(Effect.provide(Traced))
   )
@@ -568,7 +578,8 @@ describe("traces", () => {
             ...under("Transactions.applyAssignments", ["TransactionsRepo.record"])
           ])
         ),
-        "AutoAssign > LiveStore.commit"
+        "AutoAssign > LiveStore.commit",
+        "AutoAssign > LiveStore.reachedLeader"
       ])
     }).pipe(Effect.provide(Traced))
   )
@@ -597,7 +608,8 @@ describe("traces", () => {
             ...under("Configuration.setAccountClosed", [...storedRead, "ConfigurationRepo.record"])
           ])
         ),
-        "CloseAccount > LiveStore.commit"
+        "CloseAccount > LiveStore.commit",
+        "CloseAccount > LiveStore.reachedLeader"
       ])
       const reopenTrace = yield* traceOf(Configuration.reopenAccount.run({ accountId: savings.id }).pipe(run))
       assert.deepStrictEqual(reopenTrace, [
@@ -605,7 +617,8 @@ describe("traces", () => {
           "ReopenAccount",
           inTransaction([...under("Configuration.setAccountClosed", [...storedRead, "ConfigurationRepo.record"])])
         ),
-        "ReopenAccount > LiveStore.commit"
+        "ReopenAccount > LiveStore.commit",
+        "ReopenAccount > LiveStore.reachedLeader"
       ])
     }).pipe(Effect.provide(Traced))
   )
@@ -636,7 +649,8 @@ describe("traces", () => {
             ])
           ])
         ),
-        "ReconcileAccount > LiveStore.commit"
+        "ReconcileAccount > LiveStore.commit",
+        "ReconcileAccount > LiveStore.reachedLeader"
       ])
     }).pipe(Effect.provide(Traced))
   )
@@ -662,7 +676,8 @@ describe("traces", () => {
               ])
             )
           ),
-          "PinPayee > LiveStore.commit"
+          "PinPayee > LiveStore.commit",
+          "PinPayee > LiveStore.reachedLeader"
         ])
         const iconsTrace = yield* traceOf(
           TransactionActions.fetchSiteIcons.run({ domains: [Domain.make("loblaws.ca")] }).pipe(run)
@@ -700,7 +715,8 @@ describe("traces", () => {
         ),
         "OpenAccount > LiveStore.commit",
         "OpenAccount > LiveStore.commit",
-        "OpenAccount > LiveStore.commit"
+        "OpenAccount > LiveStore.commit",
+        "OpenAccount > LiveStore.reachedLeader"
       ])
     }).pipe(Effect.provide(Traced))
   )
@@ -738,7 +754,8 @@ describe("traces", () => {
             ...under("Transactions.transfer", ["TransactionsRepo.record"])
           ])
         ),
-        "RecordTransfer > LiveStore.commit"
+        "RecordTransfer > LiveStore.commit",
+        "RecordTransfer > LiveStore.reachedLeader"
       ])
     }).pipe(Effect.provide(Traced))
   )
@@ -770,7 +787,8 @@ describe("traces", () => {
               ...under("Configuration.createBudget", [...storedRead, "ConfigurationRepo.record"])
             ])
           ),
-          "NewBudget > LiveStore.commit"
+          "NewBudget > LiveStore.commit",
+          "NewBudget > LiveStore.reachedLeader"
         ])
         const added = (yield* Budgets.listBudgets.run({}).pipe(run)).open
         const openBudgetTrace = yield* traceOf(Budgets.openBudget.run({ budgetId: added }).pipe(run))

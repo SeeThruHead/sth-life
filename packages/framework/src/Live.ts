@@ -1,5 +1,5 @@
 import type { Store } from "@livestore/livestore"
-import { Context, Effect, Option, Ref, Schema } from "effect"
+import { Context, Effect, Option, Ref, Schema, Stream } from "effect"
 import type { Event, Reverse } from "./Reversal.ts"
 import { Stores } from "./Stores.ts"
 import type { StoreId } from "@sth-life/kernel/Ids.ts"
@@ -69,6 +69,17 @@ const commitNow = (store: Store, events: ReadonlyArray<Event>): Effect.Effect<vo
     catch: (cause) => new LiveError({ cause })
   }).pipe(Effect.withSpan("LiveStore.commit"))
 
+const leaderWait = "5 seconds"
+
+const reachedLeader = (store: Store): Effect.Effect<void> =>
+  store.syncStatusStream().pipe(
+    Stream.filter((status) => status.isSynced),
+    Stream.runHead,
+    Effect.timeoutOption(leaderWait),
+    Effect.asVoid,
+    Effect.withSpan("LiveStore.reachedLeader")
+  )
+
 const committed = (store: Store, events: ReadonlyArray<Event>): Effect.Effect<void, LiveError> =>
   Effect.flatMap(
     Recording,
@@ -76,7 +87,7 @@ const committed = (store: Store, events: ReadonlyArray<Event>): Effect.Effect<vo
       onNone: () => commitNow(store, events),
       onSome: (recorder) => recorded(store, events, recorder).pipe(Effect.withSpan("LiveStore.commit"))
     })
-  )
+  ).pipe(Effect.andThen(reachedLeader(store)))
 
 export const commit = (store: Store, ...events: ReadonlyArray<Event>): Effect.Effect<void, LiveError> =>
   Effect.flatMap(
@@ -93,6 +104,7 @@ export const afterSuccess = Effect.fnUntraced(function* <A, E, R>(effect: Effect
   const deferred = yield* Ref.get(pending)
 
   yield* Effect.forEach(deferred, (item) => commitNow(item.store, item.events), { discard: true }).pipe(Effect.orDie)
+  yield* Effect.forEach(new Set(deferred.map((item) => item.store)), reachedLeader, { discard: true })
 
   return result
 })

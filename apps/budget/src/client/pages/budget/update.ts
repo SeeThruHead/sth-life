@@ -79,6 +79,9 @@ export type Inspector = typeof Inspector.Type
 
 const freshInspector: Inspector = { closed: ["notes"], editing: Option.none(), note: Option.none() }
 
+export const Saving = Schema.NullOr(Schema.Literals(["opened", "target"]))
+export type Saving = typeof Saving.Type
+
 export const Scope = Schema.Literals(["all", "selected"])
 export type Scope = typeof Scope.Type
 
@@ -105,7 +108,8 @@ export const Model = Schema.Struct({
   dragging: Schema.Option(Drag),
   over: Schema.Option(Drop),
   showingHidden: Schema.Boolean,
-  swipe: Schema.Option(Point)
+  swipe: Schema.Option(Point),
+  saving: Saving
 })
 export type Model = typeof Model.Type
 
@@ -120,7 +124,8 @@ export const initial: Model = {
   dragging: Option.none(),
   over: Option.none(),
   showingHidden: false,
-  swipe: Option.none()
+  swipe: Option.none(),
+  saving: null
 }
 
 export const Message = defineMessageUnion({
@@ -149,6 +154,8 @@ export const Message = defineMessageUnion({
   Covered: {},
   Typed: { text: Schema.String },
   Saved: {},
+  SaveLanded: {},
+  SaveFailed: {},
   Cancelled: {},
   PressedHide: { categoryId: CategoryId },
   ToggledHidden: {},
@@ -222,6 +229,19 @@ export type Data = {
 
 const closed: Opened = { _tag: "Closed" }
 
+const keptOpen = (model: Model, saving: Exclude<Saving, null>, outMessage: OutMessage): Return => ({
+  model: { ...model, saving },
+  outMessage
+})
+
+const closedAfterSave = (model: Model): Model => {
+  if (model.saving === "opened") return { ...model, opened: closed, saving: null }
+  if (model.saving === "target")
+    return { ...model, inspector: { ...model.inspector, editing: Option.none() }, saving: null }
+
+  return model
+}
+
 const without = <A>(list: ReadonlyArray<A>, item: A): ReadonlyArray<A> => list.filter((entry) => entry !== item)
 
 const toggled = <A>(list: ReadonlyArray<A>, item: A): ReadonlyArray<A> =>
@@ -291,7 +311,7 @@ const named = (
 
   return Option.match(checked.values, {
     onNone: () => ({ model: { ...model, opened: checked.draft } }),
-    onSome: ({ name }) => ({ model: { ...model, opened: closed }, outMessage: out(name) })
+    onSome: ({ name }) => keptOpen({ ...model, opened: checked.draft }, "opened", out(name))
   })
 }
 
@@ -300,7 +320,7 @@ const groupNamed = (model: Model, opened: Extract<Opened, { readonly _tag: "Addi
 
   return Option.match(checked.values, {
     onNone: () => ({ model: { ...model, opened: checked.draft } }),
-    onSome: ({ name }) => ({ model: { ...model, opened: closed }, outMessage: OutMessage.AddGroup({ name }) })
+    onSome: ({ name }) => keptOpen({ ...model, opened: checked.draft }, "opened", OutMessage.AddGroup({ name }))
   })
 }
 
@@ -311,7 +331,7 @@ const assigned = (model: Model, data: Data, opened: Extract<Opened, { readonly _
   if (opened.text.trim() === "") return { model: next }
   if (Option.isNone(amount) || amount.value === current) return { model: next }
 
-  return { model: next, outMessage: OutMessage.Assign({ categoryId: opened.categoryId, amount: amount.value }) }
+  return keptOpen(model, "opened", OutMessage.Assign({ categoryId: opened.categoryId, amount: amount.value }))
 }
 
 const saved = (model: Model, data: Data): Return => {
@@ -332,7 +352,7 @@ const saved = (model: Model, data: Data): Return => {
   }
 }
 
-const opening = (model: Model, opened: Opened): Model => ({ ...model, opened })
+const opening = (model: Model, opened: Opened): Model => ({ ...model, opened, saving: null })
 
 const renaming = (model: Model, data: Data, categoryId: CategoryId): Model => {
   const name = categoriesOf(data.groups).find((category) => category.id === categoryId)?.name ?? ""
@@ -394,14 +414,12 @@ const coveredOut = (model: Model, data: Data): Return => {
   const cover = covered(data, opened.scope, opened.at, opened.from)
   const next = cover.done ? opening(model, closed) : { ...model, opened: { ...opened, from: "" } }
   if (cover.moves.length === 0) return { model: next }
+  const outMessage = OutMessage.Cover({
+    moves: cover.moves.map((move) => ({ ...move, amount: MovedAmount.make(move.amount) })),
+    fromMonth: opened.at
+  })
 
-  return {
-    model: next,
-    outMessage: OutMessage.Cover({
-      moves: cover.moves.map((move) => ({ ...move, amount: MovedAmount.make(move.amount) })),
-      fromMonth: opened.at
-    })
-  }
+  return cover.done ? keptOpen(model, "opened", outMessage) : { model: next, outMessage }
 }
 
 const movingOpen = (model: Model, data: Data, categoryId: CategoryId): Model => {
@@ -427,10 +445,7 @@ const moved = (model: Model, data: Data, opened: Extract<Opened, { readonly _tag
   if (Option.isNone(amount) || amount.value <= 0) return { model: next }
   if (sameEnd(ends.from, ends.to)) return { model: next }
 
-  return {
-    model: next,
-    outMessage: OutMessage.MoveMoney({ move: { ...ends, amount: MovedAmount.make(amount.value) } })
-  }
+  return keptOpen(model, "opened", OutMessage.MoveMoney({ move: { ...ends, amount: MovedAmount.make(amount.value) } }))
 }
 
 const choseOther = (model: Model, key: string): Model =>
@@ -458,10 +473,7 @@ const singleTarget = (model: Model, data: Data): Target | null =>
 const targetOut = (model: Model, target: Target | null): Return =>
   Option.match(single(model), {
     onNone: () => ({ model }),
-    onSome: (categoryId) => ({
-      model: withInspector(model, { editing: Option.none() }),
-      outMessage: OutMessage.SaveTarget({ categoryId, target })
-    })
+    onSome: (categoryId) => keptOpen(model, "target", OutMessage.SaveTarget({ categoryId, target }))
   })
 
 const assigningId = (model: Model): Option.Option<CategoryId> =>
@@ -482,7 +494,7 @@ const filled = (model: Model, data: Data): Return =>
       const short = category === undefined ? 0 : underfundedBy(neededIn(category, data.month.month), entry)
       if (short <= 0) return { model: next }
 
-      return { model: next, outMessage: OutMessage.Assign({ categoryId, amount: milliunits(entry.assigned + short) }) }
+      return keptOpen(model, "opened", OutMessage.Assign({ categoryId, amount: milliunits(entry.assigned + short) }))
     }
   })
 
@@ -613,7 +625,9 @@ const respond = (model: Model, message: Message, data: Data): Return =>
     Covered: () => coveredOut(model, data),
     ChoseMoveOther: ({ key }) => ({ model: choseOther(model, key) }),
     Typed: ({ text }) => ({ model: typed(model, text) }),
-    Saved: () => saved(model, data),
+    Saved: () => (model.saving === null ? saved(model, data) : { model }),
+    SaveLanded: () => ({ model: closedAfterSave(model) }),
+    SaveFailed: () => ({ model: { ...model, saving: null } }),
     Cancelled: () => ({ model: opening(model, closed) }),
     PressedHide: ({ categoryId }) => ({
       model: { ...opening(model, closed), selected: model.selected.filter((id) => id !== categoryId) },
@@ -636,12 +650,12 @@ const respond = (model: Model, message: Message, data: Data): Return =>
       model: withInspector(model, { closed: toggled(model.inspector.closed, section) })
     }),
     StartedTarget: () => ({
-      model: withInspector(model, { editing: Option.some(draftOf(singleTarget(model, data))) })
+      model: { ...withInspector(model, { editing: Option.some(draftOf(singleTarget(model, data))) }), saving: null }
     }),
     GotTarget: ({ message: child }) => ({
       model: withInspector(model, { editing: Option.map(model.inspector.editing, (draft) => edited(draft, child)) })
     }),
-    SavedTarget: () => savedTarget(model),
+    SavedTarget: () => (model.saving === null ? savedTarget(model) : { model }),
     PressedSnooze: () => snoozedTarget(model, data),
     PressedKey: ({ key }) => ({ model: keyed(model, key) }),
     PressedNeed: () => filled(model, data),

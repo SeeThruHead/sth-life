@@ -41,7 +41,8 @@ export const Model = Schema.Struct({
   search: Schema.String,
   reconciling: Schema.Option(Reconciling),
   closeRefused: Schema.NullOr(Milliunits),
-  closedSplits: Schema.Array(TransactionId)
+  closedSplits: Schema.Array(TransactionId),
+  saving: Schema.Boolean
 })
 export type Model = typeof Model.Type
 
@@ -55,7 +56,8 @@ export const initial: Model = {
   search: "",
   reconciling: Option.none(),
   closeRefused: null,
-  closedSplits: []
+  closedSplits: [],
+  saving: false
 }
 
 const balanceForm = Form.make({ balance: SignedMoneyInput })
@@ -86,6 +88,8 @@ export const Message = defineMessageUnion({
   GotEditor: { message: EditorMessage },
   ChoseFirstMatch: { orClose: Schema.Boolean },
   SavedEdit: { andAnother: Schema.Boolean },
+  SaveLanded: {},
+  SaveFailed: {},
   CancelledEdit: {},
   DeletedEdit: {},
   ToggledCleared: { transactionId: TransactionId },
@@ -263,7 +267,9 @@ const savedEdit = (model: Model, data: Data, andAnother: boolean): Return =>
       return Option.match(checked.saving, {
         onNone: () => ({ model: { ...model, editing: Option.some(checked.draft) } }),
         onSome: (saving) => ({
-          model: { ...model, editing: andAnother ? Option.some(newDraft(data.today)) : Option.none() },
+          model: andAnother
+            ? { ...model, editing: Option.some(newDraft(data.today)) }
+            : { ...model, editing: Option.some(checked.draft), saving: true },
           outMessage: saveOut(draft, saving)
         })
       })
@@ -348,6 +354,8 @@ export const update = (model: Model, message: Message, data: Data): Return =>
     }),
     SavedEdit: ({ andAnother }) => savedEdit(model, data, andAnother),
     PressedEnter: ({ scheduleId }) => ({ model, outMessage: OutMessage.EnterScheduled({ scheduleId }) }),
+    SaveLanded: () => ({ model: model.saving ? { ...model, editing: Option.none(), saving: false } : model }),
+    SaveFailed: () => ({ model: { ...model, saving: false } }),
     CancelledEdit: () => ({ model: { ...model, editing: Option.none() } }),
     DeletedEdit: () => deletedEdit(model),
     ToggledCleared: ({ transactionId }) => clearing(model, data, transactionId),

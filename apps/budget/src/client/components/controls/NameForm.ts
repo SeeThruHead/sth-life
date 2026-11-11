@@ -18,6 +18,7 @@ export type NameFormProps<M> = {
   readonly text: string
   readonly errors: ReadonlyArray<string>
   readonly onInput: (text: string) => M
+  readonly saving: boolean
   readonly onSave: M
   readonly onCancel: M
   readonly focus: MountAction<M>
@@ -39,6 +40,11 @@ export const NameForm = <M>(h: HtmlBuilder<M>, props: NameFormProps<M>): Html =>
     ...props.errors.map((text) => h.p([...sx(h, styles.error), h.Role("alert")], [text])),
     h.div(sx(h, styles.actions), [
       SmallButton(h, { label: "Cancel", onPress: props.onCancel, tone: "quiet" }),
-      SmallButton(h, { label: "Save", onPress: props.onSave, tone: "primary" })
+      SmallButton(h, {
+        label: props.saving ? "Saving…" : "Save",
+        onPress: props.onSave,
+        tone: "primary",
+        disabled: props.saving
+      })
     ])
   ])

@@ -26,6 +26,31 @@ describe("Live", () => {
     }).pipe(Effect.scoped)
   )
 
+  it.effect(
+    "a handler reports done only once its events have reached the store's leader, so a reload can't lose them",
+    () =>
+      Effect.gen(function* () {
+        const store = yield* freshStore
+
+        yield* afterSuccess(commit(store, events.noteAdded({ id: "n1", text: "hello" })))
+
+        assert.isTrue(store.syncStatus().isSynced)
+      }).pipe(Effect.scoped)
+  )
+
+  it.effect("a commit outside a handler, recorded for undo or not, also returns only once it reached the leader", () =>
+    Effect.gen(function* () {
+      const plain = yield* freshStore
+      const recorded = yield* freshStore
+
+      yield* commit(plain, events.noteAdded({ id: "n1", text: "hello" }))
+      yield* reversible(reverseNotes, commit(recorded, events.noteAdded({ id: "n2", text: "hi" })))
+
+      assert.isTrue(plain.syncStatus().isSynced)
+      assert.isTrue(recorded.syncStatus().isSynced)
+    }).pipe(Effect.scoped)
+  )
+
   it.effect("inside a handler, events wait until it succeeds, and a failed one commits nothing", () =>
     Effect.gen(function* () {
       const store = yield* freshStore

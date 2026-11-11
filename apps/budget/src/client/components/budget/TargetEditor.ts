@@ -50,6 +50,7 @@ export type TargetEditorProps<M, Next, Behavior> = {
   readonly behavior: Behavior
   readonly behaviorOptions: ReadonlyArray<SelectOption<Behavior>>
   readonly canDelete: boolean
+  readonly saving: boolean
   readonly messages: {
     readonly kind: (kind: TargetKind) => M
     readonly amount: (text: string) => M
@@ -180,7 +181,12 @@ export const TargetEditor = <M, N, B>(h: HtmlBuilder<M>, props: TargetEditorProp
       ),
       h.div(sx(h, styles.end), [
         SmallButton(h, { label: "Cancel", tone: "quiet", onPress: props.messages.cancel }),
-        SmallButton(h, { label: "Save Target", tone: "primary", onPress: props.messages.save })
+        SmallButton(h, {
+          label: props.saving ? "Saving…" : "Save Target",
+          tone: "primary",
+          onPress: props.messages.save,
+          disabled: props.saving
+        })
       ])
     ])
   ])

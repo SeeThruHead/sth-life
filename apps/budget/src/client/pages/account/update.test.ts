@@ -181,7 +181,15 @@ describe("account page", () => {
     expect(good.model.editing).toEqual(Option.some(newDraft(today)))
     const once = run([Message.StartedAdding(), Message.SavedEdit({ andAnother: false })])
     expect(once.outMessage?._tag).toBe("Save")
-    expect(once.model.editing).toEqual(Option.none())
+    expect(Option.isSome(once.model.editing)).toBe(true)
+    expect(once.model.saving).toBe(true)
+    const landed = run([Message.SaveLanded()], once.model).model
+    expect(landed.editing).toEqual(Option.none())
+    expect(landed.saving).toBe(false)
+    const refused = run([Message.SaveFailed()], once.model).model
+    expect(Option.isSome(refused.editing)).toBe(true)
+    expect(refused.saving).toBe(false)
+    expect(run([Message.SaveLanded()], good.model).model).toEqual(good.model)
     expect(run([Message.CancelledEdit()], good.model).model.editing).toEqual(Option.none())
     expect(run([Message.SavedEdit({ andAnother: false })]).outMessage).toBeUndefined()
     expect(run([Message.GotEditor({ message: EditorMessage.TypedMemo({ text: "x" }) })]).model).toEqual(initial)

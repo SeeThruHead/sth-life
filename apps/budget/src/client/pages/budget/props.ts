@@ -158,7 +158,7 @@ const checkedOf = (ui: Model, ids: ReadonlyArray<CategoryId>): Checked => {
 
 const addingIn = (ui: Model, group: CategoryGroup) =>
   ui.opened._tag === "Adding" && ui.opened.groupId === group.id
-    ? Option.some({ text: ui.opened.name.value, errors: Form.errors(ui.opened.name) })
+    ? Option.some({ text: ui.opened.name.value, errors: Form.errors(ui.opened.name), saving: ui.saving !== null })
     : Option.none()
 
 const draggingGroup = (ui: Model): boolean => Option.exists(ui.dragging, (drag) => drag._tag === "Group")
@@ -284,7 +284,7 @@ export const overspentOf = (data: Data): number => overspentCount(data.month)
 
 export const addingGroup = (ui: Model) =>
   ui.opened._tag === "AddingGroup"
-    ? Option.some({ text: ui.opened.name.value, errors: Form.errors(ui.opened.name) })
+    ? Option.some({ text: ui.opened.name.value, errors: Form.errors(ui.opened.name), saving: ui.saving !== null })
     : Option.none()
 
 const stateOf = (total: number): BadgeState => {
@@ -321,7 +321,7 @@ export type TargetShown =
       readonly stillNeeded: Option.Option<string>
       readonly snooze: Snooze
     }
-  | { readonly _tag: "Editing"; readonly draft: TargetDraft }
+  | { readonly _tag: "Editing"; readonly draft: TargetDraft; readonly saving: boolean }
 
 export type Snooze = { readonly snoozed: boolean; readonly month: string }
 
@@ -371,7 +371,8 @@ const toneOfShare = (share: number): "good" | "warn" | "bad" => {
 }
 
 const targetShown = (ui: Model, category: Category, entry: CategoryMonth, month: Month): TargetShown => {
-  if (Option.isSome(ui.inspector.editing)) return { _tag: "Editing", draft: ui.inspector.editing.value }
+  if (Option.isSome(ui.inspector.editing))
+    return { _tag: "Editing", draft: ui.inspector.editing.value, saving: ui.saving === "target" }
   const target = category.target
   if (target === null) return { _tag: "None" }
   const share = target.amount > 0 ? Math.min(1, entry.assigned / target.amount) : 0

@@ -19,6 +19,12 @@ Feature: Recording transactions
     When I reload the page
     Then "Groceries" in "Bills" has "$300.00" assigned, "-$45.50" activity and "$254.50" available
 
+  @phone
+  Scenario: Quick entry on the phone keeps what it recorded through a reload straight after
+    When I quickly enter "Corner Store" spending "12.50" in "Groceries"
+    And I reload the page
+    Then "Groceries" in "Bills" has "$300.00" assigned, "-$12.50" activity and "$287.50" available
+
   Scenario: Recording income to Ready to Assign
     When I record "Employer" income "2000.00" to "Inflow: Ready to Assign" on "Chequing"
     Then the register has a cleared "Employer" of "$2,000.00" in "Inflow: Ready to Assign" with the memo ""

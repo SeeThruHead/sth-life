@@ -42,7 +42,8 @@ export const Entering = Schema.TaggedStruct("Entering", {
   date: Schema.String,
   memo: Schema.String,
   cleared: Schema.Boolean,
-  error: Schema.NullOr(Schema.String)
+  error: Schema.NullOr(Schema.String),
+  saving: Schema.Boolean
 })
 
 export const Model = Schema.Union([Picking, Entering])
@@ -79,6 +80,8 @@ export const Message = defineMessageUnion({
   ChoseCategory: { key: Schema.String },
   ChoseFirstCategory: { orClose: Schema.Boolean },
   Saved: {},
+  SaveLanded: {},
+  SaveFailed: {},
   Focused: {}
 })
 export type Message = typeof Message.Type
@@ -142,7 +145,8 @@ const entering = (context: Context, name: string): Model => {
     date: context.budget.today,
     memo: "",
     cleared: context.budget.enteredCleared,
-    error: null
+    error: null,
+    saving: false
   }
 }
 
@@ -164,6 +168,7 @@ type EnteringModel = Extract<Model, { readonly _tag: "Entering" }>
 const refused = (model: EnteringModel, error: string): Return => ({ model: { ...model, error } })
 
 const saved = (model: EnteringModel): Return => {
+  if (model.saving) return { model }
   const amount = amountOf(model.amount)
   if (Option.isNone(amount)) return refused(model, "Enter an amount like 12.50")
   const placement = placementOf(model.category)
@@ -173,7 +178,7 @@ const saved = (model: EnteringModel): Return => {
   if (Option.isNone(date)) return refused(model, "Choose a date")
 
   return {
-    model,
+    model: { ...model, saving: true },
     outMessage: OutMessage.Record({
       accountId: AccountId.make(model.accountId),
       date: date.value,
@@ -294,6 +299,8 @@ const pickingUpdate = (
     ChoseCategory: () => ({ model }),
     ChoseFirstCategory: () => ({ model }),
     Saved: () => ({ model }),
+    SaveLanded: () => ({ model }),
+    SaveFailed: () => ({ model }),
     Focused: () => ({ model })
   })
 }
@@ -334,6 +341,8 @@ const enteringUpdate = (
     ChoseCategory: ({ key }) => ({ model: { ...model, category: key, choosing: null, error: null } }),
     ChoseFirstCategory: ({ orClose }) => choseFirst(model, context, orClose),
     Saved: () => saved(model),
+    SaveLanded: () => (model.saving ? { model, outMessage: OutMessage.Close() } : { model }),
+    SaveFailed: () => ({ model: { ...model, saving: false } }),
     Focused: () => ({ model })
   })
 

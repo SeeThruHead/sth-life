@@ -22,7 +22,8 @@ export default defineConfig({
   projects: [
     {
       name: "desktop",
-      use: { ...devices["Desktop Chrome"], channel: "chrome", launchOptions: { chromiumSandbox: true } }
+      use: { ...devices["Desktop Chrome"], channel: "chrome", launchOptions: { chromiumSandbox: true } },
+      grepInvert: /@phone/
     },
     { name: "iphone", use: { ...devices["iPhone 15"] }, grepInvert: /@desktop/ }
   ]

@@ -5,6 +5,7 @@ import "./base.css"
 import { Duration, Effect, Layer, Schema, Stream } from "effect"
 import { Runtime } from "foldkit"
 import * as Subscription from "foldkit/subscription"
+import * as UnsavedGuard from "@sth-life/framework/client/UnsavedGuard.ts"
 import { ApiClient } from "./api/ApiClient.ts"
 import { AuthClient } from "@sth-life/framework/client/api/AuthClient.ts"
 import { AppVersion } from "@sth-life/framework/client/api/AppVersion.ts"
@@ -18,7 +19,7 @@ import * as Telemetry from "@sth-life/framework/client/api/Telemetry.ts"
 import { crashHandling } from "@sth-life/framework/client/Crash.ts"
 import { title, view } from "./app/AppView.ts"
 import { Message } from "./app/messages.ts"
-import { Model, initial } from "./app/model.ts"
+import { Model, initial, savingIn } from "./app/model.ts"
 import * as LocalDays from "./api/LocalDays.ts"
 import * as UndoHistory from "./api/History.ts"
 import { commands } from "./lib/keymap.ts"
@@ -116,6 +117,15 @@ const subscriptions = Subscription.make<AppModel, Message, Phone>()((entry) => (
             Stream.map(() => Message.StoreChanged())
           )
         )
+    }
+  ),
+  unsaved: entry(
+    { saving: Schema.Boolean },
+    {
+      modelToDependencies: (model) => ({
+        saving: model.session._tag === "Ready" && savingIn(model.session.ui)
+      }),
+      dependenciesToStream: ({ saving }) => UnsavedGuard.whileSaving<Message>(saving)
     }
   ),
   resize: entry(

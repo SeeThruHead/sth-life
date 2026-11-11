@@ -276,7 +276,11 @@ export type GroupLine = {
   readonly assigned: string
   readonly activity: string
   readonly available: string
-  readonly adding: Option.Option<{ readonly text: string; readonly errors: ReadonlyArray<string> }>
+  readonly adding: Option.Option<{
+    readonly text: string
+    readonly errors: ReadonlyArray<string>
+    readonly saving: boolean
+  }>
   readonly categories: ReadonlyArray<CategoryLine>
   readonly dragging: boolean
   readonly dropBefore: boolean
@@ -394,6 +398,7 @@ const newCategory = <M>(h: HtmlBuilder<M>, group: GroupLine, messages: TableMess
           placeholder: "New category",
           text: adding.text,
           errors: adding.errors,
+          saving: adding.saving,
           onInput: messages.typed,
           onSave: messages.save,
           onCancel: messages.cancel,

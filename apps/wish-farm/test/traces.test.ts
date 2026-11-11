@@ -263,7 +263,8 @@ describe("traces", () => {
             "Plan.addWish > PlanRepo.saveWish"
           ])
         ),
-        "AddWish > LiveStore.commit"
+        "AddWish > LiveStore.commit",
+        "AddWish > LiveStore.reachedLeader"
       ])
       const addIncomeTrace = yield* traceOf(
         Plan.addIncome
@@ -279,7 +280,8 @@ describe("traces", () => {
           "AddIncome",
           inTransaction([...findingToday, "Plan.addIncome", "Plan.addIncome > PlanRepo.saveIncome"])
         ),
-        "AddIncome > LiveStore.commit"
+        "AddIncome > LiveStore.commit",
+        "AddIncome > LiveStore.reachedLeader"
       ])
       const gym = yield* Plan.addExpense
         .run({
@@ -309,7 +311,8 @@ describe("traces", () => {
             "Plan.changeExpense > PlanRepo.saveExpense"
           ])
         ),
-        "ChangeExpense > LiveStore.commit"
+        "ChangeExpense > LiveStore.commit",
+        "ChangeExpense > LiveStore.reachedLeader"
       ])
       const allocationTrace = yield* traceOf(
         Plan.setAllocation.run({ treatShare: TreatShare.make(70), borrowLimit: dollars(300) }).pipe(run)
@@ -319,7 +322,8 @@ describe("traces", () => {
           "SetAllocation",
           inTransaction([...findingToday, "Plan.setAllocation", "Plan.setAllocation > PlanRepo.setAllocation"])
         ),
-        "SetAllocation > LiveStore.commit"
+        "SetAllocation > LiveStore.commit",
+        "SetAllocation > LiveStore.reachedLeader"
       ])
       const tablet = (yield* Plan.getPlan.run({}).pipe(run)).wishes[0]
       if (tablet === undefined) return yield* Effect.die("no wish")
@@ -334,7 +338,8 @@ describe("traces", () => {
             "Plan.pickPurchase > PlanRepo.pickPurchase"
           ])
         ),
-        "PickPurchase > LiveStore.commit"
+        "PickPurchase > LiveStore.commit",
+        "PickPurchase > LiveStore.reachedLeader"
       ])
       const forecastTrace = yield* traceOf(Plan.getForecast.run({ months: 1 }).pipe(run))
       assert.deepStrictEqual(forecastTrace, under("GetForecast", inTransaction([...findingToday, ...readingPlan("")])))
@@ -446,6 +451,7 @@ function refreshing(): ReadonlyArray<string> {
       "Budget.connection > BudgetRepo.connection > sqlite",
       ...readingPlan("")
     ]),
-    ...Array.from({ length: 4 }, () => "LiveStore.commit")
+    ...Array.from({ length: 4 }, () => "LiveStore.commit"),
+    "LiveStore.reachedLeader"
   ]
 }

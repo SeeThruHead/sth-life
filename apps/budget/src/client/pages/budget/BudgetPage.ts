@@ -254,9 +254,10 @@ export const screen = (everything: ScreenProps, h: HtmlBuilder<Message>): Html =
 
 const target = (message: TargetMessage) => Message.GotTarget({ message })
 
-const editor = (look: Look, draft: TargetDraft, h: HtmlBuilder<Message>): Html =>
+const editor = (look: Look, draft: TargetDraft, saving: boolean, h: HtmlBuilder<Message>): Html =>
   TargetEditor(h, {
     look,
+    saving,
     kind: draft.kind,
     amount: draft.amount,
     weekday: draft.weekday,
@@ -282,7 +283,7 @@ const editor = (look: Look, draft: TargetDraft, h: HtmlBuilder<Message>): Html =
   })
 
 const body = (look: Look, shown: TargetShown, h: HtmlBuilder<Message>): TargetBody =>
-  shown._tag === "Editing" ? { _tag: "Editing", editor: editor(look, shown.draft, h) } : shown
+  shown._tag === "Editing" ? { _tag: "Editing", editor: editor(look, shown.draft, shown.saving, h) } : shown
 
 const snoozing = (shown: TargetShown): Option.Option<Snoozing<Message>> => {
   if (shown._tag !== "Shown") return Option.none()

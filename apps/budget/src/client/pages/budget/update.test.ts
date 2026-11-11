@@ -93,9 +93,13 @@ describe("budget page", () => {
     expect(lineOf(typed.model, 4).opened).toEqual({ _tag: "Assigning", text: "+10", placeholder: "500.00" })
 
     const saved = run([Message.Saved()], typed.model)
-    expect(saved.model.opened).toEqual({ _tag: "Closed" })
+    expect(saved.model).toMatchObject({ opened: typed.model.opened, saving: "opened" })
     expect(saved.outMessage).toEqual(OutMessage.Assign({ categoryId: groceries, amount: dollars(510) }))
     expect(run([Message.Saved()], saved.model).outMessage).toBeUndefined()
+    expect(run([Message.SaveLanded()], saved.model).model).toMatchObject({ opened: { _tag: "Closed" }, saving: null })
+    expect(run([Message.SaveFailed()], saved.model).model).toMatchObject({ opened: typed.model.opened, saving: null })
+    expect(run([Message.SaveLanded()], typed.model).model).toEqual(typed.model)
+    expect(run([Message.Cancelled(), Message.SaveLanded()], saved.model).model.saving).toBeNull()
   })
 
   it("on a phone the keypad types the amount, the need fills the target, and details opens the category", () => {
@@ -335,12 +339,13 @@ describe("budget page", () => {
 
   it("adding a group needs a name, then sends it", () => {
     const open = run([Message.StartedAddingGroup()]).model
-    expect(addingGroup(open)).toEqual(Option.some({ text: "", errors: [] }))
+    expect(addingGroup(open)).toEqual(Option.some({ text: "", errors: [], saving: false }))
     expect(addingGroup(initial)).toEqual(Option.none())
     const blank = run([Message.Saved()], open)
-    expect(addingGroup(blank.model)).toEqual(Option.some({ text: "", errors: ["Enter a name"] }))
+    expect(addingGroup(blank.model)).toEqual(Option.some({ text: "", errors: ["Enter a name"], saving: false }))
     const named = run([Message.Typed({ text: "🐶 Pets" }), Message.Saved()], blank.model)
     expect(named.outMessage).toEqual(OutMessage.AddGroup({ name: GroupName.make("🐶 Pets") }))
+    expect(addingGroup(named.model)).toEqual(Option.some({ text: "🐶 Pets", errors: [], saving: true }))
   })
 
   it("with nothing selected the inspector sums the month and offers what would change something", () => {
@@ -418,6 +423,14 @@ describe("budget page", () => {
         categoryId: gifts,
         target: { _tag: "Yearly", amount: dollars(450), date: Day.make("2026-12-01"), next: "set_aside" }
       })
+    )
+    expect(inspectorFrom(data, saved.model)).toMatchObject({
+      single: Option.some({ target: { _tag: "Editing", saving: true } })
+    })
+    expect(run([Message.SavedTarget()], saved.model).outMessage).toBeUndefined()
+    expect(run([Message.SaveLanded()], saved.model).model.inspector.editing).toEqual(Option.none())
+    expect(run([Message.StartedTarget(), Message.SaveLanded()], saved.model).model.inspector.editing).toMatchObject(
+      Option.some({})
     )
     expect(run([Message.StartedTarget(), Message.CancelledTarget()], chosen).model).toEqual(chosen)
     expect(run([Message.DeletedTarget()], chosen).outMessage).toEqual(
@@ -718,7 +731,8 @@ describe("covering overspending", () => {
       [ready, { _tag: "Category", categoryId: dining }, dollars(25)],
       [ready, { _tag: "Category", categoryId: gifts }, dollars(40)]
     ])
-    expect(opened(all)).toEqual({ _tag: "Closed" })
+    expect(opened(all)).toMatchObject({ _tag: "Covering" })
+    expect(opened(run([Message.SaveLanded()], all.model))).toEqual({ _tag: "Closed" })
   })
 
   it("steps through the later months that hold money and covers from the one shown, keeping its month", () => {

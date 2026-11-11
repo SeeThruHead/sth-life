@@ -153,7 +153,11 @@ export type History<M> = {
 export type CategoryBarProps<M> = {
   readonly search: string
   readonly onSearch: (text: string) => M
-  readonly adding: Option.Option<{ readonly text: string; readonly errors: ReadonlyArray<string> }>
+  readonly adding: Option.Option<{
+    readonly text: string
+    readonly errors: ReadonlyArray<string>
+    readonly saving: boolean
+  }>
   readonly onAddGroup: M
   readonly typed: (text: string) => M
   readonly save: M
@@ -215,6 +219,7 @@ export const CategoryBar = <M>(h: HtmlBuilder<M>, props: CategoryBarProps<M>): H
               placeholder: "New category group",
               text: adding.text,
               errors: adding.errors,
+              saving: adding.saving,
               onInput: props.typed,
               onSave: props.save,
               onCancel: props.cancel,

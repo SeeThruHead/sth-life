@@ -366,6 +366,7 @@ export type CategoryOptions = ReadonlyArray<{
 }>
 
 export type EditorView = {
+  readonly saving: boolean
   readonly date: Form.Text
   readonly payee: string
   readonly payees: ReadonlyArray<string>
@@ -975,7 +976,12 @@ const editorActions = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: Ed
               ? []
               : [SmallButton(h, { label: "Delete", tone: "danger", onPress: props.messages.editor.remove })]),
             SmallButton(h, { label: "Cancel", tone: "quiet", onPress: props.messages.editor.cancel }),
-            SmallButton(h, { label: "Save", tone: "primary", onPress: props.messages.editor.save }),
+            SmallButton(h, {
+              label: editor.saving ? "Saving…" : "Save",
+              tone: "primary",
+              disabled: editor.saving,
+              onPress: props.messages.editor.save
+            }),
             ...(editor.adding
               ? [
                   SmallButton(h, {

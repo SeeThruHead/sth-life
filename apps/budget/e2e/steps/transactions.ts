@@ -28,6 +28,20 @@ When(
   }
 )
 
+When(
+  "I quickly enter {string} spending {string} in {string}",
+  async ({ page }, payee: string, amount: string, category: string) => {
+    await page.getByRole("button", { name: "New transaction" }).click()
+    await page.getByRole("searchbox", { name: "Who did you pay?" }).fill(payee)
+    await page.getByRole("searchbox", { name: "Who did you pay?" }).press("Enter")
+    const form = page.getByRole("dialog", { name: `New transaction for ${payee}` })
+    await form.getByRole("textbox", { name: "Amount" }).fill(amount)
+    await pickCategory(form, category)
+    await form.getByRole("button", { name: "Save", exact: true }).click()
+    await expect(form).toHaveCount(0)
+  }
+)
+
 const registerHas = async (
   page: Page,
   shown: { readonly payee: string; readonly amount: string; readonly category: string; readonly memo: string },

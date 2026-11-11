@@ -156,6 +156,7 @@ const form = (props: EntryPageProps, h: HtmlBuilder<Message>, model: Entering): 
     memo: model.memo,
     cleared: model.cleared,
     error: model.error,
+    saving: model.saving,
     messages: {
       back: Message.Back(),
       amount: (text) => Message.TypedAmount({ text }),
