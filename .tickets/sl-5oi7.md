@@ -1,6 +1,6 @@
 ---
 id: sl-5oi7
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-11-11T07:42:46Z
