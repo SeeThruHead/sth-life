@@ -19,13 +19,16 @@ describe("Traces", () => {
       const traces = yield* Traces
       yield* signUp()
 
-      assert.deepStrictEqual(yield* traces.paths, [
+      const paths = yield* traces.paths
+      assert.deepStrictEqual(paths, [
         "Account.signUp",
         "Account.signUp > Identity.signUp",
         "Account.signUp > Identity.signUp > IdentityRepo.insertUser"
       ])
-      assert.deepStrictEqual(yield* traces.attributesOf("Identity.signUp"), { "app.username": "shane" })
-      assert.deepStrictEqual(yield* traces.attributesOf("Nowhere"), {})
+      const attributes = yield* traces.attributesOf("Identity.signUp")
+      assert.deepStrictEqual(attributes, { "app.username": "shane" })
+      const nowhere = yield* traces.attributesOf("Nowhere")
+      assert.deepStrictEqual(nowhere, {})
     }).pipe(Effect.provide(Traces.layer))
   )
 
@@ -36,20 +39,23 @@ describe("Traces", () => {
 
       yield* Effect.void.pipe(Effect.withSpan("Sync.Push", { parent: browser }))
 
-      assert.deepStrictEqual(yield* traces.paths, ["Sync.Push"])
+      const paths = yield* traces.paths
+      assert.deepStrictEqual(paths, ["Sync.Push"])
     }).pipe(Effect.provide(Traces.layer))
   )
 
   it.effect("starts empty and forgets what it recorded when cleared", () =>
     Effect.gen(function* () {
       const traces = yield* Traces
-      assert.deepStrictEqual(yield* traces.paths, [])
+      const paths = yield* traces.paths
+      assert.deepStrictEqual(paths, [])
 
       yield* signUp()
       yield* traces.clear
       yield* Effect.void.pipe(Effect.withSpan("Account.logIn"))
 
-      assert.deepStrictEqual(yield* traces.paths, ["Account.logIn"])
+      const afterLogIn = yield* traces.paths
+      assert.deepStrictEqual(afterLogIn, ["Account.logIn"])
     }).pipe(Effect.provide(Traces.layer))
   )
 })

@@ -60,14 +60,19 @@ describe("Outbox", () => {
       const outbox = yield* Outbox
       yield* outbox.enqueue(Greeting, { to: "Shane" })
 
-      assert.strictEqual(yield* outbox.deliverDue, 1)
+      const firstSweep = yield* outbox.deliverDue
+      assert.strictEqual(firstSweep, 1)
       assert.include((yield* lastError)?.last_error ?? "", "push service unavailable")
-      assert.strictEqual(yield* outbox.deliverDue, 0)
+      const secondSweep = yield* outbox.deliverDue
+      assert.strictEqual(secondSweep, 0)
 
       yield* TestClock.adjust("31 seconds")
-      assert.strictEqual(yield* outbox.deliverDue, 1)
-      assert.deepStrictEqual(yield* delivered, ["Shane"])
-      assert.strictEqual(yield* outbox.deliverDue, 0)
+      const thirdSweep = yield* outbox.deliverDue
+      assert.strictEqual(thirdSweep, 1)
+      const deliveredNames = yield* delivered
+      assert.deepStrictEqual(deliveredNames, ["Shane"])
+      const fourthSweep = yield* outbox.deliverDue
+      assert.strictEqual(fourthSweep, 0)
     }).pipe(Effect.provide(withFailures(1)))
   )
 
@@ -83,7 +88,8 @@ describe("Outbox", () => {
 
       assert.deepStrictEqual(rounds, [1, 1, 1, 1, 1, 1, 1, 1, 0, 0])
       assert.strictEqual((yield* lastError)?.attempts, 8)
-      assert.deepStrictEqual(yield* delivered, [])
+      const deliveredNames = yield* delivered
+      assert.deepStrictEqual(deliveredNames, [])
     }).pipe(Effect.provide(withFailures(100)))
   )
 
@@ -93,7 +99,8 @@ describe("Outbox", () => {
       const outbox = yield* Outbox
       yield* outbox.enqueue(Orphan, { to: "Shane" })
 
-      assert.strictEqual(yield* outbox.deliverDue, 1)
+      const sweep = yield* outbox.deliverDue
+      assert.strictEqual(sweep, 1)
       assert.include((yield* lastError)?.last_error ?? "", "no deliverer for test.orphan")
     }).pipe(Effect.provide(withFailures(0)))
   )
@@ -106,7 +113,8 @@ describe("Outbox", () => {
       yield* outbox.enqueue(Greeting, { to: "Shane" })
       yield* sql`UPDATE framework_outbox SET payload = '{"from":"nobody"}'`
 
-      assert.strictEqual(yield* outbox.deliverDue, 1)
+      const sweep = yield* outbox.deliverDue
+      assert.strictEqual(sweep, 1)
       assert.include((yield* lastError)?.last_error ?? "", "undecodable payload")
     }).pipe(Effect.provide(withFailures(0)))
   )
@@ -127,7 +135,8 @@ describe("Outbox", () => {
       yield* outbox.wake
       yield* TestClock.adjust("1 second")
 
-      assert.deepStrictEqual(yield* delivered, ["after the failure"])
+      const deliveredNames = yield* delivered
+      assert.deepStrictEqual(deliveredNames, ["after the failure"])
     }).pipe(Effect.scoped, Effect.provide(withFailures(0)))
   )
 
@@ -154,8 +163,10 @@ describe("Outbox", () => {
 
         assert.isUndefined(stillIdle)
         assert.isUndefined(early)
-        assert.strictEqual(yield* outbox.deliverDue, 1)
-        assert.deepStrictEqual(yield* delivered, ["Shane"])
+        const sweep = yield* outbox.deliverDue
+        assert.strictEqual(sweep, 1)
+        const deliveredNames = yield* delivered
+        assert.deepStrictEqual(deliveredNames, ["Shane"])
       }).pipe(Effect.provide(withFailures(1)))
   )
 })

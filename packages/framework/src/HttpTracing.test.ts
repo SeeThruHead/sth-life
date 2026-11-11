@@ -38,8 +38,10 @@ describe("HttpTracing", () => {
 
   it.effect("work done while handling an untraced request creates no spans, so it can't start stray traces", () =>
     Effect.gen(function* () {
-      assert.strictEqual(yield* spansInside("/otel/v1/traces"), "untraced")
-      assert.strictEqual(yield* spansInside("/rpc"), "traced")
+      const telemetryPath = yield* spansInside("/otel/v1/traces")
+      assert.strictEqual(telemetryPath, "untraced")
+      const rpcPath = yield* spansInside("/rpc")
+      assert.strictEqual(rpcPath, "traced")
     })
   )
 
@@ -70,7 +72,8 @@ describe("HttpTracing spans", () => {
         ({ dispose }) => Effect.promise(dispose)
       )
 
-      assert.deepStrictEqual(yield* traces.paths, ["POST /rpc"])
+      const paths = yield* traces.paths
+      assert.deepStrictEqual(paths, ["POST /rpc"])
     }).pipe(Effect.provide([Traces.layer, HttpTracing.layer]))
   )
 })

@@ -52,16 +52,14 @@ describe("admins", () => {
 
   it.effect("an app's admins are the suite's list and its own together", () =>
     Effect.gen(function* () {
-      assert.deepStrictEqual(
-        yield* checks.pipe(Effect.provide(withSettings({ SUITE_ADMINS: "pocket-id:f00d", ADMINS: "username:guest" }))),
-        [true, true, false]
+      const withBoth = yield* checks.pipe(
+        Effect.provide(withSettings({ SUITE_ADMINS: "pocket-id:f00d", ADMINS: "username:guest" }))
       )
-      assert.deepStrictEqual(yield* checks.pipe(Effect.provide(withSettings({ ADMINS: "pocket-id:f00d" }))), [
-        true,
-        false,
-        false
-      ])
-      assert.deepStrictEqual(yield* checks.pipe(Effect.provide(withSettings({}))), [false, false, false])
+      assert.deepStrictEqual(withBoth, [true, true, false])
+      const withAppAdmins = yield* checks.pipe(Effect.provide(withSettings({ ADMINS: "pocket-id:f00d" })))
+      assert.deepStrictEqual(withAppAdmins, [true, false, false])
+      const withNone = yield* checks.pipe(Effect.provide(withSettings({})))
+      assert.deepStrictEqual(withNone, [false, false, false])
     })
   )
 })

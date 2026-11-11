@@ -78,7 +78,8 @@ describe("Private", () => {
         pair: ["hidden", "hidden"],
         tree: { cost: "hidden", children: [{ cost: "hidden", children: [] }] }
       })
-      assert.deepStrictEqual(yield* Schema.encodeUnknownEffect(Extras)({ ...value, tip: 2 }).pipe(Private.hide), {
+      const hiddenWithTip = yield* Schema.encodeUnknownEffect(Extras)({ ...value, tip: 2 }).pipe(Private.hide)
+      assert.deepStrictEqual(hiddenWithTip, {
         tip: "hidden",
         byMonth: { "2026-10": "hidden" },
         pair: ["hidden", "hidden"],

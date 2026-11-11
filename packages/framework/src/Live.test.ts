@@ -38,7 +38,8 @@ describe("Live", () => {
       assert.isTrue(Exit.isFailure(failed))
       assert.lengthOf(before, 0)
       assert.lengthOf(waited, 0)
-      assert.lengthOf(yield* notes(store), 1)
+      const stored = yield* notes(store)
+      assert.lengthOf(stored, 1)
     }).pipe(Effect.scoped)
   )
 
@@ -65,7 +66,8 @@ describe("Live", () => {
       )
       assert.deepStrictEqual(afterDoing, [{ id: "n1" }])
       assert.deepStrictEqual(afterUndoing, [{ id: "kept" }])
-      assert.deepStrictEqual(yield* notes(store), [{ id: "n1" }])
+      const stored = yield* notes(store)
+      assert.deepStrictEqual(stored, [{ id: "n1" }])
     }).pipe(Effect.scoped)
   )
 

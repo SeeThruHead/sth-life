@@ -128,9 +128,12 @@ describe("an app declared with Life", () => {
       const mcp = yield* post(fetch, "/mcp", { jsonrpc: "2.0", id: 1, method: "tools/list" })
 
       assert.match(cookie, /^sample_app_session=/)
-      assert.strictEqual(yield* client.Ping({ n: 41 }), 42)
-      assert.strictEqual(yield* Effect.promise(() => health.text()), "ok")
-      assert.include(yield* Effect.promise(() => page.text()), "<title>sample</title>")
+      const pong = yield* client.Ping({ n: 41 })
+      assert.strictEqual(pong, 42)
+      const healthBody = yield* Effect.promise(() => health.text())
+      assert.strictEqual(healthBody, "ok")
+      const pageBody = yield* Effect.promise(() => page.text())
+      assert.include(pageBody, "<title>sample</title>")
       assert.strictEqual(asset.headers.get("cache-control"), "public, max-age=31536000, immutable")
       assert.strictEqual(mcp.status, 401)
     }).pipe(Effect.provide(Storage), Effect.scoped)
@@ -216,7 +219,8 @@ describe("an app declared with Life", () => {
       )
       yield* Effect.promise(dispose)
 
-      assert.lengthOf(yield* Ref.get(greeted), 1)
+      const greetings = yield* Ref.get(greeted)
+      assert.lengthOf(greetings, 1)
     }).pipe(Effect.provide(Storage))
   )
 
@@ -297,16 +301,21 @@ describe("time travel on an app declared with Life", () => {
         const signedUp = yield* post(fetch, "/auth/signup", credentials)
         const cookie = (signedUp.headers.get("set-cookie") ?? "").split(";")[0] ?? ""
 
-        const before = yield* nowOf(yield* Effect.promise(() => fetch("/time-travel")))
-        const signedOut = statusOf(yield* post(fetch, "/time-travel", { to: "2026-10-25" }))
-        const travelled = yield* nowOf(yield* post(fetch, "/time-travel", { to: "2026-10-25" }, cookie))
+        const clockBefore = yield* Effect.promise(() => fetch("/time-travel"))
+        const before = yield* nowOf(clockBefore)
+        const anonymousTravel = yield* post(fetch, "/time-travel", { to: "2026-10-25" })
+        const signedOut = statusOf(anonymousTravel)
+        const travel = yield* post(fetch, "/time-travel", { to: "2026-10-25" }, cookie)
+        const travelled = yield* nowOf(travel)
         const backwards = yield* post(fetch, "/time-travel", { to: "2026-10-20" }, cookie)
         const garbled = yield* post(fetch, "/time-travel", { to: "next week" }, cookie)
         const unreadable = yield* Effect.promise(() =>
           fetch("/time-travel", { method: "POST", headers: { "content-type": "application/json", cookie }, body: "{" })
         )
-        const pastSessionLife = yield* nowOf(yield* post(fetch, "/time-travel", { to: "2027-01-20" }, cookie))
-        const stillSignedIn = yield* nowOf(yield* post(fetch, "/time-travel", { to: "2027-01-21" }, cookie))
+        const pastSessionTravel = yield* post(fetch, "/time-travel", { to: "2027-01-20" }, cookie)
+        const pastSessionLife = yield* nowOf(pastSessionTravel)
+        const nextDayTravel = yield* post(fetch, "/time-travel", { to: "2027-01-21" }, cookie)
+        const stillSignedIn = yield* nowOf(nextDayTravel)
 
         return {
           before,

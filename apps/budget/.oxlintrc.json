@@ -2,9 +2,6 @@
   "$schema": "../../node_modules/oxlint/configuration_schema.json",
   "extends": ["../../packages/lint/oxlintrc.json"],
   "ignorePatterns": ["lint/fixtures/**"],
-  "rules": {
-    "effecttsgo/yield-in-call-argument": "error"
-  },
   "overrides": [
     {
       "files": ["e2e/support/fixtures.ts"],

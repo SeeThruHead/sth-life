@@ -82,7 +82,8 @@ describe("snapshots of a whole app", () => {
         assert.deepStrictEqual(after.backend, [])
         assert.deepStrictEqual(after.tags, [])
         assert.deepStrictEqual(after.restored.rows, 4)
-        assert.strictEqual(yield* Ref.get(restarts), 1)
+        const restartCount = yield* Ref.get(restarts)
+        assert.strictEqual(restartCount, 1)
         assert.deepStrictEqual(JSON.parse(original.file).format, "sth-life/notes database")
         const readable = yield* Effect.gen(function* () {
           return yield* (yield* Snapshots).take("2026-10-24T12:00:00Z", { readable: true })
@@ -127,7 +128,8 @@ describe("snapshots of a whole app", () => {
 
       assert.strictEqual(outcome.error.message, reason)
       assert.deepStrictEqual(outcome.rows, [{ id: "kept" }])
-      assert.strictEqual(yield* Ref.get(restarts), 0)
+      const restartCount = yield* Ref.get(restarts)
+      assert.strictEqual(restartCount, 0)
     })
   )
 

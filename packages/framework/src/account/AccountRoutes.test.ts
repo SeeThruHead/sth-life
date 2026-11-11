@@ -52,16 +52,19 @@ describe("account routes", () => {
       assert.match(header, /HttpOnly/i)
       assert.match(header, /SameSite=Strict/i)
       assert.match(header, /Secure/i)
-      assert.isTrue(Option.isSome(yield* resolver.fromSession(token)))
+      const signedIn = yield* resolver.fromSession(token)
+      assert.isTrue(Option.isSome(signedIn))
 
       const loggedOut = yield* post(handler, "/auth/logout", {}, `wish_farm_session=${token}`)
       assert.strictEqual(loggedOut.status, 204)
       assert.match(loggedOut.headers.get("set-cookie") ?? "", /^wish_farm_session=;/)
-      assert.isTrue(Option.isNone(yield* resolver.fromSession(token)))
+      const afterLogOut = yield* resolver.fromSession(token)
+      assert.isTrue(Option.isNone(afterLogOut))
 
       const loggedIn = yield* post(handler, "/auth/login", { username: "shane", password: "correct horse battery" })
       assert.strictEqual(loggedIn.status, 204)
-      assert.isTrue(Option.isSome(yield* resolver.fromSession(tokenFrom(loggedIn))))
+      const afterLogIn = yield* resolver.fromSession(tokenFrom(loggedIn))
+      assert.isTrue(Option.isSome(afterLogIn))
     }).pipe(Effect.provide(AccountServices))
   )
 
@@ -78,11 +81,13 @@ describe("account routes", () => {
       const anonymous = yield* post(handler, "/auth/logout", {})
 
       assert.strictEqual(taken.status, 409)
-      assert.include(yield* Effect.promise(() => taken.text()), "already taken")
+      const takenBody = yield* Effect.promise(() => taken.text())
+      assert.include(takenBody, "already taken")
       assert.strictEqual(invalid.status, 400)
       assert.strictEqual(wrong.status, 401)
       assert.strictEqual(malformed.status, 401)
-      assert.include(yield* Effect.promise(() => malformed.text()), "That username and password don't match")
+      const malformedBody = yield* Effect.promise(() => malformed.text())
+      assert.include(malformedBody, "That username and password don't match")
       assert.strictEqual(anonymous.status, 204)
     }).pipe(Effect.provide(AccountServices))
   )
@@ -97,7 +102,8 @@ describe("account routes", () => {
 
       assert.strictEqual(signUp.status, 403)
       assert.strictEqual(logIn.status, 403)
-      assert.include(yield* Effect.promise(() => logIn.text()), "Pocket ID")
+      const logInBody = yield* Effect.promise(() => logIn.text())
+      assert.include(logInBody, "Pocket ID")
     }).pipe(Effect.provide(AccountServices))
   )
 
@@ -112,7 +118,8 @@ describe("account routes", () => {
       yield* post(handler, "/auth/signup", credentials)
       yield* post(handler, "/auth/signup", credentials)
 
-      assert.lengthOf(yield* Ref.get(greeted), 1)
+      const greetings = yield* Ref.get(greeted)
+      assert.lengthOf(greetings, 1)
     }).pipe(Effect.provide(AccountServices))
   )
 

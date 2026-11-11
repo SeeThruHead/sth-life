@@ -39,9 +39,12 @@ describe("an app's own settings", () => {
       const settings = yield* Settings
       const userId = yield* someone("a")
 
-      assert.deepStrictEqual(yield* settings.of(userId), { away: false, share: 20 })
-      assert.deepStrictEqual(yield* settings.update(userId, { away: true }), { away: true, share: 20 })
-      assert.deepStrictEqual(yield* settings.of(userId), { away: true, share: 20 })
+      const initial = yield* settings.of(userId)
+      assert.deepStrictEqual(initial, { away: false, share: 20 })
+      const updated = yield* settings.update(userId, { away: true })
+      assert.deepStrictEqual(updated, { away: true, share: 20 })
+      const reread = yield* settings.of(userId)
+      assert.deepStrictEqual(reread, { away: true, share: 20 })
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -56,7 +59,8 @@ describe("an app's own settings", () => {
       yield* settings.update(userId, { share: 50 })
       yield* identity.updatePreferences(userId, { hideFromAgents: true })
 
-      assert.deepStrictEqual(yield* settings.of(userId), { away: false, share: 50 })
+      const initial = yield* settings.of(userId)
+      assert.deepStrictEqual(initial, { away: false, share: 50 })
       const preferences = (yield* identity.profile(userId)).preferences
       assert.strictEqual(preferences.appearance.palette, "dusk")
       assert.isTrue(preferences.hideFromAgents)
@@ -71,7 +75,8 @@ describe("an app's own settings", () => {
       const second = yield* someone("d")
       yield* settings.update(second, { away: true })
 
-      assert.deepStrictEqual(yield* settings.everyone, [
+      const everyone = yield* settings.everyone
+      assert.deepStrictEqual(everyone, [
         { userId: first, settings: { away: false, share: 20 } },
         { userId: second, settings: { away: true, share: 20 } }
       ])
@@ -86,9 +91,11 @@ describe("an app's own settings", () => {
       const userId = yield* someone("e")
       const missing = UserId.make("01900000-0000-7000-8000-0000000000ff")
 
-      assert.strictEqual(yield* dies(settings.of(missing)), `actor ${missing} has no user row`)
+      const missingDeath = yield* dies(settings.of(missing))
+      assert.strictEqual(missingDeath, `actor ${missing} has no user row`)
       yield* sql`UPDATE identity_users SET settings = '{"share":"lots"}' WHERE id = ${userId}`.pipe(Effect.orDie)
-      assert.notStrictEqual(yield* dies(settings.of(userId)), "")
+      const death = yield* dies(settings.of(userId))
+      assert.notStrictEqual(death, "")
     }).pipe(Effect.provide(TestLayer))
   )
 })

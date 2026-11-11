@@ -43,7 +43,8 @@ const call = (key: string, peers: string, text: string) =>
 describe("calls between units", () => {
   it.effect("a unit with the suite's key reaches a peer's internal path; without it the call is refused", () =>
     Effect.gen(function* () {
-      assert.strictEqual(yield* call("s3cret", "ynab=http://ynab.test, wish-farm=http://wf.test", "hi"), "heard hi")
+      const answer = yield* call("s3cret", "ynab=http://ynab.test, wish-farm=http://wf.test", "hi")
+      assert.strictEqual(answer, "heard hi")
       assert.isTrue((yield* Effect.exit(call("guess", "ynab=http://ynab.test", "hi")))._tag === "Failure")
     })
   )

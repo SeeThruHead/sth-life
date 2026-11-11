@@ -22,8 +22,10 @@ describe("the token vault", () => {
       const sealed = yield* sealWith(1, "ynab-token-123")
 
       assert.notInclude(sealed, "ynab-token-123")
-      assert.strictEqual(yield* openWith(1, sealed), "ynab-token-123")
-      assert.notStrictEqual(sealed, yield* sealWith(1, "ynab-token-123"))
+      const opened = yield* openWith(1, sealed)
+      assert.strictEqual(opened, "ynab-token-123")
+      const resealed = yield* sealWith(1, "ynab-token-123")
+      assert.notStrictEqual(sealed, resealed)
     })
   )
 

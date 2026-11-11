@@ -40,8 +40,10 @@ describe("History", () => {
       assert.deepStrictEqual(between, { canUndo: true, canRedo: true })
       assert.deepStrictEqual(undone, [])
       assert.deepStrictEqual(atStart, { canUndo: false, canRedo: true })
-      assert.deepStrictEqual(yield* notes(store), ["b"])
-      assert.deepStrictEqual(yield* history.standing, { canUndo: true, canRedo: false })
+      const remaining = yield* notes(store)
+      assert.deepStrictEqual(remaining, ["b"])
+      const standing = yield* history.standing
+      assert.deepStrictEqual(standing, { canUndo: true, canRedo: false })
     }).pipe(Effect.provide(History.layer(reverseNotes)), Effect.scoped)
   )
 
@@ -55,8 +57,10 @@ describe("History", () => {
       yield* history.record(commit(store, events.noteAdded({ id: "b", text: "second" })))
       yield* history.redo
 
-      assert.deepStrictEqual(yield* notes(store), ["b"])
-      assert.deepStrictEqual(yield* history.standing, { canUndo: true, canRedo: false })
+      const remaining = yield* notes(store)
+      assert.deepStrictEqual(remaining, ["b"])
+      const standing = yield* history.standing
+      assert.deepStrictEqual(standing, { canUndo: true, canRedo: false })
     }).pipe(Effect.provide(History.layer(reverseNotes)), Effect.scoped)
   )
 })

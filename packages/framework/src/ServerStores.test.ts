@@ -39,8 +39,10 @@ describe("ServerStores", () => {
 
       assert.strictEqual(first, again)
       assert.notStrictEqual(first, other)
-      assert.strictEqual(yield* pushed(budget1, 1), 1)
-      assert.strictEqual(yield* (yield* EventLog).head(budget2), 0)
+      const pushedCount = yield* pushed(budget1, 1)
+      assert.strictEqual(pushedCount, 1)
+      const head = yield* (yield* EventLog).head(budget2)
+      assert.strictEqual(head, 0)
     }).pipe(Effect.provide(TestLayer))
   )
 

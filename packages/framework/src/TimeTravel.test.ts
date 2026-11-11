@@ -55,7 +55,8 @@ describe("time travel", () => {
 
       assert.strictEqual(travelled, "2026-10-30T16:00:00.000Z")
       assert.strictEqual(restarted, "2026-10-30T16:00:00.000Z")
-      assert.strictEqual(yield* shownNow, "2026-10-18T16:00:00.000Z")
+      const shown = yield* shownNow
+      assert.strictEqual(shown, "2026-10-18T16:00:00.000Z")
     }).pipe(Effect.provide(BunServices.layer), Effect.scoped)
   )
 
@@ -159,11 +160,13 @@ describe("time travel", () => {
         const travel = yield* TimeTravel
         yield* travel.travel(Duration.days(40))
 
-        return DateTime.formatIso(yield* realNow)
+        const real = yield* realNow
+        return DateTime.formatIso(real)
       }).pipe(Effect.provide(TimeTravel.travelling(file)))
 
       assert.strictEqual(travelling, "2026-10-18T16:00:00.000Z")
-      assert.strictEqual(DateTime.formatIso(yield* realNow), "2026-10-18T16:00:00.000Z")
+      const real = yield* realNow
+      assert.strictEqual(DateTime.formatIso(real), "2026-10-18T16:00:00.000Z")
     }).pipe(Effect.provide(BunServices.layer), Effect.scoped)
   )
 
@@ -172,7 +175,8 @@ describe("time travel", () => {
       const runs = yield* Ref.make(0)
       yield* afterTravel(Ref.update(runs, (n) => n + 1))
 
-      assert.strictEqual(yield* Ref.get(runs), 0)
+      const runCount = yield* Ref.get(runs)
+      assert.strictEqual(runCount, 0)
     }).pipe(Effect.scoped)
   )
 

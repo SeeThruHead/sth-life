@@ -45,7 +45,8 @@ describe("Transport.tool", () => {
       yield* atNow
       const tool = yield* Transport.tool(echo)
 
-      assert.strictEqual(yield* asSomeone(tool({ text: "hello" })), "hello")
+      const answer = yield* asSomeone(tool({ text: "hello" }))
+      assert.strictEqual(answer, "hello")
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -54,7 +55,8 @@ describe("Transport.tool", () => {
       yield* atNow
       const tool = yield* Transport.tool(seesHidden)
 
-      assert.isFalse(yield* asSomeone(tool({ text: "x" })).pipe(Private.hide))
+      const hidden = yield* asSomeone(tool({ text: "x" })).pipe(Private.hide)
+      assert.isFalse(hidden)
     }).pipe(Effect.provide(TestLayer))
   )
 })

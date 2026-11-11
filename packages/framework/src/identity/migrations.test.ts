@@ -18,10 +18,14 @@ describe("identity migration", () => {
     Effect.gen(function* () {
       yield* identity
 
-      assert.include(yield* columnsOf("identity_users"), "day_cutoff_hour")
-      assert.include(yield* columnsOf("identity_passwords"), "password_hash")
-      assert.include(yield* columnsOf("identity_api_tokens"), "revoked_at")
-      assert.include(yield* columnsOf("identity_sessions"), "expires_at")
+      const userColumns = yield* columnsOf("identity_users")
+      assert.include(userColumns, "day_cutoff_hour")
+      const passwordColumns = yield* columnsOf("identity_passwords")
+      assert.include(passwordColumns, "password_hash")
+      const apiTokenColumns = yield* columnsOf("identity_api_tokens")
+      assert.include(apiTokenColumns, "revoked_at")
+      const sessionColumns = yield* columnsOf("identity_sessions")
+      assert.include(sessionColumns, "expires_at")
     }).pipe(Effect.provide(empty))
   )
 

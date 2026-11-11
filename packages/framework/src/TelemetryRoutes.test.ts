@@ -43,10 +43,14 @@ describe("TelemetryRoutes", () => {
       const forwarded = yield* Ref.make<ReadonlyArray<Forwarded>>([])
       const collector = Option.some(new URL("http://collector.test:4318/"))
 
-      assert.strictEqual(yield* post(routesWith(collector, 200, forwarded)), 202)
-      assert.strictEqual(yield* post(routesWith(collector, 500, forwarded)), 502)
-      assert.strictEqual(yield* post(routesWith(Option.none(), 200, forwarded)), 204)
-      assert.deepStrictEqual(yield* Ref.get(forwarded), [
+      const forwardedStatus = yield* post(routesWith(collector, 200, forwarded))
+      assert.strictEqual(forwardedStatus, 202)
+      const failedStatus = yield* post(routesWith(collector, 500, forwarded))
+      assert.strictEqual(failedStatus, 502)
+      const noCollectorStatus = yield* post(routesWith(Option.none(), 200, forwarded))
+      assert.strictEqual(noCollectorStatus, 204)
+      const forwardedBodies = yield* Ref.get(forwarded)
+      assert.deepStrictEqual(forwardedBodies, [
         { url: "http://collector.test:4318/v1/traces", contentType: "application/json" },
         { url: "http://collector.test:4318/v1/traces", contentType: "application/json" }
       ])

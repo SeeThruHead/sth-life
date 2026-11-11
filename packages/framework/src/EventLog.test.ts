@@ -103,7 +103,8 @@ describe("EventLog", () => {
       const sql = yield* SqlClient.SqlClient
       yield* sql`DROP TABLE framework_events`
 
-      assert.isTrue(Exit.hasDies(yield* log.append(a, [event(1)]).pipe(Effect.exit)))
+      const outcome = yield* log.append(a, [event(1)]).pipe(Effect.exit)
+      assert.isTrue(Exit.hasDies(outcome))
     }).pipe(Effect.provide(TestLayer))
   )
 

@@ -78,7 +78,8 @@ describe("admin users and tokens", () => {
         people.map((user) => String(user.displayName)),
         ["Visitor"]
       )
-      assert.lengthOf(yield* listUsers.run({ withSuperAdmin: false }).pipe(as(admin)), 0)
+      const listedUsers = yield* listUsers.run({ withSuperAdmin: false }).pipe(as(admin))
+      assert.lengthOf(listedUsers, 0)
     }).pipe(Effect.provide(WithUsers))
   )
 
@@ -121,7 +122,8 @@ describe("admin backups", () => {
       assert.deepStrictEqual(JSON.parse(backup.file).exportedAt, "2026-10-18T16:00:00.000Z")
       assert.deepStrictEqual(restored.rows, 0)
       assert.include(readable.file, '\n  "format": "sth-life/notes database"')
-      assert.deepStrictEqual(yield* adminStatus.run({}).pipe(as(admin)), { admin: true })
+      const status = yield* adminStatus.run({}).pipe(as(admin))
+      assert.deepStrictEqual(status, { admin: true })
     }).pipe(Effect.provide(Services))
   )
 
@@ -133,7 +135,8 @@ describe("admin backups", () => {
 
       assert.strictEqual(refusedBackup.message, "Only an admin of this app can back it up or restore it")
       assert.strictEqual(refusedRestore._tag, "NotAdmin")
-      assert.deepStrictEqual(yield* adminStatus.run({ about: "backups" }).pipe(as(member)), { admin: false })
+      const status = yield* adminStatus.run({ about: "backups" }).pipe(as(member))
+      assert.deepStrictEqual(status, { admin: false })
     }).pipe(Effect.provide(Services))
   )
 })

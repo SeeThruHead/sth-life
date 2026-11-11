@@ -1,6 +1,6 @@
 ---
 id: sl-c6h2
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-11-11T07:28:43Z

@@ -87,9 +87,12 @@ describe("durable workflows", () => {
       yield* workflows.start(reward, "run-1", { name: "gym" })
 
       assert.deepStrictEqual(waiting, Option.some(["waiting", "score:gym", 0, null]))
-      assert.deepStrictEqual(yield* statusOf("run-1"), Option.some(["done", null, 0, null]))
-      assert.deepStrictEqual(yield* Ref.get(world), { ...fresh, holds: 1, paid: ["gym treat after hold 1"] })
-      assert.isTrue(Option.isNone(yield* workflows.run("never-started")))
+      const status = yield* statusOf("run-1")
+      assert.deepStrictEqual(status, Option.some(["done", null, 0, null]))
+      const state = yield* Ref.get(world)
+      assert.deepStrictEqual(state, { ...fresh, holds: 1, paid: ["gym treat after hold 1"] })
+      const run = yield* workflows.run("never-started")
+      assert.isTrue(Option.isNone(run))
     }).pipe(Effect.provide(Running))
   )
 
@@ -100,8 +103,10 @@ describe("durable workflows", () => {
       yield* workflows.signal("score:read", Schema.Finite, 0.5)
       yield* workflows.start(reward, "run-2", { name: "read" })
 
-      assert.deepStrictEqual(yield* statusOf("run-2"), Option.some(["done", null, 0, null]))
-      assert.deepStrictEqual((yield* Ref.get(yield* counters)).paid, ["read saving after hold 1"])
+      const status = yield* statusOf("run-2")
+      assert.deepStrictEqual(status, Option.some(["done", null, 0, null]))
+      const counterRef = yield* counters
+      assert.deepStrictEqual((yield* Ref.get(counterRef)).paid, ["read saving after hold 1"])
     }).pipe(Effect.provide(Running))
   )
 
@@ -132,17 +137,20 @@ describe("durable workflows", () => {
       )
       assert.include(String(Option.getOrNull(failedOnce)?.[3]), "YNAB is busy")
       assert.deepStrictEqual([tooSoon, resumed], [0, 1])
+      const run3Status = yield* statusOf("run-3")
       assert.deepStrictEqual(
-        Option.map(yield* statusOf("run-3"), ([status]) => status),
+        Option.map(run3Status, ([status]) => status),
         Option.some("done")
       )
+      const run4Status = yield* statusOf("run-4")
       assert.deepStrictEqual(
-        Option.map(yield* statusOf("run-4"), ([status, , attempts]) => [status, attempts]),
+        Option.map(run4Status, ([status, , attempts]) => [status, attempts]),
         Option.some(["failed", 8])
       )
       yield* workflows.start(reward, "run-4", { name: "bike" })
+      const run4StatusLater = yield* statusOf("run-4")
       assert.deepStrictEqual(
-        Option.map(yield* statusOf("run-4"), ([status]) => status),
+        Option.map(run4StatusLater, ([status]) => status),
         Option.some("failed")
       )
       assert.strictEqual((yield* Ref.get(world)).holds, 2)
@@ -154,17 +162,21 @@ describe("durable workflows", () => {
       yield* atNow
       const workflows = yield* Workflows
       const repo = yield* WorkflowRepo
-      yield* Ref.update(yield* counters, (state) => ({ ...state, dieOnPay: true }))
+      const counterRef = yield* counters
+      yield* Ref.update(counterRef, (state) => ({ ...state, dieOnPay: true }))
       yield* workflows.signal("score:yoga", Schema.Finite, 1)
       yield* workflows.start(reward, "run-5", { name: "yoga" })
       yield* repo.insert({ id: "run-6", workflow: "gone", input: "{}", at: "2026-10-18T16:00:00.000Z" })
       yield* workflows.resumeDue
 
-      assert.include(String(Option.getOrNull(yield* statusOf("run-5"))?.[3]), "the payer crashed")
-      assert.deepStrictEqual(yield* statusOf("run-6"), Option.some(["failed", null, 9, "no workflow called gone"]))
+      const run5Status = yield* statusOf("run-5")
+      assert.include(String(Option.getOrNull(run5Status)?.[3]), "the payer crashed")
+      const run6Status = yield* statusOf("run-6")
+      assert.deepStrictEqual(run6Status, Option.some(["failed", null, 9, "no workflow called gone"]))
       yield* workflows.resumeDue
+      const run6StatusLater = yield* statusOf("run-6")
       assert.deepStrictEqual(
-        Option.map(yield* statusOf("run-6"), ([status]) => status),
+        Option.map(run6StatusLater, ([status]) => status),
         Option.some("failed")
       )
     }).pipe(Effect.provide(Running))
@@ -184,8 +196,9 @@ describe("durable workflows", () => {
 
       assert.deepStrictEqual(begun, Option.some(["running", null, 0, null]))
       assert.deepStrictEqual(woken, Option.some(["running", null, 0, null]))
+      const run8Status = yield* statusOf("run-8")
       assert.deepStrictEqual(
-        Option.map(yield* statusOf("run-8"), ([status]) => status),
+        Option.map(run8Status, ([status]) => status),
         Option.some("done")
       )
     }).pipe(Effect.provide(Running))
@@ -199,8 +212,9 @@ describe("durable workflows", () => {
       yield* Layer.build(Workflows.worker())
       yield* TestClock.adjust("1 second")
 
+      const run7Status = yield* statusOf("run-7")
       assert.deepStrictEqual(
-        Option.map(yield* statusOf("run-7"), ([status]) => status),
+        Option.map(run7Status, ([status]) => status),
         Option.some("waiting")
       )
     }).pipe(Effect.scoped, Effect.provide(Running))

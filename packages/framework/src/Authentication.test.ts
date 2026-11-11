@@ -129,8 +129,10 @@ describe("Authentication", () => {
       const cookieOnBearer = yield* Effect.promise(() => fetch("/bearer", { headers: { cookie } }))
       const anonymous = yield* Effect.promise(() => fetch("/session"))
 
-      assert.strictEqual(yield* text(session), shane)
-      assert.strictEqual(yield* text(token), agent)
+      const sessionUser = yield* text(session)
+      assert.strictEqual(sessionUser, shane)
+      const tokenUser = yield* text(token)
+      assert.strictEqual(tokenUser, agent)
       assert.deepStrictEqual([cookieOnBearer.status, anonymous.status], [401, 401])
     }).pipe(Effect.scoped)
   )
@@ -145,8 +147,10 @@ describe("Authentication", () => {
         const session = yield* Effect.promise(() => fetch("/quiet", { headers: { cookie } }))
 
         assert.strictEqual(anonymous.status, 204)
-        assert.strictEqual(yield* text(anonymous), "")
-        assert.strictEqual(yield* text(session), shane)
+        const anonymousUser = yield* text(anonymous)
+        assert.strictEqual(anonymousUser, "")
+        const sessionUser = yield* text(session)
+        assert.strictEqual(sessionUser, shane)
       }).pipe(Effect.scoped)
   )
 

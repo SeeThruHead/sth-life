@@ -37,10 +37,12 @@ describe("sessions", () => {
       yield* signUp(credentials)
 
       const session = yield* logIn(credentials)
-      assert.isTrue(Option.isSome(yield* resolver.fromSession(session)))
+      const before = yield* resolver.fromSession(session)
+      assert.isTrue(Option.isSome(before))
 
       yield* logOut(session)
-      assert.isTrue(Option.isNone(yield* resolver.fromSession(session)))
+      const after = yield* resolver.fromSession(session)
+      assert.isTrue(Option.isNone(after))
 
       const wrong = yield* logIn({ ...credentials, password: Password.make("wrong password") }).pipe(Effect.flip)
       assert.strictEqual(wrong._tag, "BadCredentials")

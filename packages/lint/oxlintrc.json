@@ -191,7 +191,7 @@
     "effecttsgo/unnecessary-typeof-type": "error",
     "effecttsgo/unsafe-effect-type-assertion": "error",
     "effecttsgo/unstable-api-usage": "off",
-    "effecttsgo/yield-in-call-argument": "off",
+    "effecttsgo/yield-in-call-argument": "error",
     "effecttsgo/match-to-result-or-option": "error"
   },
   "overrides": [

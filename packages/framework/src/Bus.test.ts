@@ -40,7 +40,8 @@ describe("publishing", () => {
       const sql = yield* SqlClient.SqlClient
 
       yield* Effect.exit(sql.withTransaction(Effect.andThen(publisher.publish(Thing, { n: 1 }), Effect.fail("undo"))))
-      expect(yield* repo.waiting(10)).toEqual([])
+      const waiting = yield* repo.waiting(10)
+      expect(waiting).toEqual([])
 
       yield* sql.withTransaction(publisher.publish(Thing, { n: 2 }))
       const [only] = yield* repo.waiting(10)
@@ -134,8 +135,10 @@ describe("a subscription", () => {
             yield* eventually(Effect.map(Ref.get(seen), (all) => all.length === 2))
           })
         )
-        expect(yield* Ref.get(seen)).toEqual([1, 3])
-        expect(yield* repo.position("shop")).toBe(3)
+        const handled = yield* Ref.get(seen)
+        expect(handled).toEqual([1, 3])
+        const position = yield* repo.position("shop")
+        expect(position).toBe(3)
 
         yield* Effect.scoped(
           Effect.gen(function* () {
@@ -154,7 +157,8 @@ describe("a subscription", () => {
             yield* eventually(Effect.map(Ref.get(seen), (all) => all.length === 3))
           })
         )
-        expect(yield* Ref.get(seen)).toEqual([1, 3, 4])
+        const handledAfter = yield* Ref.get(seen)
+        expect(handledAfter).toEqual([1, 3, 4])
       }).pipe(Effect.provide(appWith(memoryBus())))
   )
 

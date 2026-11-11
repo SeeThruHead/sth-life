@@ -35,7 +35,8 @@ describe("backup formats", () => {
         exportedAt: "2026-10-24T12:00:00Z",
         data: { notes: [{ text: "milk", pinned: true }], owner: "shane" }
       })
-      assert.deepStrictEqual(yield* third.read(file), { notes: [{ text: "milk", pinned: true }], owner: "shane" })
+      const restored = yield* third.read(file)
+      assert.deepStrictEqual(restored, { notes: [{ text: "milk", pinned: true }], owner: "shane" })
       const readable = yield* third.write({ notes: [], owner: "shane" }, "2026-10-24T12:00:00Z", { readable: true })
       assert.include(readable, '\n  "format": "sth-life/notes"')
     })
@@ -43,11 +44,13 @@ describe("backup formats", () => {
 
   it.effect("reads every version ever released, upgrading old files one version at a time", () =>
     Effect.gen(function* () {
-      assert.deepStrictEqual(yield* third.read(fileOf(first, { notes: ["milk"] })), {
+      const fromFirst = yield* third.read(fileOf(first, { notes: ["milk"] }))
+      assert.deepStrictEqual(fromFirst, {
         notes: [{ text: "milk", pinned: false }],
         owner: "unknown"
       })
-      assert.deepStrictEqual(yield* third.read(fileOf(second, { notes: [{ text: "eggs", pinned: true }] })), {
+      const fromSecond = yield* third.read(fileOf(second, { notes: [{ text: "eggs", pinned: true }] }))
+      assert.deepStrictEqual(fromSecond, {
         notes: [{ text: "eggs", pinned: true }],
         owner: "unknown"
       })

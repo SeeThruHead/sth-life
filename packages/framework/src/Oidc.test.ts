@@ -77,7 +77,8 @@ describe("Pocket ID protocol", () => {
       assert.strictEqual(url.searchParams.get("scope"), "openid profile")
       assert.strictEqual(url.searchParams.get("code_challenge_method"), "S256")
       assert.strictEqual(url.searchParams.get("state"), attempt.state)
-      assert.deepStrictEqual(yield* oidc.complete(attempt.state, callback(attempt)), {
+      const completed = yield* oidc.complete(attempt.state, callback(attempt))
+      assert.deepStrictEqual(completed, {
         subject: "https://pocketid.test/|shane",
         displayName: "Shane"
       })

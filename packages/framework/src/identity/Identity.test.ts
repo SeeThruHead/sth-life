@@ -56,7 +56,8 @@ describe("Identity", () => {
       const identity = yield* Identity
       const userId = yield* signedUp
 
-      assert.strictEqual(yield* identity.logIn(credentials), userId)
+      const loggedIn = yield* identity.logIn(credentials)
+      assert.strictEqual(loggedIn, userId)
       const profile = yield* identity.profile(userId)
       assert.strictEqual(profile.username, credentials.username)
       assert.strictEqual(profile.displayName, credentials.displayName)
@@ -102,13 +103,17 @@ describe("Identity", () => {
       const session = yield* identity.issueSession(userId)
       const ended = yield* identity.issueSession(userId)
 
-      assert.deepStrictEqual(yield* resolver.fromSession(session), Option.some(userId))
+      const active = yield* resolver.fromSession(session)
+      assert.deepStrictEqual(active, Option.some(userId))
       yield* identity.endSession(ended)
-      assert.deepStrictEqual(yield* resolver.fromSession(ended), Option.none())
-      assert.deepStrictEqual(yield* resolver.fromSession("not a session"), Option.none())
+      const endedSession = yield* resolver.fromSession(ended)
+      assert.deepStrictEqual(endedSession, Option.none())
+      const garbage = yield* resolver.fromSession("not a session")
+      assert.deepStrictEqual(garbage, Option.none())
 
       yield* TestClock.adjust(Duration.sum(Duration.days(30), Duration.seconds(1)))
-      assert.deepStrictEqual(yield* resolver.fromSession(session), Option.none())
+      const expired = yield* resolver.fromSession(session)
+      assert.deepStrictEqual(expired, Option.none())
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -151,9 +156,11 @@ describe("Identity", () => {
       const identity = yield* Identity
       const userId = yield* signedUp
 
-      assert.strictEqual(yield* identity.today(userId), "2026-10-23")
+      const today = yield* identity.today(userId)
+      assert.strictEqual(today, "2026-10-23")
       yield* identity.updatePreferences(userId, { timeZone: TimeZoneName.make("Asia/Tokyo") })
-      assert.strictEqual(yield* identity.today(userId), "2026-10-24")
+      const nextDay = yield* identity.today(userId)
+      assert.strictEqual(nextDay, "2026-10-24")
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -164,10 +171,13 @@ describe("Identity", () => {
       const today = yield* Today
       const userId = yield* signedUp
 
-      assert.strictEqual(yield* identity.today(userId), "2026-10-24")
+      const nextDay = yield* identity.today(userId)
+      assert.strictEqual(nextDay, "2026-10-24")
       yield* identity.updatePreferences(userId, { dayCutoffHour: DayCutoffHour.make(2) })
-      assert.strictEqual(yield* identity.today(userId), "2026-10-23")
-      assert.strictEqual(yield* today.of(userId), "2026-10-23")
+      const backAgain = yield* identity.today(userId)
+      assert.strictEqual(backAgain, "2026-10-23")
+      const viaToday = yield* today.of(userId)
+      assert.strictEqual(viaToday, "2026-10-23")
       assert.strictEqual((yield* identity.dayClock(userId)).cutoffHour, 2)
     }).pipe(Effect.provide(Identity.today.pipe(Layer.provideMerge(TestLayer))))
   )
@@ -217,10 +227,13 @@ describe("Identity", () => {
       const privacy = yield* AgentPrivacy
       const userId = yield* signedUp
 
-      assert.isFalse(yield* privacy.hidesFromAgents(userId))
+      const byDefault = yield* privacy.hidesFromAgents(userId)
+      assert.isFalse(byDefault)
       yield* identity.updatePreferences(userId, { hideFromAgents: true })
-      assert.isTrue(yield* privacy.hidesFromAgents(userId))
-      assert.isFalse(yield* privacy.hidesFromAgents(UserId.make("01900000-0000-7000-8000-0000000000ff")))
+      const afterHiding = yield* privacy.hidesFromAgents(userId)
+      assert.isTrue(afterHiding)
+      const unknownUser = yield* privacy.hidesFromAgents(UserId.make("01900000-0000-7000-8000-0000000000ff"))
+      assert.isFalse(unknownUser)
     }).pipe(Effect.provide(Identity.agentPrivacyNoDeps.pipe(Layer.provideMerge(TestLayer))))
   )
 
@@ -234,13 +247,14 @@ describe("Identity", () => {
         displayName: DisplayName.make("B")
       })
 
-      assert.deepStrictEqual(yield* resolver.subjectOf(userId), Option.some("pocket-id|b"))
-      assert.deepStrictEqual(yield* resolver.userOf("pocket-id|b"), Option.some(userId))
-      assert.isTrue(Option.isNone(yield* resolver.userOf("pocket-id|nobody")))
-      assert.deepStrictEqual(
-        yield* resolver.subjectOf(UserId.make("01900000-0000-7000-8000-0000000000ff")),
-        Option.none()
-      )
+      const subject = yield* resolver.subjectOf(userId)
+      assert.deepStrictEqual(subject, Option.some("pocket-id|b"))
+      const user = yield* resolver.userOf("pocket-id|b")
+      assert.deepStrictEqual(user, Option.some(userId))
+      const nobody = yield* resolver.userOf("pocket-id|nobody")
+      assert.isTrue(Option.isNone(nobody))
+      const unknownSubject = yield* resolver.subjectOf(UserId.make("01900000-0000-7000-8000-0000000000ff"))
+      assert.deepStrictEqual(unknownSubject, Option.none())
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -258,11 +272,14 @@ describe("Identity", () => {
         listed.map((token) => token.name),
         ["Claude Code"]
       )
-      assert.deepStrictEqual(yield* resolver.fromApiToken(issued.secret), Option.some(userId))
+      const issuedUser = yield* resolver.fromApiToken(issued.secret)
+      assert.deepStrictEqual(issuedUser, Option.some(userId))
 
       yield* identity.revokeApiToken(userId, issued.token.id)
-      assert.deepStrictEqual(yield* resolver.fromApiToken(issued.secret), Option.none())
-      assert.lengthOf(yield* identity.listApiTokens(userId), 0)
+      const afterRevoke = yield* resolver.fromApiToken(issued.secret)
+      assert.deepStrictEqual(afterRevoke, Option.none())
+      const apiTokens = yield* identity.listApiTokens(userId)
+      assert.lengthOf(apiTokens, 0)
 
       const again = yield* identity.revokeApiToken(userId, issued.token.id).pipe(Effect.flip)
       assert.strictEqual(again._tag, "ApiTokenNotFound")
@@ -319,19 +336,24 @@ describe("Identity", () => {
       const { secret } = yield* identity.issueApiToken(userId, ApiTokenName.make("Codex"))
 
       yield* corrupt(sql`UPDATE identity_sessions SET user_id = 'not-a-uuid'`)
-      assert.isTrue(yield* refused(resolver.fromSession(session)))
+      const sessionRefused = yield* refused(resolver.fromSession(session))
+      assert.isTrue(sessionRefused)
 
       yield* corrupt(sql`UPDATE identity_api_tokens SET name = ''`)
-      assert.isTrue(yield* refused(identity.listApiTokens(userId)))
+      const tokensRefused = yield* refused(identity.listApiTokens(userId))
+      assert.isTrue(tokensRefused)
 
       yield* corrupt(sql`UPDATE identity_api_tokens SET user_id = 'not-a-uuid'`)
-      assert.isTrue(yield* refused(resolver.fromApiToken(secret)))
+      const apiTokenRefused = yield* refused(resolver.fromApiToken(secret))
+      assert.isTrue(apiTokenRefused)
 
       yield* corrupt(sql`UPDATE identity_passwords SET password_hash = 'plain'`)
-      assert.isTrue(yield* refused(identity.logIn(credentials)))
+      const logInRefused = yield* refused(identity.logIn(credentials))
+      assert.isTrue(logInRefused)
 
       yield* corrupt(sql`UPDATE identity_passwords SET username = 'Not A Handle'`)
-      assert.isTrue(yield* refused(identity.profile(userId)))
+      const profileRefused = yield* refused(identity.profile(userId))
+      assert.isTrue(profileRefused)
     }).pipe(Effect.provide(TestLayer))
   )
 })

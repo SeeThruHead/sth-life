@@ -86,7 +86,8 @@ const TestLayer = RecordingOutbox.pipe(
 )
 
 const actionSpan = Effect.gen(function* () {
-  const span = yield* Ref.get(yield* Seen)
+  const seen = yield* Seen
+  const span = yield* Ref.get(seen)
   if (Option.isNone(span) || span.value._tag !== "Span") return yield* Effect.die("the action ran without a span")
 
   return Object.fromEntries(span.value.attributes)
@@ -106,7 +107,8 @@ describe("Handler.make", () => {
 
       yield* asSomeone(probe.run({ name: "Fitness", fail: false }))
 
-      assert.deepInclude(yield* actionSpan, {
+      const spanAttributes = yield* actionSpan
+      assert.deepInclude(spanAttributes, {
         action: "Probe",
         "action.kind": "command",
         "user.id": someone.userId,
@@ -124,9 +126,12 @@ describe("Handler.make", () => {
       const error = yield* asSomeone(probe.run({ name: "Fitness", fail: true })).pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "ProbeFailed")
-      assert.deepInclude(yield* actionSpan, { outcome: "rejected", "error.tag": "ProbeFailed" })
-      assert.strictEqual(yield* count("probe_notes"), 0)
-      assert.strictEqual(yield* count("framework_outbox"), 0)
+      const spanAttributes = yield* actionSpan
+      assert.deepInclude(spanAttributes, { outcome: "rejected", "error.tag": "ProbeFailed" })
+      const notes = yield* count("probe_notes")
+      assert.strictEqual(notes, 0)
+      const outboxRows = yield* count("framework_outbox")
+      assert.strictEqual(outboxRows, 0)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -138,11 +143,16 @@ describe("Handler.make", () => {
 
       yield* asSomeone(probe.run({ name: "Fitness", fail: false }))
 
-      assert.strictEqual(yield* count("probe_notes"), 1)
-      assert.deepStrictEqual(yield* Ref.get(delivered), [])
-      assert.strictEqual(yield* outbox.deliverDue, 1)
-      assert.deepStrictEqual(yield* Ref.get(delivered), ["Fitness"])
-      assert.strictEqual(yield* outbox.deliverDue, 0)
+      const notes = yield* count("probe_notes")
+      assert.strictEqual(notes, 1)
+      const deliveredBefore = yield* Ref.get(delivered)
+      assert.deepStrictEqual(deliveredBefore, [])
+      const firstSweep = yield* outbox.deliverDue
+      assert.strictEqual(firstSweep, 1)
+      const deliveredAfter = yield* Ref.get(delivered)
+      assert.deepStrictEqual(deliveredAfter, ["Fitness"])
+      const secondSweep = yield* outbox.deliverDue
+      assert.strictEqual(secondSweep, 0)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -154,7 +164,8 @@ describe("Handler.make", () => {
       const exit = yield* asSomeone(probe.run({ name: "Fitness", fail: false })).pipe(Effect.exit)
 
       assert.isTrue(Exit.hasDies(exit))
-      assert.strictEqual(yield* count("probe_notes"), 0)
+      const notes = yield* count("probe_notes")
+      assert.strictEqual(notes, 0)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -177,7 +188,8 @@ describe("Handler.prepared", () => {
       const result = yield* asSomeone(prepared.run({ name: "Budget", fail: false }))
 
       assert.strictEqual(result, "Budget!")
-      assert.strictEqual(yield* count("probe_notes"), 1)
+      const notes = yield* count("probe_notes")
+      assert.strictEqual(notes, 1)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -187,7 +199,8 @@ describe("Handler.prepared", () => {
       const error = yield* asSomeone(prepared.run({ name: "Budget", fail: true })).pipe(Effect.flip)
 
       assert.strictEqual(error._tag, "ProbeFailed")
-      assert.strictEqual(yield* count("probe_notes"), 0)
+      const notes = yield* count("probe_notes")
+      assert.strictEqual(notes, 0)
     }).pipe(Effect.provide(TestLayer))
   )
 })

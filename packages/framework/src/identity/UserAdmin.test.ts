@@ -39,8 +39,10 @@ describe("UserAdmin", () => {
       const users = yield* admin.listUsers
 
       assert.strictEqual(again._tag, "SuperAdminExists")
-      assert.isTrue(Option.isSome(yield* signedInAs(second)))
-      assert.isTrue(Option.isNone(yield* signedInAs(first)))
+      const secondSignedIn = yield* signedInAs(second)
+      assert.isTrue(Option.isSome(secondSignedIn))
+      const firstSignedIn = yield* signedInAs(first)
+      assert.isTrue(Option.isNone(firstSignedIn))
       assert.deepStrictEqual(
         users.map((user) => [user.displayName, user.superAdmin]),
         [["Super admin", true]]
@@ -77,7 +79,8 @@ describe("UserAdmin", () => {
       )
       assert.lengthOf(tokens, 1)
       assert.lengthOf(afterRevoke, 0)
-      assert.lengthOf(yield* admin.listUsers, 0)
+      const users = yield* admin.listUsers
+      assert.lengthOf(users, 0)
       assert.strictEqual((yield* admin.listTokens(userId).pipe(Effect.flip))._tag, "UserNotFound")
     }).pipe(Effect.provide(TestLayer))
   )

@@ -58,8 +58,10 @@ describe("SyncBackend", () => {
         [5, 6]
       )
       assert.strictEqual(fresh.length, 2)
-      assert.deepStrictEqual(yield* Ref.get(seen), [4, 4, 0, 0])
-      assert.isTrue(yield* SubscriptionRef.get(sync.isConnected))
+      const seenCounts = yield* Ref.get(seen)
+      assert.deepStrictEqual(seenCounts, [4, 4, 0, 0])
+      const connectedNow = yield* SubscriptionRef.get(sync.isConnected)
+      assert.isTrue(connectedNow)
       yield* sync.connect
       yield* sync.ping
       assert.strictEqual(sync.metadata.name, "habits")
@@ -83,7 +85,8 @@ describe("SyncBackend", () => {
       const down = yield* Stream.runCollect(unreachable.pull(Option.none())).pipe(Effect.exit)
 
       assert.isTrue(Exit.isFailure(ended))
-      assert.isFalse(yield* SubscriptionRef.get(live.isConnected))
+      const connectedNow = yield* SubscriptionRef.get(live.isConnected)
+      assert.isFalse(connectedNow)
       assert.isTrue(Exit.hasDies(rejected))
       assert.isTrue(Exit.isFailure(down))
     }).pipe(Effect.scoped, Effect.provide(Env))
@@ -110,8 +113,10 @@ describe("SyncBackend", () => {
       yield* Fiber.join(pushing)
 
       assert.isFalse(meanwhile)
-      assert.strictEqual(yield* Ref.get(attempts), 3)
-      assert.isTrue(yield* SubscriptionRef.get(sync.isConnected))
+      const attemptCount = yield* Ref.get(attempts)
+      assert.strictEqual(attemptCount, 3)
+      const connectedNow = yield* SubscriptionRef.get(sync.isConnected)
+      assert.isTrue(connectedNow)
     }).pipe(Effect.scoped, Effect.provide(Env))
   )
 
@@ -141,7 +146,8 @@ describe("SyncBackend", () => {
       yield* Fiber.join(pushing)
 
       assert.isTrue(Exit.isFailure(quiet))
-      assert.strictEqual(yield* Ref.get(attempts), 2)
+      const attemptCount = yield* Ref.get(attempts)
+      assert.strictEqual(attemptCount, 2)
     }).pipe(Effect.scoped, Effect.provide(Env))
   )
 
