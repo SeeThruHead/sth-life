@@ -102,16 +102,21 @@ const actorMiddleware = (
       const identify = yield* identity
       const hides = yield* privacy
 
-      return Effect.fnUntraced(function* (httpEffect) {
-        const request = yield* HttpServerRequest.HttpServerRequest
-        const userId = yield* resolve(identify, request.headers)
-        if (Option.isNone(userId)) return HttpServerResponse.empty({ status: signedOut })
-
-        return yield* httpEffect.pipe(
-          Effect.provideService(Actor, Actor.of({ userId: userId.value })),
-          Effect.provideService(Private.Hidden, yield* hides(userId.value))
+      return (httpEffect) =>
+        Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
+          Effect.flatMap(resolve(identify, request.headers), (userId) =>
+            Option.match(userId, {
+              onNone: () => Effect.succeed(HttpServerResponse.empty({ status: signedOut })),
+              onSome: (signedIn) =>
+                Effect.flatMap(hides(signedIn), (hidden) =>
+                  httpEffect.pipe(
+                    Effect.provideService(Actor, Actor.of({ userId: signedIn })),
+                    Effect.provideService(Private.Hidden, hidden)
+                  )
+                )
+            })
+          )
         )
-      })
     })
   )
 

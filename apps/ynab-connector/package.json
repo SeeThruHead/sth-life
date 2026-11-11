@@ -6,8 +6,8 @@
     "./*": "./src/*"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json",
-    "lint": "effect-tsgo oxlint",
+    "typecheck": "effect-tsgo tsrs -p tsconfig.json",
+    "lint": "effect-tsgo --tsrs-lint oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "bun --bun vitest run",
@@ -34,7 +34,6 @@
     "@vitest/coverage-istanbul": "5.0.5",
     "oxfmt": "0.73.0",
     "oxlint": "1.91.0",
-    "oxlint-tsgolint": "7.0.2006",
     "typescript": "7.0.2",
     "vitest": "5.0.5"
   }

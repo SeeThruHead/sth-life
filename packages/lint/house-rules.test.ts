@@ -71,6 +71,7 @@ const lintFixtures = Effect.gen(function* () {
   const child = Bun.spawn(
     [
       "./node_modules/.bin/effect-tsgo",
+      "--tsrs-lint",
       "oxlint",
       "--no-ignore",
       "-c",
@@ -87,7 +88,7 @@ const lintFixtures = Effect.gen(function* () {
     Effect.mapError(
       () =>
         new NoReport({
-          hint: "oxlint printed no report; the effecttsgo rules only load when oxlint runs through `effect-tsgo oxlint`",
+          hint: "oxlint printed no report; the effecttsgo rules only load when oxlint runs through `effect-tsgo --tsrs-lint oxlint`",
           stderr
         })
     )

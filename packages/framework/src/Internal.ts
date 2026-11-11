@@ -31,18 +31,21 @@ const Key = Config.Redacted("SUITE_INTERNAL_KEY")
 
 const Peers = Config.String("SUITE_PEERS").pipe(Config.withDefault(""), Config.map(peersOf))
 
+const carriesKey = (key: Option.Option<string>, request: HttpServerRequest.HttpServerRequest) => {
+  if (Option.isNone(key)) return false
+
+  return request.headers[keyHeader] === key.value
+}
+
 const guard = HttpRouter.middleware()(
   Effect.gen(function* () {
-    const key = Option.map(yield* Config.option(Key), Redacted.value)
+    const configured = yield* Config.option(Key)
+    const key = Option.map(configured, Redacted.value)
 
-    return Effect.fnUntraced(function* (httpEffect) {
-      const request = yield* HttpServerRequest.HttpServerRequest
-      const sent = Option.fromNullishOr(request.headers[keyHeader])
-
-      return Option.isSome(key) && Option.contains(sent, key.value)
-        ? yield* httpEffect
-        : HttpServerResponse.empty({ status: 401 })
-    })
+    return (httpEffect) =>
+      Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
+        carriesKey(key, request) ? httpEffect : Effect.succeed(HttpServerResponse.empty({ status: 401 }))
+      )
   })
 )
 

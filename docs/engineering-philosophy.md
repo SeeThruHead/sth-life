@@ -54,7 +54,7 @@ Use the current compatible stable Effect release when implementation starts, wit
 
 Effect's @effect/tsgo package provides compiler diagnostics and type-aware Oxlint integration. Use upstream rules where available and suite-specific rules for our own boundaries. Review the supplied strict and category presets against our conventions rather than enabling unrelated maintainer rules indiscriminately. Avoid duplicate diagnostics from multiple reporting paths.
 
-Run Oxlint through the @effect/tsgo wrapper (`effect-tsgo oxlint`) rather than patching installed binaries, so installs that skip lifecycle scripts still lint with the Effect rules. Validate the supported TypeScript/Oxlint/oxlint-tsgolint version combination. Include a negative fixture proving an Effect-specific violation fails the required check, so bypassing the wrapper cannot silently disable enforcement.
+Run Oxlint and the typecheck through the @effect/tsgo wrapper (`effect-tsgo --tsrs-lint oxlint`, `effect-tsgo tsrs`) rather than patching installed binaries, so installs that skip lifecycle scripts still lint with the Effect rules. Validate the supported Oxlint version and compare the shipped tsrs against tsc whenever @effect/tsgo changes. Include a negative fixture proving an Effect-specific violation fails the required check, so bypassing the wrapper cannot silently disable enforcement.
 
 All checks run through package scripts or Moon tasks. Dagger runs the same checks. Keep separate test tasks for pure logic, services/persistence, UI, and end-to-end behaviour where applicable. Test house rules with positive and negative fixtures. Test behaviour, not merely scaffolding shape or mock call counts.
 
