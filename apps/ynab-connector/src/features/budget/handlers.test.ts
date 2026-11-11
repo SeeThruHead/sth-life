@@ -56,7 +56,8 @@ describe("the YNAB connector", () => {
 
       assert.strictEqual(refused.message, "YNAB refused the request (401): Unauthorized")
       assert.strictEqual(empty.message, "that YNAB account has no budgets")
-      assert.isNull(yield* budget.Connection({ person: shane }))
+      const connection = yield* budget.Connection({ person: shane })
+      assert.isNull(connection)
     }).pipe(Effect.scoped)
   )
 

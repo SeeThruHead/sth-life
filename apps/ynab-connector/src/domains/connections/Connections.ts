@@ -33,7 +33,8 @@ export class Connections extends Context.Service<
           Effect.mapError(() => new BudgetRefused({ reason: "that YNAB account has no budgets" }))
         )
         const sealedToken = yield* vault.seal(token).pipe(Effect.mapError(refused))
-        const connectedAt = DateTime.formatIso(yield* DateTime.now)
+        const now = yield* DateTime.now
+        const connectedAt = DateTime.formatIso(now)
         yield* repo.save(person, { planId: plan.id, planName: plan.name, sealedToken, connectedAt })
 
         return { planName: plan.name }
@@ -50,7 +51,8 @@ export class Connections extends Context.Service<
       })
 
       const open = Effect.fn("Connections.open")(function* (person: Person) {
-        const stored = yield* Effect.fromOption(yield* repo.find(person)).pipe(
+        const found = yield* repo.find(person)
+        const stored = yield* Effect.fromOption(found).pipe(
           Effect.mapError(() => new BudgetRefused({ reason: "no YNAB account is connected" }))
         )
         const token = yield* vault.open(stored.sealedToken).pipe(Effect.mapError(refused))
