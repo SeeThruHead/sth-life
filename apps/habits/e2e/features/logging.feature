@@ -12,6 +12,7 @@ Feature: Logging a habit
 
   Scenario: The log survives a reload
     When I tap "Vitamins"
+    And the server stores the phone's "v1.EntryRecorded"
     And I reload Today
     Then "Vitamins" is done
 

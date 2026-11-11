@@ -21,5 +21,6 @@ Feature: Counting a habit
 
   Scenario: The count survives a reload
     When I tap "Water"
+    And the server stores the phone's "v1.EntryRecorded"
     And I reload Today
     Then "Water" shows "1 of 3 glasses"

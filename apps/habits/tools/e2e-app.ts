@@ -1,5 +1,5 @@
 import { BunCrypto, BunHttpServer, BunRuntime, BunServices } from "@effect/platform-bun"
-import { Config, Console, Context, Duration, Effect, Layer, Option } from "effect"
+import { Clock, Config, Console, Context, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
 import { FetchHttpClient, HttpServer } from "effect/http"
 import { migrations as own } from "../src/app/migrations.ts"
 import { withPlatform } from "@sth-life/platform/Migrations.ts"
@@ -10,8 +10,22 @@ import { BusRepo } from "@sth-life/framework/BusRepo.ts"
 import { Publisher } from "@sth-life/framework/Publisher.ts"
 import * as Snapshot from "@sth-life/framework/Snapshot.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
+import { travelledClock } from "@sth-life/framework/TimeTravelContract.ts"
 
 const migrations = withPlatform(own)
+
+const StartsAt = Config.schema(Schema.DateTimeUtcFromString, "STARTS_AT")
+
+const startingClock = Layer.effect(
+  Clock.Clock,
+  Effect.gen(function* () {
+    const startsAt = yield* StartsAt
+    const base = yield* Effect.clockWith(Effect.succeed)
+    const offsetMillis = DateTime.toEpochMillis(startsAt) - base.currentTimeMillisUnsafe()
+
+    return travelledClock(base, () => offsetMillis)
+  }).pipe(Effect.orDie)
+)
 
 const settings = Config.all({
   port: Config.Int("PORT"),
@@ -57,4 +71,4 @@ const App = Effect.gen(function* () {
   return yield* Effect.never
 })
 
-BunRuntime.runMain(App.pipe(Effect.scoped, Effect.provide(BunServices.layer)))
+BunRuntime.runMain(App.pipe(Effect.scoped, Effect.provide([startingClock, BunServices.layer])))

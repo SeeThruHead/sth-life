@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test"
 import { DateTime } from "effect"
 import { createBdd } from "playwright-bdd"
 import { DayCutoffHour, addDays, dayOf } from "@sth-life/kernel/Day.ts"
+import { startsAt } from "../support/clock.ts"
 import { test } from "../support/fixtures.ts"
 import type { User } from "../support/fixtures.ts"
 import type { Trace } from "../support/traces.ts"
@@ -225,15 +226,14 @@ Then("my score is {string}", async ({ page }, score: string) => {
   await expect(page.getByText(score, { exact: true }).first()).toBeVisible()
 })
 
-const todayInToronto = () =>
-  dayOf(DateTime.nowUnsafe(), {
-    timeZone: DateTime.zoneMakeNamedUnsafe("America/Toronto"),
-    cutoffHour: DayCutoffHour.make(2)
-  })
+const todayInToronto = dayOf(DateTime.makeUnsafe(startsAt), {
+  timeZone: DateTime.zoneMakeNamedUnsafe("America/Toronto"),
+  cutoffHour: DayCutoffHour.make(2)
+})
 
 When("I say {string} has been tracked since {int} days ago", async ({ page }, habit: string, days: number) => {
   await openHabit(page, habit)
-  await page.getByLabel("Tracked since").fill(addDays(todayInToronto(), -days))
+  await page.getByLabel("Tracked since").fill(addDays(todayInToronto, -days))
   await page.getByRole("button", { name: "Save" }).click()
   await expect(page.getByRole("button", { name: "Save" })).toBeHidden()
   await go(page, "Today")

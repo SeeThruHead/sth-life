@@ -1,9 +1,8 @@
 import { DateTime, Effect, Layer, Option } from "effect"
-import { DayCutoffHour, TimeZoneName, dayOf } from "@sth-life/kernel/Day.ts"
+import { dayOf } from "@sth-life/kernel/Day.ts"
 import { Today } from "@sth-life/kernel/Today.ts"
+import { newUserPreferences } from "@sth-life/habits-domain/settings/Preferences.ts"
 import { LocalLog } from "./LocalLog.ts"
-
-const fallback = { timeZone: TimeZoneName.make("UTC"), dayCutoffHour: DayCutoffHour.make(2) }
 
 export const layer: Layer.Layer<Today, never, LocalLog> = Layer.effect(
   Today,
@@ -14,7 +13,7 @@ export const layer: Layer.Layer<Today, never, LocalLog> = Layer.effect(
       of: Effect.fnUntraced(function* () {
         const saved = yield* local.profile
         const preferences = Option.match(saved, {
-          onNone: () => fallback,
+          onNone: () => newUserPreferences,
           onSome: (view) => view.profile.preferences
         })
         const timeZone = yield* DateTime.zoneMakeNamedEffect(preferences.timeZone).pipe(Effect.orDie)

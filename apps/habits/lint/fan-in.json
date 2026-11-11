@@ -5,7 +5,7 @@
   "habits-domain/catalogue/Hue.ts": 5,
   "habits-domain/dashboards/Board.ts": 4,
   "habits-domain/progress/Summary.ts": 3,
-  "habits-domain/settings/Preferences.ts": 4,
+  "habits-domain/settings/Preferences.ts": 5,
   "habits-domain/tracking/DayCount.ts": 2,
   "habits-domain/tracking/Entry.ts": 2
 }

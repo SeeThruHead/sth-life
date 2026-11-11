@@ -215,6 +215,12 @@
       "rules": {
         "effecttsgo/global-fetch": "off"
       }
+    },
+    {
+      "files": ["**/e2e/support/fixtures.ts"],
+      "rules": {
+        "no-empty-pattern": "off"
+      }
     }
   ]
 }

@@ -17,6 +17,7 @@ import {
 } from "effect"
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { ChildProcess } from "effect/process"
+import { startsAt } from "../e2e/support/clock.ts"
 
 const clientRoot = "dist/client"
 
@@ -82,7 +83,8 @@ const Stack = Effect.gen(function* () {
         PORT: String(appPort),
         DATA_DIR: dataDir,
         COLLECTOR_URL: collectorUrl.href,
-        CLIENT_DIR: clientRoot
+        CLIENT_DIR: clientRoot,
+        STARTS_AT: startsAt
       },
       extendEnv: true,
       stderr: "inherit",

@@ -1,6 +1,6 @@
 ---
 id: sl-izrj
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-11-11T07:26:16Z

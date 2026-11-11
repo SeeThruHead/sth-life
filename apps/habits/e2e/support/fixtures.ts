@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs"
 import { expect } from "@playwright/test"
 import { test as base } from "playwright-bdd"
+import { startsAt } from "./clock.ts"
 import { readStack } from "./stack.ts"
 import { names, render, spansOf, tracesOf } from "./traces.ts"
 import type { Trace } from "./traces.ts"
@@ -45,6 +46,7 @@ export const test = base.extend<{ traces: Traces; user: User }>({
       ...(hasTouch === undefined ? {} : { hasTouch })
     })
     if (browserName === "webkit") await context.addInitScript(hidePush)
+    await context.clock.install({ time: startsAt })
     await use(context)
     await context.close()
   },

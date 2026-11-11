@@ -4,12 +4,6 @@
   "ignorePatterns": ["lint/fixtures/**"],
   "overrides": [
     {
-      "files": ["e2e/support/fixtures.ts"],
-      "rules": {
-        "no-empty-pattern": "off"
-      }
-    },
-    {
       "files": ["e2e/global-setup.ts"],
       "rules": {
         "effecttsgo/new-promise": "off"
