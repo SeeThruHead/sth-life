@@ -60,7 +60,9 @@ const firstWeekWith = Effect.fnUntraced(function* (start: Partial<World>, score:
     yield* scoredAs("2026-10-25", score)
     yield* workflows.resumeDue
 
-    return states(yield* rewards.GetOverview({ person: shane })).at(-1)
+    const overview = yield* rewards.GetOverview({ person: shane })
+
+    return states(overview).at(-1)
   }).pipe(Effect.scoped, inWorld(world))
 })
 
@@ -173,11 +175,13 @@ describe("habit rewards", () => {
           yield* workflows.resumeDue
           yield* scoredAs("2026-10-25", 1)
           yield* workflows.resumeDue
-          const stuck = states(yield* rewards.GetOverview({ person: shane }))
+          const stuckOverview = yield* rewards.GetOverview({ person: shane })
+          const stuck = states(stuckOverview)
           yield* TestClock.adjust("31 seconds")
           yield* workflows.resumeDue
+          const settledOverview = yield* rewards.GetOverview({ person: shane })
 
-          return { stuck, settled: states(yield* rewards.GetOverview({ person: shane })) }
+          return { stuck, settled: states(settledOverview) }
         }).pipe(Effect.scoped, inWorld(world))
 
         assert.deepStrictEqual(seen, {

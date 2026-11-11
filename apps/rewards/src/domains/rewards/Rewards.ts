@@ -79,14 +79,17 @@ export class Rewards extends Context.Service<
       })
 
       const stop = Effect.fn("Rewards.stop")(function* (person: string, id: RewardId) {
-        const stopped = yield* repo.stop(person, id, yield* now)
+        const stoppedAt = yield* now
+        const stopped = yield* repo.stop(person, id, stoppedAt)
         if (!stopped) return yield* new RewardsRefused({ reason: "That reward isn't running" })
       })
 
       const weekOf = Effect.fnUntraced(function* (week: WeekRow) {
         const run = yield* Effect.flatMap(runs.run(week.run_id), Effect.fromOption).pipe(Effect.orDie)
-        const held = yield* decoded(Held, yield* runs.step(week.run_id, "hold"))
-        const settled = yield* decoded(Settled, yield* runs.step(week.run_id, "settle"))
+        const holdStep = yield* runs.step(week.run_id, "hold")
+        const held = yield* decoded(Held, holdStep)
+        const settleStep = yield* runs.step(week.run_id, "settle")
+        const settled = yield* decoded(Settled, settleStep)
 
         return weekViewOf({
           week: week.week,
@@ -118,7 +121,9 @@ export class Rewards extends Context.Service<
       })
 
       const overview = Effect.fn("Rewards.overview")(function* (person: string) {
-        return yield* Effect.forEach(yield* repo.list(person), viewOf)
+        const rows = yield* repo.list(person)
+
+        return yield* Effect.forEach(rows, viewOf)
       })
 
       const view = Effect.fn("Rewards.view")(function* (id: RewardId) {
