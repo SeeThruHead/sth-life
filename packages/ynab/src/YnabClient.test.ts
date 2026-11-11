@@ -178,7 +178,8 @@ describe("the YNAB client", () => {
         assert.deepStrictEqual(october.categories, [
           { id: "c9", name: "Savings 2026", budgeted: 5000000, activity: -5000000, balance: 0, deleted: false }
         ])
-        assert.deepStrictEqual(yield* Ref.get(seen), [
+        const sent = yield* Ref.get(seen)
+        assert.deepStrictEqual(sent, [
           "GET /v1/plans Bearer secret",
           `GET /v1/plans/${plan}/categories Bearer secret`,
           `GET /v1/plans/${plan}/accounts Bearer secret`,
@@ -327,7 +328,8 @@ describe("writing to YNAB", () => {
       assert.strictEqual(results.moved.id, "s9")
       assert.isTrue(Option.isSome(results.found))
       assert.isTrue(Option.isNone(results.missing))
-      assert.deepStrictEqual(yield* Ref.get(seen), [
+      const sent = yield* Ref.get(seen)
+      assert.deepStrictEqual(sent, [
         `PATCH /v1/plans/${plan}/categories/c9 {"category":{"goal_target":2203100,"goal_target_date":"2026-11-13","goal_needs_whole_amount":true}}`,
         `PATCH /v1/plans/${plan}/categories/c9 {"category":{"goal_target":null}}`,
         `PATCH /v1/plans/${plan}/categories/c9 {"category":{"category_group_id":"g-done"}}`,
@@ -353,7 +355,8 @@ describe("writing to YNAB", () => {
       }).pipe(Effect.provide(layer))
 
       assert.deepStrictEqual(made, ["g-new", "c-new"])
-      assert.deepStrictEqual(yield* Ref.get(seen), [
+      const sent = yield* Ref.get(seen)
+      assert.deepStrictEqual(sent, [
         `POST /v1/plans/${plan}/category_groups {"category_group":{"name":"Wish Farm"}}`,
         `POST /v1/plans/${plan}/categories {"category":{"name":"Habit reward","category_group_id":"g-new"}}`,
         `PATCH /v1/plans/${plan}/months/2026-11-01/categories/c-new {"category":{"budgeted":250000}}`

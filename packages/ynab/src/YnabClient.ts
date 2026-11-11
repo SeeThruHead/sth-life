@@ -355,9 +355,11 @@ export class YnabClient extends Context.Service<
           planId: string,
           scheduled: NewScheduled
         ) {
-          return yield* oneScheduled(
-            yield* send("POST", token, `/plans/${planId}/scheduled_transactions`, { scheduled_transaction: scheduled })
-          )
+          const created = yield* send("POST", token, `/plans/${planId}/scheduled_transactions`, {
+            scheduled_transaction: scheduled
+          })
+
+          return yield* oneScheduled(created)
         }),
         updateScheduled: Effect.fn("YnabClient.updateScheduled")(function* (
           token: string,
@@ -365,11 +367,11 @@ export class YnabClient extends Context.Service<
           id: string,
           scheduled: NewScheduled
         ) {
-          return yield* oneScheduled(
-            yield* send("PUT", token, `/plans/${planId}/scheduled_transactions/${id}`, {
-              scheduled_transaction: scheduled
-            })
-          )
+          const updated = yield* send("PUT", token, `/plans/${planId}/scheduled_transactions/${id}`, {
+            scheduled_transaction: scheduled
+          })
+
+          return yield* oneScheduled(updated)
         }),
         deleteScheduled: Effect.fn("YnabClient.deleteScheduled")(function* (token: string, planId: string, id: string) {
           yield* send("DELETE", token, `/plans/${planId}/scheduled_transactions/${id}`)

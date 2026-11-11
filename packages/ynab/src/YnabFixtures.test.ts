@@ -39,7 +39,8 @@ describe("YNAB sample fixtures", () => {
       const current = yield* ynab.currentMonth(token, plan.id)
       assert.isDefined(current)
       assert.isAbove((yield* ynab.months(token, plan.id)).length, 0)
-      assert.isDefined(yield* ynab.month(token, plan.id, "2026-10-01"))
+      const month = yield* ynab.month(token, plan.id, "2026-10-01")
+      assert.isDefined(month)
       const spent = yield* ynab.transactions(token, plan.id, "2026-08-01")
       assert.isAbove(spent.length, 0)
       assert.isTrue(spent.every((each) => each.memo === null || each.memo === "memo"))
@@ -58,8 +59,10 @@ describe("YNAB sample fixtures", () => {
       const scheduled = yield* ynab.scheduledTransactions(token, plan.id)
       const first = scheduled[0]
       if (first === undefined) return assert.fail("the captured scheduled transactions are empty")
-      assert.isTrue(Option.isSome(yield* ynab.scheduledTransaction(token, plan.id, first.id)))
-      assert.isTrue(Option.isNone(yield* ynab.scheduledTransaction(token, plan.id, "missing")))
+      const found = yield* ynab.scheduledTransaction(token, plan.id, first.id)
+      assert.isTrue(Option.isSome(found))
+      const missing = yield* ynab.scheduledTransaction(token, plan.id, "missing")
+      assert.isTrue(Option.isNone(missing))
     }).pipe(Effect.provide(Fixtures))
   )
 
@@ -130,7 +133,8 @@ describe("YNAB sample fixtures", () => {
       )
 
       assert.deepStrictEqual(answered, { plans: 0, created: "fixture-scheduled" })
-      assert.deepStrictEqual(yield* Ref.get(reached), ["GET https://api.ynab.com/v1/plans"])
+      const requests = yield* Ref.get(reached)
+      assert.deepStrictEqual(requests, ["GET https://api.ynab.com/v1/plans"])
     })
   )
 
