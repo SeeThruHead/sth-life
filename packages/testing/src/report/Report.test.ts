@@ -65,7 +65,8 @@ describe("report", () => {
     Effect.gen(function* () {
       const { asked, sent, layer } = yield* metrics
       yield* report(`${fixtures}/reports`, quarantine, context).pipe(Effect.provide(layer))
-      assert.deepStrictEqual(yield* Ref.get(asked), ["abc123"])
+      const askedFor = yield* Ref.get(asked)
+      assert.deepStrictEqual(askedFor, ["abc123"])
       const [payload] = yield* Ref.get(sent)
       const records = recordsOf(payload)
       const kinds = records.map((record) => `${record["kind"]} ${record["app"]} ${record["test"] ?? record["task"]}`)
@@ -96,8 +97,10 @@ describe("report", () => {
     Effect.gen(function* () {
       const { asked, sent, layer } = yield* metrics
       yield* report(`${fixtures}/missing`, quarantine, context).pipe(Effect.provide(layer))
-      assert.deepStrictEqual(yield* Ref.get(sent), [])
-      assert.deepStrictEqual(yield* Ref.get(asked), [])
+      const sentPayloads = yield* Ref.get(sent)
+      assert.deepStrictEqual(sentPayloads, [])
+      const askedFor = yield* Ref.get(asked)
+      assert.deepStrictEqual(askedFor, [])
     })
   )
 

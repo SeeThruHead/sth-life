@@ -52,6 +52,7 @@ export const report = Effect.fn("Report.report")(function* (folder: string, quar
   const prior = needsHistory(tasks) ? yield* metrics.history(context.sha) : []
   const events = eventsOf({ tasks, tests: [...vitest, ...playwright], quarantine }, prior)
   if (events.length === 0) return yield* Console.log("No CI events to report")
-  yield* metrics.send(logsRequest(events, context, yield* Clock.currentTimeNanos))
+  const reportedAt = yield* Clock.currentTimeNanos
+  yield* metrics.send(logsRequest(events, context, reportedAt))
   yield* Console.log(`Reported ${summary(events)}`)
 })
