@@ -61,7 +61,8 @@ export const serve = <R extends Rpc.Any, E, RH>(
 export const running = Effect.map(Peers, (peers) => new Set(peers.keys()))
 
 export const client = Effect.fnUntraced(function* <R extends Rpc.Any>(peer: string, group: RpcGroup.RpcGroup<R>) {
-  const key = Redacted.value(yield* Key)
+  const secret = yield* Key
+  const key = Redacted.value(secret)
   const url = yield* Effect.fromOption(Option.fromNullishOr((yield* Peers).get(peer))).pipe(
     Effect.mapError(() => new PeerMissing({ peer }))
   )

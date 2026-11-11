@@ -138,7 +138,8 @@ export class Identity extends Context.Service<
         function* (token: string) {
           const now = yield* realNow
 
-          yield* repo.endSession(yield* Secrets.hash(token), now)
+          const hash = yield* Secrets.hash(token)
+          yield* repo.endSession(hash, now)
         },
         Effect.orDie,
         Effect.provideContext(context)
@@ -239,7 +240,8 @@ export class Identity extends Context.Service<
 
       const fromApiToken = Effect.fn("ActorResolver.fromApiToken")(
         function* (token: string) {
-          return yield* repo.findUserIdByApiToken(yield* Secrets.hash(token))
+          const hash = yield* Secrets.hash(token)
+          return yield* repo.findUserIdByApiToken(hash)
         },
         Effect.orDie,
         Effect.provideContext(context)
@@ -249,18 +251,21 @@ export class Identity extends Context.Service<
         function* (token: string) {
           const now = yield* realNow
 
-          return yield* repo.findUserIdBySession(yield* Secrets.hash(token), now)
+          const hash = yield* Secrets.hash(token)
+          return yield* repo.findUserIdBySession(hash, now)
         },
         Effect.orDie,
         Effect.provideContext(context)
       )
 
       const subjectOf = Effect.fn("ActorResolver.subjectOf")(function* (userId: UserId) {
-        return Option.map(yield* repo.findUser(userId), (user): string => user.subject)
+        const stored = yield* repo.findUser(userId)
+        return Option.map(stored, (user): string => user.subject)
       }, Effect.orDie)
 
       const userOf = Effect.fn("ActorResolver.userOf")(function* (subject: string) {
-        return Option.map(yield* repo.findUserBySubject(Subject.make(subject)), (user) => user.id)
+        const stored = yield* repo.findUserBySubject(Subject.make(subject))
+        return Option.map(stored, (user) => user.id)
       }, Effect.orDie)
 
       return ActorResolver.of({ fromApiToken, fromSession, subjectOf, userOf })
@@ -275,7 +280,8 @@ export class Identity extends Context.Service<
       const repo = yield* IdentityRepo
 
       const hidesFromAgents = Effect.fn("AgentPrivacy.hidesFromAgents")(function* (userId: UserId) {
-        return Option.exists(yield* repo.findUser(userId), (user) => user.preferences.hideFromAgents)
+        const stored = yield* repo.findUser(userId)
+        return Option.exists(stored, (user) => user.preferences.hideFromAgents)
       }, Effect.orDie)
 
       return AgentPrivacy.of({ hidesFromAgents })

@@ -100,7 +100,8 @@ export class EventLogRepo extends Context.Service<
       }, repoError)
 
       const after = Effect.fn("EventLogRepo.after")(function* (storeId: StoreId, seq: number, limit: number) {
-        return yield* Effect.forEach(yield* rows({ storeId, after: seq, limit }), toEvent)
+        const found = yield* rows({ storeId, after: seq, limit })
+        return yield* Effect.forEach(found, toEvent)
       }, repoError)
 
       const count = Effect.fn("EventLogRepo.count")(function* (storeId: StoreId, seq: number) {

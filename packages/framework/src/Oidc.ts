@@ -23,7 +23,8 @@ const failed = () => new OidcError({ message: "Pocket ID login failed. Please st
 
 const random = Effect.gen(function* () {
   const secure = yield* SecureRandom.SecureRandom
-  return Base64Url.encode(yield* secure.randomBytes(32))
+  const bytes = yield* secure.randomBytes(32)
+  return Base64Url.encode(bytes)
 })
 
 export class Oidc extends Context.Service<
@@ -61,7 +62,8 @@ export class Oidc extends Context.Service<
           const nonce = yield* random
           const now = yield* Clock.currentTimeMillis
           const digests = yield* Digest.Digest
-          const challenge = Base64Url.encode(yield* digests.digest(Digest.sha256, new TextEncoder().encode(verifier)))
+          const digest = yield* digests.digest(Digest.sha256, new TextEncoder().encode(verifier))
+          const challenge = Base64Url.encode(digest)
           yield* Ref.update(pending, (attempts) =>
             HashMap.set(
               HashMap.filter(attempts, (attempt) => attempt.expiresAt > now),

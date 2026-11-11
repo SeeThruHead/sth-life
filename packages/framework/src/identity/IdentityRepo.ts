@@ -176,11 +176,13 @@ export class IdentityRepo extends Context.Service<
       }, repoError)
 
       const findUserBySubject = Effect.fn("IdentityRepo.findUserBySubject")(function* (subject: Subject) {
-        return Option.map(yield* userBySubject(subject), toUser)
+        const found = yield* userBySubject(subject)
+        return Option.map(found, toUser)
       }, repoError)
 
       const findUser = Effect.fn("IdentityRepo.findUser")(function* (id: UserId) {
-        return Option.map(yield* userById(id), toUser)
+        const found = yield* userById(id)
+        return Option.map(found, toUser)
       }, repoError)
 
       const savePreferences = Effect.fn("IdentityRepo.savePreferences")(function* (
@@ -210,14 +212,16 @@ export class IdentityRepo extends Context.Service<
       }, repoError)
 
       const findPassword = Effect.fn("IdentityRepo.findPassword")(function* (username: Username) {
-        return Option.map(yield* passwordByUsername(username), (row) => ({
+        const found = yield* passwordByUsername(username)
+        return Option.map(found, (row) => ({
           userId: row.user_id,
           hash: row.password_hash
         }))
       }, repoError)
 
       const findUsername = Effect.fn("IdentityRepo.findUsername")(function* (userId: UserId) {
-        return Option.map(yield* usernameByUser(userId), (row) => row.username)
+        const found = yield* usernameByUser(userId)
+        return Option.map(found, (row) => row.username)
       }, repoError)
 
       const insertApiToken = Effect.fn("IdentityRepo.insertApiToken")(function* (token: {
@@ -234,7 +238,8 @@ export class IdentityRepo extends Context.Service<
       }, repoError)
 
       const findUserIdByApiToken = Effect.fn("IdentityRepo.findUserIdByApiToken")(function* (tokenHash: SecretHash) {
-        return Option.map(yield* userIdByApiToken(tokenHash), (row) => row.user_id)
+        const found = yield* userIdByApiToken(tokenHash)
+        return Option.map(found, (row) => row.user_id)
       }, repoError)
 
       const listApiTokens = Effect.fn("IdentityRepo.listApiTokens")(function* (userId: UserId) {
@@ -319,10 +324,8 @@ export class IdentityRepo extends Context.Service<
         tokenHash: SecretHash,
         now: DateTime.Utc
       ) {
-        return Option.map(
-          yield* userIdBySession({ hash: tokenHash, now: DateTime.formatIso(now) }),
-          (row) => row.user_id
-        )
+        const found = yield* userIdBySession({ hash: tokenHash, now: DateTime.formatIso(now) })
+        return Option.map(found, (row) => row.user_id)
       }, repoError)
 
       const endSession = Effect.fn("IdentityRepo.endSession")(function* (tokenHash: SecretHash, now: DateTime.Utc) {
@@ -342,7 +345,8 @@ export class IdentityRepo extends Context.Service<
       })
 
       const settingsOf = Effect.fn("IdentityRepo.settingsOf")(function* (userId: UserId) {
-        return Option.map(yield* settingsById(userId), (row) => row.settings)
+        const found = yield* settingsById(userId)
+        return Option.map(found, (row) => row.settings)
       }, repoError)
 
       const everyonesSettings = Effect.map(allSettings(undefined), (rows) =>

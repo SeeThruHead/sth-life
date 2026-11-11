@@ -43,7 +43,8 @@ export const backUpNow = Handler.make(
   Effect.fnUntraced(function* (input: Action.Input<typeof BackUpNow>) {
     yield* asAdmin
     const snapshots = yield* Snapshots
-    const file = yield* snapshots.take(DateTime.formatIso(yield* DateTime.now), { readable: input.readable === true })
+    const now = yield* DateTime.now
+    const file = yield* snapshots.take(DateTime.formatIso(now), { readable: input.readable === true })
 
     return { file }
   })

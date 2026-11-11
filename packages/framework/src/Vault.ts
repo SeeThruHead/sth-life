@@ -38,7 +38,8 @@ export class Vault extends Context.Service<
         )
 
         const seal = Effect.fn("Vault.seal")(function* (plain: string) {
-          const iv = new Uint8Array(yield* secure.randomBytes(12))
+          const ivBytes = yield* secure.randomBytes(12)
+          const iv = new Uint8Array(ivBytes)
           const sealed = yield* subtle(
             () => globalThis.crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, new TextEncoder().encode(plain)),
             "encryption failed"

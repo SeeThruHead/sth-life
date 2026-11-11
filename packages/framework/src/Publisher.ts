@@ -23,7 +23,8 @@ export class Publisher extends Context.Service<
       ) {
         const id = yield* newId(EventId)
         const json = yield* Schema.encodeEffect(Schema.fromJsonString(topic.payload))(payload).pipe(Effect.orDie)
-        const at = DateTime.formatIso(yield* DateTime.now)
+        const now = yield* DateTime.now
+        const at = DateTime.formatIso(now)
 
         yield* repo.enqueue({ id, topic: topic.name, payload: json, at })
       }, Effect.provideContext(context))

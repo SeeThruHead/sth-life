@@ -19,7 +19,8 @@ const travel = Effect.fnUntraced(function* (travelling: Travelling, identity: Id
   const actor = yield* Actor
   const { to } = yield* HttpServerRequest.schemaBodyJson(TravelTo)
   const clock = yield* identity.dayClock(actor.userId)
-  yield* travelling.travel(durationUntil(yield* DateTime.now, clock, to))
+  const now = yield* DateTime.now
+  yield* travelling.travel(durationUntil(now, clock, to))
 
   return yield* current
 })

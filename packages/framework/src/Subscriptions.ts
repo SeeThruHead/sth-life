@@ -42,7 +42,8 @@ export const subscribe = <R>(
           .pipe(Effect.orDie)
 
       const catchUp: Effect.Effect<void, never, R> = Effect.gen(function* () {
-        const events = yield* bus.after(publisher, yield* repo.position(publisher), batch)
+        const position = yield* repo.position(publisher)
+        const events = yield* bus.after(publisher, position, batch)
         yield* Effect.forEach(events, handleOne, { discard: true })
         if (events.length === batch) yield* catchUp
       })

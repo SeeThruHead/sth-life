@@ -50,7 +50,8 @@ export class EventLog extends Context.Service<
         const refused = rejection(batch, current)
         if (Option.isSome(refused)) return yield* refused.value
 
-        yield* repo.append(storeId, batch, yield* DateTime.now).pipe(Effect.orDie)
+        const now = yield* DateTime.now
+        yield* repo.append(storeId, batch, now).pipe(Effect.orDie)
         yield* PubSub.publish(appended, { storeId, batch })
 
         return current + batch.length

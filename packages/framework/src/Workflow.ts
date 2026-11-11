@@ -171,12 +171,15 @@ export class Workflows extends Context.Service<
           payload: A
         ) {
           const json = yield* Schema.encodeEffect(Schema.fromJsonString(schema))(payload).pipe(Effect.orDie)
-          yield* repo.recordSignal(key, json, yield* now)
-          yield* Effect.forEach(yield* repo.waitingOn(key), drive, { discard: true })
+          const receivedAt = yield* now
+          yield* repo.recordSignal(key, json, receivedAt)
+          const waitingOn = yield* repo.waitingOn(key)
+          yield* Effect.forEach(waitingOn, drive, { discard: true })
         })
 
         const resumeDue = Effect.gen(function* () {
-          const due = yield* repo.due(yield* now)
+          const checkedAt = yield* now
+          const due = yield* repo.due(checkedAt)
           yield* Effect.forEach(due, drive, { discard: true })
 
           return due.length

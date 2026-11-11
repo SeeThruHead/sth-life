@@ -39,7 +39,8 @@ export const handlers = Sync.toLayer(
         ),
       Push: Effect.fn("Sync.Push")(function* ({ storeId, batch }) {
         yield* Effect.annotateCurrentSpan("events", batch.map((event) => event.name).join(","))
-        const head = yield* log.append(yield* owned(access, storeId), batch)
+        const ownedStore = yield* owned(access, storeId)
+        const head = yield* log.append(ownedStore, batch)
 
         return { head, backendId: log.backendId }
       })

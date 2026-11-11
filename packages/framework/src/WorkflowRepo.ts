@@ -137,7 +137,8 @@ export class WorkflowRepo extends Context.Service<
       }, Effect.orDie)
 
       const step = Effect.fn("WorkflowRepo.step")(function* (runId: string, name: string) {
-        return Option.map(yield* findStep({ runId, step: name }), (found) => found.result)
+        const stored = yield* findStep({ runId, step: name })
+        return Option.map(stored, (found) => found.result)
       }, Effect.orDie)
 
       const recordStep = Effect.fn("WorkflowRepo.recordStep")(function* (runId: string, name: string, result: string) {
@@ -148,7 +149,8 @@ export class WorkflowRepo extends Context.Service<
       }, Effect.orDie)
 
       const signal = Effect.fn("WorkflowRepo.signal")(function* (key: string) {
-        return Option.map(yield* findSignal(key), (found) => found.payload)
+        const stored = yield* findSignal(key)
+        return Option.map(stored, (found) => found.payload)
       }, Effect.orDie)
 
       const recordSignal = Effect.fn("WorkflowRepo.recordSignal")(function* (key: string, payload: string, at: string) {
