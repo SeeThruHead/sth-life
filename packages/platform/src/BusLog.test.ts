@@ -111,7 +111,9 @@ describe("apps talking over the bus", () => {
           restartAfter: "10 millis",
           restartAtMost: "50 millis"
         }
-        const apps = [Runner.app(shop, yield* freePort), Runner.app(ledger(sold), yield* freePort)]
+        const shopPort = yield* freePort
+        const ledgerPort = yield* freePort
+        const apps = [Runner.app(shop, shopPort), Runner.app(ledger(sold), ledgerPort)]
 
         yield* Effect.scoped(
           Effect.gen(function* () {
@@ -121,12 +123,14 @@ describe("apps talking over the bus", () => {
         )
         yield* Effect.scoped(
           Effect.gen(function* () {
-            yield* Effect.forkScoped(Runner.run([Runner.app(ledger(sold), yield* freePort)], settings))
+            const restartedLedgerPort = yield* freePort
+            yield* Effect.forkScoped(Runner.run([Runner.app(ledger(sold), restartedLedgerPort)], settings))
             yield* Effect.sleep("200 millis")
           })
         )
 
-        expect(yield* Ref.get(sold)).toEqual(["tent"])
+        const soldItems = yield* Ref.get(sold)
+        expect(soldItems).toEqual(["tent"])
         const outbox = yield* Effect.flatMap(BusRepo, (repo) => repo.waiting(10)).pipe(
           Effect.provide(
             BusRepo.layer.pipe(

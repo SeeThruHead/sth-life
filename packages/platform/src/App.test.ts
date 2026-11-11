@@ -101,7 +101,8 @@ describe("an app under the platform", () => {
       )
 
       expect(count).toBe("0")
-      expect(yield* fs.exists(`${folder}/notes.db`)).toBe(true)
+      const exists = yield* fs.exists(`${folder}/notes.db`)
+      expect(exists).toBe(true)
     }).pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
   )
 
@@ -149,8 +150,10 @@ describe("an app under the platform", () => {
         )
       )
 
-      expect(yield* Deferred.await(seen)).toBe("refused")
-      expect(yield* fs.readFileString(`${folder}/mine.txt`)).toBe("mine")
+      const refusal = yield* Deferred.await(seen)
+      expect(refusal).toBe("refused")
+      const contents = yield* fs.readFileString(`${folder}/mine.txt`)
+      expect(contents).toBe("mine")
     }).pipe(Effect.scoped, Effect.provide([BunServices.layer, FetchHttpClient.layer]))
   )
 
@@ -171,7 +174,8 @@ describe("an app under the platform", () => {
         )
       )
 
-      expect(yield* Deferred.await(again)).toBe(2)
+      const attempts = yield* Deferred.await(again)
+      expect(attempts).toBe(2)
     }).pipe(Effect.scoped)
   )
 })

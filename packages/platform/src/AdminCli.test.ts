@@ -68,7 +68,8 @@ describe("admin bootstrap", () => {
     Effect.gen(function* () {
       yield* reported(Effect.fail("plain")).pipe(Effect.flip)
 
-      assert.deepStrictEqual(yield* TestConsole.errorLines, ["plain"])
+      const errorLines = yield* TestConsole.errorLines
+      assert.deepStrictEqual(errorLines, ["plain"])
     }).pipe(Effect.provide(TestConsole.layer))
   )
 })

@@ -7,7 +7,7 @@
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs -p tsconfig.json",
-    "lint": "effect-tsgo --tsrs-lint oxlint -c ../lint/oxlintrc.json src",
+    "lint": "effect-tsgo --tsrs-lint oxlint -c .oxlintrc.json src",
     "test": "bun --bun vitest run",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
