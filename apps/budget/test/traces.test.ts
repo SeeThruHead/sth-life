@@ -73,8 +73,9 @@ describe("traces", () => {
       yield* atNow
       const traces = yield* Traces
 
+      const trace = yield* traceOf(signUp(credentials))
       assert.deepStrictEqual(
-        yield* traceOf(signUp(credentials)),
+        trace,
         under(
           "Account.signUp",
           inTransaction([
@@ -89,7 +90,8 @@ describe("traces", () => {
           ])
         )
       )
-      assert.deepInclude(yield* traces.attributesOf("Identity.signUp"), { "identity.username": "shane" })
+      const attributes = yield* traces.attributesOf("Identity.signUp")
+      assert.deepInclude(attributes, { "identity.username": "shane" })
     }).pipe(Effect.provide(Traced))
   )
 
@@ -99,8 +101,9 @@ describe("traces", () => {
       const traces = yield* Traces
       yield* signUp(credentials)
 
+      const trace = yield* traceOf(logIn(credentials))
       assert.deepStrictEqual(
-        yield* traceOf(logIn(credentials)),
+        trace,
         under(
           "Account.logIn",
           inTransaction([
@@ -112,7 +115,8 @@ describe("traces", () => {
           ])
         )
       )
-      assert.deepInclude(yield* traces.attributesOf("Identity.logIn"), { "identity.username": "shane" })
+      const attributes = yield* traces.attributesOf("Identity.logIn")
+      assert.deepInclude(attributes, { "identity.username": "shane" })
     }).pipe(Effect.provide(Traced))
   )
 
@@ -121,8 +125,9 @@ describe("traces", () => {
       yield* atNow
       const session = yield* signUp(credentials)
 
+      const trace = yield* traceOf(logOut(session))
       assert.deepStrictEqual(
-        yield* traceOf(logOut(session)),
+        trace,
         under(
           "Account.logOut",
           inTransaction([
@@ -139,10 +144,10 @@ describe("traces", () => {
     Effect.gen(function* () {
       yield* atNow
 
-      assert.deepStrictEqual(
-        yield* traceOf(oidcLogin({ subject: Subject.make("pocket-id|x"), displayName: DisplayName.make("X") })),
-        under("Account.oidcLogin", inTransaction([...provisioning, ...sessionIssued]))
+      const trace = yield* traceOf(
+        oidcLogin({ subject: Subject.make("pocket-id|x"), displayName: DisplayName.make("X") })
       )
+      assert.deepStrictEqual(trace, under("Account.oidcLogin", inTransaction([...provisioning, ...sessionIssued])))
     }).pipe(Effect.provide(Traced))
   )
 
@@ -151,15 +156,17 @@ describe("traces", () => {
       yield* atNow
       const resolver = yield* ActorResolver
 
+      const sessionTrace = yield* traceOf(resolver.fromSession("cookie"))
       assert.deepStrictEqual(
-        yield* traceOf(resolver.fromSession("cookie")),
+        sessionTrace,
         under("ActorResolver.fromSession", [
           "IdentityRepo.findUserIdBySession",
           "IdentityRepo.findUserIdBySession > sqlite"
         ])
       )
+      const tokenTrace = yield* traceOf(resolver.fromApiToken("token"))
       assert.deepStrictEqual(
-        yield* traceOf(resolver.fromApiToken("token")),
+        tokenTrace,
         under("ActorResolver.fromApiToken", [
           "IdentityRepo.findUserIdByApiToken",
           "IdentityRepo.findUserIdByApiToken > sqlite"
@@ -186,8 +193,9 @@ describe("traces", () => {
         )
       )
 
+      const profileTrace = yield* traceOf(getProfile.run({ withTokens: true }).pipe(run))
       assert.deepStrictEqual(
-        yield* traceOf(getProfile.run({ withTokens: true }).pipe(run)),
+        profileTrace,
         under(
           "GetProfile",
           inTransaction([
@@ -203,8 +211,9 @@ describe("traces", () => {
         )
       )
 
+      const preferencesTrace = yield* traceOf(updatePreferences.run({}).pipe(run))
       assert.deepStrictEqual(
-        yield* traceOf(updatePreferences.run({}).pipe(run)),
+        preferencesTrace,
         under(
           "UpdatePreferences",
           inTransaction([
@@ -220,8 +229,9 @@ describe("traces", () => {
       const tokens = yield* getProfile.run({ withTokens: true }).pipe(run)
       const tokenId = tokens.tokens[0]?.id
       if (tokenId === undefined) return yield* Effect.die("the token was not created")
+      const revokeTrace = yield* traceOf(revokeApiToken.run({ tokenId }).pipe(run))
       assert.deepStrictEqual(
-        yield* traceOf(revokeApiToken.run({ tokenId }).pipe(run)),
+        revokeTrace,
         under(
           "RevokeApiToken",
           inTransaction([
@@ -241,16 +251,16 @@ describe("traces", () => {
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
       const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
 
-      assert.deepStrictEqual(
-        yield* traceOf(Configuration.addCategory.run({ groupId: bills.id, name: CategoryName.make("Rent") }).pipe(run)),
-        [
-          ...under(
-            "AddCategory",
-            inTransaction(under("Configuration.addCategory", [...storedRead, "ConfigurationRepo.record"]))
-          ),
-          "AddCategory > LiveStore.commit"
-        ]
+      const trace = yield* traceOf(
+        Configuration.addCategory.run({ groupId: bills.id, name: CategoryName.make("Rent") }).pipe(run)
       )
+      assert.deepStrictEqual(trace, [
+        ...under(
+          "AddCategory",
+          inTransaction(under("Configuration.addCategory", [...storedRead, "ConfigurationRepo.record"]))
+        ),
+        "AddCategory > LiveStore.commit"
+      ])
     }).pipe(Effect.provide(Traced))
   )
 
@@ -264,21 +274,19 @@ describe("traces", () => {
         .run({ groupId: bills.id, name: CategoryName.make("Rent") })
         .pipe(run)
 
-      assert.deepStrictEqual(
-        yield* traceOf(Configuration.setCategoryHidden.run({ categoryId: rent.id, hidden: true }).pipe(run)),
-        [
-          ...under(
-            "SetCategoryHidden",
-            inTransaction(
-              under("Configuration.setCategoryHidden", [
-                ...under("Configuration.requireCategory", storedRead),
-                "ConfigurationRepo.record"
-              ])
-            )
-          ),
-          "SetCategoryHidden > LiveStore.commit"
-        ]
-      )
+      const trace = yield* traceOf(Configuration.setCategoryHidden.run({ categoryId: rent.id, hidden: true }).pipe(run))
+      assert.deepStrictEqual(trace, [
+        ...under(
+          "SetCategoryHidden",
+          inTransaction(
+            under("Configuration.setCategoryHidden", [
+              ...under("Configuration.requireCategory", storedRead),
+              "ConfigurationRepo.record"
+            ])
+          )
+        ),
+        "SetCategoryHidden > LiveStore.commit"
+      ])
     }).pipe(Effect.provide(Traced))
   )
 
@@ -288,7 +296,8 @@ describe("traces", () => {
       const run = yield* signedUp
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
 
-      assert.deepStrictEqual(yield* traceOf(Configuration.setEnteredCleared.run({ cleared: false }).pipe(run)), [
+      const trace = yield* traceOf(Configuration.setEnteredCleared.run({ cleared: false }).pipe(run))
+      assert.deepStrictEqual(trace, [
         ...under(
           "SetEnteredCleared",
           inTransaction(under("Configuration.setEnteredCleared", [...storedRead, "ConfigurationRepo.record"]))
@@ -309,7 +318,8 @@ describe("traces", () => {
         .pipe(run)
       const target = { _tag: "Monthly", amount: dollars(1200), dueDay: 1, next: "set_aside" } as const
 
-      assert.deepStrictEqual(yield* traceOf(Configuration.setTarget.run({ categoryId: rent.id, target }).pipe(run)), [
+      const targetTrace = yield* traceOf(Configuration.setTarget.run({ categoryId: rent.id, target }).pipe(run))
+      assert.deepStrictEqual(targetTrace, [
         ...under(
           "SetTarget",
           inTransaction(
@@ -321,21 +331,21 @@ describe("traces", () => {
         ),
         "SetTarget > LiveStore.commit"
       ])
-      assert.deepStrictEqual(
-        yield* traceOf(Configuration.snoozeTarget.run({ categoryId: rent.id, month: Month.make("2026-10") }).pipe(run)),
-        [
-          ...under(
-            "SnoozeTarget",
-            inTransaction(
-              under("Configuration.snoozeTarget", [
-                ...under("Configuration.requireCategory", storedRead),
-                "ConfigurationRepo.record"
-              ])
-            )
-          ),
-          "SnoozeTarget > LiveStore.commit"
-        ]
+      const snoozeTrace = yield* traceOf(
+        Configuration.snoozeTarget.run({ categoryId: rent.id, month: Month.make("2026-10") }).pipe(run)
       )
+      assert.deepStrictEqual(snoozeTrace, [
+        ...under(
+          "SnoozeTarget",
+          inTransaction(
+            under("Configuration.snoozeTarget", [
+              ...under("Configuration.requireCategory", storedRead),
+              "ConfigurationRepo.record"
+            ])
+          )
+        ),
+        "SnoozeTarget > LiveStore.commit"
+      ])
     }).pipe(Effect.provide(Traced))
   )
 
@@ -352,30 +362,28 @@ describe("traces", () => {
         .run({ groupId: bills.id, name: CategoryName.make("Hydro") })
         .pipe(run)
 
-      assert.deepStrictEqual(
-        yield* traceOf(
-          Money.moveMoney
-            .run({
-              month: Month.make("2026-10"),
-              from: { _tag: "Category", categoryId: rent.id },
-              to: { _tag: "Category", categoryId: hydro.id },
-              amount: MovedAmount.make(dollars(50))
-            })
-            .pipe(run)
-        ),
-        [
-          ...under(
-            "MoveMoney",
-            inTransaction([
-              ...under("Configuration.requireMonth", storedRead),
-              ...under("Configuration.requireCategory", storedRead),
-              ...under("Configuration.requireCategory", storedRead),
-              ...under("Transactions.move", ["TransactionsRepo.record"])
-            ])
-          ),
-          "MoveMoney > LiveStore.commit"
-        ]
+      const trace = yield* traceOf(
+        Money.moveMoney
+          .run({
+            month: Month.make("2026-10"),
+            from: { _tag: "Category", categoryId: rent.id },
+            to: { _tag: "Category", categoryId: hydro.id },
+            amount: MovedAmount.make(dollars(50))
+          })
+          .pipe(run)
       )
+      assert.deepStrictEqual(trace, [
+        ...under(
+          "MoveMoney",
+          inTransaction([
+            ...under("Configuration.requireMonth", storedRead),
+            ...under("Configuration.requireCategory", storedRead),
+            ...under("Configuration.requireCategory", storedRead),
+            ...under("Transactions.move", ["TransactionsRepo.record"])
+          ])
+        ),
+        "MoveMoney > LiveStore.commit"
+      ])
       const across = yield* traceOf(
         Money.moveMoney
           .run({
@@ -434,37 +442,32 @@ describe("traces", () => {
         .pipe(run)
       const landlord = yield* TransactionActions.addPayee.run({ name: Payee.make("Landlord") }).pipe(run)
 
-      assert.deepStrictEqual(
-        yield* traceOf(
-          TransactionActions.recordTransaction
-            .run({
-              accountId: chequing.id,
-              date: Day.make("2026-10-01"),
-              amount: dollars(-1800),
-              placement: { _tag: "Category", categoryId: rent.id },
-              payeeId: landlord.id
-            })
-            .pipe(run)
-        ),
-        [
-          ...under(
-            "RecordTransaction",
-            inTransaction([
-              ...under("Configuration.requireMonth", storedRead),
-              ...under("Configuration.requireOpenAccount", storedRead),
-              ...under("Configuration.requireCategory", storedRead),
-              ...under("Transactions.record", [
-                ...under("Transactions.payees", [
-                  "TransactionsRepo.payees",
-                  "TransactionsRepo.payees > LiveStore.query"
-                ]),
-                "TransactionsRepo.record"
-              ])
-            ])
-          ),
-          "RecordTransaction > LiveStore.commit"
-        ]
+      const trace = yield* traceOf(
+        TransactionActions.recordTransaction
+          .run({
+            accountId: chequing.id,
+            date: Day.make("2026-10-01"),
+            amount: dollars(-1800),
+            placement: { _tag: "Category", categoryId: rent.id },
+            payeeId: landlord.id
+          })
+          .pipe(run)
       )
+      assert.deepStrictEqual(trace, [
+        ...under(
+          "RecordTransaction",
+          inTransaction([
+            ...under("Configuration.requireMonth", storedRead),
+            ...under("Configuration.requireOpenAccount", storedRead),
+            ...under("Configuration.requireCategory", storedRead),
+            ...under("Transactions.record", [
+              ...under("Transactions.payees", ["TransactionsRepo.payees", "TransactionsRepo.payees > LiveStore.query"]),
+              "TransactionsRepo.record"
+            ])
+          ])
+        ),
+        "RecordTransaction > LiveStore.commit"
+      ])
     }).pipe(Effect.provide(Traced))
   )
 
@@ -545,30 +548,28 @@ describe("traces", () => {
         "TransactionsRepo.rollup > LiveStore.query"
       ]
 
-      assert.deepStrictEqual(
-        yield* traceOf(
-          TransactionActions.autoAssign.run({ month: october, kind: "resetAssigned", categoryIds: [] }).pipe(run)
-        ),
-        [
-          ...under(
-            "AutoAssign",
-            inTransaction([
-              ...under("Configuration.requireMonth", storedRead),
-              ...under("Configuration.groups", storedRead),
-              ...under("Transactions.month", [
-                ...rollup,
-                ...rollup,
-                "TransactionsRepo.spending",
-                "TransactionsRepo.spending > LiveStore.query",
-                "TransactionsRepo.readyAfter",
-                "TransactionsRepo.readyAfter > LiveStore.query"
-              ]),
-              ...under("Transactions.applyAssignments", ["TransactionsRepo.record"])
-            ])
-          ),
-          "AutoAssign > LiveStore.commit"
-        ]
+      const trace = yield* traceOf(
+        TransactionActions.autoAssign.run({ month: october, kind: "resetAssigned", categoryIds: [] }).pipe(run)
       )
+      assert.deepStrictEqual(trace, [
+        ...under(
+          "AutoAssign",
+          inTransaction([
+            ...under("Configuration.requireMonth", storedRead),
+            ...under("Configuration.groups", storedRead),
+            ...under("Transactions.month", [
+              ...rollup,
+              ...rollup,
+              "TransactionsRepo.spending",
+              "TransactionsRepo.spending > LiveStore.query",
+              "TransactionsRepo.readyAfter",
+              "TransactionsRepo.readyAfter > LiveStore.query"
+            ]),
+            ...under("Transactions.applyAssignments", ["TransactionsRepo.record"])
+          ])
+        ),
+        "AutoAssign > LiveStore.commit"
+      ])
     }).pipe(Effect.provide(Traced))
   )
 
@@ -581,7 +582,8 @@ describe("traces", () => {
         .run({ name: AccountName.make("Savings"), kind: "savings", onBudget: true })
         .pipe(run)
 
-      assert.deepStrictEqual(yield* traceOf(Configuration.closeAccount.run({ accountId: savings.id }).pipe(run)), [
+      const closeTrace = yield* traceOf(Configuration.closeAccount.run({ accountId: savings.id }).pipe(run))
+      assert.deepStrictEqual(closeTrace, [
         ...under(
           "CloseAccount",
           inTransaction([
@@ -597,7 +599,8 @@ describe("traces", () => {
         ),
         "CloseAccount > LiveStore.commit"
       ])
-      assert.deepStrictEqual(yield* traceOf(Configuration.reopenAccount.run({ accountId: savings.id }).pipe(run)), [
+      const reopenTrace = yield* traceOf(Configuration.reopenAccount.run({ accountId: savings.id }).pipe(run))
+      assert.deepStrictEqual(reopenTrace, [
         ...under(
           "ReopenAccount",
           inTransaction([...under("Configuration.setAccountClosed", [...storedRead, "ConfigurationRepo.record"])])
@@ -616,30 +619,25 @@ describe("traces", () => {
         .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
         .pipe(run)
 
-      assert.deepStrictEqual(
-        yield* traceOf(
-          TransactionActions.reconcileAccount.run({ accountId: chequing.id, balance: dollars(0) }).pipe(run)
-        ),
-        [
-          ...under(
-            "ReconcileAccount",
-            inTransaction([
-              ...under("Configuration.requireOpenAccount", storedRead),
-              ...under("Identity.today", [
-                ...under("Identity.dayClock", ["IdentityRepo.findUser", "IdentityRepo.findUser > sqlite"])
-              ]),
-              ...under("Transactions.reconcile", [
-                ...under("Transactions.list", [
-                  "TransactionsRepo.entries",
-                  "TransactionsRepo.entries > LiveStore.query"
-                ]),
-                "TransactionsRepo.record"
-              ])
-            ])
-          ),
-          "ReconcileAccount > LiveStore.commit"
-        ]
+      const trace = yield* traceOf(
+        TransactionActions.reconcileAccount.run({ accountId: chequing.id, balance: dollars(0) }).pipe(run)
       )
+      assert.deepStrictEqual(trace, [
+        ...under(
+          "ReconcileAccount",
+          inTransaction([
+            ...under("Configuration.requireOpenAccount", storedRead),
+            ...under("Identity.today", [
+              ...under("Identity.dayClock", ["IdentityRepo.findUser", "IdentityRepo.findUser > sqlite"])
+            ]),
+            ...under("Transactions.reconcile", [
+              ...under("Transactions.list", ["TransactionsRepo.entries", "TransactionsRepo.entries > LiveStore.query"]),
+              "TransactionsRepo.record"
+            ])
+          ])
+        ),
+        "ReconcileAccount > LiveStore.commit"
+      ])
     }).pipe(Effect.provide(Traced))
   )
 
@@ -652,7 +650,8 @@ describe("traces", () => {
         yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
         const loblaws = yield* TransactionActions.addPayee.run({ name: Payee.make("Loblaws") }).pipe(run)
 
-        assert.deepStrictEqual(yield* traceOf(TransactionActions.pinPayee.run({ payeeId: loblaws.id }).pipe(run)), [
+        const pinTrace = yield* traceOf(TransactionActions.pinPayee.run({ payeeId: loblaws.id }).pipe(run))
+        assert.deepStrictEqual(pinTrace, [
           ...under(
             "PinPayee",
             inTransaction(
@@ -665,8 +664,11 @@ describe("traces", () => {
           ),
           "PinPayee > LiveStore.commit"
         ])
+        const iconsTrace = yield* traceOf(
+          TransactionActions.fetchSiteIcons.run({ domains: [Domain.make("loblaws.ca")] }).pipe(run)
+        )
         assert.deepStrictEqual(
-          yield* traceOf(TransactionActions.fetchSiteIcons.run({ domains: [Domain.make("loblaws.ca")] }).pipe(run)),
+          iconsTrace,
           under(
             "FetchSiteIcons",
             inTransaction([
@@ -684,26 +686,22 @@ describe("traces", () => {
       const run = yield* signedUp
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
 
-      assert.deepStrictEqual(
-        yield* traceOf(
-          Configuration.openAccount
-            .run({ name: AccountName.make("Visa"), kind: "credit_card", onBudget: true })
-            .pipe(run)
-        ),
-        [
-          ...under(
-            "OpenAccount",
-            inTransaction([
-              ...under("Configuration.openAccount", [...storedRead, "ConfigurationRepo.record"]),
-              ...under("Configuration.addInGroupNamed", [...storedRead, "ConfigurationRepo.record"]),
-              ...under("Transactions.openCard", ["TransactionsRepo.record"])
-            ])
-          ),
-          "OpenAccount > LiveStore.commit",
-          "OpenAccount > LiveStore.commit",
-          "OpenAccount > LiveStore.commit"
-        ]
+      const trace = yield* traceOf(
+        Configuration.openAccount.run({ name: AccountName.make("Visa"), kind: "credit_card", onBudget: true }).pipe(run)
       )
+      assert.deepStrictEqual(trace, [
+        ...under(
+          "OpenAccount",
+          inTransaction([
+            ...under("Configuration.openAccount", [...storedRead, "ConfigurationRepo.record"]),
+            ...under("Configuration.addInGroupNamed", [...storedRead, "ConfigurationRepo.record"]),
+            ...under("Transactions.openCard", ["TransactionsRepo.record"])
+          ])
+        ),
+        "OpenAccount > LiveStore.commit",
+        "OpenAccount > LiveStore.commit",
+        "OpenAccount > LiveStore.commit"
+      ])
     }).pipe(Effect.provide(Traced))
   )
 
@@ -719,31 +717,29 @@ describe("traces", () => {
         .run({ name: AccountName.make("Savings"), kind: "savings", onBudget: true })
         .pipe(run)
 
-      assert.deepStrictEqual(
-        yield* traceOf(
-          TransactionActions.recordTransfer
-            .run({
-              from: chequing.id,
-              to: savings.id,
-              date: Day.make("2026-10-05"),
-              amount: TransferAmount.make(dollars(100))
-            })
-            .pipe(run)
-        ),
-        [
-          ...under(
-            "RecordTransfer",
-            inTransaction([
-              ...under("Configuration.requireMonth", storedRead),
-              ...under("Configuration.requireOpenAccount", storedRead),
-              ...under("Configuration.requireOpenAccount", storedRead),
-              ...under("Transactions.cards", under("TransactionsRepo.cards", ["LiveStore.query"])),
-              ...under("Transactions.transfer", ["TransactionsRepo.record"])
-            ])
-          ),
-          "RecordTransfer > LiveStore.commit"
-        ]
+      const trace = yield* traceOf(
+        TransactionActions.recordTransfer
+          .run({
+            from: chequing.id,
+            to: savings.id,
+            date: Day.make("2026-10-05"),
+            amount: TransferAmount.make(dollars(100))
+          })
+          .pipe(run)
       )
+      assert.deepStrictEqual(trace, [
+        ...under(
+          "RecordTransfer",
+          inTransaction([
+            ...under("Configuration.requireMonth", storedRead),
+            ...under("Configuration.requireOpenAccount", storedRead),
+            ...under("Configuration.requireOpenAccount", storedRead),
+            ...under("Transactions.cards", under("TransactionsRepo.cards", ["LiveStore.query"])),
+            ...under("Transactions.transfer", ["TransactionsRepo.record"])
+          ])
+        ),
+        "RecordTransfer > LiveStore.commit"
+      ])
     }).pipe(Effect.provide(Traced))
   )
 
@@ -756,7 +752,8 @@ describe("traces", () => {
         const listing = (root: string) => [root, ...sql("BudgetsRepo.live").map((step) => `${root} > ${step}`)]
         const setupRead = ["Configuration.setup", ...storedRead.map((step) => `Configuration.setup > ${step}`)]
 
-        assert.deepStrictEqual(yield* traceOf(Budgets.newBudget.run({}).pipe(run)), [
+        const newBudgetTrace = yield* traceOf(Budgets.newBudget.run({}).pipe(run))
+        assert.deepStrictEqual(newBudgetTrace, [
           ...under(
             "NewBudget",
             inTransaction([
@@ -776,8 +773,9 @@ describe("traces", () => {
           "NewBudget > LiveStore.commit"
         ])
         const added = (yield* Budgets.listBudgets.run({}).pipe(run)).open
+        const openBudgetTrace = yield* traceOf(Budgets.openBudget.run({ budgetId: added }).pipe(run))
         assert.deepStrictEqual(
-          yield* traceOf(Budgets.openBudget.run({ budgetId: added }).pipe(run)),
+          openBudgetTrace,
           under(
             "OpenBudget",
             inTransaction([
@@ -786,8 +784,9 @@ describe("traces", () => {
             ])
           )
         )
+        const listBudgetsTrace = yield* traceOf(Budgets.listBudgets.run({}).pipe(run))
         assert.deepStrictEqual(
-          yield* traceOf(Budgets.listBudgets.run({}).pipe(run)),
+          listBudgetsTrace,
           under(
             "ListBudgets",
             inTransaction([

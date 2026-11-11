@@ -32,7 +32,8 @@ describe("payee actions", () => {
   it.effect("an agent adds payees, gets the same one back for a near-duplicate name, renames one and searches", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
 
       const costco = yield* Transactions.addPayee.run({ name: Payee.make("Costco") }).pipe(run)
       const again = yield* Transactions.addPayee.run({ name: Payee.make("COSTCO #1234") }).pipe(run)
@@ -69,7 +70,8 @@ describe("payee actions", () => {
 
 const withBudget = Effect.gen(function* () {
   yield* atNow
-  const run = asActor(yield* signedIn)
+  const user = yield* signedIn
+  const run = asActor(user)
   yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
   const chequing = yield* Configuration.openAccount
     .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
@@ -144,7 +146,8 @@ describe("transaction actions", () => {
         (yield* Transactions.listTransactions.run({}).pipe(run)).map((entry) => entry.id),
         [shop.id, pay.id, coffee.id]
       )
-      assert.deepStrictEqual(yield* Transactions.listTransactions.run({ accountId: visa.id }).pipe(run), [shop])
+      const visaTransactions = yield* Transactions.listTransactions.run({ accountId: visa.id }).pipe(run)
+      assert.deepStrictEqual(visaTransactions, [shop])
       assert.deepStrictEqual(
         (yield* Transactions.listTransactions
           .run({ accountId: chequing.id, from: day("2026-10-16"), through: day("2026-10-31") })
@@ -212,15 +215,13 @@ describe("transaction actions", () => {
           refused.map((error) => error._tag),
           ["BeforeBudget", "AccountNotFound", "TrackedNotBudgeted", "PayeeNotFound", "SplitUnbalanced"]
         )
-        assert.deepStrictEqual(
-          yield* Transactions.recordTransaction
-            .run({ accountId: rrsp.id, date: day("2026-10-20"), amount: dollars(500), placement: { _tag: "None" } })
-            .pipe(
-              run,
-              Effect.map((entry) => entry.accountId)
-            ),
-          rrsp.id
-        )
+        const recorded = yield* Transactions.recordTransaction
+          .run({ accountId: rrsp.id, date: day("2026-10-20"), amount: dollars(500), placement: { _tag: "None" } })
+          .pipe(
+            run,
+            Effect.map((entry) => entry.accountId)
+          )
+        assert.deepStrictEqual(recorded, rrsp.id)
       }).pipe(Effect.provide(TestServices))
   )
 })
@@ -260,7 +261,8 @@ describe("changing transactions", () => {
         })
         .pipe(run)
       assert.deepInclude(changed, { id: coffee.id, amount: dollars(-60), payeeId: costco.id, memo: Memo.make("bulk") })
-      assert.deepStrictEqual(yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run), [changed])
+      const chequingTransactions = yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run)
+      assert.deepStrictEqual(chequingTransactions, [changed])
       const unpaid = yield* Transactions.editTransaction.run({ transactionId: coffee.id, payeeId: null }).pipe(run)
       assert.strictEqual(unpaid.payeeId, null)
     }).pipe(Effect.provide(TestServices))
@@ -560,7 +562,8 @@ describe("scheduled transactions", () => {
     () =>
       Effect.gen(function* () {
         yield* atNow
-        const run = asActor(yield* signedIn)
+        const user = yield* signedIn
+        const run = asActor(user)
         yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
         const chequing = yield* Configuration.openAccount
           .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
@@ -644,7 +647,8 @@ describe("scheduled transactions", () => {
       yield* at("2026-10-25T04:00:00Z")
       yield* enterEveryBudget
 
-      assert.deepStrictEqual(yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run), [])
+      const chequingTransactions = yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run)
+      assert.deepStrictEqual(chequingTransactions, [])
     }).pipe(Effect.provide(TestServices))
   )
 
@@ -663,7 +667,8 @@ describe("scheduled transactions", () => {
         }
       ])
 
-      assert.isUndefined(yield* enterEveryBudget)
+      const entered = yield* enterEveryBudget
+      assert.isUndefined(entered)
     }).pipe(Effect.provide(TestServices))
   )
 
@@ -672,7 +677,8 @@ describe("scheduled transactions", () => {
     () =>
       Effect.gen(function* () {
         yield* atNow
-        const run = asActor(yield* signedIn)
+        const user = yield* signedIn
+        const run = asActor(user)
         yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
         const house = yield* Configuration.openAccount
           .run({ name: AccountName.make("House"), kind: "other", onBudget: false })
@@ -720,7 +726,8 @@ describe("scheduled transactions", () => {
           refused.map((error) => error._tag),
           ["ScheduleNotInFuture", "TrackedNotBudgeted", "ScheduleNotFound", "ScheduleNotFound"]
         )
-        assert.deepStrictEqual(yield* Transactions.listScheduled.run({}).pipe(run), [])
+        const scheduled = yield* Transactions.listScheduled.run({}).pipe(run)
+        assert.deepStrictEqual(scheduled, [])
       }).pipe(Effect.provide(TestServices))
   )
 })
@@ -770,7 +777,8 @@ describe("the default for entered transactions", () => {
   it.effect("there is no default to set before the budget exists", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
       const refused = yield* Configuration.setEnteredCleared.run({ cleared: false }).pipe(run, Effect.flip)
 
       assert.strictEqual(refused._tag, "NoBudget")
@@ -784,7 +792,8 @@ describe("reconciling", () => {
     () =>
       Effect.gen(function* () {
         yield* atNow
-        const run = asActor(yield* signedIn)
+        const user = yield* signedIn
+        const run = asActor(user)
         yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
         const chequing = yield* Configuration.openAccount
           .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
@@ -849,7 +858,8 @@ describe("auto-assigning", () => {
     () =>
       Effect.gen(function* () {
         yield* atNow
-        const run = asActor(yield* signedIn)
+        const user = yield* signedIn
+        const run = asActor(user)
         yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
         yield* Configuration.openAccount
           .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true, balance: dollars(3000) })

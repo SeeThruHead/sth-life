@@ -70,7 +70,8 @@ describe("money actions", () => {
         })
         .pipe(run)
 
-      assert.deepStrictEqual(yield* assignedIn(actor.userId, october), [
+      const assignments = yield* assignedIn(actor.userId, october)
+      assert.deepStrictEqual(assignments, [
         { category_id: hydro.id, amount: dollars(120) },
         { category_id: rent.id, amount: dollars(1700) }
       ])

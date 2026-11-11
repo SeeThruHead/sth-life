@@ -358,8 +358,10 @@ describe("copying YNAB into Budget", () => {
             Effect.void
         )
 
-        expect(yield* Handlers.getYnabCopy.run({}).pipe(run)).toMatchObject({ copy: { audit: { differences: [] } } })
-        assert.deepStrictEqual(yield* ynab.copying, [actor.userId])
+        const copyView = yield* Handlers.getYnabCopy.run({}).pipe(run)
+        expect(copyView).toMatchObject({ copy: { audit: { differences: [] } } })
+        const copying = yield* ynab.copying
+        assert.deepStrictEqual(copying, [actor.userId])
       })
     )
   )
@@ -392,7 +394,8 @@ describe("reaching YNAB", () => {
         const sql = yield* SqlClient.SqlClient
         yield* sql`DROP TABLE ynab_copies`
 
-        assert.isTrue(Exit.hasDies(yield* Effect.exit(Handlers.getYnabCopy.run({}).pipe(asActor(actor)))))
+        const outcome = yield* Effect.exit(Handlers.getYnabCopy.run({}).pipe(asActor(actor)))
+        assert.isTrue(Exit.hasDies(outcome))
       })
     )
   )

@@ -30,7 +30,8 @@ describe("budget actions", () => {
         const run = asActor(actor)
         const first = firstBudget(actor.userId)
 
-        assert.deepStrictEqual(yield* Budget.listBudgets.run({}).pipe(run), {
+        const budgetList = yield* Budget.listBudgets.run({}).pipe(run)
+        assert.deepStrictEqual(budgetList, {
           open: first,
           budgets: [{ id: first, name: null }]
         })
@@ -232,21 +233,25 @@ describe("budget actions", () => {
         ],
         [true, true, false]
       )
-      assert.strictEqual(yield* budgets.ownerOf(side.budgetId), actor.userId)
+      const owner = yield* budgets.ownerOf(side.budgetId)
+      assert.strictEqual(owner, actor.userId)
 
       const restarted = yield* Effect.service(Budgets).pipe(Effect.provide(Layer.fresh(Budgets.layer)))
-      assert.strictEqual(yield* restarted.current(actor.userId), side.budgetId)
+      const current = yield* restarted.current(actor.userId)
+      assert.strictEqual(current, side.budgetId)
     }).pipe(Effect.provide(TestServices))
   )
 
   it.effect("a budgets table that can't be read is a defect", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
       const sql = yield* SqlClient.SqlClient
       yield* sql`DROP TABLE budgets_list`
 
-      assert.isTrue(Exit.hasDies(yield* Effect.exit(Budget.listBudgets.run({}).pipe(run))))
+      const outcome = yield* Effect.exit(Budget.listBudgets.run({}).pipe(run))
+      assert.isTrue(Exit.hasDies(outcome))
     }).pipe(Effect.provide(TestServices))
   )
 })

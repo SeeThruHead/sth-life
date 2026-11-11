@@ -21,7 +21,8 @@ describe("configuration actions", () => {
     () =>
       Effect.gen(function* () {
         yield* atNow
-        const run = asActor(yield* signedIn)
+        const user = yield* signedIn
+        const run = asActor(user)
 
         const before = yield* Configuration.getBudget.run({}).pipe(run, Effect.flip)
         const early = yield* Effect.all([
@@ -71,11 +72,14 @@ describe("configuration actions", () => {
         assert.deepStrictEqual(renamed, { id: rent.id, name: "Rent and insurance", hidden: false })
         const monthly = { _tag: "Monthly", amount: dollars(1200), dueDay: 1, next: "set_aside" } as const
         yield* Configuration.setTarget.run({ categoryId: rent.id, target: monthly }).pipe(run)
-        const targeted = Option.getOrThrow(yield* budgetView(Option.none()).pipe(run))
+        const targetedView = yield* budgetView(Option.none()).pipe(run)
+        const targeted = Option.getOrThrow(targetedView)
         yield* Configuration.snoozeTarget.run({ categoryId: rent.id, month: Month.make("2026-10") }).pipe(run)
-        const snoozed = Option.getOrThrow(yield* budgetView(Option.none()).pipe(run))
+        const snoozedView = yield* budgetView(Option.none()).pipe(run)
+        const snoozed = Option.getOrThrow(snoozedView)
         yield* Configuration.snoozeTarget.run({ categoryId: rent.id, month: null }).pipe(run)
-        const woken = Option.getOrThrow(yield* budgetView(Option.none()).pipe(run))
+        const wokenView = yield* budgetView(Option.none()).pipe(run)
+        const woken = Option.getOrThrow(wokenView)
         assert.deepStrictEqual(
           [snoozed, woken].map((setup) => {
             const found = setup.groups[0]?.categories.find((category) => category.id === rent.id)
@@ -88,7 +92,8 @@ describe("configuration actions", () => {
           ]
         )
         yield* Configuration.setTarget.run({ categoryId: rent.id, target: null }).pipe(run)
-        const cleared = Option.getOrThrow(yield* budgetView(Option.none()).pipe(run))
+        const clearedView = yield* budgetView(Option.none()).pipe(run)
+        const cleared = Option.getOrThrow(clearedView)
         assert.deepStrictEqual(
           [targeted, cleared].map(
             (setup) => setup.groups[0]?.categories.find((category) => category.id === rent.id)?.target
@@ -134,7 +139,8 @@ describe("configuration actions", () => {
             ["Fun", ["Games"]]
           ]
         )
-        assert.deepStrictEqual(yield* Configuration.getBudget.run({}).pipe(run), budget)
+        const shown = yield* Configuration.getBudget.run({}).pipe(run)
+        assert.deepStrictEqual(shown, budget)
       }).pipe(Effect.provide(TestServices))
   )
 })
@@ -203,7 +209,8 @@ describe("closing an account", () => {
     () =>
       Effect.gen(function* () {
         yield* atNow
-        const run = asActor(yield* signedIn)
+        const user = yield* signedIn
+        const run = asActor(user)
         yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
         const chequing = yield* Configuration.openAccount
           .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true, balance: dollars(100) })

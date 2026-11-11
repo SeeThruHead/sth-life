@@ -64,7 +64,8 @@ const TestLayer = Layer.mergeAll(Identity.layer, RecordingOutbox).pipe(
 )
 
 const actionSpan = Effect.gen(function* () {
-  const span = yield* Ref.get(yield* Seen)
+  const seen = yield* Seen
+  const span = yield* Ref.get(seen)
   if (Option.isNone(span) || span.value._tag !== "Span") return yield* Effect.die("the action ran without a span")
 
   return Object.fromEntries(span.value.attributes)
@@ -118,8 +119,10 @@ describe("Handler.make", () => {
       const error = yield* probe.run({ name, fail: true }).pipe(asActor(actor), Effect.flip)
 
       assert.strictEqual(error._tag, "ProbeFailed")
-      assert.strictEqual(yield* tokensOf(actor.userId), 0)
-      assert.strictEqual(yield* count("framework_outbox"), 0)
+      const tokens = yield* tokensOf(actor.userId)
+      assert.strictEqual(tokens, 0)
+      const outboxRows = yield* count("framework_outbox")
+      assert.strictEqual(outboxRows, 0)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -132,11 +135,16 @@ describe("Handler.make", () => {
 
       yield* probe.run({ name, fail: false }).pipe(asActor(actor))
 
-      assert.strictEqual(yield* tokensOf(actor.userId), 1)
-      assert.deepStrictEqual(yield* Ref.get(delivered), [])
-      assert.strictEqual(yield* outbox.deliverDue, 1)
-      assert.deepStrictEqual(yield* Ref.get(delivered), ["Claude Code"])
-      assert.strictEqual(yield* outbox.deliverDue, 0)
+      const tokens = yield* tokensOf(actor.userId)
+      assert.strictEqual(tokens, 1)
+      const deliveredBefore = yield* Ref.get(delivered)
+      assert.deepStrictEqual(deliveredBefore, [])
+      const firstSweep = yield* outbox.deliverDue
+      assert.strictEqual(firstSweep, 1)
+      const deliveredAfter = yield* Ref.get(delivered)
+      assert.deepStrictEqual(deliveredAfter, ["Claude Code"])
+      const secondSweep = yield* outbox.deliverDue
+      assert.strictEqual(secondSweep, 0)
     }).pipe(Effect.provide(TestLayer))
   )
 
@@ -149,7 +157,8 @@ describe("Handler.make", () => {
       const exit = yield* probe.run({ name, fail: false }).pipe(asActor(actor), Effect.exit)
 
       assert.isTrue(Exit.hasDies(exit))
-      assert.strictEqual(yield* tokensOf(actor.userId), 0)
+      const tokens = yield* tokensOf(actor.userId)
+      assert.strictEqual(tokens, 0)
     }).pipe(Effect.provide(TestLayer))
   )
 

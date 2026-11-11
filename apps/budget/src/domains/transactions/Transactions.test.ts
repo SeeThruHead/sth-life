@@ -15,7 +15,8 @@ describe("Transactions", () => {
       const transactions = yield* Transactions
       yield* breakStoreTable(userId, "transactions_payees")
 
-      assert.isTrue(Exit.hasDies(yield* transactions.payees(userId).pipe(Effect.exit)))
+      const outcome = yield* transactions.payees(userId).pipe(Effect.exit)
+      assert.isTrue(Exit.hasDies(outcome))
     }).pipe(Effect.provide(TestLayer))
   )
 })

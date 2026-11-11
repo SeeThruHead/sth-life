@@ -20,7 +20,8 @@ describe("Configuration", () => {
       const configuration = yield* Configuration
       yield* breakStoreTable(userId, "configuration_budget")
 
-      assert.isTrue(Exit.hasDies(yield* configuration.setup(userId).pipe(Effect.exit)))
+      const outcome = yield* configuration.setup(userId).pipe(Effect.exit)
+      assert.isTrue(Exit.hasDies(outcome))
     }).pipe(Effect.provide(TestLayer))
   )
 

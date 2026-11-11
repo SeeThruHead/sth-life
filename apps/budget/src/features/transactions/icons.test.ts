@@ -68,7 +68,8 @@ const deliverAll = Effect.flatMap(Outbox, (outbox) => outbox.deliverDue)
 
 const started = Effect.gen(function* () {
   yield* atNow
-  const run = asActor(yield* signedIn)
+  const user = yield* signedIn
+  const run = asActor(user)
   yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
   const loblaws = yield* Transactions.addPayee.run({ name: Payee.make("Loblaws") }).pipe(run)
   const bakery = yield* Transactions.addPayee.run({ name: Payee.make("Corner Bakery") }).pipe(run)

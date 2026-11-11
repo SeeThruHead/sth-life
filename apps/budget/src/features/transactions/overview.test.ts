@@ -21,16 +21,19 @@ describe("what a screen reads from the person's store", () => {
   it.effect("nothing before the budget exists", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
 
-      assert.isTrue(Option.isNone(yield* budgetView(Option.none()).pipe(run)))
+      const view = yield* budgetView(Option.none()).pipe(run)
+      assert.isTrue(Option.isNone(view))
     }).pipe(Effect.provide(TestServices))
   )
 
   it.effect("the budget, its accounts, every group with notes and targets, a month, and the register", () =>
     Effect.gen(function* () {
       yield* atNow
-      const run = asActor(yield* signedIn)
+      const user = yield* signedIn
+      const run = asActor(user)
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
       const chequing = yield* Configuration.openAccount
         .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
@@ -71,7 +74,8 @@ describe("what a screen reads from the person's store", () => {
         })
         .pipe(run)
 
-      const later = Option.getOrThrow(yield* budgetView(Option.some(Month.make("2026-12"))).pipe(run))
+      const decemberView = yield* budgetView(Option.some(Month.make("2026-12"))).pipe(run)
+      const later = Option.getOrThrow(decemberView)
       expect(later.month).toMatchObject({
         month: "2026-12",
         leftover: dollars(700),
@@ -79,7 +83,8 @@ describe("what a screen reads from the person's store", () => {
         lastMonth: [{ categoryId: groceries.id, available: dollars(220) }]
       })
       const today = yield* budgetView(Option.none()).pipe(run)
-      const shown = Option.getOrThrow(yield* budgetView(Option.some(october)).pipe(run))
+      const octoberView = yield* budgetView(Option.some(october)).pipe(run)
+      const shown = Option.getOrThrow(octoberView)
 
       expect(Schema.is(BudgetView)(shown)).toBe(true)
       expect(Option.map(today, (view) => [view.name, view.firstMonth, view.today, view.month.month])).toEqual(
