@@ -11,6 +11,9 @@ import * as Life from "@sth-life/framework/Life.ts"
 import * as Database from "@sth-life/framework/Database.ts"
 import * as Snapshot from "@sth-life/framework/Snapshot.ts"
 import * as Observability from "@sth-life/framework/Observability.ts"
+import { healthOf, signOut, signUp } from "@sth-life/framework/Server.testing.ts"
+
+const shane = { username: "shane", password: "correct horse battery", displayName: "Shane" }
 
 const collector = Effect.acquireRelease(
   Effect.gen(function* () {
@@ -59,16 +62,10 @@ describe("server", () => {
         Effect.gen(function* () {
           const context = yield* Layer.build(boot(Option.some(otlp.url)))
           const url = yield* baseUrl.pipe(Effect.provideContext(context))
-          const health = yield* Effect.promise(() => fetch(`${url}/healthz`).then((response) => response.text()))
-          const signUp = yield* Effect.promise(() =>
-            fetch(`${url}/auth/signup`, {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: JSON.stringify({ username: "shane", password: "correct horse battery", displayName: "Shane" })
-            })
-          )
+          const health = yield* healthOf(url)
+          const signedUp = yield* signUp(url, shane)
 
-          return { health, status: signUp.status }
+          return { health, status: signedUp.status }
         })
       )
 
@@ -82,7 +79,9 @@ describe("server", () => {
       const context = yield* Layer.build(boot(Option.none()))
       const url = yield* baseUrl.pipe(Effect.provideContext(context))
 
-      assert.strictEqual(yield* Effect.promise(() => fetch(`${url}/healthz`).then((r) => r.text())), "ok")
+      const health = yield* healthOf(url)
+
+      assert.strictEqual(health, "ok")
     }).pipe(Effect.scoped)
   )
 })
@@ -96,8 +95,8 @@ describe("server logs", () => {
       const url = yield* baseUrl.pipe(Effect.provideContext(context))
       MutableRef.set(lines, [])
 
-      yield* Effect.promise(() => fetch(`${url}/healthz`).then((response) => response.text()))
-      yield* Effect.promise(() => fetch(`${url}/auth/logout`, { method: "POST" }).then((response) => response.text()))
+      yield* healthOf(url)
+      yield* signOut(url)
 
       assert.deepStrictEqual(MutableRef.get(lines), [])
     }).pipe(Effect.scoped)

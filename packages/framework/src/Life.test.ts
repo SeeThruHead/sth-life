@@ -12,6 +12,7 @@ import * as Action from "./Action.ts"
 import * as Handler from "./Handler.ts"
 import { Passwords } from "./identity/Passwords.ts"
 import * as Life from "./Life.ts"
+import { healthOf } from "./Server.testing.ts"
 import * as Snapshot from "./Snapshot.ts"
 import { TimeTravel } from "./TimeTravel.ts"
 import * as Transport from "./Transport.ts"
@@ -230,10 +231,10 @@ describe("an app declared with Life", () => {
         )
       )
       const address = HttpServer.formatAddress(Context.get(context, HttpServer.HttpServer).address)
-      const health = yield* Effect.promise(() => fetch(`${address}/healthz`))
+      const health = yield* healthOf(address)
 
       assert.deepStrictEqual([definition.name, definition.version, definition.migrations], ["sample-app", "1.2.3", {}])
-      assert.strictEqual(yield* Effect.promise(() => health.text()), "ok")
+      assert.strictEqual(health, "ok")
     }).pipe(Effect.scoped)
   )
 

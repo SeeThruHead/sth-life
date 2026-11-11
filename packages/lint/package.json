@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "lint": "oxlint -c oxlintrc.json .",
+    "lint": "effect-tsgo oxlint -c oxlintrc.json .",
     "test": "bun --bun vitest run",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
@@ -17,15 +17,15 @@
     "@babel/parser": "8.0.7",
     "@babel/traverse": "8.0.7",
     "@babel/types": "8.0.6",
-    "@effect/tsgo": "0.64.1",
+    "@effect/tsgo": "0.67.7",
     "@effect/vitest": "4.1.2",
     "@sth-life/testing": "workspace:*",
     "@types/bun": "1.4.3",
     "@vitest/coverage-istanbul": "5.0.5",
     "effect": "4.1.2",
     "oxfmt": "0.73.0",
-    "oxlint": "1.88.0",
-    "oxlint-tsgolint": "7.0.2004",
+    "oxlint": "1.91.0",
+    "oxlint-tsgolint": "7.0.2006",
     "typescript": "7.0.2",
     "vitest": "5.0.5"
   }

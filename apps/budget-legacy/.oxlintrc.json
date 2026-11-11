@@ -47,7 +47,8 @@
         "typescript/no-floating-promises": "off",
         "effecttsgo/global-console": "off",
         "effecttsgo/global-timers": "off",
-        "effecttsgo/new-promise": "off"
+        "effecttsgo/new-promise": "off",
+        "effecttsgo/global-date": "off"
       }
     }
   ]

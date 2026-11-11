@@ -9,7 +9,10 @@ const withGovernor = (container: Container, governor: string): Container =>
   governor
     .split(/[\s,]+/)
     .filter((pair) => pair.startsWith("CI_GOVERNOR_") && pair.includes("="))
-    .reduce((next, pair) => next.withEnvVariable(pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)), container)
+    .reduce(
+      (next, pair) => next.withEnvVariable(pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)),
+      container
+    )
 
 const sampler = [
   "mkdir -p /reports/governor",
@@ -48,7 +51,17 @@ export class SthLifeCi {
       .container()
       .from("oven/bun:1.4.2")
       .withDirectory("/repo", source, {
-        exclude: [".git", "**/node_modules", "**/.data*", "**/.env*", "**/dist", "**/coverage", "dagger/sdk", ".moon/cache", ".ci-reports"]
+        exclude: [
+          ".git",
+          "**/node_modules",
+          "**/.data*",
+          "**/.env*",
+          "**/dist",
+          "**/coverage",
+          "dagger/sdk",
+          ".moon/cache",
+          ".ci-reports"
+        ]
       })
       .withWorkdir("/repo")
       .withEnvVariable("CI", "true")
@@ -62,10 +75,17 @@ export class SthLifeCi {
         "apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates"
       ])
       .withExec(["git", "config", "--global", "--add", "safe.directory", "/repo"])
-      .withExec(["sh", "-c", "git init -q -b main && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -q --no-verify -m source"])
+      .withExec([
+        "sh",
+        "-c",
+        "git init -q -b main && git add -A && git -c user.name=ci -c user.email=ci@localhost commit -q --no-verify -m source"
+      ])
       .withExec(["bun", "install", "--frozen-lockfile", "--ignore-scripts"])
-      .withExec(["bun", "run", "patch"])
-      .withExec(["sh", "-c", `cd apps/${app} && if grep -q '"browsers:install"' package.json; then bun run browsers:install; fi`])
+      .withExec([
+        "sh",
+        "-c",
+        `cd apps/${app} && if grep -q '"browsers:install"' package.json; then bun run browsers:install; fi`
+      ])
       .withExec(["sh", "-c", "mkdir -p /reports /ms-playwright && chown -R bun:bun /repo /reports /ms-playwright"])
       .withUser("bun")
     const targets = (which: string) => `"$(cd packages/testing && bun run --silent check:targets ${app} ${which})"`
@@ -134,7 +154,9 @@ export class SthLifeCi {
       .withDirectory("/repo", manifests)
       .withWorkdir("/repo")
       .withExec(["bun", "install", "--frozen-lockfile", "--ignore-scripts", "--filter", "@sth-life/testing"])
-      .withDirectory("/repo/packages/testing", source.directory("packages/testing"), { exclude: ["node_modules", "coverage"] })
+      .withDirectory("/repo/packages/testing", source.directory("packages/testing"), {
+        exclude: ["node_modules", "coverage"]
+      })
       .withFile("/repo/ci/quarantine.json", source.file("ci/quarantine.json"))
       .withDirectory("/reports", reports)
       .withEnvVariable("GITHUB_REPOSITORY", repo)
@@ -147,7 +169,14 @@ export class SthLifeCi {
       .withEnvVariable("CI_BOX", box)
       .withSecretVariable("CI_METRICS_TOKEN", metricsToken)
       .withSecretVariable("CI_GRAFANA_TOKEN", grafanaToken)
-      .withExec(["bun", "packages/testing/tools/report.ts", "--reports", "/reports", "--quarantine", "ci/quarantine.json"])
+      .withExec([
+        "bun",
+        "packages/testing/tools/report.ts",
+        "--reports",
+        "/reports",
+        "--quarantine",
+        "ci/quarantine.json"
+      ])
       .stdout()
   }
 }

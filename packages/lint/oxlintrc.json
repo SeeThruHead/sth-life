@@ -65,8 +65,8 @@
     "effecttsgo/catch-to-or-else-succeed": "error",
     "effecttsgo/catch-unfailable-effect": "error",
     "effecttsgo/class-self-mismatch": "error",
-    "effecttsgo/crypto-random-uuid": "off",
-    "effecttsgo/crypto-random-uuid-in-effect": "off",
+    "effecttsgo/crypto-random-uuid": "error",
+    "effecttsgo/crypto-random-uuid-in-effect": "error",
     "effecttsgo/deterministic-keys": "off",
     "effecttsgo/duplicate-package": "error",
     "effecttsgo/effect-do-notation": "off",
@@ -96,16 +96,16 @@
     "effecttsgo/generic-effect-services": "error",
     "effecttsgo/global-console": "error",
     "effecttsgo/global-console-in-effect": "error",
-    "effecttsgo/global-date": "off",
-    "effecttsgo/global-date-in-effect": "off",
+    "effecttsgo/global-date": "error",
+    "effecttsgo/global-date-in-effect": "error",
     "effecttsgo/global-error-in-effect-catch": "error",
     "effecttsgo/global-error-in-effect-failure": "error",
-    "effecttsgo/global-fetch": "off",
-    "effecttsgo/global-fetch-in-effect": "off",
+    "effecttsgo/global-fetch": "error",
+    "effecttsgo/global-fetch-in-effect": "error",
     "effecttsgo/global-json": "error",
     "effecttsgo/global-json-in-effect": "error",
-    "effecttsgo/global-random": "off",
-    "effecttsgo/global-random-in-effect": "off",
+    "effecttsgo/global-random": "error",
+    "effecttsgo/global-random-in-effect": "error",
     "effecttsgo/global-timers": "error",
     "effecttsgo/global-timers-in-effect": "error",
     "effecttsgo/instance-of-schema": "error",
@@ -146,7 +146,7 @@
     "effecttsgo/prefer-effect-record": "off",
     "effecttsgo/prefer-effect-string": "off",
     "effecttsgo/prefer-namespace-import": "off",
-    "effecttsgo/prefer-schema-tagged-error": "off",
+    "effecttsgo/prefer-schema-tagged-error": "error",
     "effecttsgo/prefer-schema-type-property": "off",
     "effecttsgo/prefer-succeed-some-or-none": "error",
     "effecttsgo/prefer-typed-schema-decoder": "error",
@@ -172,7 +172,7 @@
     "effecttsgo/schema-struct-with-tag": "error",
     "effecttsgo/schema-sync": "off",
     "effecttsgo/schema-sync-in-effect": "error",
-    "effecttsgo/schema-union-of-literals": "off",
+    "effecttsgo/schema-union-of-literals": "error",
     "effecttsgo/scope-in-layer-effect": "error",
     "effecttsgo/service-not-as-class": "off",
     "effecttsgo/strict-boolean-expressions": "off",
@@ -189,9 +189,10 @@
     "effecttsgo/unnecessary-pipe": "error",
     "effecttsgo/unnecessary-pipe-chain": "error",
     "effecttsgo/unnecessary-typeof-type": "error",
-    "effecttsgo/unsafe-effect-type-assertion": "off",
+    "effecttsgo/unsafe-effect-type-assertion": "error",
     "effecttsgo/unstable-api-usage": "off",
-    "effecttsgo/yield-in-call-argument": "off"
+    "effecttsgo/yield-in-call-argument": "off",
+    "effecttsgo/match-to-result-or-option": "error"
   },
   "overrides": [
     {
@@ -207,6 +208,12 @@
       "rules": {
         "effecttsgo/global-json": "off",
         "effecttsgo/global-json-in-effect": "off"
+      }
+    },
+    {
+      "files": ["**/public/sw.js", "**/e2e/**", "**/client/Crash.ts"],
+      "rules": {
+        "effecttsgo/global-fetch": "off"
       }
     }
   ]

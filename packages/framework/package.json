@@ -7,7 +7,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "lint": "oxlint -c ../lint/oxlintrc.json src test",
+    "lint": "effect-tsgo oxlint -c ../lint/oxlintrc.json src test",
     "test": "bun --bun vitest run",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
@@ -27,6 +27,7 @@
   },
   "devDependencies": {
     "@effect/platform-bun": "4.1.2",
+    "@effect/tsgo": "0.67.7",
     "@effect/vitest": "4.1.2",
     "@sth-life/lint": "workspace:*",
     "@sth-life/testing": "workspace:*",
@@ -35,8 +36,8 @@
     "@vitest/coverage-istanbul": "5.0.5",
     "fast-png": "8.0.0",
     "oxfmt": "0.73.0",
-    "oxlint": "1.88.0",
-    "oxlint-tsgolint": "7.0.2004",
+    "oxlint": "1.91.0",
+    "oxlint-tsgolint": "7.0.2006",
     "pixelmatch": "8.0.0",
     "playwright": "1.64.1",
     "typescript": "7.0.2",

@@ -7,6 +7,8 @@ pre-commit:
       stage_fixed: true
     lint:
       glob: "*.{ts,tsx}"
+      exclude:
+        - "dagger/**"
       run: bun run --silent lint:staged {staged_files}
     typecheck:
       run: bun run moon run :typecheck
