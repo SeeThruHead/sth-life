@@ -46,10 +46,9 @@ export const getProgress = Handler.make(
     const identity = yield* Identity
     const tracking = yield* Tracking
 
-    const all = spaced(
-      yield* catalogue.listHabits(actor.userId, { includeArchived: false }),
-      yield* catalogue.listGroups(actor.userId)
-    )
+    const activeHabits = yield* catalogue.listHabits(actor.userId, { includeArchived: false })
+    const groups = yield* catalogue.listGroups(actor.userId)
+    const all = spaced(activeHabits, groups)
     const habits = all.filter((habit) => input.habitId === undefined || habit.id === input.habitId)
     const today = yield* identity.today(actor.userId)
     const from = earliest(
@@ -79,10 +78,9 @@ export const sendReminder = Handler.make(
     const first = yield* notifications.markReminderSent(actor.userId, input.slot, day)
     if (input.onlyOnce === true && !first) return notSent
 
-    const habits = spaced(
-      yield* catalogue.listHabits(actor.userId, { includeArchived: false }),
-      yield* catalogue.listGroups(actor.userId)
-    )
+    const activeHabits = yield* catalogue.listHabits(actor.userId, { includeArchived: false })
+    const groups = yield* catalogue.listGroups(actor.userId)
+    const habits = spaced(activeHabits, groups)
     const from = earliest(
       addDays(day, -(Score.recentDays - 1)),
       habits.map((habit) => habit.trackedSince)

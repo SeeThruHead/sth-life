@@ -48,7 +48,9 @@ const started = Effect.fnUntraced(function* (input: { readonly habitId: HabitId;
   if (habit === undefined) return yield* new RewardsRefused({ reason: "That habit isn't here" })
   const remote = yield* rewards
 
-  return yield* remote.start(yield* person, {
+  const currentPerson = yield* person
+
+  return yield* remote.start(currentPerson, {
     habitId: habit.id,
     habitName: habit.name,
     amount: input.amount,

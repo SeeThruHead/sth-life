@@ -113,7 +113,8 @@ export class Catalogue extends Context.Service<
         id: HabitId,
         patch: HabitPatch
       ) {
-        const habit = applyPatch(yield* requireHabit(userId, id), patch)
+        const current = yield* requireHabit(userId, id)
+        const habit = applyPatch(current, patch)
         if (patch.categoryId !== undefined) yield* requireCategory(userId, patch.categoryId)
 
         yield* repo.updateHabit(userId, habit).pipe(Effect.orDie)
@@ -169,7 +170,8 @@ export class Catalogue extends Context.Service<
           ...fields,
           startsOn: existing?.startsOn ?? today
         }
-        const [clash] = clashes(yield* listGroups(userId), group)
+        const groups = yield* listGroups(userId)
+        const [clash] = clashes(groups, group)
         if (clash !== undefined) return yield* new HabitInAnotherGroup(clash)
         const now = yield* DateTime.now
 

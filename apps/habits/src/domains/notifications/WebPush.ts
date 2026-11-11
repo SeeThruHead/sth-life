@@ -92,11 +92,14 @@ export const encrypt = Effect.fnUntraced(function* (subscription: PushSubscripti
   const secure = yield* SecureRandom.SecureRandom
   const browser = yield* browserKeys(subscription)
   const local = yield* Effect.promise(() => subtle.generateKey(ecdh, true, ["deriveBits"]))
-  const localPublic = new Uint8Array(yield* Effect.promise(() => subtle.exportKey("raw", local.publicKey)))
-  const shared = new Uint8Array(
-    yield* Effect.promise(() => subtle.deriveBits({ name: "ECDH", public: browser.publicKey }, local.privateKey, 256))
+  const exported = yield* Effect.promise(() => subtle.exportKey("raw", local.publicKey))
+  const localPublic = new Uint8Array(exported)
+  const derived = yield* Effect.promise(() =>
+    subtle.deriveBits({ name: "ECDH", public: browser.publicKey }, local.privateKey, 256)
   )
-  const salt = owned(yield* secure.randomBytes(16))
+  const shared = new Uint8Array(derived)
+  const saltBytes = yield* secure.randomBytes(16)
+  const salt = owned(saltBytes)
   const keyInfo = concat(utf8("WebPush: info\0"), browser.publicBytes, localPublic)
   const material = yield* hkdf(browser.secret, shared, keyInfo, 32)
   const contentKey = yield* hkdf(salt, material, utf8("Content-Encoding: aes128gcm\0"), 16)

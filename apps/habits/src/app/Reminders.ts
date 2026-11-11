@@ -56,7 +56,8 @@ const send = (due: Next) =>
 
 export const step = Effect.fnUntraced(function* (cursor: Ref.Ref<DateTime.Utc>) {
   const signal = yield* ReminderSignal
-  const next = yield* nextAfter(yield* Ref.get(cursor))
+  const position = yield* Ref.get(cursor)
+  const next = yield* nextAfter(position)
   const now = yield* DateTime.now
   const due = Option.filter(next, (found) => !DateTime.isGreaterThan(found.at, now))
   if (Option.isNone(due)) return yield* signal.waitUntil(Option.map(next, (found) => found.at))

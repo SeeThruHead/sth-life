@@ -21,7 +21,8 @@ export class Progress extends Context.Service<
         week: Day,
         score: number
       ) {
-        const at = DateTime.formatIso(yield* DateTime.now)
+        const now = yield* DateTime.now
+        const at = DateTime.formatIso(now)
 
         return yield* repo.recordScore({ userId, habitId, week, score, at })
       })

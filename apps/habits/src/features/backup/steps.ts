@@ -51,8 +51,9 @@ export const exportData = Effect.fnUntraced(function* (input: Action.Input<typeo
     groups: saved.groups.map(({ group, createdAt, removedAt }) => ({ ...group, createdAt, removedAt }))
   }
 
+  const now = yield* DateTime.now
   return {
-    file: yield* habitsBackup.write(data, DateTime.formatIso(yield* DateTime.now), {
+    file: yield* habitsBackup.write(data, DateTime.formatIso(now), {
       readable: input.readable === true
     })
   }
@@ -94,7 +95,9 @@ const domainOf = Effect.fnUntraced(function* (data: HabitsBackup) {
 })
 
 export const readBackup = Effect.fnUntraced(function* (input: Action.Input<typeof ImportData>) {
-  return yield* domainOf(yield* habitsBackup.read(input.file))
+  const backup = yield* habitsBackup.read(input.file)
+
+  return yield* domainOf(backup)
 })
 
 export const importData = Effect.fnUntraced(function* (

@@ -19,7 +19,8 @@ export const layer: Layer.Layer<Today, never, LocalLog> = Layer.effect(
         })
         const timeZone = yield* DateTime.zoneMakeNamedEffect(preferences.timeZone).pipe(Effect.orDie)
 
-        return dayOf(yield* DateTime.now, { timeZone, cutoffHour: preferences.dayCutoffHour })
+        const now = yield* DateTime.now
+        return dayOf(now, { timeZone, cutoffHour: preferences.dayCutoffHour })
       })
     })
   })

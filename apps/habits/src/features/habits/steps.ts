@@ -82,7 +82,9 @@ export const saveGroup = Effect.fnUntraced(function* ({ groupId, ...fields }: Ac
   const catalogue = yield* Catalogue
   const days = yield* Today
 
-  return yield* catalogue.saveGroup(actor.userId, groupId, fields, yield* days.of(actor.userId))
+  const today = yield* days.of(actor.userId)
+
+  return yield* catalogue.saveGroup(actor.userId, groupId, fields, today)
 })
 
 export const removeGroup = Effect.fnUntraced(function* (input: Action.Input<typeof RemoveGroup>) {

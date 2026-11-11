@@ -109,7 +109,9 @@ export class NotificationsRepo extends Context.Service<
       }, repoError)
 
       const findDevice = Effect.fn("NotificationsRepo.findDevice")(function* (id: PushDeviceId) {
-        return Option.map(yield* deviceRow(id), toDevice)
+        const row = yield* deviceRow(id)
+
+        return Option.map(row, toDevice)
       }, repoError)
 
       const removeEndpoint = Effect.fn("NotificationsRepo.removeEndpoint")(function* (

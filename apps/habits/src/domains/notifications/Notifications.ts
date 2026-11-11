@@ -67,7 +67,9 @@ export class Notifications extends Context.Service<
         const stored = yield* repo.findKeys
         if (Option.isSome(stored)) return stored.value
 
-        yield* repo.insertKeys(yield* WebPush.generateKeys, yield* DateTime.now)
+        const vapidKeys = yield* WebPush.generateKeys
+        const now = yield* DateTime.now
+        yield* repo.insertKeys(vapidKeys, now)
 
         return yield* repo.findKeys.pipe(Effect.flatMap(Effect.fromOption))
       }).pipe(Effect.orDie)

@@ -54,10 +54,9 @@ export const scoreWeekFor = Effect.fn("WeekScores.scoreFor")(function* (userId: 
   const today = yield* identity.today(userId)
   const week = lastClosedWeek(today)
   const to = addDays(week, 6)
-  const habits = spaced(
-    yield* catalogue.listHabits(userId, { includeArchived: false }),
-    yield* catalogue.listGroups(userId)
-  ).filter((habit) => habit.trackedSince <= to)
+  const activeHabits = yield* catalogue.listHabits(userId, { includeArchived: false })
+  const groups = yield* catalogue.listGroups(userId)
+  const habits = spaced(activeHabits, groups).filter((habit) => habit.trackedSince <= to)
   const history = History.make({
     today,
     from: week,
@@ -75,7 +74,8 @@ export const scoreWeekFor = Effect.fn("WeekScores.scoreFor")(function* (userId: 
 export const scoreEveryone = Effect.gen(function* () {
   const settings = yield* Settings
 
-  yield* Effect.forEach(yield* settings.everyone, (person) => scoreWeekFor(person.userId), { discard: true })
+  const everyone = yield* settings.everyone
+  yield* Effect.forEach(everyone, (person) => scoreWeekFor(person.userId), { discard: true })
 }).pipe(Effect.withSpan("ScheduledWeekScores"))
 
 export const WeekScoreSchedule = Config.String("WEEK_SCORES").pipe(Config.withDefault("5 * * * *"))

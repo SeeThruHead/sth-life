@@ -71,13 +71,15 @@ const Stack = Effect.gen(function* () {
     yield* Deferred.await(done)
   })
 
-  const collectorUrl = new URL(addressOf(yield* Layer.build(Collector(batches, restart))))
+  const collector = yield* Layer.build(Collector(batches, restart))
+  const collectorUrl = new URL(addressOf(collector))
 
   const start = Effect.gen(function* () {
     const scope = yield* Scope.make()
+    const appPort = yield* Ref.get(port)
     const child = yield* ChildProcess.make("bun", ["tools/e2e-app.ts"], {
       env: {
-        PORT: String(yield* Ref.get(port)),
+        PORT: String(appPort),
         DATA_DIR: dataDir,
         COLLECTOR_URL: collectorUrl.href,
         CLIENT_DIR: clientRoot
