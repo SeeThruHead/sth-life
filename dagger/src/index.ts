@@ -2,6 +2,10 @@ import { dag, Container, Directory, Secret, object, func } from "@dagger.io/dagg
 
 const chromeSandboxNeedsNamespacesSeccompBlocks = { insecureRootCapabilities: true }
 
+const chromeFromCache = `bun -e 'await Bun.write("/tmp/chrome.deb", await fetch(process.env.FILES_CACHE + "/google-dl/linux/direct/google-chrome-stable_current_amd64.deb"))' && apt-get install -y -qq /tmp/chrome.deb >/dev/null && rm /tmp/chrome.deb`
+
+const browsersFromCache = `${chromeFromCache} && (cd apps/habits && bunx playwright install --with-deps webkit)`
+
 const withMoonCache = (container: Container, token?: Secret): Container =>
   token ? container.withSecretVariable("MOON_CACHE_TOKEN", token) : container
 
@@ -48,6 +52,7 @@ export class SthLifeCi {
     capacity = "report",
     npmRegistry = "https://registry.npmjs.org/",
     aptMirror = "",
+    filesCache = "",
     moonRegistry = ""
   ): Directory {
     const base = dag
@@ -70,6 +75,8 @@ export class SthLifeCi {
       .withEnvVariable("CI", "true")
       .withEnvVariable("NPM_CONFIG_REGISTRY", npmRegistry)
       .withEnvVariable("APT_MIRROR", aptMirror)
+      .withEnvVariable("FILES_CACHE", filesCache)
+      .withEnvVariable("PLAYWRIGHT_DOWNLOAD_HOST", filesCache === "" ? "" : `${filesCache}/playwright`)
       .withEnvVariable("MOON_BUILTIN_REGISTRY_HOST", moonRegistry)
       .withEnvVariable("MOON_TOOLCHAIN_FORCE_GLOBALS", "true")
       .withEnvVariable("MOON_CACHE", moonCache)
@@ -90,7 +97,7 @@ export class SthLifeCi {
       .withExec([
         "sh",
         "-c",
-        `cd apps/${app} && if grep -q '"browsers:install"' package.json; then bun run browsers:install; fi`
+        `if grep -q '"browsers:install"' apps/${app}/package.json; then if [ -n "$FILES_CACHE" ]; then ${browsersFromCache}; else cd apps/${app} && bun run browsers:install; fi; fi`
       ])
       .withExec(["sh", "-c", "mkdir -p /reports /ms-playwright && chown -R bun:bun /repo /reports /ms-playwright"])
       .withUser("bun")

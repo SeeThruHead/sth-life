@@ -3,6 +3,6 @@ set -euo pipefail
 name="${1:?usage: scripts/ci/check <name> <dagger check flags...>}"
 shift
 folder=".ci-reports/$name"
-dagger call check --source . "$@" --npm-registry "${NPM_CONFIG_REGISTRY:-https://registry.npmjs.org/}" --apt-mirror "${CI_APT_MIRROR:-}" --moon-registry "${MOON_BUILTIN_REGISTRY_HOST:-}" --run "${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}-$(date +%s)" export --path "$folder" >/dev/null
+dagger call check --source . "$@" --npm-registry "${NPM_CONFIG_REGISTRY:-https://registry.npmjs.org/}" --apt-mirror "${CI_APT_MIRROR:-}" --files-cache "${CI_FILES_CACHE:-}" --moon-registry "${MOON_BUILTIN_REGISTRY_HOST:-}" --run "${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}-$(date +%s)" export --path "$folder" >/dev/null
 cat "$folder/log.txt"
 exit "$(cat "$folder/status")"
