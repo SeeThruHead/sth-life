@@ -1,4 +1,5 @@
 FROM oven/bun:1.4.2 AS dependencies
+ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org/
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --ignore-scripts
@@ -10,11 +11,13 @@ ENV VITE_POCKET_ID=$VITE_POCKET_ID
 RUN bun run build:client
 
 FROM oven/bun:1.4.2 AS production-dependencies
+ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org/
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --production --frozen-lockfile --ignore-scripts
 
 FROM oven/bun:1.4.2-slim
+ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org/
 WORKDIR /app
 COPY --from=production-dependencies /app/node_modules ./node_modules
 COPY --from=build /app/dist/client ./dist/client

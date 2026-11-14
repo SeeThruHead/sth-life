@@ -2,5 +2,8 @@
   "type": "module",
   "dependencies": {
     "typescript": "5.9.3"
+  },
+  "dagger": {
+    "baseImage": "gitea.sthloc.vip/sth/dagger-ts-runtime@sha256:d24188b8ccdd509bd5389019aaf19a5f15672f1cd1122852550b97a78a0f5d79"
   }
 }

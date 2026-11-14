@@ -45,7 +45,10 @@ export class SthLifeCi {
     checks = true,
     run = "",
     governor = "",
-    capacity = "report"
+    capacity = "report",
+    npmRegistry = "https://registry.npmjs.org/",
+    aptMirror = "",
+    moonRegistry = ""
   ): Directory {
     const base = dag
       .container()
@@ -65,6 +68,9 @@ export class SthLifeCi {
       })
       .withWorkdir("/repo")
       .withEnvVariable("CI", "true")
+      .withEnvVariable("NPM_CONFIG_REGISTRY", npmRegistry)
+      .withEnvVariable("APT_MIRROR", aptMirror)
+      .withEnvVariable("MOON_BUILTIN_REGISTRY_HOST", moonRegistry)
       .withEnvVariable("MOON_TOOLCHAIN_FORCE_GLOBALS", "true")
       .withEnvVariable("MOON_CACHE", moonCache)
       .withEnvVariable("PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT", "120000")
@@ -72,7 +78,7 @@ export class SthLifeCi {
       .withExec([
         "sh",
         "-c",
-        "apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates"
+        '[ -z "$APT_MIRROR" ] || sed -i "s#http://deb.debian.org#$APT_MIRROR#g" /etc/apt/sources.list.d/debian.sources && apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates'
       ])
       .withExec(["git", "config", "--global", "--add", "safe.directory", "/repo"])
       .withExec([
@@ -143,7 +149,8 @@ export class SthLifeCi {
     runAttempt: string,
     sha: string,
     ref: string,
-    box = ""
+    box = "",
+    npmRegistry = "https://registry.npmjs.org/"
   ): Promise<string> {
     const manifests = dag.directory().withDirectory("/", source, {
       include: ["package.json", "bun.lock", "apps/*/package.json", "packages/*/package.json", "patches/**"]
@@ -153,6 +160,7 @@ export class SthLifeCi {
       .from("oven/bun:1.4.2")
       .withDirectory("/repo", manifests)
       .withWorkdir("/repo")
+      .withEnvVariable("NPM_CONFIG_REGISTRY", npmRegistry)
       .withExec(["bun", "install", "--frozen-lockfile", "--ignore-scripts", "--filter", "@sth-life/testing"])
       .withDirectory("/repo/packages/testing", source.directory("packages/testing"), {
         exclude: ["node_modules", "coverage"]

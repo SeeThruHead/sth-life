@@ -1,4 +1,5 @@
 FROM oven/bun:1.4.2 AS build
+ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org/
 WORKDIR /repo
 COPY . .
 RUN bun install --frozen-lockfile --ignore-scripts --filter habits --filter wish-farm --filter budget --filter ynab-connector --filter rewards --filter suite
@@ -9,11 +10,13 @@ RUN cd apps/wish-farm && bun run build:client
 RUN cd apps/budget && bun run build:client
 
 FROM oven/bun:1.4.2 AS production-dependencies
+ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org/
 WORKDIR /repo
 COPY . .
 RUN bun install --frozen-lockfile --ignore-scripts --production --filter suite --linker hoisted
 
 FROM oven/bun:1.4.2-slim
+ARG NPM_CONFIG_REGISTRY=https://registry.npmjs.org/
 WORKDIR /repo
 COPY --from=production-dependencies /repo/node_modules ./node_modules
 COPY packages/kernel/package.json packages/kernel/
