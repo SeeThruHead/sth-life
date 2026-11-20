@@ -2,8 +2,12 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { main, offendingLines } from "./attribution.ts"
 
+const outsideHook = Object.fromEntries(Object.entries(Bun.env).filter(([name]) => !name.startsWith("GIT_")))
+
 const git = (args: ReadonlyArray<string>) =>
-  Effect.promise(() => new Response(Bun.spawn(["git", ...args], { stdout: "pipe", stderr: "ignore" }).stdout).text())
+  Effect.promise(() =>
+    new Response(Bun.spawn(["git", ...args], { stdout: "pipe", stderr: "ignore", env: outsideHook }).stdout).text()
+  )
 
 const guardFiles = new Set(["tools/attribution.ts", "tools/attribution.test.ts"])
 
