@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "effect-tsgo tsrs -p tsconfig.json && effect-tsgo tsrs -p tsconfig.ui.json",
-    "lint": "effect-tsgo --tsrs-lint oxlint",
+    "lint": "bun --bun effect-tsgo --tsrs-lint oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "bun run test:pure && bun run test:logic && bun run test:server && bun run test:components",

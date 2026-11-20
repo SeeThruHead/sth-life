@@ -8,7 +8,7 @@
     "sandbox:fake": "tools/sandbox.sh --fake",
     "sandbox:reset": "rm -rf \"${SANDBOX_DIR:-$HOME/.local/share/sth-life/sandbox}\"",
     "typecheck": "effect-tsgo tsrs -p tsconfig.json",
-    "lint": "effect-tsgo --tsrs-lint oxlint -c ../../packages/lint/oxlintrc.json src tools/admin.ts",
+    "lint": "bun --bun effect-tsgo --tsrs-lint oxlint -c ../../packages/lint/oxlintrc.json src tools/admin.ts",
     "admin": "bun tools/admin.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check",

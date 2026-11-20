@@ -15,7 +15,7 @@
     "check:affected": "moon run :check --affected",
     "devtools-mcp": "foldkit-devtools-mcp",
     "format:staged": "oxfmt --no-error-on-unmatched-pattern",
-    "lint:staged": "effect-tsgo oxlint -c packages/lint/oxlintrc.staged.json",
+    "lint:staged": "bun --bun effect-tsgo oxlint -c packages/lint/oxlintrc.staged.json",
     "bench:feedback": "bun tools/feedback-bench.ts",
     "hook:push": "lefthook run pre-push"
   },
