@@ -1,4 +1,4 @@
-import { Cause, Context, DateTime, Duration, Effect, Exit, Layer, Option, Schedule, Schema } from "effect"
+import { Cause, Context, DateTime, Duration, Effect, Exit, Layer, Option, Ref, Schedule, Schema } from "effect"
 import { afterTravel } from "./TimeTravel.ts"
 import { WorkflowRepo } from "./WorkflowRepo.ts"
 import type { Run } from "./WorkflowRepo.ts"
@@ -74,6 +74,7 @@ export class Workflows extends Context.Service<
       Workflows,
       Effect.gen(function* () {
         const repo = yield* WorkflowRepo
+        const driving = yield* Ref.make<ReadonlySet<string>>(new Set())
         const now = Effect.map(DateTime.now, DateTime.formatIso)
 
         const stepsFor = (runId: string): Steps => ({
@@ -116,7 +117,7 @@ export class Workflows extends Context.Service<
           })
         })
 
-        const drive = Effect.fn("Workflows.drive")(function* (runId: string) {
+        const driveClaimed = Effect.fn("Workflows.drive")(function* (runId: string) {
           const run = yield* Effect.flatMap(repo.run(runId), Effect.fromOption).pipe(Effect.orDie)
 
           if (run.status === "done" || run.status === "failed") return
@@ -143,6 +144,21 @@ export class Workflows extends Context.Service<
 
           yield* settleFailed(run, error.value.reason)
         })
+
+        const claim = (runId: string) =>
+          Ref.modify(driving, (claimed): readonly [boolean, ReadonlySet<string>] =>
+            claimed.has(runId) ? [false, claimed] : [true, new Set([...claimed, runId])]
+          )
+
+        const release = (runId: string) =>
+          Ref.update(driving, (claimed) => new Set([...claimed].filter((each) => each !== runId)))
+
+        const drive = (runId: string) =>
+          Effect.acquireUseRelease(
+            claim(runId),
+            (claimed) => (claimed ? driveClaimed(runId) : Effect.void),
+            (claimed) => (claimed ? release(runId) : Effect.void)
+          )
 
         const begin = Effect.fn("Workflows.begin")(function* <I, IE, E, R>(
           workflow: Workflow<I, IE, E, R>,

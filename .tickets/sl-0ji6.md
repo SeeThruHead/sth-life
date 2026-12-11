@@ -1,6 +1,6 @@
 ---
 id: sl-0ji6
-status: open
+status: closed
 deps: []
 links: []
 created: 2026-12-11T18:48:34Z
@@ -25,3 +25,7 @@ Replay (from apps/rewards):
   bunx tear test test/tear/rewardWeekTimeTravel.tear.ts --test rewards-week-overlapping-ticks --replay tpbt1_VFBCVAEBsxiADk5zZUMEAAADAAAAAQACAAAAAwAAAAEAAgAAAAMAAAACAQIAAAMAQAEDAAAAAgECAAEDAAELcnVudGltZTphcHABCwEMAgIyMgIyM24dFQw
 Reproduces with --twice.
 
+
+## Notes
+
+**2026-12-11** Fixed by construction: `Workflows` drives each run through one driver at a time. `drive` claims the run id in the instance's set of runs being driven and releases it when done; a second caller that finds the run claimed does nothing, since the claimant settles it. Covers `resumeDue`, `start` and `signal` alike. Proof: `Workflow.test.ts` "two ticks that overlap drive a run once, so a step runs once" (held twice before the fix), the recorded replay now passes, and the overlapping-ticks model passed 500 random runs. The claim is per process, which matches how each app runs one `Workflows` over its own database; a second process on the same database would need a lease in the runs table.

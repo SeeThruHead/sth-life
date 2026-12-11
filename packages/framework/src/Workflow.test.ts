@@ -267,6 +267,20 @@ describe("durable workflows", () => {
     }).pipe(Effect.provide(runningWith(scoreLandsAfterTheRunLooks)))
   )
 
+  it.effect("two ticks that overlap drive a run once, so a step runs once", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const workflows = yield* Workflows
+      const world = yield* counters
+      yield* workflows.begin(slowHold, "run-10", { name: "overlap" })
+      yield* Effect.all([workflows.resumeDue, workflows.resumeDue], { concurrency: "unbounded" })
+
+      assert.strictEqual((yield* Ref.get(world)).holds, 1)
+      const status = yield* statusOf("run-10")
+      assert.deepStrictEqual(status, Option.some(["waiting", "score:overlap", 0, null]))
+    }).pipe(Effect.provide(Running))
+  )
+
   it.effect("the worker picks up runs that are due", () =>
     Effect.gen(function* () {
       yield* atNow
