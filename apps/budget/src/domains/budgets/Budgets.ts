@@ -94,6 +94,7 @@ export class Budgets extends Context.Service<
         const removedAt = yield* at
         yield* repo.remove(userId, budgetId, removedAt).pipe(Effect.orDie)
         const left = yield* repo.live(userId).pipe(Effect.orDie)
+
         if (left.length === 0) return yield* add(userId)
         const next = yield* opened(userId)
         yield* opening(userId, next).pipe(Effect.orDie)
@@ -138,6 +139,7 @@ export class Budgets extends Context.Service<
     StoreAccess,
     Effect.gen(function* () {
       const budgets = yield* Budgets
+
       return accessOf(budgets)
     })
   )

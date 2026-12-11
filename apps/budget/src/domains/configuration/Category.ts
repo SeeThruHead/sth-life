@@ -12,19 +12,23 @@ const nameChecks = [
 ] as const
 
 export const CategoryName = Schema.String.check(...nameChecks).pipe(Schema.brand("CategoryName"), Private.name)
+
 export type CategoryName = typeof CategoryName.Type
 
 export const CategoryNameInput = Schema.Trim.pipe(Schema.decodeTo(CategoryName))
 
 export const GroupName = Schema.String.check(...nameChecks).pipe(Schema.brand("GroupName"), Private.name)
+
 export type GroupName = typeof GroupName.Type
 
 export const GroupNameInput = Schema.Trim.pipe(Schema.decodeTo(GroupName))
 
 export const NextPeriod = Schema.Literals(["set_aside", "refill"])
+
 export type NextPeriod = typeof NextPeriod.Type
 
 export const CustomBehavior = Schema.Literals(["set_aside", "refill", "balance"])
+
 export type CustomBehavior = typeof CustomBehavior.Type
 
 export const Weekday = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 6 }))
@@ -37,7 +41,9 @@ export const Target = Schema.Union([
   Schema.TaggedStruct("Yearly", { amount: Milliunits, date: Day, next: NextPeriod }),
   Schema.TaggedStruct("Custom", { amount: Milliunits, behavior: CustomBehavior })
 ])
+
 export type Target = typeof Target.Type
+
 export type TargetKind = Target["_tag"]
 
 export const TargetAmountInput = MoneyInput
@@ -62,6 +68,7 @@ export const Category = Schema.Struct({
   target: Schema.NullOr(Target),
   snoozed: Schema.optionalKey(Month)
 })
+
 export type Category = typeof Category.Type
 
 type Targeted = { readonly target: Target | null; readonly snoozed?: Month }
@@ -78,6 +85,7 @@ export const CategoryGroup = Schema.Struct({
   hidden: Schema.Boolean,
   categories: Schema.Array(Category)
 })
+
 export type CategoryGroup = typeof CategoryGroup.Type
 
 export const categoriesOf = (groups: ReadonlyArray<CategoryGroup>): ReadonlyArray<Category> =>
@@ -199,6 +207,7 @@ export const movedCategory = (
   before: CategoryId | null
 ): ReadonlyArray<CategoryGroup> => {
   const category = categoriesOf(groups).find((entry) => entry.id === categoryId)
+
   if (category === undefined) return groups
 
   return groups.map((group) => {
@@ -229,6 +238,7 @@ export class CategoryNotFound extends Schema.TaggedError<CategoryNotFound, { rea
 }
 
 export const CategoryEntry = Schema.Struct({ id: CategoryId, name: CategoryName, hidden: Schema.Boolean })
+
 export type CategoryEntry = typeof CategoryEntry.Type
 
 export const GroupEntry = Schema.Struct({
@@ -237,4 +247,5 @@ export const GroupEntry = Schema.Struct({
   hidden: Schema.Boolean,
   categories: Schema.Array(CategoryEntry)
 })
+
 export type GroupEntry = typeof GroupEntry.Type

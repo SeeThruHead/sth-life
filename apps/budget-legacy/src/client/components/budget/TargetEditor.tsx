@@ -25,6 +25,7 @@ const DAY_OF_MONTH_OPTIONS = [
 function ordinalSuffix(n: number): string {
   const s = ["th", "st", "nd", "rd"]
   const v = n % 100
+
   return s[(v - 20) % 10] ?? s[v] ?? "th"
 }
 
@@ -36,9 +37,11 @@ export const TargetEditor = ({ initial, onSave, onCancel, onDelete }: TargetEdit
   const [dayOfWeek, setDayOfWeek] = useState<number>(initial?.type === "weekly" ? initial.dayOfWeek : 6)
   const [dayOfMonth, setDayOfMonth] = useState<number>(initial?.type === "monthly" ? initial.dayOfMonth : 0)
   const [targetDate, setTargetDate] = useState<Date | null>(initial?.type === "yearly" ? initial.targetDate : null)
+
   const [nextPeriodBehavior, setNextPeriodBehavior] = useState<NextPeriodBehavior>(
     initial && initial.type !== "custom" ? initial.nextPeriodBehavior : "set_aside"
   )
+
   const [customBehavior, setCustomBehavior] = useState<CustomBehavior>(
     initial?.type === "custom" ? initial.customBehavior : "set_aside"
   )
@@ -51,6 +54,7 @@ export const TargetEditor = ({ initial, onSave, onCancel, onDelete }: TargetEdit
         return onSave({ type: "monthly", amount, dayOfMonth, nextPeriodBehavior })
       case "yearly":
         if (!targetDate) return
+
         return onSave({ type: "yearly", amount, targetDate, nextPeriodBehavior })
       case "custom":
         return onSave({ type: "custom", amount, customBehavior })
@@ -61,14 +65,17 @@ export const TargetEditor = ({ initial, onSave, onCancel, onDelete }: TargetEdit
     { value: "set_aside", label: `Set aside another ${formatDollars(amount)}/week` },
     { value: "refill", label: `Refill up to ${formatDollars(amount)}/week` }
   ]
+
   const monthlyBehaviorData = [
     { value: "set_aside", label: `Set aside another ${formatDollars(amount)}` },
     { value: "refill", label: `Refill up to ${formatDollars(amount)}` }
   ]
+
   const yearlyBehaviorData = [
     { value: "set_aside", label: `Set aside another ${formatDollars(amount)}` },
     { value: "refill", label: `Refill up to ${formatDollars(amount)}` }
   ]
+
   const customBehaviorData = [
     { value: "set_aside", label: `Set aside ${formatDollars(amount)}` },
     { value: "refill", label: `Fill up to ${formatDollars(amount)}` },

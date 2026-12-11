@@ -20,6 +20,7 @@ const games = CategoryId.make(id("c", 4))
 const acme = PayeeId.make(id("d", 1))
 const gig = PayeeId.make(id("d", 2))
 const bonus = PayeeId.make(id("d", 3))
+
 const groups = [
   { id: bills, name: "Bills", categories: [{ id: rent, name: "Rent" }] },
   {
@@ -32,10 +33,12 @@ const groups = [
   },
   { id: fun, name: "Fun", categories: [{ id: games, name: "Games" }] }
 ]
+
 const names = new Map([
   [acme, "ACME Corp"],
   [gig, "Gig"]
 ])
+
 const nameOf = (key: PayeeId) => names.get(key) ?? "bonus"
 
 const income = [
@@ -44,6 +47,7 @@ const income = [
   { month: february, key: gig, amount: dollars(200) },
   { month: march, key: bonus, amount: dollars(999) }
 ]
+
 const spending = [
   { month: january, key: groceries, amount: dollars(-400) },
   { month: february, key: groceries, amount: dollars(-350) },

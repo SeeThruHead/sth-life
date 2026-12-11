@@ -22,6 +22,7 @@ describe("logsRequest", () => {
       context,
       1_700_000_000_000_000_000n
     )
+
     const [resource] = request.resourceLogs
     expect(resource?.resource.attributes).toEqual([{ key: "service.name", value: { stringValue: "ci" } }])
     const [task, flake] = resource?.scopeLogs[0]?.logRecords ?? []

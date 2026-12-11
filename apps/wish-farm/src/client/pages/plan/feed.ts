@@ -38,7 +38,9 @@ type Saved = Extract<Movement, { readonly _tag: "Saved" }>
 
 const costOf = (plan: PlanView, wishId: string): number | null => {
   const wish = plan.wishes.find((each) => each.id === wishId)
+
   if (wish === undefined) return null
+
   if (wish.cost._tag === "Fixed") return wish.cost.amount
   const target = wish.cost.expenseId
 
@@ -55,6 +57,7 @@ const shareOf = (plan: PlanView, saved: Saved): Share => ({
 
 const merged = (shares: ReadonlyArray<Share>, share: Share): ReadonlyArray<Share> => {
   const earlier = shares.find((each) => each.label === share.label)
+
   if (earlier === undefined) return [...shares, share]
 
   return shares.map((each) =>
@@ -116,6 +119,7 @@ const paycheckOf = (ledger: ReadonlyArray<LedgerDay>): string | undefined =>
 
 const moneyDays = (plan: PlanView, ledger: ReadonlyArray<LedgerDay>): ReadonlyArray<Entry> => {
   const paycheck = paycheckOf(ledger)
+
   const paydays = ledger
     .filter((entry) => earnedIn(entry).some((earning) => earning.label === paycheck))
     .map((entry) => entry.day)
@@ -123,6 +127,7 @@ const moneyDays = (plan: PlanView, ledger: ReadonlyArray<LedgerDay>): ReadonlyAr
   return ledger.flatMap((entry): ReadonlyArray<Entry> => {
     const earned = earnedIn(entry)
     const shares = sharesIn(plan, entry)
+
     if (earned.length > 0) {
       const next = paydays.find((payday) => payday > entry.day)
       const expenses = paydays.includes(entry.day) ? expensesFrom(ledger, entry.day, next) : null
@@ -138,8 +143,10 @@ const endedIn = (plan: PlanView, forecast: ForecastView): ReadonlyArray<Entry> =
   const ended = forecast.ended.flatMap((each) =>
     plan.expenses.filter((expense) => expense.id === each.expenseId).map((expense) => endOf(expense, each.day))
   )
+
   const scheduled = plan.expenses.flatMap((expense) => {
     const endsOn = expense.endsOn
+
     if (endsOn === undefined || endsOn < forecast.today || endsOn > forecast.until) return []
 
     return forecast.ended.some((each) => each.expenseId === expense.id) ? [] : [endOf(expense, endsOn)]
@@ -178,6 +185,7 @@ export const onDay = (entries: ReadonlyArray<Entry>, day: Day): ReadonlyArray<En
 
 export const progressOf = (share: Share): string => {
   if (share.full) return "Full 🎉"
+
   if (share.cost === null) return `now ${money(share.balance)}`
 
   return `${money(share.balance)} of ${money(share.cost)}`

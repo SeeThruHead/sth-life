@@ -509,6 +509,7 @@ export const ManyInspector: StoryObj = {
 
 const rowNamed = (canvasElement: HTMLElement, text: string): HTMLElement => {
   const found = within(canvasElement).getByText(text).closest("tr")
+
   if (!(found instanceof HTMLElement)) throw new Error(`no row for ${text}`)
 
   return found
@@ -736,6 +737,7 @@ const overlapping = (canvasElement: HTMLElement): ReadonlyArray<string> =>
   [...canvasElement.querySelectorAll("tr[data-category]")].flatMap((row) => {
     const icon = row.querySelector('[role="img"][title]')
     const status = icon?.parentElement?.nextElementSibling
+
     if (icon === null || status === null || status === undefined) return []
 
     return icon.getBoundingClientRect().right > status.getBoundingClientRect().left

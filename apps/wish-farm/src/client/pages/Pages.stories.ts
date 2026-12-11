@@ -35,8 +35,10 @@ const paneOf = (element: HTMLElement, name: string): HTMLElement => within(eleme
 
 const scrollerOf = (element: HTMLElement): HTMLElement => {
   const parent = element.parentElement
+
   if (parent === null) throw new Error("nothing scrolls this")
   const overflow = getComputedStyle(parent).overflowY
+
   if (["auto", "scroll"].includes(overflow) && parent.scrollHeight > parent.clientHeight) return parent
 
   return scrollerOf(parent)
@@ -58,6 +60,7 @@ const stillOnTop = async (canvasElement: HTMLElement, scroller: HTMLElement): Pr
 const entryOn = async (canvasElement: HTMLElement, day: string): Promise<HTMLElement> => {
   await within(canvasElement).findByRole("list", { name: "Wish Farm timeline" })
   const found = canvasElement.querySelector(`[data-day="${day}"]`)
+
   if (!(found instanceof HTMLElement)) throw new Error(`no timeline entry on ${day}`)
 
   return found

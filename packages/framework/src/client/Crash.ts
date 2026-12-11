@@ -51,6 +51,7 @@ export const crashHandling = <Model, Message>(
     })
     sessionStorage.setItem(crashedAtKey, String(now))
     sessionStorage.setItem(reloadingKey, reloading ? "yes" : "no")
+
     if (reloading) location.reload()
   },
   view: (_context, h) => ({

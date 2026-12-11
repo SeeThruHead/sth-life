@@ -15,8 +15,10 @@ const config = {
 
 const key = generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url")
+
 const jwt = (claims: object) => {
   const payload = `${encode({ alg: "RS256" })}.${encode(claims)}`
+
   return `${payload}.${sign("RSA-SHA256", Buffer.from(payload), key).toString("base64url")}`
 }
 
@@ -41,11 +43,15 @@ const fetchProvider: client.CustomFetch = async (url, options) => {
   assert.strictEqual(form.get("client_secret"), "client-secret")
   assert.strictEqual(form.get("redirect_uri"), config.redirectUri.href)
   const code = Schema.decodeSync(Code)(form.get("code") ?? "")
+
   const challenge = Buffer.from(
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(form.get("code_verifier") ?? ""))
   ).toString("base64url")
+
   assert.strictEqual(challenge, code.challenge)
+
   if (code.mode === "token-error") return Response.json({ error: "invalid_grant" }, { status: 400 })
+
   return Response.json({
     access_token: "access-token",
     token_type: "Bearer",
@@ -62,9 +68,11 @@ const fetchProvider: client.CustomFetch = async (url, options) => {
 }
 
 const provider = Oidc.layer(config, { [client.customFetch]: fetchProvider }).pipe(Layer.provide(Crypto))
+
 const callback = (attempt: { readonly state: string; readonly url: string }, mode = "valid") => {
   const params = new URL(attempt.url).searchParams
   const code = JSON.stringify({ nonce: params.get("nonce"), challenge: params.get("code_challenge"), mode })
+
   return new URL(`${config.redirectUri}?${new URLSearchParams({ code, state: attempt.state })}`)
 }
 

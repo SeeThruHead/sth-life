@@ -36,6 +36,7 @@ describe("wishes", () => {
 
   it("a debt is paid off by one wish at most", () => {
     const car = ExpenseId.make("01900000-0000-7000-8000-e00000000001")
+
     const payoff = {
       id: WishId.make("01900000-0000-7000-8000-a00000000001"),
       name: WishName.make("Pay off the loan"),
@@ -65,6 +66,7 @@ describe("wishes", () => {
       priority: Priority.make(1),
       after: []
     }
+
     const bought = {
       on: Day.make("2026-10-20"),
       amount: dollars(1299.99),

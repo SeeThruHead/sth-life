@@ -87,6 +87,7 @@ const isUndoable = (query: Query, retracts: string): boolean => {
       bindValues: { id: retracts }
     })
   )[0]
+
   if (target === undefined) return false
 
   return target.kind === "done" && target.undone === 0
@@ -94,6 +95,7 @@ const isUndoable = (query: Query, retracts: string): boolean => {
 
 const isAllowed = (query: Query, entry: Entry, limit: number | null): boolean => {
   if (exists(query, entry.id)) return false
+
   if (entry.retracts !== null) return isUndoable(query, entry.retracts)
 
   return limit === null || canLog(activeCount(query, entry), limit)
@@ -127,6 +129,7 @@ const isWithdrawable = (query: Query, withdraws: string): boolean =>
 
 const deferralAllowed = (query: Query, deferral: Deferral): boolean => {
   if (found(query, "SELECT 1 FROM tracking_deferrals WHERE id = $id", { id: deferral.id })) return false
+
   if (deferral.withdraws !== null) return isWithdrawable(query, deferral.withdraws)
 
   return !isDeferredAlready(query, deferral)

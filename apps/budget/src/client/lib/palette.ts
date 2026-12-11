@@ -42,8 +42,11 @@ const ups = new Set(["ArrowUp", "Ctrl+k", "Ctrl+p"])
 
 export const paletteKey = (key: string, ctrlKey: boolean): Option.Option<PaletteKey> => {
   const chord = ctrlKey ? `Ctrl+${key.toLowerCase()}` : key
+
   if (downs.has(chord)) return Option.some({ _tag: "Move", step: 1 })
+
   if (ups.has(chord)) return Option.some({ _tag: "Move", step: -1 })
+
   if (key === "Enter") return Option.some({ _tag: "Choose" })
 
   return key === "Escape" ? Option.some({ _tag: "Close" }) : Option.none()

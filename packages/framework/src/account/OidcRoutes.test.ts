@@ -25,6 +25,7 @@ const serverWith = (oidc: Layer.Layer<Oidc>) =>
   Effect.acquireRelease(
     Effect.gen(function* () {
       const context = yield* Effect.context<Identity | SqlClient.SqlClient | SessionCookie>()
+
       return HttpRouter.toWebHandler(
         Layer.mergeAll(
           OidcRoutes.layer({ secure: true }, new URL("https://wish-farm.test/auth/oidc/callback")),
@@ -37,6 +38,7 @@ const serverWith = (oidc: Layer.Layer<Oidc>) =>
   )
 
 const server = serverWith(provider)
+
 const request = (handler: Awaited<Effect.Success<typeof server>>["handler"], path: string, cookie = "") =>
   Effect.promise(() => handler(new Request(`https://wish-farm.test${path}`, { headers: { cookie } })))
 
@@ -92,17 +94,21 @@ describe("Pocket ID routes", () => {
     Effect.gen(function* () {
       const { handler } = yield* server
       assert.strictEqual((yield* request(handler, "/auth/oidc/callback?code=valid")).status, 400)
+
       const absent = yield* Effect.promise(() =>
         handler(new Request("https://wish-farm.test/auth/oidc/callback?code=valid"))
       )
+
       assert.strictEqual(absent.status, 400)
       assert.strictEqual((yield* request(handler, "/auth/oidc/callback?code=valid", "other=cookie")).status, 400)
       assert.strictEqual((yield* request(handler, "/auth/oidc/callback?code=bad", "wish_farm_login=bad")).status, 400)
       const users = yield* rowCount("identity_users")
       assert.strictEqual(users, 0)
+
       const denied = yield* Effect.promise(() =>
         handler(new Request("https://wish-farm.test/auth/signup", { method: "POST" }))
       )
+
       assert.strictEqual(denied.status, 403)
       const resolver = yield* ActorResolver
       const resolved = yield* resolver.fromSession("invalid")

@@ -7,7 +7,9 @@ const meta: Meta<typeof AvailableBadge> = {
   component: AvailableBadge,
   tags: ["autodocs"]
 }
+
 export default meta
+
 type Story = StoryObj<typeof AvailableBadge>
 
 export const AllStates: Story = {

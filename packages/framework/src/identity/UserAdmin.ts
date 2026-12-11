@@ -44,6 +44,7 @@ export class UserAdmin extends Context.Service<
 
       const created = Effect.fnUntraced(function* () {
         const superAdmin = yield* existing
+
         if (Option.isSome(superAdmin)) return yield* new SuperAdminExists()
 
         return yield* identity.provisionUser({ subject: superAdminSubject, displayName: superAdminName })
@@ -51,6 +52,7 @@ export class UserAdmin extends Context.Service<
 
       const rotated = Effect.fnUntraced(function* () {
         const found = yield* existing
+
         if (Option.isNone(found)) return yield* new NoSuperAdmin()
         const now = yield* DateTime.now
         yield* repo.revokeAllApiTokens(found.value, now).pipe(Effect.orDie)
@@ -67,6 +69,7 @@ export class UserAdmin extends Context.Service<
 
       const requireUser = Effect.fnUntraced(function* (userId: UserId) {
         const user = yield* repo.findUser(userId).pipe(Effect.orDie)
+
         if (Option.isNone(user)) return yield* new UserNotFound({ userId })
 
         return user.value
@@ -74,6 +77,7 @@ export class UserAdmin extends Context.Service<
 
       const requireOrdinary = Effect.fnUntraced(function* (userId: UserId) {
         const user = yield* requireUser(userId)
+
         if (isSuperAdmin(user.subject)) return yield* new SuperAdminProtected()
       })
 

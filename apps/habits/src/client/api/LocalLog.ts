@@ -25,6 +25,7 @@ export class LocalLog extends Context.Service<
 
         const deviceId = Effect.gen(function* () {
           const known = yield* devices.get("device").pipe(Effect.orElseSucceed(() => Option.none()))
+
           if (Option.isSome(known)) return known.value
           const created = yield* newId(DeviceId)
 

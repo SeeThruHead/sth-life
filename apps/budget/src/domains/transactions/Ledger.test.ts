@@ -71,6 +71,7 @@ describe("Ledger", () => {
       { month: february, categoryId: groceries, amount: dollars(-10) },
       { month: Month.make("2026-04"), categoryId: rent, amount: dollars(-1800) }
     ]
+
     const assigned = [
       { month: february, categoryId: rent, amount: dollars(1800) },
       { month: february, categoryId: groceries, amount: dollars(400) }
@@ -98,6 +99,7 @@ describe("Ledger", () => {
     const visa = AccountId.make("01900000-0000-7000-8000-0000000000a1")
     const visaPayment = CategoryId.make("01900000-0000-7000-8000-0000000000b1")
     const cards = [{ card: visa, payment: visaPayment }]
+
     const lines: ReadonlyArray<Line> = [
       ...linesOf(Day.make("2026-02-03"), dollars(-40), { _tag: "Category", categoryId: groceries }, visa),
       ...linesOf(Day.make("2026-02-09"), dollars(-15), { _tag: "Category", categoryId: groceries }, visa),
@@ -127,15 +129,18 @@ describe("Ledger", () => {
       categoryId: fc.constantFrom(groceries, rent, null),
       amount: fc.integer({ min: -1_000_000, max: 1_000_000 }).map(milliunits)
     })
+
     fc.assert(
       fc.property(fc.array(line), fc.array(line), (kept, removed) => {
         const before = monthEntries(kept, [], february, addMonths(february, 5))
         const after = monthEntries([...kept, ...removed, ...negated(removed)], [], february, addMonths(february, 5))
+
         const totals = (entries: typeof before) =>
           entries.map((entry) => [
             entry.inflows,
             ...entry.categories.map((category) => [category.categoryId, category.activity])
           ])
+
         const nonzero = (entries: typeof before) =>
           totals(entries).map((month) => month.filter((item) => !Array.isArray(item) || item[1] !== 0))
 
@@ -190,6 +195,7 @@ describe("account balances by month", () => {
 describe("placements", () => {
   const housing = CategoryId.make("01900000-0000-7000-8000-0000000000c1")
   const food = CategoryId.make("01900000-0000-7000-8000-0000000000c2")
+
   const split = {
     _tag: "Split" as const,
     lines: [
@@ -255,6 +261,7 @@ describe("edits and transfers", () => {
       externalId: null,
       placement: none
     }
+
     assert.deepStrictEqual(edited(transaction, { amount: dollars(-12), payeeId: null }), {
       ...transaction,
       amount: dollars(-12),
@@ -330,6 +337,7 @@ describe("editing a transfer side", () => {
     externalId: null,
     placement: { _tag: "None" as const }
   }
+
   const food = { _tag: "Category" as const, categoryId: CategoryId.make("01900000-0000-7000-8000-0000000000f9") }
 
   it("a side keeps its direction and a non-zero amount, and a same-side transfer takes no placement", () => {

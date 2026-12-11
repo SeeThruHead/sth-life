@@ -151,6 +151,7 @@ describe("AccountGroup", () => {
         unclearedBalance: 0
       }
     ]
+
     wrap(
       <AccountGroup
         label="CASH"

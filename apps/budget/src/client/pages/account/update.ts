@@ -15,6 +15,7 @@ import { Draft, EditorMessage, draftOf, edited, newDraft, submitted } from "./ed
 import type { Saving } from "./editor.ts"
 
 export const Submenu = Schema.Literals(["flag", "category", "memo", "account"])
+
 export type Submenu = typeof Submenu.Type
 
 export const Menu = Schema.Struct({
@@ -23,12 +24,14 @@ export const Menu = Schema.Struct({
   submenu: Schema.Option(Submenu),
   memo: Schema.String
 })
+
 export type Menu = typeof Menu.Type
 
 export const Reconciling = Schema.Union([
   Schema.TaggedStruct("Asking", {}),
   Schema.TaggedStruct("Entering", { balance: Form.Text })
 ])
+
 export type Reconciling = typeof Reconciling.Type
 
 export const Model = Schema.Struct({
@@ -44,6 +47,7 @@ export const Model = Schema.Struct({
   closedSplits: Schema.Array(TransactionId),
   saving: Schema.Boolean
 })
+
 export type Model = typeof Model.Type
 
 export const initial: Model = {
@@ -72,6 +76,7 @@ export const MenuAction = Schema.Union([
   Schema.TaggedStruct("Move", { accountId: AccountId }),
   Schema.TaggedStruct("Delete", {})
 ])
+
 export type MenuAction = typeof MenuAction.Type
 
 export const Message = defineMessageUnion({
@@ -111,6 +116,7 @@ export const Message = defineMessageUnion({
   FinishedReconcile: {},
   ClosedReconcile: {}
 })
+
 export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
@@ -139,6 +145,7 @@ export const OutMessage = defineMessageUnion({
   Undo: {},
   Redo: {}
 })
+
 export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
@@ -169,6 +176,7 @@ const firstChosen = (draft: Draft, data: Data, orClose: boolean): Draft => {
 
 const closing = (model: Model, data: Data): Return => {
   if (Option.isNone(data.accountId)) return { model }
+
   if (data.working !== 0) return { model: { ...model, closeRefused: data.working } }
 
   return {
@@ -197,7 +205,9 @@ const editRow = (model: Model, data: Data, id: TransactionId): Model => {
 
 const clicked = (model: Model, data: Data, id: TransactionId): Model => {
   if (model.shift && Option.isSome(model.anchor)) return ranged(model, data, model.anchor.value, id)
+
   if (model.toggle) return { ...model, selected: toggled(model.selected, id), anchor: Option.some(id) }
+
   if (model.selected.length === 1 && model.selected[0] === id) return editRow(model, data, id)
 
   return { ...model, selected: [id], anchor: Option.some(id) }
@@ -219,6 +229,7 @@ const closedMenu = (model: Model): Model => ({ ...model, menu: Option.none() })
 const acting = (model: Model, action: MenuAction): Return => {
   const ids = model.selected
   const done = closedMenu(model)
+
   switch (action._tag) {
     case "Cleared":
       return { model: done, outMessage: OutMessage.SetCleared({ transactionIds: ids, cleared: "cleared" }) }
@@ -247,6 +258,7 @@ const memoAction = (model: Model, done: Model): Return => {
     Option.map(model.menu, (menu) => menu.memo.trim()),
     () => ""
   )
+
   if (memo === "") return { model }
 
   return {
@@ -285,7 +297,9 @@ const allIds = (data: Data): ReadonlyArray<TransactionId> => data.rows.map((row)
 
 const clearing = (model: Model, data: Data, id: TransactionId): Return => {
   const row = data.rows.find((entry) => entry.id === id)
+
   if (row === undefined) return { model }
+
   if (row.cleared === "reconciled") return { model }
 
   return { model, outMessage: OutMessage.SetCleared({ transactionIds: [id], cleared: toggledCleared(row.cleared) }) }

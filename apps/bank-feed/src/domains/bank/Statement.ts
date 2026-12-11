@@ -19,6 +19,7 @@ const isDay = Schema.is(Day)
 
 const rowOf = (fields: ReadonlyArray<string>): Option.Option<BankTransaction> => {
   const [date, kind, description, amount, balance] = fields.map(String)
+
   if (!isDay(date)) return Option.none()
 
   return Option.all({ amount: centsOf(String(amount)), balance: centsOf(String(balance)) }).pipe(
@@ -37,8 +38,10 @@ type File = { readonly transactions: ReadonlyArray<BankTransaction>; readonly pr
 
 const fileOf = (text: string): File => {
   const [head, ...rows] = text.split(/\r?\n/).filter((line) => line.trim() !== "")
+
   if (head === undefined) return { transactions: [], problems: ["That file is empty"] }
   const names = fieldsOf(head)
+
   if (names.join() !== columns.join())
     return {
       transactions: [],
@@ -57,6 +60,7 @@ const fileOf = (text: string): File => {
 
 const breakAt = (earlier: BankTransaction, later: BankTransaction): ReadonlyArray<string> => {
   const before = Number(later.balance) - later.amount
+
   if (before === earlier.balance) return []
 
   return [

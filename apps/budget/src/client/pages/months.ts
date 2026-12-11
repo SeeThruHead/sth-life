@@ -17,6 +17,7 @@ export const monthChoices = (months: ReadonlyArray<Month>, index: number): Reado
 
   return months.map((month, at) => {
     const labelled = at % step === 0
+
     const newYear = Option.match(Array.get(months, at - step), {
       onNone: () => true,
       onSome: (before) => yearOf(before) !== yearOf(month)

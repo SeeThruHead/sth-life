@@ -89,6 +89,7 @@ const setUp = Effect.gen(function* () {
     })
     .pipe(run)
   yield* Plan.addWish.run({ name: WishName.make("Tablet"), cost: { _tag: "Fixed", amount: dollars(1200) } }).pipe(run)
+
   const mic = yield* Plan.addWish
     .run({ name: WishName.make("Mic arm"), cost: { _tag: "Fixed", amount: dollars(100) } })
     .pipe(run)
@@ -158,6 +159,7 @@ describe("purchases tagged #wf in YNAB", () => {
             .run({ lineId: "t-mic", wishId: WishId.make("01900000-0000-7000-8000-a00000000099") })
             .pipe(run)
         )
+
         assert.strictEqual(missing._tag, "WishNotFound")
       }).pipe(Effect.provide(TestYnab))
   )

@@ -29,6 +29,7 @@ export class AuthClient extends Context.Service<
             client.execute,
             Effect.mapError(() => "The server can't be reached. Check your connection and try again.")
           )
+
           if (response.status < 400) return
 
           const failure = yield* response.json.pipe(

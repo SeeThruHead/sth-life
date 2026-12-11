@@ -200,8 +200,11 @@ const typedKeys =
   <M>(props: CategoryPickerProps<M>) =>
   (key: string, modifiers: { readonly shiftKey: boolean }): M => {
     if (key === "Escape") return props.onClose
+
     if (key === "Tab") return props.chooseFirst(true)
+
     if (key !== "Enter") return props.stay
+
     if (modifiers.shiftKey) return props.stay
 
     return props.chooseFirst(false)
@@ -265,6 +268,7 @@ const pickerKeys =
   <M>(props: CategoryPickerProps<M>) =>
   (key: string): Option.Option<M> => {
     if (key === "Escape") return Option.some(props.onClose)
+
     if (key !== "Enter") return Option.none()
 
     return Option.some(props.chooseFirst(false))

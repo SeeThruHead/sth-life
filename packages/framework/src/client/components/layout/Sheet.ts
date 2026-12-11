@@ -31,6 +31,7 @@ export type SheetProps = {
 
 const placed = (placement: SheetProps["placement"]) => {
   if (placement === "cover") return [styles.cover]
+
   if (placement === "side") return [styles.panel, styles.side]
 
   return [styles.panel, styles.inline]

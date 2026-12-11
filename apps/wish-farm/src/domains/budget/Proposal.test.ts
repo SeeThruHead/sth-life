@@ -18,6 +18,7 @@ const category = (name: string, target: WishCategory["target"] = null, group: Wi
 
 describe("what's saved toward a wish", () => {
   const oct = day("2026-10-01")
+
   const savings = {
     ...category("Savings 2026"),
     balance: dollars(0),
@@ -68,6 +69,7 @@ describe("Wish Farm targets proposed from the plan", () => {
       { name: "Pay off the loan", cost: null, fundedOn: day("2027-03-14") },
       { name: "Electric board", cost: dollars(5800), fundedOn: null }
     ]
+
     const proposals = proposalsFor(wishes, [
       category("Tablet", { amount: dollars(2203.1), by: nov13 }),
       category("Sample Wish"),

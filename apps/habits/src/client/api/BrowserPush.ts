@@ -17,6 +17,7 @@ const decodeSubscription = Schema.decodeUnknownOption(PushSubscription)
 
 const isSupported = (): boolean => {
   if (!("serviceWorker" in navigator)) return false
+
   if (!("PushManager" in globalThis)) return false
 
   return "Notification" in globalThis
@@ -67,7 +68,9 @@ export class BrowserPush extends Context.Service<
         if (!("serviceWorker" in navigator))
           return { state: "unsupported", subscription: Option.none() } satisfies Current
         const worker = yield* registration
+
         if (!isSupported()) return { state: "unsupported", subscription: Option.none() } satisfies Current
+
         if (Notification.permission === "denied")
           return { state: "blocked", subscription: Option.none() } satisfies Current
         const existing = yield* attempt(() => worker.pushManager.getSubscription())
@@ -80,7 +83,9 @@ export class BrowserPush extends Context.Service<
           if (!isSupported()) return { _tag: "Refused", state: "unsupported" } satisfies Enabled
           const worker = yield* registration
           const existing = yield* attempt(() => worker.pushManager.getSubscription())
+
           if (existing !== null) return subscribed(existing)
+
           const created = yield* attempt(() =>
             worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) })
           ).pipe(Effect.option)
@@ -92,6 +97,7 @@ export class BrowserPush extends Context.Service<
       disable: Effect.gen(function* () {
         if (!isSupported()) return Option.none()
         const existing = yield* current
+
         if (existing === null) return Option.none()
         const endpoint = Option.map(decodeSubscription(existing.toJSON()), (decoded) => decoded.endpoint)
 

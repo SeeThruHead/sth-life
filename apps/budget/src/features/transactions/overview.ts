@@ -11,6 +11,7 @@ export const budgetView = Effect.fnUntraced(function* (month: Option.Option<Mont
   const configuration = yield* Configuration
   const transactions = yield* Transactions
   const setup = yield* Effect.option(configuration.setup(actor.userId))
+
   if (Option.isNone(setup)) return Option.none()
   const today = yield* (yield* Today).of(actor.userId)
   const shown = Option.getOrElse(month, () => monthOf(today))

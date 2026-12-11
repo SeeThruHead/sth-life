@@ -131,6 +131,7 @@ describe("BudgetMonth", () => {
       { categoryId: rent, target: dollars(1800) },
       { categoryId: fresh, target: null }
     ]
+
     assert.strictEqual(underfundedTotal(budget, goals), dollars(100))
     const filled = autoAssigned(budget, "underfunded", goals)
     assert.strictEqual(monthOf(filled, food).assigned, dollars(600))
@@ -163,6 +164,7 @@ describe("BudgetMonth", () => {
       { categoryId: food, target: dollars(600) },
       { categoryId: rent, target: dollars(1800) }
     ]
+
     assert.deepStrictEqual(autoAssignments(budget, "underfunded", goals), [{ categoryId: food, amount: dollars(600) }])
     assert.deepStrictEqual(autoAssignments(budget, "resetAssigned", goals), [
       { categoryId: food, amount: dollars(0) },
@@ -184,6 +186,7 @@ describe("BudgetMonth", () => {
       activity: dollars(0),
       available: dollars(available)
     })
+
     assert.isTrue(matches("all", null, entry(0)))
     assert.isTrue(matches("overspent", null, entry(-1)))
     assert.isFalse(matches("overspent", null, entry(0)))
@@ -209,6 +212,7 @@ describe("BudgetMonth", () => {
       { categoryId: food, target: null },
       { categoryId: fresh, target: null }
     ]
+
     const zeroed = {
       ...budget,
       lastMonth: [
@@ -216,6 +220,7 @@ describe("BudgetMonth", () => {
         { categoryId: fresh, assigned: dollars(0), activity: dollars(0), available: dollars(0) }
       ]
     }
+
     const again = autoAssigned(zeroed, "assignedLastMonth", goals)
     assert.strictEqual(monthOf(again, food).assigned, dollars(450))
     assert.strictEqual(monthOf(again, fresh).assigned, dollars(0))
@@ -229,6 +234,7 @@ describe("BudgetMonth", () => {
 describe("the budget screen's month from the stored rollups", () => {
   const groceries = CategoryId.make("01900000-0000-7000-8000-000000000101")
   const march = Month.make("2026-03")
+
   const rolled = {
     month: march,
     inflows: dollars(3500),
@@ -293,6 +299,7 @@ describe("moving money in a month", () => {
     fc.assert(
       fc.property(ends, ends, fc.integer({ min: 1, max: 5_000_000 }), (from, to, amount) => {
         const after = movedMoney(budget, from, to, milliunits(amount))
+
         return held(after) === held(budget)
       })
     )

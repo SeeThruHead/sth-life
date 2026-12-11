@@ -15,14 +15,17 @@ export class RewardsRefused extends Schema.TaggedError<RewardsRefused, { readonl
 }
 
 export const RewardId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("RewardId"))
+
 export type RewardId = typeof RewardId.Type
 
 export const Cents = Schema.Int.check(Schema.isGreaterThan(0, { message: "Put more than $0 on it" })).pipe(
   Schema.brand("RewardCents")
 )
+
 export type Cents = typeof Cents.Type
 
 export const WeekState = Schema.Literals(["holding", "waiting", "treat", "saving", "nothing", "stuck"])
+
 export type WeekState = typeof WeekState.Type
 
 export const WeekView = Schema.Struct({
@@ -32,6 +35,7 @@ export const WeekView = Schema.Struct({
   wishName: Schema.NullOr(Schema.String),
   note: Schema.NullOr(Schema.String)
 })
+
 export type WeekView = typeof WeekView.Type
 
 export const RewardView = Schema.Struct({
@@ -41,12 +45,14 @@ export const RewardView = Schema.Struct({
   amount: Cents,
   weeks: Schema.Array(WeekView)
 })
+
 export type RewardView = typeof RewardView.Type
 
 export const Overview = Schema.Struct({
   unavailable: Schema.NullOr(Schema.String),
   rewards: Schema.Array(RewardView)
 })
+
 export type Overview = typeof Overview.Type
 
 const asked = { person: Person }

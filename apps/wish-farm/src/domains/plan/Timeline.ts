@@ -48,9 +48,11 @@ export const Movement = Schema.Union([
     reason: Schema.Literals(["paidDown", "paidOff"])
   })
 ])
+
 export type Movement = typeof Movement.Type
 
 export const LedgerDay = Schema.Struct({ day: Day, movements: Schema.Array(Movement), cash: Amount })
+
 export type LedgerDay = typeof LedgerDay.Type
 
 export type Forecast = {
@@ -97,6 +99,7 @@ const daysFrom = (from: Day, to: Day): ReadonlyArray<Day> =>
 
 const upToBalance = (expense: Expense, dues: ReadonlyArray<Due>): ReadonlyArray<Due> => {
   const balance = expense.balance
+
   if (balance === undefined) return dues
 
   return dues
@@ -157,6 +160,7 @@ const fromCategories = (
 const calendarOf = (input: PlanInput): Calendar => {
   const pay = input.schedule === undefined ? [] : paydays(input.schedule, input.today, input.until)
   const lumps = input.lumpSums.filter((lump) => lump.day >= input.today && lump.day <= input.until)
+
   const income = groupBy<Earning>([
     ...pay.map(
       (payday) => [payday.day, { label: "Pay", amount: payday.amount, once: false, estimate: false }] as const
@@ -177,6 +181,7 @@ const calendarOf = (input: PlanInput): Calendar => {
       )
     )
   ])
+
   const charges = groupBy<Charge>(
     fromCategories(
       input.held,
@@ -189,7 +194,9 @@ const calendarOf = (input: PlanInput): Calendar => {
         .toSorted(([a], [b]) => a.localeCompare(b))
     )
   )
+
   const days = daysFrom(input.today, input.until)
+
   const flowsWithout = (paid: ReadonlySet<ExpenseId>): ReadonlyArray<Flow> =>
     days.map((day) => ({
       earned: (income.get(day) ?? []).reduce((sum, earning) => sum + earning.amount, 0),
@@ -197,10 +204,13 @@ const calendarOf = (input: PlanInput): Calendar => {
         .filter((due) => !paid.has(due.expense.id))
         .reduce((sum, due) => sum + due.amount, 0)
     }))
+
   const totals = flowsWithout(new Set()).map((flow) => flow.earned - flow.owed)
+
   const payable = [
     ...new Set(input.wishes.flatMap((wish) => (wish.cost._tag === "PaysOff" ? [wish.cost.expenseId] : [])))
   ].toSorted()
+
   const billsAhead = new Map(
     subsetsOf(payable).map((paid) => [keyOf(paid), deepestDip(flowsWithout(new Set(paid)))] as const)
   )
@@ -246,6 +256,7 @@ const charge =
     const balance = state.balances.get(due.expense.id)
     const amount = due.amount
     const left = balance === undefined ? undefined : balance - due.full
+
     const paid = withMovement(
       {
         ...state,
@@ -254,6 +265,7 @@ const charge =
       },
       { _tag: "Paid", expenseId: due.expense.id, label: due.expense.name, amount }
     )
+
     if (left !== 0) return paid
 
     return withMovement(
@@ -264,6 +276,7 @@ const charge =
 
 const returnExcess = (state: State, wish: Wish): State => {
   const excess = valueIn(state.saved, wish.id) - cost(wish, state)
+
   if (!pending(wish, state) || excess <= 0) return state
 
   return withMovement(
@@ -289,6 +302,7 @@ const endPaidOff = (state: State, wish: Wish, day: Day, expenses: ReadonlyArray<
   if (wish.cost._tag !== "PaysOff") return state
   const target = wish.cost.expenseId
   const expense = expenses.find((each) => each.id === target)
+
   if (expense === undefined || state.ended.has(target)) return state
 
   return withMovement(
@@ -304,6 +318,7 @@ const give =
     const amount = Math.min(grant.amount, remaining(wish, state))
     const funded = remaining(wish, state) - amount === 0
     const balance = valueIn(state.saved, wish.id) + amount
+
     const saved = withMovement(
       {
         ...state,
@@ -381,6 +396,7 @@ const sidesOf = (
   owed: number
 ): Sides => {
   if (neededBy(split, queues.saving) === 0) return { treats: rest, savings: 0, owed: 0 }
+
   if (neededBy(split, queues.treat) === 0) return { treats: 0, savings: rest, owed: 0 }
   const share = Math.round((rest * allocation.treatShare) / 100)
   const repaid = Math.min(owed, share)
@@ -388,6 +404,7 @@ const sidesOf = (
   const savings = rest - treats
   const current = Math.min(...queues.treat.slice(0, 1).map((wish) => valueIn(split.need, wish.id)))
   const borrowed = current - treats
+
   if (borrowed <= 0 || borrowed > Math.min(allocation.borrowLimit, savings))
     return { treats, savings, owed: owed - repaid }
 
@@ -402,16 +419,20 @@ const allocate = (
   wishes: ReadonlyArray<Wish>
 ): { readonly grants: ReadonlyArray<Grant>; readonly owed: number } => {
   const queue = wishes.filter((wish) => pending(wish, state) && ready(wish, state, day))
+
   const start: Split = {
     grants: queue.filter((wish) => remaining(wish, state) === 0).map((wish) => ({ wish, amount: 0 })),
     left: allowance(state, day, input, calendar),
     need: new Map(queue.map((wish) => [wish.id, remaining(wish, state)]))
   }
+
   const dated = fairShares(start, queue, day, calendar, state)
+
   const queues = {
     treat: queue.filter((wish) => kindOf(wish) === "treat" && valueIn(dated.need, wish.id) > 0),
     saving: queue.filter((wish) => kindOf(wish) === "saving" && valueIn(dated.need, wish.id) > 0)
   }
+
   const sides = sidesOf(dated.left, dated, queues, input.allocation, state.owed)
   const split = fill(fill(dated, queues.treat, sides.treats), queues.saving, sides.savings)
 
@@ -438,6 +459,7 @@ const startingCost = (wish: Wish, input: PlanInput): number =>
 export const forecast = (input: PlanInput): Forecast => {
   const calendar = calendarOf(input)
   const wishes = input.wishes.toSorted((a, b) => a.priority - b.priority)
+
   const start: State = {
     cash: input.cash,
     saved: new Map(input.wishes.map((wish) => [wish.id, Math.min(wish.saved?.amount ?? 0, startingCost(wish, input))])),
@@ -451,11 +473,13 @@ export const forecast = (input: PlanInput): Forecast => {
   const { state, ledger } = daysFrom(input.today, input.until).reduce(
     (acc, day) => {
       const opened: State = { ...acc.state, movements: [] }
+
       const paid = (calendar.income.get(day) ?? []).reduce(
         (current, earning) =>
           withMovement({ ...current, cash: current.cash + earning.amount }, { _tag: "Income", ...earning }),
         opened
       )
+
       const charged = (calendar.charges.get(day) ?? []).reduce(charge(day), paid)
       const trimmed = wishes.reduce(returnExcess, charged)
       const saved = settle(day, input, calendar, wishes, trimmed)

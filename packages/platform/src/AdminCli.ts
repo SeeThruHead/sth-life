@@ -32,6 +32,7 @@ export const usersOf = (filename: string, migrations: Database.Migrations): Laye
 
 export const bootstrapToken = Effect.fnUntraced(function* (apps: Apps, app: string, rotate: boolean) {
   const migrations = apps[app]
+
   if (migrations === undefined) return yield* new UnknownApp({ app, known: Object.keys(apps) })
   const root = yield* DataDir
 

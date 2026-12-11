@@ -47,6 +47,7 @@ describe("Plan", () => {
 
   it("a once-a-week habit doesn't land on the same weekday every week", () => {
     const weekly = { ...daily, perWeek: 1 }
+
     const weekdays = new Set(
       Array.from({ length: 12 }, (_, week) => {
         const start = addDays(sunday, week * 7)
@@ -89,6 +90,7 @@ describe("Plan", () => {
         restDays,
         trackedSince: addDays(sunday, since)
       }
+
       const starts = Array.from({ length: 10 }, (_, week) => addDays(sunday, week * 7))
       const plan = Plan.weeks(habit, addDays(sunday, 70))
       const all = starts.flatMap((start) => plan.get(start) ?? [])
@@ -100,6 +102,7 @@ describe("Plan", () => {
         starts.every((start, index) => {
           const days = plan.get(start) ?? []
           const before = index === 0 ? [] : (plan.get(starts[index - 1] ?? start) ?? [])
+
           const open = Math.max(
             index === 0 ? since : 0,
             before.length === 0 ? 0 : daysBetween(start, before[before.length - 1] ?? start) + restDays + 1
@@ -135,6 +138,7 @@ describe("Plan", () => {
         { ...gym, trackedSince: sunday },
         { ...spinbike, trackedSince: sunday }
       ]
+
       const [first, second] = spaced(fresh, [{ ...group, startsOn: sunday }])
       const days = [...Plan.assigned(first ?? gym, sunday), ...Plan.assigned(second ?? spinbike, sunday)].toSorted()
 
@@ -154,6 +158,7 @@ describe("Plan", () => {
         { ...gym, perWeek: 4 },
         { ...spinbike, perWeek: 4 }
       ]
+
       const [first, second] = spaced(busy, [group])
       const week = addDays(weekStart(startsOn), 21)
       const days = [...Plan.assigned(first ?? gym, week), ...Plan.assigned(second ?? spinbike, week)].toSorted()
@@ -179,6 +184,7 @@ describe("Plan", () => {
         [gym, spinbike, avoided],
         [{ ...group, habitIds: [gymId, pelotonId, avoided.id] }]
       )
+
       assert.deepStrictEqual(Plan.assigned(avoidedRules ?? avoided, sunday), Plan.assigned(avoided, sunday))
       assert.deepStrictEqual(spaced([gym], [group]), [gym])
       assert.deepStrictEqual(spaced([gym, avoided], [group]), [gym, avoided])
@@ -190,12 +196,14 @@ describe("Plan", () => {
       const gymPlanned = gymRules ?? gym
       const pelotonPlanned = pelotonRules ?? spinbike
       const weeks = Array.from({ length: 20 }, (_, index) => addDays(weekStart(startsOn), index * 7))
+
       const week =
         weeks.find((start) => {
           const day = Plan.assigned(gymPlanned, start)[0] ?? start
 
           return Plan.canDefer(gymPlanned, day, () => [])
         }) ?? sunday
+
       const day = Plan.assigned(gymPlanned, week)[0] ?? week
       const deferrals = (id: HabitId) => (id === gymId ? [day] : [])
       const moved = Plan.assigned(gymPlanned, week, deferrals)
@@ -226,9 +234,11 @@ describe("Plan", () => {
         const rests = [rest0, rest1, rest2]
         const perWeeks = [week0, week1, week2]
         const putOff = [first, second, third].map((code) => [code % 3, Math.floor(code / 3)] as const)
+
         const ids = [0, 1, 2].map((index) =>
           HabitId.make(`01900000-0000-7000-8000-${String(salt).padStart(9, "0")}00${index}`)
         )
+
         const members = ids.map((id, index) => ({
           ...daily,
           id,
@@ -236,10 +246,13 @@ describe("Plan", () => {
           restDays: rests[index] ?? 0,
           trackedSince: fresh === 1 ? sunday : addDays(sunday, -28)
         }))
+
         const begins = fresh === 1 ? sunday : addDays(sunday, -14)
         const planned = spaced(members, [{ id: `p${salt}`, habitIds: ids, restDays: groupRest, startsOn: begins }])
+
         const deferrals = (id: HabitId) =>
           putOff.flatMap(([member, offset]) => (ids[member] === id ? [addDays(sunday, offset)] : []))
+
         const plans = planned.map((member) => Plan.weeks(member, addDays(sunday, 6), deferrals))
         const thisWeek = plans.map((weeks) => weeks.get(sunday) ?? [])
         const all = thisWeek.flat().toSorted()
@@ -253,26 +266,34 @@ describe("Plan", () => {
 
     it("hands today to a group habit that has no session that week, and drops it once every habit has put it off", () => {
       const trioIds = [gymId, pelotonId, HabitId.make("01900000-0000-7000-8000-a00000000006")]
+
       const trio = [
         { ...gym, perWeek: 1 },
         { ...spinbike, perWeek: 1 },
         { ...daily, id: trioIds[2] ?? gymId, perWeek: 2, restDays: 1, trackedSince: addDays(sunday, -120) }
       ]
+
       const members = spaced(trio, [{ ...group, habitIds: trioIds }])
       const weeks = Array.from({ length: 30 }, (_, index) => addDays(weekStart(startsOn), index * 7))
+
       const planOf = (start: Day, putOff: ReadonlyArray<HabitId>, day: Day) =>
         members.map((member) => Plan.assigned(member, start, (id) => (putOff.includes(id) ? [day] : [])))
+
       const ownerOf = (start: Day, putOff: ReadonlyArray<HabitId>, day: Day) =>
         members.find((_, index) => (planOf(start, putOff, day)[index] ?? []).includes(day))?.id
+
       const scenes = weeks.flatMap((start) => {
         const plan = planOf(start, [], start)
         const empty = members.find((_, index) => (plan[index] ?? []).length === 0)
         const day = plan.flat().toSorted()[0]
+
         if (empty === undefined) return []
 
         return day === undefined ? [] : [{ start, day, empty }]
       })
+
       const scene = scenes[0]
+
       if (scene === undefined) return assert.fail("no week leaves a group habit without a session")
       const { start, day, empty } = scene
       const first = ownerOf(start, [], day) ?? gymId
@@ -292,14 +313,17 @@ describe("Plan", () => {
       const [gymRules, pelotonRules, pushupsRules] = spaced([gym, spinbike, pushups], [trio])
       const members = [gymRules ?? gym, pelotonRules ?? spinbike, pushupsRules ?? pushups]
       const weeks = Array.from({ length: 30 }, (_, index) => addDays(weekStart(startsOn), index * 7))
+
       const planOf = (start: Day, deferrals: Plan.Deferrals) =>
         members.map((member) => Plan.assigned(member, start, deferrals))
+
       const firstOwner = (start: Day, deferrals: Plan.Deferrals) => {
         const plans = planOf(start, deferrals)
         const first = plans.flat().toSorted()[0] ?? start
 
         return { first, owner: members.find((_, index) => (plans[index] ?? []).includes(first)) }
       }
+
       const opening = weeks.filter((start) => {
         const { owner } = firstOwner(start, () => [])
 
@@ -368,6 +392,7 @@ describe("Plan", () => {
       const habit = candidates(3, 0).find((each) => (Plan.assigned(each, sunday)[1] ?? sunday) <= addDays(sunday, 4))
       const planned = Plan.assigned(habit ?? daily, sunday)
       const [first = sunday, second = sunday] = planned
+
       const off = Array.from({ length: 7 }, (_, offset) => addDays(sunday, offset)).find(
         (day) => !planned.includes(day)
       )
@@ -402,12 +427,15 @@ describe("Plan", () => {
           restDays,
           trackedSince: addDays(sunday, -7)
         }
+
         const starts = Array.from({ length: 6 }, (_, week) => addDays(sunday, week * 7))
+
         const deferred = starts.flatMap((start) => {
           const days = Plan.assigned(habit, start)
 
           return days.slice(Math.min(which, days.length - 1), Math.min(which, days.length - 1) + 1)
         })
+
         const plan = Plan.weeks(habit, addDays(sunday, 42), () => deferred)
         const all = starts.flatMap((start) => plan.get(start) ?? [])
 

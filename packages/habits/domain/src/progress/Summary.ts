@@ -65,6 +65,7 @@ const blocked = (reason: DeferBlock): Deferring => ({ _tag: "Blocked", reason })
 
 const restPutOff = (week: Standing, rules: Rules): ReadonlyArray<HabitId> => {
   const others = (rules.spacing?.members ?? []).filter((member) => member.id !== rules.id).map((member) => member.id)
+
   if (others.length === 0) return []
 
   return others.every((id) => isDeferredToday(week, id)) ? others : []
@@ -72,14 +73,20 @@ const restPutOff = (week: Standing, rules: Rules): ReadonlyArray<HabitId> => {
 
 export const deferring = (week: Standing, habitId: HabitId): Deferring => {
   const rules = spaced(week.habits, week.groups).find((habit) => habit.id === habitId)
+
   if (rules === undefined) return blocked("NotDue")
+
   if (rules.kind === "avoid") return blocked("Avoided")
+
   if (isDeferredToday(week, habitId)) return blocked("AlreadyDeferred")
   const history = History.make({ today: week.today, from: week.today, rows: week.rows, deferrals: week.deferrals })
+
   if (isMet(rules, History.countOn(history, habitId, week.today))) return blocked("Done")
   const deferred = History.deferredDays(history)
+
   if (!Plan.assigned(rules, weekStart(week.today), deferred).includes(week.today)) return blocked("NotDue")
   const withdraw = restPutOff(week, rules)
+
   if (withdraw.length > 0) return { _tag: "Cycle", withdraw }
 
   return Plan.canDefer(rules, week.today, deferred) ? { _tag: "Defer" } : blocked("NoDayLeft")

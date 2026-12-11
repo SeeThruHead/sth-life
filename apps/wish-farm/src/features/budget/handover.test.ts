@@ -24,10 +24,12 @@ describe("handing stored YNAB tokens to the connector", () => {
         yield* atNow
         const shane = yield* signedIn
         const identity = yield* Identity
+
         const other = yield* identity.provisionUser({
           subject: Subject.make("https://id.example/|other"),
           displayName: DisplayName.make("Other")
         })
+
         const sealed = yield* (yield* Vault).seal(goodBudgetToken)
         yield* storedToken(shane.userId, sealed)
         yield* storedToken(other, "garbage")

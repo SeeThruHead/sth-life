@@ -46,6 +46,7 @@ export class Dashboards extends Context.Service<
 
         const seedDefaults = Effect.fn("Dashboards.seedDefaults")(function* (userId: UserId) {
           const existing = yield* list(userId)
+
           if (existing.length > 0) return existing
 
           return yield* Effect.forEach(defaultLayouts, (layout) => create(userId, layout))
@@ -54,6 +55,7 @@ export class Dashboards extends Context.Service<
         const save = Effect.fn("Dashboards.save")(function* (userId: UserId, board: Board) {
           const now = yield* DateTime.now
           const found = yield* repo.update(userId, board, now).pipe(Effect.orDie)
+
           if (!found) return yield* new BoardNotFound({ boardId: board.id })
 
           return board
@@ -61,6 +63,7 @@ export class Dashboards extends Context.Service<
 
         const remove = Effect.fn("Dashboards.remove")(function* (userId: UserId, id: BoardId) {
           const found = yield* repo.remove(userId, id).pipe(Effect.orDie)
+
           if (!found) return yield* new BoardNotFound({ boardId: id })
         })
 

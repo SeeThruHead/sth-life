@@ -12,6 +12,7 @@ const wrongStore = new SyncRejected({ reason: "WrongStore", head: 0 })
 
 const owned = Effect.fnUntraced(function* (access: Access, storeId: StoreId) {
   const actor = yield* Actor
+
   if (!(yield* access.owns(actor.userId, storeId))) return yield* wrongStore
 
   return storeId

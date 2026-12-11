@@ -104,8 +104,10 @@ export class Tracking extends Context.Service<
         if (isFuture(input.forDay, input.today))
           return yield* new FutureDay({ forDay: input.forDay, today: input.today })
         const retried = yield* repo.findEntry(userId, input.entryId).pipe(Effect.orDie)
+
         if (Option.isSome(retried)) return retried.value
         const count = yield* repo.countOn(userId, input.habitId, input.forDay).pipe(Effect.orDie)
+
         if (!canLog(count, input.limit))
           return yield* new DayFull({ habitId: input.habitId, forDay: input.forDay, limit: input.limit })
 
@@ -126,9 +128,12 @@ export class Tracking extends Context.Service<
 
       const retract = Effect.fn("Tracking.retract")(function* (userId: UserId, input: Retraction) {
         const retried = yield* repo.findEntry(userId, input.entryId).pipe(Effect.orDie)
+
         if (Option.isSome(retried)) return retried.value
         const original = yield* repo.findEntry(userId, input.retracts).pipe(Effect.orDie)
+
         if (Option.isNone(original)) return yield* new EntryNotFound({ entryId: input.retracts })
+
         if (original.value.kind === "retracted") return yield* new NotUndoable({ entryId: input.retracts })
 
         return yield* store(userId, retraction(original.value, input))
@@ -136,8 +141,10 @@ export class Tracking extends Context.Service<
 
       const undoLast = Effect.fn("Tracking.undoLast")(function* (userId: UserId, input: UndoLast) {
         const retried = yield* repo.findEntry(userId, input.entryId).pipe(Effect.orDie)
+
         if (Option.isSome(retried)) return retried.value
         const latest = yield* repo.latestActive(userId, input.habitId, input.forDay).pipe(Effect.orDie)
+
         if (Option.isNone(latest)) return yield* new NothingToUndo({ habitId: input.habitId, forDay: input.forDay })
 
         return yield* store(userId, retraction(latest.value, input))
@@ -172,8 +179,10 @@ export class Tracking extends Context.Service<
 
       const defer = Effect.fn("Tracking.defer")(function* (userId: UserId, input: Deferring) {
         const retried = yield* repo.findDeferral(userId, input.entryId).pipe(Effect.orDie)
+
         if (Option.isSome(retried)) return retried.value
         const active = yield* repo.activeDeferralOn(userId, input.habitId, input.forDay).pipe(Effect.orDie)
+
         if (Option.isSome(active)) return active.value
 
         return yield* storeDeferral(userId, deferralOf(input, null))
@@ -181,8 +190,10 @@ export class Tracking extends Context.Service<
 
       const withdrawDeferral = Effect.fn("Tracking.withdrawDeferral")(function* (userId: UserId, input: Deferring) {
         const retried = yield* repo.findDeferral(userId, input.entryId).pipe(Effect.orDie)
+
         if (Option.isSome(retried)) return retried.value
         const active = yield* repo.activeDeferralOn(userId, input.habitId, input.forDay).pipe(Effect.orDie)
+
         if (Option.isNone(active)) return yield* new NothingDeferred({ habitId: input.habitId, forDay: input.forDay })
 
         return yield* storeDeferral(userId, deferralOf(input, active.value.id))

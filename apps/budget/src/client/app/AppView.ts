@@ -228,6 +228,7 @@ const keyHint = (model: Model, session: Ready): KeyHintProps | null => {
 
 const paletteMessage = (key: PaletteKey, at: number): Message => {
   if (key._tag === "Move") return Message.MovedPalette({ step: key.step })
+
   if (key._tag === "Choose") return Message.ChosePalette({ index: at })
 
   return Message.ClosedPalette()
@@ -301,7 +302,9 @@ const notice = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> => [
 
 export const body = (model: Model, h: HtmlBuilder<Message>): Html => {
   const session = model.session
+
   if (session._tag === "Loading") return Centered(h, { title, children: [] })
+
   if (session._tag === "SignedOut")
     return h.submodel({
       slotId: "auth",

@@ -18,6 +18,7 @@ export const ClearedIcon = ({ status, onClick }: ClearedIconProps) => {
       </Tooltip>
     )
   }
+
   if (status === "cleared") {
     return (
       <Tooltip label="Click to unclear">
@@ -27,6 +28,7 @@ export const ClearedIcon = ({ status, onClick }: ClearedIconProps) => {
       </Tooltip>
     )
   }
+
   return (
     <Tooltip label="Click to clear">
       <Box style={style} onClick={onClick}>

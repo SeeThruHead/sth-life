@@ -180,12 +180,14 @@ const rightClick = async (target: HTMLElement, userEvent: Pointer) => {
   const menu = await within(document.body).findByRole("menu", { name: "Transaction actions" })
   const placed = element(menu.parentElement).getBoundingClientRect()
   const room = { width: window.innerWidth, height: window.innerHeight }
+
   const opened = {
     left: point.clientX,
     top: point.clientY,
     right: point.clientX + placed.width,
     bottom: point.clientY + placed.height
   }
+
   const cursor = { left: point.clientX, top: point.clientY, right: point.clientX, bottom: point.clientY }
   const shift = shiftFor("cursor", opened, cursor, room)
   await expect({ left: Math.round(placed.left), top: Math.round(placed.top) }).toEqual({
@@ -236,6 +238,7 @@ export const ScheduledPhone: StoryObj = {
 }
 
 type Canvas = ReturnType<typeof within>
+
 type Typist = Parameters<NonNullable<StoryObj["play"]>>[0]["userEvent"]
 
 const categoryField = /^Category(:|$)/

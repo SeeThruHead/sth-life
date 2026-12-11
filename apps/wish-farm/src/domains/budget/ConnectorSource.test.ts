@@ -290,9 +290,11 @@ const overClient = <E>(ynab: Layer.Layer<YnabClient, E>) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const found = yield* YnabClient
+
       const connector = Internal.serve(BudgetApi, BudgetApi.toLayer(handlersOver(found))).pipe(
         Layer.provide(settings("ynab=http://ynab.test"))
       )
+
       const { handler, dispose } = HttpRouter.toWebHandler(connector, { disableLogger: true })
       yield* Effect.addFinalizer(() => Effect.promise(dispose))
 
@@ -473,6 +475,7 @@ const written = (memo: string): ScheduledTransaction => ({
 const writing = Effect.gen(function* () {
   const calls = yield* Ref.make<ReadonlyArray<string>>([])
   const record = (call: string) => Ref.update(calls, (all) => [...all, call])
+
   const layer = overClient(
     Layer.succeed(
       YnabClient,
@@ -512,6 +515,7 @@ describe("writing the plan to YNAB", () => {
     () =>
       Effect.gen(function* () {
         const { calls, layer } = yield* writing
+
         const result = yield* Effect.gen(function* () {
           const source = yield* BudgetSource
           yield* source.apply(person, {
@@ -536,11 +540,13 @@ describe("writing the plan to YNAB", () => {
             change: -250000
           })
           assert.isNull((yield* source.snapshot(person, null)).completeGroupId)
+
           const ensured = yield* source.ensureCategory(person, {
             commandId: "c2",
             group: "Wish Farm Holds",
             name: "Habit rewards"
           })
+
           assert.strictEqual(ensured, "Wish Farm Holds/Habit rewards")
 
           return yield* Effect.flip(source.apply(person, { _tag: "Unschedule", id: "refused", name: "Tablet" }))
@@ -563,6 +569,7 @@ describe("without the connector", () => {
   it.effect("a suite that doesn't run YNAB has no budget to reach", () =>
     Effect.gen(function* () {
       const source = yield* BudgetSource
+
       const failures = yield* Effect.all([
         Effect.flip(source.connect(person, "t")),
         Effect.flip(source.disconnect(person)),

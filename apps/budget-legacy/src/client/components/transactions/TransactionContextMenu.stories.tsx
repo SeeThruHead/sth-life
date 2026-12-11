@@ -69,7 +69,9 @@ const meta: Meta<typeof TransactionContextMenu> = {
     ...allCallbacks
   }
 }
+
 export default meta
+
 type Story = StoryObj<typeof TransactionContextMenu>
 
 const unclearedTx2: TransactionView = { ...baseTx, id: "tx-3" }

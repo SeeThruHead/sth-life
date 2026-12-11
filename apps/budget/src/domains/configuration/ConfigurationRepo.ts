@@ -94,24 +94,28 @@ export class ConfigurationRepo extends Context.Service<
       const stored = Effect.fn("ConfigurationRepo.stored")(
         function* (userId: UserId) {
           const store = yield* storeOf(ownStore(userId))
+
           const budgets = yield* read(
             store,
             "SELECT name, currency, first_month, entered_cleared FROM configuration_budget WHERE key = 'budget'",
             {},
             Schema.Array(BudgetRow)
           )
+
           const accounts = yield* read(
             store,
             "SELECT id, name, kind, on_budget, closed, note, position FROM configuration_accounts ORDER BY position",
             {},
             Schema.Array(AccountRow)
           )
+
           const groups = yield* read(
             store,
             "SELECT id, name, hidden, position FROM configuration_groups ORDER BY position",
             {},
             Schema.Array(GroupRow)
           )
+
           const categories = yield* read(
             store,
             "SELECT id, group_id, name, hidden, note, target, snoozed, position FROM configuration_categories WHERE deleted = 0 ORDER BY position",

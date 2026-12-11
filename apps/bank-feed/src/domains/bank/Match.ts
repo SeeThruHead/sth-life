@@ -65,6 +65,7 @@ const exact = (pool: Pool, bank: BankTransaction): Pool => {
     bank,
     pool.ledger.filter((candidate) => candidate.amount === bank.amount && near(bank, candidate))
   )
+
   if (entry === undefined) return pool
 
   return {
@@ -91,6 +92,7 @@ const splitFor = (entry: LedgerEntry, bank: ReadonlyArray<BankTransaction>): Rea
 
 const split = (pool: Pool, entry: LedgerEntry): Pool => {
   const charges = splitFor(entry, pool.bank)
+
   if (charges.length === 0) return pool
 
   return {
@@ -109,6 +111,7 @@ const withFee = (entry: LedgerEntry, bank: BankTransaction): boolean =>
 
 const cash = (pool: Pool, entry: LedgerEntry): Pool => {
   const bank = isCash(entry) ? pool.bank.find((charge) => withFee(entry, charge)) : undefined
+
   if (bank === undefined) return pool
 
   return {

@@ -23,6 +23,7 @@ const syncInto = Effect.fnUntraced(function* (userId: UserId, start: Month, audi
   const written = yield* ynab.written(userId)
   const planned = copyPlan(read.plan, start, written)
   yield* ynab.apply(userId, planned.events, planned.written, read.plan.planName)
+
   if (!audited) return
   const standing = yield* transactions.standing(userId, read.month)
 
@@ -32,6 +33,7 @@ const syncInto = Effect.fnUntraced(function* (userId: UserId, start: Month, audi
 export const syncCopy = Effect.fn("YnabCopy.sync")(function* (userId: UserId, audited = true) {
   const ynab = yield* Ynab
   const copy = yield* ynab.copy(userId)
+
   if (Option.isNone(copy)) return
   yield* syncInto(userId, copy.value.start, audited).pipe(
     Effect.provideService(ChosenBudget, Option.some(copy.value.budgetId))
@@ -70,6 +72,7 @@ export const requireConnection = Effect.fnUntraced(function* () {
   const actor = yield* Actor
   const ynab = yield* Ynab
   const planName = yield* ynab.connection(actor.userId)
+
   if (Option.isNone(planName)) return yield* new YnabUnavailable({ reason: "Connect YNAB first" })
 })
 
@@ -78,8 +81,10 @@ export const startCopy = Effect.fnUntraced(function* (input: Action.Input<typeof
   const ynab = yield* Ynab
   const configuration = yield* Configuration
   const copy = yield* ynab.copy(actor.userId)
+
   if (Option.isSome(copy)) return yield* new CopyStarted()
   const existing = yield* Effect.option(configuration.setup(actor.userId))
+
   if (Option.isSome(existing)) return yield* new BudgetExists()
   const today = yield* (yield* Today).of(actor.userId)
   const budgetId = yield* (yield* Budgets).opened(actor.userId)
@@ -92,6 +97,7 @@ export const syncNow = Effect.fnUntraced(function* (input: Action.Input<typeof S
   const actor = yield* Actor
   const ynab = yield* Ynab
   const copy = yield* ynab.copy(actor.userId)
+
   if (Option.isNone(copy)) return yield* new NoCopy()
 
   yield* syncCopy(actor.userId, input.audit !== false)

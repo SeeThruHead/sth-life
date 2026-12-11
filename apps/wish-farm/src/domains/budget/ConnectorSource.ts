@@ -43,6 +43,7 @@ const fundedFrom =
   (current: string) =>
   (each: Funded): boolean => {
     if (each.deleted) return false
+
     if (each.month <= current) return false
 
     return each.budgeted !== 0
@@ -65,7 +66,9 @@ const heldIn = (categories: ReadonlyArray<Balance>): ReadonlyArray<Held> =>
 const monthlyOf = (category: Category): number => {
   const target = category.goal_target ?? 0
   const every = Math.max(1, category.goal_cadence_frequency ?? 1)
+
   if (category.goal_cadence === 1) return target / every
+
   if (category.goal_cadence === 2) return (target * 52) / 12 / every
 
   return category.goal_cadence === 13 ? target / 12 / every : 0
@@ -77,9 +80,12 @@ const dayIn = (date: string | null): number => (date === null ? 31 : Number(date
 
 const dueOf = (category: Category): TargetDue | null => {
   if ((category.goal_cadence_frequency ?? 1) !== 1) return null
+
   if (category.goal_cadence === 1) return { _tag: "Monthly", day: category.goal_day ?? dayIn(targetDate(category)) }
   const date = targetDate(category)
+
   if (category.goal_cadence !== 13) return null
+
   if (date === null) return null
 
   return { _tag: "Yearly", month: Number(date.slice(5, 7)), day: Number(date.slice(8, 10)) }
@@ -87,6 +93,7 @@ const dueOf = (category: Category): TargetDue | null => {
 
 const onceOf = (category: Category): BudgetTarget["once"] => {
   if (category.goal_target_month === null) return null
+
   if (![0, null].includes(category.goal_cadence)) return null
 
   return { day: Day.make(category.goal_target_month), amount: fromMilliunits(category.goal_target ?? 0) }
@@ -116,6 +123,7 @@ const wishGroups: ReadonlyMap<string, WishGroup> = new Map([
 
 const targetOf = (category: Category): WishCategory["target"] => {
   if (category.goal_target === null) return null
+
   if (category.goal_target === 0) return null
 
   return {
@@ -151,6 +159,7 @@ const wishCategoriesOf = (
 ): ReadonlyArray<WishCategory> =>
   groups.filter(live).flatMap((group) => {
     const kind = wishGroups.get(group.name)
+
     if (kind === undefined) return []
 
     return group.categories
@@ -188,6 +197,7 @@ const spentIn = (milliunits: number): SignedCents => signedCents(-milliunits / 1
 
 const lineOf = (transaction: Transaction): ReadonlyArray<BudgetLine> => {
   const split = transaction.subtransactions.filter((line) => !line.deleted)
+
   if (split.length === 0)
     return [
       {
@@ -240,6 +250,7 @@ const milliunits = (amount: number): number => amount * 10
 const write = (calls: BudgetCalls, person: Person, commandId: CommandId, change: Change) => {
   if (change._tag === "MoveCategory")
     return calls.MoveCategory({ person, commandId, categoryId: change.categoryId, groupId: change.groupId })
+
   if (change._tag === "SetTarget")
     return calls.SetTarget({
       person,
@@ -271,16 +282,22 @@ export const sourceOver = (calls: BudgetCalls, commandIds: Effect.Effect<Command
       },
       { concurrency: 5 }
     )
+
     const ahead = furthestFunded(funded, month.month)
+
     const last =
       ahead === undefined
         ? { to_be_budgeted: month.to_be_budgeted, categories: groups.flatMap((group) => group.categories) }
         : yield* calls.MonthOf({ person, month: ahead })
+
     const counted = since === null ? [] : monthsThrough(since, Day.make(month.month))
+
     const months = yield* Effect.forEach(counted, (first) => calls.MonthOf({ person, month: first }), {
       concurrency: 4
     })
+
     const spending = yield* calls.Transactions({ person, since: since ?? month.month })
+
     const wishCategories = new Set(
       groups.filter(isWishGroup).flatMap((group) => group.categories.map((category) => category.id))
     )

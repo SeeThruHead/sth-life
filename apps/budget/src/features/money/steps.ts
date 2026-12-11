@@ -9,6 +9,7 @@ import type { AssignMoney, MoveMoney } from "./contract.ts"
 
 const exists = Effect.fnUntraced(function* (userId: UserId, end: Budgeted) {
   const configuration = yield* Configuration
+
   if (end._tag === "Category") yield* configuration.requireCategory(userId, end.categoryId)
 })
 
@@ -31,6 +32,7 @@ export const moveMoney = Effect.fnUntraced(function* (input: Action.Input<typeof
   yield* exists(actor.userId, input.from)
   yield* exists(actor.userId, input.to)
   const fromMonth = input.fromMonth ?? input.month
+
   if (fromMonth === input.month || input.from._tag !== "Category" || input.to._tag !== "Category")
     return yield* transactions.move(actor.userId, {
       month: input.month,

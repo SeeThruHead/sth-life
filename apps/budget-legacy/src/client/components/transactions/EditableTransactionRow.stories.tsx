@@ -7,7 +7,9 @@ const meta: Meta<typeof EditableTransactionRow> = {
   component: EditableTransactionRow,
   tags: ["autodocs"]
 }
+
 export default meta
+
 type Story = StoryObj<typeof EditableTransactionRow>
 
 const categoryOptions = [

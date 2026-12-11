@@ -126,11 +126,13 @@ export class Configuration extends Context.Service<
 
         const groups = Effect.fn("Configuration.groups")(function* (userId: UserId) {
           const saved = yield* stored(userId)
+
           return groupsOf(saved)
         })
 
         const createBudget = Effect.fn("Configuration.createBudget")(function* (userId: UserId, budget: NewBudget) {
           const current = yield* stored(userId)
+
           if (Option.isSome(current.budget)) return yield* new BudgetExists()
           yield* repo.record(userId, events.budgetCreated(budget)).pipe(Effect.orDie)
 
@@ -167,11 +169,13 @@ export class Configuration extends Context.Service<
           copiedGroups: ReadonlyArray<GroupEntry>
         ) {
           const current = yield* stored(userId)
+
           if (Option.isSome(current.budget)) return yield* new BudgetExists()
           const copied = yield* Effect.forEach(copiedGroups, copiedGroup)
           yield* repo.record(userId, events.budgetCreated(budget), ...copied.flat()).pipe(Effect.orDie)
 
           const saved = yield* stored(userId)
+
           return setupOf({ ...budget, enteredCleared: true }, saved)
         }, Effect.provideContext(context))
 
@@ -212,11 +216,14 @@ export class Configuration extends Context.Service<
           name: CategoryName
         ) {
           const { current } = yield* withBudget(userId)
+
           if (!current.groups.some((group) => group.id === groupId)) return yield* new GroupNotFound({ groupId })
           const id = yield* newId(CategoryId)
+
           const position = nextPosition(
             current.categories.filter((category) => category.groupId === groupId).map((category) => category.position)
           )
+
           yield* repo.record(userId, events.categoryAdded({ id, groupId, name, position })).pipe(Effect.orDie)
 
           return { id, name, hidden: false }
@@ -231,9 +238,11 @@ export class Configuration extends Context.Service<
           const existing = current.groups.find((entry) => entry.name === group)
           const groupId = existing === undefined ? yield* newId(CategoryGroupId) : existing.id
           const id = yield* newId(CategoryId)
+
           const position = nextPosition(
             current.categories.filter((category) => category.groupId === groupId).map((category) => category.position)
           )
+
           const first = Position.make(Math.min(0, ...current.groups.map((entry) => entry.position)) - 1)
           yield* repo
             .record(
@@ -290,8 +299,10 @@ export class Configuration extends Context.Service<
           target: Target | null
         ) {
           yield* requireCategory(userId, categoryId)
+
           const change =
             target === null ? events.targetRemoved({ id: categoryId }) : events.targetSet({ id: categoryId, target })
+
           yield* repo.record(userId, change).pipe(Effect.orDie)
         })
 
@@ -301,13 +312,16 @@ export class Configuration extends Context.Service<
           month: Month | null
         ) {
           yield* requireCategory(userId, categoryId)
+
           const change =
             month === null ? events.targetWoken({ id: categoryId }) : events.targetSnoozed({ id: categoryId, month })
+
           yield* repo.record(userId, change).pipe(Effect.orDie)
         })
 
         const requireMonth = Effect.fn("Configuration.requireMonth")(function* (userId: UserId, month: Month) {
           const { budget } = yield* withBudget(userId)
+
           if (!budgets(budget.firstMonth, month))
             return yield* new BeforeBudget({ month, firstMonth: budget.firstMonth })
 
@@ -319,10 +333,12 @@ export class Configuration extends Context.Service<
           accountId: AccountId
         ) {
           const current = yield* stored(userId)
+
           const account = yield* Effect.fromOption(
             Array.findFirst(current.accounts, (entry) => entry.id === accountId),
             () => new AccountNotFound({ accountId })
           )
+
           if (account.closed) return yield* new AccountClosed({ accountId })
 
           return accountOf(account)
@@ -334,10 +350,12 @@ export class Configuration extends Context.Service<
           closed: boolean
         ) {
           const current = yield* stored(userId)
+
           const account = yield* Effect.fromOption(
             Array.findFirst(current.accounts, (entry) => entry.id === accountId),
             () => new AccountNotFound({ accountId })
           )
+
           const changed = closed ? events.accountClosed({ id: accountId }) : events.accountReopened({ id: accountId })
           yield* repo.record(userId, changed).pipe(Effect.orDie)
 

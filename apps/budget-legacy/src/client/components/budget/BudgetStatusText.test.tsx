@@ -10,6 +10,7 @@ describe("BudgetStatusText", () => {
     const { container } = wrap(
       <BudgetStatusText spent={50} available={100} assigned={150} targetAmount={null} targetDate={null} />
     )
+
     expect(container.querySelector("span")).toBeNull()
   })
 

@@ -165,6 +165,7 @@ describe("an app declared with Life", () => {
   it.effect("reads where its client is, its cookies, Pocket ID and the collector from the environment", () =>
     Effect.gen(function* () {
       const plain = yield* Life.options.pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({}))))
+
       const full = yield* Life.options.pipe(
         Effect.provide(
           ConfigProvider.layer(
@@ -195,11 +196,14 @@ describe("an app declared with Life", () => {
     Effect.gen(function* () {
       yield* atNow
       const greeted = yield* Ref.make<ReadonlyArray<UserId>>([])
+
       const welcomed = {
         ...sample,
         domains: Life.welcome(Effect.succeed((userId: UserId) => Ref.update(greeted, (all) => [...all, userId])))
       }
+
       const context = yield* Effect.context<Layer.Success<typeof Infrastructure>>()
+
       const { handler, dispose } = HttpRouter.toWebHandler(
         Life.routes(welcomed, offline, Passwords.bun).pipe(
           Layer.provide([BunServices.layer, BunHttpPlatform.layer, FetchHttpClient.layer]),
@@ -227,6 +231,7 @@ describe("an app declared with Life", () => {
   it.live("becomes a platform definition that boots on a real port from the environment it is given", () =>
     Effect.gen(function* () {
       const definition = Life.app(sample)
+
       const context = yield* Layer.build(
         definition.layer.pipe(
           Layer.provideMerge(BunHttpServer.layer({ port: 0, hostname: "127.0.0.1" })),
@@ -234,6 +239,7 @@ describe("an app declared with Life", () => {
           Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ SECURE_COOKIES: "true" })))
         )
       )
+
       const address = HttpServer.formatAddress(Context.get(context, HttpServer.HttpServer).address)
       const health = yield* healthOf(address)
 
@@ -245,6 +251,7 @@ describe("an app declared with Life", () => {
   it.effect("serves the app's internal contract next to its own routes", () =>
     Effect.gen(function* () {
       const context = yield* Effect.context<Layer.Success<typeof Infrastructure>>()
+
       const { handler, dispose } = HttpRouter.toWebHandler(
         Life.routes(
           { ...sample, internal: HttpRouter.add("GET", "/internal/ping", HttpServerResponse.text("pong")) },
@@ -256,7 +263,9 @@ describe("an app declared with Life", () => {
         ),
         { disableLogger: true }
       )
+
       yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
       const answer = yield* Effect.promise(() =>
         handler(new Request("https://sample.test/internal/ping")).then((response) => response.text())
       )
@@ -296,6 +305,7 @@ describe("time travel on an app declared with Life", () => {
     Effect.gen(function* () {
       yield* atNow
       const file = yield* travelFile
+
       const answers = yield* Effect.gen(function* () {
         const fetch = yield* serverWith(offline)
         const signedUp = yield* post(fetch, "/auth/signup", credentials)
@@ -309,9 +319,11 @@ describe("time travel on an app declared with Life", () => {
         const travelled = yield* nowOf(travel)
         const backwards = yield* post(fetch, "/time-travel", { to: "2026-10-20" }, cookie)
         const garbled = yield* post(fetch, "/time-travel", { to: "next week" }, cookie)
+
         const unreadable = yield* Effect.promise(() =>
           fetch("/time-travel", { method: "POST", headers: { "content-type": "application/json", cookie }, body: "{" })
         )
+
         const pastSessionTravel = yield* post(fetch, "/time-travel", { to: "2027-01-20" }, cookie)
         const pastSessionLife = yield* nowOf(pastSessionTravel)
         const nextDayTravel = yield* post(fetch, "/time-travel", { to: "2027-01-21" }, cookie)

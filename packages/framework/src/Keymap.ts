@@ -1,6 +1,7 @@
 import { Schema, SchemaTransformation } from "effect"
 
 export const Keys = Schema.Record(Schema.String, Schema.Array(Schema.String))
+
 export type Keys = typeof Keys.Type
 
 export type Command = {
@@ -85,8 +86,11 @@ const modded = (wanted: Chord, given: Chord): boolean => {
 const sameChord = (wanted: string, given: string): boolean => {
   const want = parsed(wanted)
   const have = parsed(given)
+
   if (want.key !== have.key) return false
+
   if (want.alt !== have.alt) return false
+
   if (want.shift !== have.shift) return false
 
   return modded(want, have)
@@ -114,6 +118,7 @@ const commanded = (chord: string): boolean => {
 
 const usable = (entry: Bound, keys: string, typing: boolean): boolean => {
   if (!typing) return true
+
   if (entry.command.inFields === true) return true
 
   return sequenceOf(keys).slice(0, 1).some(commanded)
@@ -137,12 +142,16 @@ export const step = (
   typing: boolean
 ): Step => {
   const chord = chordOf(pressed)
+
   if (chord === undefined) return pending.length === 0 ? { _tag: "Ignored" } : { _tag: "Waiting", pending }
+
   if (pending.length > 0 && chord === "Escape") return { _tag: "Cancelled" }
   const sofar = [...pending, chord]
   const candidates = reachable(bindings, typing && pending.length === 0, sofar)
   const done = candidates.find((candidate) => candidate.sequence.length === sofar.length)
+
   if (done !== undefined) return { _tag: "Ran", command: done.command.id }
+
   if (candidates.length === 0) return settled(pending)
 
   return { _tag: "Waiting", pending: sofar }
@@ -207,6 +216,7 @@ const shown = (chord: string, mac: boolean): string => {
   const parts = chord.split("+")
   const key = parts.slice(-1).join("")
   const label = key.length === 1 ? key.toUpperCase() : (keyNames[key] ?? key)
+
   const mods = parts
     .slice(0, -1)
     .toSorted((first, second) => (mac ? macOrder : pcOrder).indexOf(first) - (mac ? macOrder : pcOrder).indexOf(second))

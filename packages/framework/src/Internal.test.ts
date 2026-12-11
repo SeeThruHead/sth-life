@@ -54,6 +54,7 @@ describe("calls between units", () => {
       const keyless = Internal.serve(Api, handlers).pipe(Layer.provide(environment({})))
       const { handler, dispose } = HttpRouter.toWebHandler(keyless, { disableLogger: true })
       yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
       const status = yield* Effect.promise(() =>
         handler(
           new Request("http://ynab.test/internal/rpc", { method: "POST", headers: { "x-suite-key": "" }, body: "" })

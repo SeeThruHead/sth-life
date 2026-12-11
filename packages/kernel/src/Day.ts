@@ -7,16 +7,19 @@ export const Day = Schema.String.check(
   Schema.isPattern(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, { message: "Use a real date" }),
   Schema.makeFilter((text: string) => onCalendar(text) || "Use a real date")
 ).pipe(Schema.brand("Day"))
+
 export type Day = typeof Day.Type
 
 export const DayCutoffHour = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 6 })).pipe(
   Schema.brand("DayCutoffHour")
 )
+
 export type DayCutoffHour = typeof DayCutoffHour.Type
 
 export const TimeZoneName = Schema.String.check(
   Schema.makeFilter((zone: string) => Option.isSome(DateTime.zoneMakeNamed(zone)) || "unknown IANA time zone")
 ).pipe(Schema.brand("TimeZoneName"))
+
 export type TimeZoneName = typeof TimeZoneName.Type
 
 export type DayClock = {

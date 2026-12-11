@@ -178,6 +178,7 @@ export class TrackingRepo extends Context.Service<
       const dayCounts = Effect.fn("TrackingRepo.dayCounts")(
         function* (userId: UserId, from: DayValue, to: DayValue) {
           const store = yield* storeOf(ownStore(userId))
+
           const found = yield* read(
             store,
             `SELECT habit_id, for_day, COUNT(*) AS count FROM tracking_entries e
@@ -252,6 +253,7 @@ export class TrackingRepo extends Context.Service<
       const deferredDays = Effect.fn("TrackingRepo.deferredDays")(
         function* (userId: UserId, from: DayValue, to: DayValue) {
           const store = yield* storeOf(ownStore(userId))
+
           const found = yield* read(
             store,
             `SELECT habit_id, for_day FROM tracking_deferrals d

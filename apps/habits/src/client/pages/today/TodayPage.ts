@@ -77,8 +77,11 @@ const dayProgress = (model: Props): DayHeaderProps => {
 
 const valueText = (row: Row): string => {
   if (row.deferred) return "Deferred"
+
   if (row.kind === "count") return `${row.value} of ${row.target} ${row.unit}`
+
   if (row.kind === "measured") return row.value.toLocaleString("en-CA")
+
   if (row.kind === "avoid") return row.value === 0 ? "Avoided" : "Slipped"
 
   return ""
@@ -88,7 +91,9 @@ const share = (row: Row) => (row.target === 0 ? 0 : row.value / row.target)
 
 const mark = (h: HtmlBuilder<Message>, look: Look, row: Row): Html => {
   if (row.kind === "avoid") return SlipMark(h, { look, slips: row.value })
+
   if (row.kind === "check" || row.done) return CheckMark(h, { look, done: row.done })
+
   if (row.kind === "count") return ProgressMark(h, { look, share: share(row), count: String(row.value) })
 
   return ProgressMark(h, { look, share: share(row) })
@@ -96,7 +101,9 @@ const mark = (h: HtmlBuilder<Message>, look: Look, row: Row): Html => {
 
 const isSwipeable = (model: Props, row: Row): boolean => {
   if (!model.isToday) return false
+
   if (row.kind === "avoid") return false
+
   if (row.deferred) return false
 
   return !row.done
@@ -164,6 +171,7 @@ const section = (
 
 const header = (h: HtmlBuilder<Message>, model: Props): Html => {
   if (model.look === "crisp") return DayHeaderCrisp(h, dayProgress(model))
+
   if (model.look === "calm") return DayHeaderCalm(h, dayProgress(model))
 
   return DayHeaderSoft(h, dayProgress(model))
@@ -180,6 +188,7 @@ const nav = (h: HtmlBuilder<Message>, model: Props): Html =>
 
 const hint = (model: Props): string => {
   if (model.wide) return "Click to log. Use ••• to put a habit off, undo it or record a slip."
+
   if (model.isToday)
     return "Tap to log. Hold a habit for more: undo, put it off, record a slip. Swipe a habit left to put it off. Swipe right for yesterday."
 

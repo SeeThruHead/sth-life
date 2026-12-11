@@ -130,6 +130,7 @@ export const CashOnly: StoryObj = {
 
 const tabs = async (canvasElement: HTMLElement) => {
   const bar = canvasElement.querySelector("nav:not([aria-label])")
+
   if (!(bar instanceof HTMLElement)) throw new Error("no tab bar")
 
   return within(bar)

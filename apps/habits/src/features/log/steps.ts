@@ -34,6 +34,7 @@ export const logTap = Effect.fnUntraced(function* (input: Action.Input<typeof Lo
     today,
     limit: dailyLimit(habit)
   })
+
   yield* catalogue.coverDay(actor.userId, habit, forDay)
 
   return entry
@@ -71,15 +72,19 @@ export const deferTap = Effect.fnUntraced(function* (input: Action.Input<typeof 
   const stamp = yield* stampOf(input)
   const habits = yield* catalogue.listHabits(actor.userId, { includeArchived: false })
   const groups = yield* catalogue.listGroups(actor.userId)
+
   const from = earliest(
     today,
     habits.map((each) => each.trackedSince)
   )
+
   const rows = yield* tracking.dayCounts(actor.userId, { from: today, to: today })
   const deferrals = yield* tracking.deferredDays(actor.userId, { from, to: today })
   const outcome = Summary.deferring({ habits, groups, today, rows, deferrals }, habit.id)
+
   if (outcome._tag === "Blocked")
     return yield* new CantDefer({ habitId: habit.id, forDay: today, reason: outcome.reason })
+
   if (outcome._tag === "Defer")
     return [yield* tracking.defer(actor.userId, { ...stamp, habitId: habit.id, forDay: today })]
 
@@ -112,12 +117,14 @@ export const countsFor = Effect.fnUntraced(function* (input: Action.Input<typeof
   const today = yield* days.of(actor.userId)
   const habits = yield* catalogue.listHabits(actor.userId, { includeArchived: false })
   const to = input.to ?? today
+
   const from =
     input.from ??
     earliest(
       addDays(to, -historyDays),
       habits.map((habit) => habit.trackedSince)
     )
+
   const counts = yield* tracking.dayCounts(actor.userId, { from, to })
   const deferred = yield* tracking.deferredDays(actor.userId, { from, to })
 

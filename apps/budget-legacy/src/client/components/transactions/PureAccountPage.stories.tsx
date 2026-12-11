@@ -140,7 +140,9 @@ const meta: Meta<typeof PureAccountPage> = {
     onRedo: fn()
   }
 }
+
 export default meta
+
 type Story = StoryObj<typeof PureAccountPage>
 
 export const EmptyAccount: Story = {
@@ -725,12 +727,14 @@ const FullPageInteractiveRender = () => {
   const filteredTransactions = useMemo(() => {
     if (!search) return transactions
     const q = search.toLowerCase()
+
     return transactions.filter((tx) => tx.payeeName?.toLowerCase().includes(q) || tx.memo?.toLowerCase().includes(q))
   }, [transactions, search])
 
   const onSaveTransaction = useCallback((data: TransactionSaveData) => {
     const id = `tx-new-${++txCounter}`
     const amount = data.inflow > 0 ? data.inflow : -data.outflow
+
     const newTx: TransactionView = {
       id,
       accountId: "acc-1",
@@ -747,6 +751,7 @@ const FullPageInteractiveRender = () => {
       transferAccountId: data.transferAccountId ?? null,
       approved: true
     }
+
     setTransactions((prev) => [newTx, ...prev])
   }, [])
 
@@ -755,6 +760,7 @@ const FullPageInteractiveRender = () => {
       prev.map((tx) => {
         if (tx.id !== id) return tx
         const amount = data.inflow > 0 ? data.inflow : -data.outflow
+
         return {
           ...tx,
           date: data.date,
@@ -793,6 +799,7 @@ const FullPageInteractiveRender = () => {
           id: `tx-dup-${++txCounter}`,
           status: "uncleared" as const
         }))
+
       return [...dupes, ...prev]
     })
   }, [])

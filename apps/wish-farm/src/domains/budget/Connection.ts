@@ -8,4 +8,5 @@ export const Connection = Schema.Struct({
   keepInStep: Schema.Boolean,
   lastSync: Schema.NullOr(Schema.String)
 })
+
 export type Connection = typeof Connection.Type

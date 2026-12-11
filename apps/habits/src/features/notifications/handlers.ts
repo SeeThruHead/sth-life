@@ -50,6 +50,7 @@ export const sendTestNotification = Handler.make(
     const outbox = yield* Outbox
 
     const devices = yield* notifications.devices(actor.userId)
+
     if (devices.length === 0) return yield* new NoPushDevices({})
     const notice = testNotice(input.body)
 

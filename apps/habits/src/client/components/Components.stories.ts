@@ -104,6 +104,7 @@ export const Controls: StoryObj = {
 
 const markFor = <M>(h: HtmlBuilder<M>, look: Look, mark: "open" | "done" | "progress" | "slip") => {
   if (mark === "slip") return SlipMark(h, { look, slips: 1 })
+
   if (mark === "progress") return ProgressMark(h, { look, share: 0.375, count: "3" })
 
   return CheckMark(h, { look, done: mark === "done" })
@@ -114,6 +115,7 @@ export const HabitRows: StoryObj = {
   render: (_args, { globals }: Context) => {
     const appearance = appearanceOf(globals)
     const look = appearance.look
+
     const row =
       (
         id: string,

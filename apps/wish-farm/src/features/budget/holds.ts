@@ -44,7 +44,9 @@ const candidate = Effect.fnUntraced(function* (
   const categoryId = wish === undefined ? undefined : farmCategoryOf(categories)(wish.name)
 
   if (wish === undefined) return undefined
+
   if (categoryId === undefined) return undefined
+
   const balance = categories
     .filter((each) => each.categoryId === categoryId)
     .reduce((sum, each) => sum + each.balance, 0)
@@ -55,6 +57,7 @@ const candidate = Effect.fnUntraced(function* (
 const recorded = Effect.fnUntraced(function* (userId: UserId, holding: Holding) {
   const budget = yield* Budget
   const existing = yield* budget.hold(holding.holdId)
+
   if (Option.isSome(existing)) return existing.value
   const identity = yield* Identity
   const today = yield* identity.today(userId)
@@ -62,12 +65,14 @@ const recorded = Effect.fnUntraced(function* (userId: UserId, holding: Holding) 
   const categories = yield* categoriesFor(userId)
   const treat = (yield* candidate(userId, "treat", categories)) ?? { wishName: "", categoryId: "", balance: 0 }
   const amount = heldOf(holding.amount, treat.balance)
+
   const holdCategoryId =
     amount === 0
       ? ""
       : yield* budget
           .ensureCategory(userId, { commandId: `${holding.holdId}:category`, group: holdGroup, name: holdCategory })
           .pipe(Effect.mapError((error) => refused(error.reason)))
+
   const entry: Hold = {
     holdId: holding.holdId,
     userId,
@@ -78,6 +83,7 @@ const recorded = Effect.fnUntraced(function* (userId: UserId, holding: Holding) 
     month,
     settlement: null
   }
+
   yield* budget.recordHold(entry)
 
   return entry
@@ -90,6 +96,7 @@ export const holdTreat = Effect.fn("HoldTreat")(function* (holding: Holding) {
   const userId = yield* userFor(holding.person)
   const entry = yield* recorded(userId, holding)
   const budget = yield* Budget
+
   if (entry.amount > 0)
     yield* moved(
       budget.move(userId, {
@@ -110,11 +117,13 @@ const settlementOf = Effect.fnUntraced(function* (userId: UserId, hold: Hold, pe
   const identity = yield* Identity
   const categories = yield* categoriesFor(userId)
   const heldFrom: Candidate = { wishName: hold.wishName, categoryId: hold.fromCategoryId }
+
   const destination = destinationOf(
     perfect,
     { treat: yield* candidate(userId, "treat", categories), saving: yield* candidate(userId, "saving", categories) },
     heldFrom
   )
+
   const today = yield* identity.today(userId)
   const settlement = { ...destination, month: monthStart(today) }
   yield* budget.settleHold(hold.holdId, settlement)
@@ -127,6 +136,7 @@ export const settleHold = Effect.fn("SettleHold")(function* (settling: Settling)
   const budget = yield* Budget
   const found = yield* budget.hold(settling.holdId)
   const hold = yield* Effect.fromOption(found).pipe(Effect.mapError(() => refused("nothing was held for that week")))
+
   if (hold.amount === 0) return { amount: 0, to: null, wishName: null }
   const settlement = yield* settlementOf(userId, hold, settling.perfect)
   yield* moved(

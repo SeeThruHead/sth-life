@@ -21,6 +21,7 @@ describe("groupAccounts", () => {
       makeAccount({ id: "1", name: "Checking", closed: false }),
       makeAccount({ id: "2", name: "Savings", closed: false })
     ]
+
     const result = groupAccounts(accounts)
     expect(result.cash).toHaveLength(2)
     expect(result.cash[0]!.name).toBe("Checking")
@@ -42,6 +43,7 @@ describe("groupAccounts", () => {
       makeAccount({ id: "3", name: "Open Two", closed: false }),
       makeAccount({ id: "4", name: "Closed Two", closed: true })
     ]
+
     const result = groupAccounts(accounts)
     expect(result.cash).toHaveLength(2)
     expect(result.closed).toHaveLength(2)

@@ -8,7 +8,9 @@ const meta: Meta<typeof AccountHeader> = {
   component: AccountHeader,
   tags: ["autodocs"]
 }
+
 export default meta
+
 type Story = StoryObj<typeof AccountHeader>
 
 const checkingAccount: AccountView = {

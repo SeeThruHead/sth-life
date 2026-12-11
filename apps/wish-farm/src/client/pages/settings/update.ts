@@ -25,6 +25,7 @@ export const Model = Schema.Struct({
   budgetTargets: Schema.Array(Schema.String),
   admin: AdminBackup.State
 })
+
 export type Model = typeof Model.Type
 
 export const initial: Model = {
@@ -58,6 +59,7 @@ export const Message = defineMessageUnion({
   ChoseAllocation: { allocation: Allocation },
   Admin: { message: AdminBackup.Message }
 })
+
 export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
@@ -72,6 +74,7 @@ export const OutMessage = defineMessageUnion({
   SetAllocation: { allocation: Allocation },
   Admin: { request: AdminBackup.Request }
 })
+
 export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
@@ -143,6 +146,7 @@ export const reportOf = (refreshed: Refreshed): string => {
 const admin = (model: Model, message: AdminBackup.Message): Return => {
   const next = AdminBackup.update(model.admin, message)
   const changed = { ...model, admin: next.state }
+
   if (next.request === undefined) return { model: changed }
 
   return { model: changed, outMessage: OutMessage.Admin({ request: next.request }) }

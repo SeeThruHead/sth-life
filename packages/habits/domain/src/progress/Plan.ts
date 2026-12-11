@@ -73,6 +73,7 @@ const clearOf = (moving: Moving, day: Day): boolean =>
 
 const isOpen = (moving: Moving, after: Day, day: Day): boolean => {
   if (day <= after) return false
+
   if (moving.deferred.includes(day)) return false
 
   return clearOf(moving, day)
@@ -86,6 +87,7 @@ const moveFrom =
     const owed = days.length - kept.length
     const last = latest(kept) ?? moving.before ?? undefined
     const open = weekOf(moving.start).filter((day) => isOpen(moving, deferred, day))
+
     const options = Array.from({ length: owed + 1 }, (_, fewer) => owed - fewer).reduce<
       ReadonlyArray<ReadonlyArray<Day>>
     >(
@@ -95,6 +97,7 @@ const moveFrom =
           : choose(open, count).filter((each) => spacedFrom(each, last, moving.member.restDays + 1)),
       []
     )
+
     const pick = seed(`${moving.member.id}|${moving.start}|${deferred}`) % options.length
 
     return [...kept, ...options.filter((_, index) => index === pick).flat()]
@@ -144,6 +147,7 @@ type Option = { readonly offsets: Offsets; readonly labels: ReadonlyArray<number
 
 const countsUpTo = (caps: ReadonlyArray<number>, total: number): ReadonlyArray<ReadonlyArray<number>> => {
   const [cap, ...rest] = caps
+
   if (cap === undefined) return total === 0 ? [[]] : []
 
   return Array.from({ length: Math.min(cap, total) + 1 }, (_, taken) => taken).flatMap((taken) =>
@@ -194,10 +198,12 @@ const optionsFor = (spacing: Spacing, start: Day, chain: Joint, total: number): 
 
 const pickJoint = (spacing: Spacing, start: Day, chain: Joint): ReadonlyArray<Option> => {
   const most = spacing.members.reduce((sum, member) => sum + member.perWeek, 0)
+
   const options = Array.from({ length: most + 1 }, (_, fewer) => most - fewer).reduce<ReadonlyArray<Option>>(
     (chosen, total) => (chosen.length > 0 ? chosen : optionsFor(spacing, start, chain, total)),
     []
   )
+
   const pick = seed(`${spacing.id}|${start}`) % options.length
 
   return options.filter((_, index) => index === pick)
@@ -224,6 +230,7 @@ const added = (plans: ReadonlyArray<Planned>, id: HabitId, day: Day): ReadonlyAr
 
 const movedAlone = (group: Group, plans: ReadonlyArray<Planned>, member: Member, deferred: Day) => {
   const others = plans.filter((plan) => plan.id !== member.id).flatMap((plan) => plan.days)
+
   const moving: Moving = {
     member: { ...member, restDays: Math.max(member.restDays, group.spacing.restDays) },
     start: group.start,
@@ -247,12 +254,15 @@ const handedOver = (
   day: Day
 ): ReadonlyArray<Planned> | undefined => {
   const later = nextAfter(plans, to, day)
+
   if (later === undefined) {
     const taken = added(plans, to.id, day)
 
     return keepsRest(group, to, daysFor(taken, to.id)) ? movedAlone(group, taken, from, day) : undefined
   }
+
   const traded = swapped(swapped(plans, from.id, day, later), to.id, later, day)
+
   if (!keepsRest(group, from, daysFor(traded, from.id))) return undefined
 
   return keepsRest(group, to, daysFor(traded, to.id)) ? traded : undefined
@@ -277,17 +287,22 @@ const handOn =
   (group: Group, day: Day, putOff: ReadonlyArray<Member>) =>
   (state: Handing): Handing => {
     const holder = state.holder
+
     if (holder === undefined) return state
+
     if (!putOff.includes(holder)) return { ...state, holder: undefined }
+
     const takers = group.spacing.members
       .filter((member) => !state.held.includes(member))
       .filter((member) => day >= member.trackedSince)
       .toSorted(soonest(state.plans, day))
+
     const handed = takers.flatMap((taker) => {
       const plans = handedOver(group, state.plans, holder, taker, day)
 
       return plans === undefined ? [] : [{ taker, plans }]
     })[0]
+
     if (handed === undefined) return { ...state, plans: movedAlone(group, state.plans, holder, day), holder: undefined }
 
     return { plans: handed.plans, holder: handed.taker, held: [...state.held, handed.taker] }
@@ -318,6 +333,7 @@ const extendJoint =
           spacing.members.map((member, index) => ({ id: member.id, start, days: daysOf(start, option, index) }))
         )
       )
+
     const newest = picked.flatMap(({ id, days }) => days.slice(-1).map((day) => [id, day] as const))
 
     return {
@@ -333,16 +349,19 @@ const together = (
   deferrals: Deferrals
 ): ReadonlyMap<HabitId, ReadonlyMap<Day, ReadonlyArray<Day>>> => {
   const begins = weekStart(spacing.startsOn)
+
   const before = spacing.members.map((member) => {
     const own = [...alone(member, through, deferrals(member.id))].filter(([start]) => start < begins)
 
     return { member, own, last: latest(own.flatMap(([, days]) => days)) }
   })
+
   const opened: Joint = {
     lasts: new Map(before.flatMap(({ member, last }) => (last === null ? [] : [[member.id, last] as const]))),
     last: latest(before.flatMap(({ last }) => (last === null ? [] : [last]))),
     planned: before.flatMap(({ member, own }) => own.map(([start, days]) => ({ id: member.id, start, days })))
   }
+
   const { planned } = startsBetween(begins, through).reduce(extendJoint(spacing, deferrals), opened)
 
   return new Map(
@@ -369,6 +388,7 @@ export const canDefer = (rules: Rules, day: Day, deferrals: Deferrals): boolean 
   if (rules.kind !== "do") return false
   const start = weekStart(day)
   const planned = assigned(rules, start, deferrals)
+
   if (!planned.includes(day)) return false
 
   return assigned(rules, start, adding(deferrals, rules.id, day)).length === planned.length

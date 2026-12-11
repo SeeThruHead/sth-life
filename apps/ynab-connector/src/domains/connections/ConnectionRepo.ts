@@ -8,6 +8,7 @@ export const Stored = Schema.Struct({
   sealedToken: Schema.String,
   connectedAt: Schema.String
 })
+
 export type Stored = typeof Stored.Type
 
 const Row = Schema.Struct({

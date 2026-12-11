@@ -79,6 +79,7 @@ describe("the plan, worked through", () => {
   it("a bill is paid first from the money already in its budget categories, earliest due first, and only the rest from cash", () => {
     const rent = bill(1, "Rent", 1000, { fundedFrom: ["c-rent"] })
     const phone = bill(2, "Phone", 150, { categoryId: "c-phone" })
+
     const result = plan(
       input({
         schedule: undefined,
@@ -92,6 +93,7 @@ describe("the plan, worked through", () => {
         ])
       })
     )
+
     const paid = movements(result).flatMap(({ day: on, movement }) =>
       movement._tag === "Paid" ? [[on, movement.label, movement.amount]] : []
     )
@@ -130,8 +132,10 @@ describe("the plan, worked through", () => {
       cadence: { _tag: "Biweekly", from: day("2026-10-30") },
       balance: { amount: dollars(2000), asOf: today }
     })
+
     const payoff = wish(1, "Pay off the loan", 0, { cost: { _tag: "PaysOff", expenseId: car.id } })
     const result = plan(input({ expenses: [car], wishes: [payoff, wish(2, "Electric board", 5800)] }))
+
     const carPayments = movements(result).filter(
       ({ movement }) => movement._tag === "Paid" && movement.expenseId === car.id
     )
@@ -226,6 +230,7 @@ describe("the plan, worked through", () => {
         ]
       })
     )
+
     const early = movements(result).filter(
       ({ day: when, movement }) => when < "2027-01-01" && movement._tag === "Saved" && movement.label === "FHSA 2027"
     )
@@ -299,6 +304,7 @@ describe("the plan, worked through", () => {
   it("a debt with nothing left owing is never charged, and paying it off costs nothing", () => {
     const cleared = bill(1, "Old loan", 300, { kind: "debt", balance: { amount: dollars(0), asOf: today } })
     const untracked = bill(2, "Gym", 50)
+
     const result = plan(
       input({
         schedule: undefined,
@@ -306,6 +312,7 @@ describe("the plan, worked through", () => {
         wishes: [wish(1, "Cancel the gym", 0, { cost: { _tag: "PaysOff", expenseId: untracked.id } })]
       })
     )
+
     const charged = movements(result).flatMap(({ movement }) => (movement._tag === "Paid" ? [movement.label] : []))
 
     expect(charged).toEqual([])
@@ -315,6 +322,7 @@ describe("the plan, worked through", () => {
 
   it("money for bills due before the next pay is kept back, so saving never overdraws", () => {
     const rent = bill(1, "Rent", 1140, { cadence: { _tag: "Monthly", day: DayOfMonth.make(1) } })
+
     const result = plan(
       input({
         cash: dollars(0),
@@ -349,6 +357,7 @@ describe("the plan, worked through", () => {
       amounts: [{ from: day("2026-01-01"), amount: dollars(192.34) }],
       startsOn: day("2026-01-01")
     }
+
     const refund: Income = {
       ...gig,
       estimate: true,
@@ -357,6 +366,7 @@ describe("the plan, worked through", () => {
       cadence: { _tag: "Once", day: day("2026-12-15") },
       amounts: [{ from: day("2026-01-01"), amount: dollars(8432) }]
     }
+
     const result = plan(input({ schedule: undefined, incomes: [gig, refund], until: day("2026-12-31") }))
     const earned = movements(result).filter(({ movement }) => movement._tag === "Income")
 
@@ -407,9 +417,12 @@ const inputs = fc
         ...(spec.balance === undefined ? {} : { balance: { amount: dollars(spec.balance), asOf: today } })
       })
     )
+
     const debts = expenses.filter((expense) => expense.balance !== undefined)
+
     const debtOf = (spec: (typeof drawn.wishes)[number]) =>
       spec.paysOff === undefined ? undefined : debts[spec.paysOff % Math.max(1, debts.length)]
+
     const wishes = drawn.wishes.map((spec, index) => {
       const debt = debtOf(spec)
       const claimed = drawn.wishes.slice(0, index).some((earlier) => debt !== undefined && debtOf(earlier) === debt)
@@ -435,6 +448,7 @@ const inputs = fc
 
 const signed = (movement: Movement): number => {
   if (movement._tag === "Income" || movement._tag === "Returned") return movement.amount
+
   if (movement._tag === "Paid" || movement._tag === "Saved") return -movement.amount
 
   return 0
@@ -445,6 +459,7 @@ describe("the plan, for any money", { timeout: 30_000 }, () => {
     fc.assert(
       fc.property(inputs, (drawn) => {
         const result = plan(drawn)
+
         const closing = result.ledger.reduce<number>((cash, entry) => {
           const expected = entry.movements.reduce((total, movement) => total + signed(movement), cash)
           expect(entry.cash).toBe(expected)
@@ -461,6 +476,7 @@ describe("the plan, for any money", { timeout: 30_000 }, () => {
     fc.assert(
       fc.property(inputs, (drawn) => {
         const result = plan(drawn)
+
         const paid = movements(result).flatMap(({ day: on, movement }) =>
           movement._tag === "Paid" ? [{ on, movement }] : []
         )
@@ -488,7 +504,9 @@ describe("the plan, for any money", { timeout: 30_000 }, () => {
         movements(result).forEach(({ day: on, movement }) => {
           if (movement._tag !== "Saved" || movement.amount === 0) return
           const receiver = drawn.wishes.find((each) => each.id === movement.wishId)
+
           if (receiver === undefined || receiver.deadline !== undefined) return
+
           const earlier = drawn.wishes.filter(
             (each) => each.priority < receiver.priority && kindOf(each) === kindOf(receiver)
           )

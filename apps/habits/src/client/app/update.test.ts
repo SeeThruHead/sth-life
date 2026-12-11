@@ -148,6 +148,7 @@ describe("signing in", () => {
 
   it("submits credentials, then loads everything once signed in", () => {
     const signedOut = update(phone, Message.SignedOut()).model
+
     const filled = run(signedOut, [
       Message.GotAuth({ message: Auth.Message.ChangedUsername({ value: "Shane" }) }),
       Message.GotAuth({ message: Auth.Message.ChangedPassword({ value: "x" }) }),
@@ -188,6 +189,7 @@ describe("today", () => {
 
   it("on an earlier day, a tap or a slip is logged for that day", () => {
     const yesterday = addDays(Sample.today, -1)
+
     const back = run(loadedOn(phone), [
       Message.GotToday({ message: Today.Message.PressedEarlier() }),
       Message.GotToday({ message: Today.Message.KeyedRow({ id: stretch.id, key: "Delete", avoid: false }) }),
@@ -223,6 +225,7 @@ describe("today", () => {
   it("holding an avoided habit records a slip on a clean day and takes it back on a slipped one", () => {
     const doomscrolling = required(Sample.habits.find((habit) => habit.name === "Doomscrolling"))
     const sugar = required(Sample.habits.find((habit) => habit.name === "No sugar"))
+
     const held = run(loadedOn(phone), [
       Message.GotToday({ message: Today.Message.KeyedRow({ id: doomscrolling.id, key: "Enter", avoid: true }) }),
       Message.GotToday({ message: Today.Message.KeyedRow({ id: sugar.id, key: "Enter", avoid: true }) })
@@ -236,10 +239,12 @@ describe("today", () => {
   it("the phone's store and its connection drive what the app shows, and say when it is offline", () => {
     const offline = update(loadedOn(phone), Message.ConnectionChanged({ online: false }))
     const tapped = { ...data.counts, counts: [{ habitId: stretch.id, day: Sample.today, count: Count.make(1) }] }
+
     const changed = update(
       offline.model,
       Message.StoreChanged({ catalogue: data.catalogue, counts: tapped, boards: data.boards })
     )
+
     const back = update(changed.model, Message.ConnectionChanged({ online: true }))
     const fromPhone = update(phone, Message.LoadedOffline({ data }))
 
@@ -270,6 +275,7 @@ describe("today", () => {
 
   describe("putting a habit off", () => {
     const laundry = required(Sample.habits.find((habit) => habit.name === "Laundry"))
+
     const weekly = required(
       Array.from({ length: 60 }, (_, index) => ({
         ...laundry,
@@ -277,13 +283,16 @@ describe("today", () => {
         name: HabitName.make("Swim")
       })).find((habit) => progressFor(data.counts, { habits: [habit], groups: [] })(habit).canDefer)
     )
+
     const withWeekly = { ...data, catalogue: { ...data.catalogue, habits: [...data.catalogue.habits, weekly] } }
     const loaded = update(phone, Message.Loaded({ data: withWeekly })).model
+
     const deferredRow = (model: Model, id: HabitId) =>
       required(todayRows(sessionOf(model).data).find((row) => row.id === id)).deferred
 
     it("a finger moving over a row it has already let go of changes nothing, so the page doesn't redraw", () => {
       const swiped = run(loaded, swipe(weekly.id))
+
       const again = update(
         swiped.model,
         Message.GotToday({ message: Today.Message.MovedRow({ id: weekly.id, x: 50, y: 300 }) })
@@ -303,6 +312,7 @@ describe("today", () => {
 
     it('choosing "Take back putting it off" in the menu takes the deferral back, and opening the habit goes to its page', () => {
       const swiped = run(loaded, swipe(weekly.id))
+
       const held = run(swiped.model, [
         Message.GotToday({ message: Today.Message.PressedMenu({ id: weekly.id }) }),
         Message.GotToday({ message: Today.Message.TouchedMenu() }),
@@ -312,11 +322,13 @@ describe("today", () => {
       assert.isFalse(deferredRow(held.model, weekly.id))
       assert.deepStrictEqual(names(held), ["Defer"])
       assert.deepInclude(required(held.commands?.[0]).args ?? {}, { habitId: weekly.id, undo: true })
+
       const opened = run(swiped.model, [
         Message.GotToday({ message: Today.Message.PressedMenu({ id: weekly.id }) }),
         Message.GotToday({ message: Today.Message.TouchedMenu() }),
         Message.GotToday({ message: Today.Message.ChoseAction({ id: weekly.id, action: "OpenHabit" }) })
       ])
+
       assert.strictEqual(sessionOf(opened.model).page, "habits")
     })
 
@@ -331,6 +343,7 @@ describe("today", () => {
 
     it("on an earlier day, a hold on a habit deferred today undoes a tap, not the deferral", () => {
       const swiped = run(loaded, swipe(weekly.id))
+
       const back = run(swiped.model, [
         Message.GotToday({ message: Today.Message.PressedEarlier() }),
         Message.GotToday({ message: Today.Message.KeyedRow({ id: weekly.id, key: "Backspace", avoid: false }) })
@@ -342,6 +355,7 @@ describe("today", () => {
     it("in a group, deferring hands today to the next habit, and deferring that one puts both back", () => {
       const sample = Sample.grouped(defaultPreferences.appearance)
       const inGroup = sample.catalogue.groups.flatMap((group) => group.habitIds)
+
       const grouped = {
         ...sample,
         catalogue: {
@@ -351,12 +365,15 @@ describe("today", () => {
           )
         }
       }
+
       const start = update(phone, Message.Loaded({ data: grouped })).model
       const groupIds = grouped.catalogue.groups.flatMap((group) => group.habitIds)
+
       const dueInGroup = (model: Model) =>
         todayRows(sessionOf(model).data)
           .filter((row) => groupIds.includes(row.id) && row.due)
           .map((row) => row.id)
+
       const first = required(dueInGroup(start)[0])
       const once = run(start, swipe(first))
       const second = required(dueInGroup(once.model).find((id) => id !== first))
@@ -376,6 +393,7 @@ describe("today", () => {
     const undone = run(loadedOn(phone), [
       Message.GotToday({ message: Today.Message.KeyedRow({ id: meditate.id, key: "Backspace", avoid: false }) })
     ])
+
     const nothing = run(loadedOn(phone), [
       Message.GotToday({ message: Today.Message.KeyedRow({ id: stretch.id, key: "Delete", avoid: false }) })
     ])
@@ -391,6 +409,7 @@ describe("today", () => {
         loadedOn(phone),
         Message.GotToday({ message: Today.Message.PressedRow({ id: stretch.id, at: 5, x: 0, y: 0, avoid: false }) })
       )
+
       const timer = required(pressed.commands?.[0])
       const fiber = yield* Effect.forkChild(timer.effect.pipe(Effect.provide(clients)))
       yield* TestClock.adjust("450 millis")
@@ -418,6 +437,7 @@ describe("habits", () => {
       Message.GotHabits({ message: Habits.Message.GotEditor({ message: Editor.Message.SteppedWeight({ by: 1 }) }) }),
       Message.GotHabits({ message: Habits.Message.Saved() })
     ])
+
     const created = run(loadedOn(phone), [
       Message.GotHabits({ message: Habits.Message.StartedNew() }),
       Message.GotHabits({
@@ -425,6 +445,7 @@ describe("habits", () => {
       }),
       Message.GotHabits({ message: Habits.Message.Saved() })
     ])
+
     const replaced = update(
       saved.model,
       Message.HabitSaved({ habit: { ...stretch, name: HabitName.make("Long stretch") } })
@@ -466,6 +487,7 @@ describe("habits", () => {
       Message.GotHabits({ message: Habits.Message.ChangedCategoryName({ name: "Fitness" }) }),
       Message.GotHabits({ message: Habits.Message.SavedCategory() })
     ])
+
     const category = required(Sample.categories[0])
     const created = update(drafting.model, Message.CategoryCreated({ category })).model
 
@@ -479,12 +501,15 @@ describe("groups", () => {
   it("saving a group sends it and keeps the saved group; removing one drops it straight away", () => {
     const loaded = update(phone, Message.Loaded({ data: Sample.grouped(defaultPreferences.appearance) })).model
     const workouts = required(sessionOf(loaded).data.catalogue.groups[0])
+
     const saved = run(loaded, [
       Message.GotHabits({ message: Habits.Message.OpenedGroup({ id: workouts.id }) }),
       Message.GotHabits({ message: Habits.Message.SavedGroup() })
     ])
+
     const renamed = { ...workouts, name: GroupName.make("Training") }
     const kept = update(saved.model, Message.GroupSaved({ group: renamed })).model
+
     const removed = run(loaded, [
       Message.GotHabits({ message: Habits.Message.OpenedGroup({ id: workouts.id }) }),
       Message.GotHabits({ message: Habits.Message.RemovedGroup() })
@@ -504,10 +529,12 @@ describe("settings", () => {
   it("checks notifications and admin rights once the first load lands, and sends the browser's answers to the server", () => {
     const first = update(phone, Message.Loaded({ data }))
     const again = update(first.model, Message.Loaded({ data }))
+
     const checked = update(
       first.model,
       Message.GotSettings({ message: Settings.Message.GotPushCheck({ state: "off", key: "BKey" }) })
     ).model
+
     const settings = (message: Settings.Message) => update(checked, Message.GotSettings({ message }))
 
     assert.deepStrictEqual(names(first), ["LoadRewards", "CheckPush", "CheckAdmin"])
@@ -522,6 +549,7 @@ describe("settings", () => {
       loadedOn(phone),
       Message.GotSettings({ message: Settings.Message.ChosePalette({ palette: "dusk" }) })
     )
+
     const preferences = sessionOf(chosen.model).data.profile.profile.preferences
 
     assert.strictEqual(preferences.appearance.palette, "dusk")
@@ -538,11 +566,13 @@ describe("settings", () => {
       Message.GotSettings({ message: Settings.Message.ChangedTokenName({ name: "Codex" }) }),
       Message.GotSettings({ message: Settings.Message.CreatedToken() })
     ])
+
     const token = {
       ...required(data.profile.tokens[0]),
       name: ApiTokenName.make("Codex"),
       id: required(data.profile.tokens[0]).id
     }
+
     const created = update(named.model, Message.TokenCreated({ secret: "s3cret", token })).model
     const revoked = update(created, Message.GotSettings({ message: Settings.Message.RevokedToken({ id: token.id }) }))
 
@@ -568,6 +598,7 @@ describe("settings", () => {
     const loaded = loadedOn(phone)
     const admin = (message: AdminBackup.Message) => inSettings(loaded, Settings.Message.Admin({ message }))
     const confirming = admin(AdminBackup.Message.GotFile({ file: "{}", summary: { tables: 1, rows: 2 } })).model
+
     const confirm = update(
       confirming,
       Message.GotSettings({ message: Settings.Message.Admin({ message: AdminBackup.Message.ConfirmedRestore() }) })
@@ -590,10 +621,12 @@ describe("dashboards", () => {
   it("rearranging saves the board, and the saved board replaces it", () => {
     const board = required(data.boards[0])
     const tile = required(board.tiles[0])
+
     const removed = update(
       loadedOn(desk),
       Message.GotDashboard({ message: Dashboard.Message.RemovedTile({ key: tile.key }) })
     )
+
     const shown = Option.getOrThrow(currentBoard(sessionOf(removed.model)))
     const saved = update(removed.model, Message.BoardSaved({ board })).model
 
@@ -634,6 +667,7 @@ describe("dashboards", () => {
       loadedOn(desk),
       Message.Navigated({ page: "board", board: BoardId.make("01900000-0000-7000-8000-0000000000ff") })
     ).model
+
     const empty = update(desk, Message.Loaded({ data: { ...data, boards: [] } })).model
 
     assert.strictEqual(Option.getOrThrow(currentBoard(sessionOf(elsewhere))).id, required(data.boards[0]).id)
@@ -669,11 +703,13 @@ describe("layout", () => {
       const overview = { unavailable: null, rewards: [] }
       const ready = loadedOn(phone)
       const withRewards = update(ready, Message.RewardsLoaded({ overview })).model
+
       const saved = run(withRewards, [
         Message.GotHabits({ message: Habits.Message.OpenedHabit({ id: meditate.id }) }),
         Message.GotHabits({ message: Habits.Message.SettingUpReward() }),
         Message.GotHabits({ message: Habits.Message.SavedReward({ habitId: meditate.id }) })
       ])
+
       const changed = update(withRewards, Message.RewardsChanged())
       const offline = yield* (changed.commands?.[0]?.effect ?? Effect.die("no command")).pipe(Effect.provide(clients))
 
@@ -681,9 +717,11 @@ describe("layout", () => {
       assert.deepStrictEqual(sessionOf(withRewards).ui.rewards, overview)
       assert.deepStrictEqual(names(saved), ["StartReward"])
       const rewardId = RewardId.make("01900000-0000-7000-8000-000000000001")
+
       const sheet = run(withRewards, [
         Message.GotHabits({ message: Habits.Message.OpenedHabit({ id: meditate.id }) })
       ]).model
+
       assert.deepStrictEqual(
         names(
           run(sheet, [

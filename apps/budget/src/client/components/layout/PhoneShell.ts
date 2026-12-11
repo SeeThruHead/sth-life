@@ -107,6 +107,7 @@ const addButton = <M>(h: HtmlBuilder<M>, add: { readonly label: string; readonly
 
 const tabsWith = <M, const A extends string>(h: HtmlBuilder<M>, props: PhoneShellProps<M, A>): ReadonlyArray<Html> => {
   const tabs = props.tabs.map((tab) => tabButton(h, props, tab))
+
   if (props.add === undefined) return tabs
   const half = Math.ceil(tabs.length / 2)
 

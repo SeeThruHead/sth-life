@@ -26,16 +26,21 @@ describe("budgeting ahead", () => {
         const user = yield* signedIn
         const run = asActor(user)
         yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
         const chequing = yield* Configuration.openAccount
           .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true, balance: dollars(5000) })
           .pipe(run)
+
         const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+
         const insurance = yield* Configuration.addCategory
           .run({ groupId: bills.id, name: CategoryName.make("Insurance") })
           .pipe(run)
+
         const takeout = yield* Configuration.addCategory
           .run({ groupId: bills.id, name: CategoryName.make("Takeout") })
           .pipe(run)
+
         const ready = (month: Month) =>
           budgetView(Option.some(month)).pipe(
             run,
@@ -71,11 +76,13 @@ describe("budgeting ahead", () => {
           .pipe(run)
         const covered = yield* Effect.all([ready(october), ready(november)])
         const heldAfter = yield* held(october)
+
         const monthView = (month: Month) =>
           budgetView(Option.some(month)).pipe(
             run,
             Effect.map((view) => Option.getOrThrow(view).month)
           )
+
         const after = yield* Effect.all({ october: monthView(october), november: monthView(november) })
 
         assert.deepStrictEqual(

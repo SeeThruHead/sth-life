@@ -38,6 +38,7 @@ const run = (messages: ReadonlyArray<Message>, model: Model = initial): Return =
 
 const lineOf = (model: Model, index: number) => {
   const line = tableFrom(data, model).groups.flatMap((group) => group.categories)[index]
+
   if (line === undefined) throw new Error("no such line")
 
   return line
@@ -66,6 +67,7 @@ describe("budget page", () => {
       Message.CheckedRow({ categoryId: groceries }),
       Message.CheckedGroup({ groupId: flexible })
     ]).model
+
     expect(group.selected).toHaveLength(4)
     expect(tableFrom(data, group).checked).toBe("some")
     expect(tableFrom(data, group).groups.map((line) => line.checked)).toEqual(["none", "all", "none", "none"])
@@ -156,23 +158,29 @@ describe("budget page", () => {
   it("an unchanged amount, an untouched or cleared cell, or nonsense closes the cell without sending anything, and escape cancels", () => {
     const untouched = run([Message.StartedAssigning({ categoryId: groceries }), Message.Saved()])
     expect(untouched.outMessage).toBeUndefined()
+
     const cleared = run([
       Message.StartedAssigning({ categoryId: groceries }),
       Message.Typed({ text: " " }),
       Message.Saved()
     ])
+
     expect(cleared.outMessage).toBeUndefined()
+
     const same = run([
       Message.StartedAssigning({ categoryId: groceries }),
       Message.Typed({ text: "500" }),
       Message.Saved()
     ])
+
     expect(same.outMessage).toBeUndefined()
+
     const nonsense = run([
       Message.StartedAssigning({ categoryId: groceries }),
       Message.Typed({ text: "/0" }),
       Message.Saved()
     ])
+
     expect(nonsense.outMessage).toBeUndefined()
     expect(nonsense.model.opened._tag).toBe("Closed")
     const cancelled = run([Message.StartedAssigning({ categoryId: groceries }), Message.Cancelled()])
@@ -200,6 +208,7 @@ describe("budget page", () => {
       Message.StartedRenaming({ categoryId: coffee }),
       Message.PressedHide({ categoryId: coffee })
     ])
+
     expect(hidden.outMessage).toEqual(OutMessage.SetHidden({ categoryId: coffee, hidden: true }))
     expect([hidden.model.opened._tag, hidden.model.selected]).toEqual(["Closed", []])
     const toggled = run([Message.ToggledHidden()], hidden.model)
@@ -216,6 +225,7 @@ describe("budget page", () => {
       Message.Typed({ text: "🍕 Pizza" }),
       Message.Saved()
     ])
+
     expect(added.outMessage).toEqual(OutMessage.AddCategory({ groupId: flexible, name: CategoryName.make("🍕 Pizza") }))
     const open = run([Message.StartedAdding({ groupId: flexible })]).model
     expect(tableFrom(data, open).groups[1]?.adding._tag).toBe("Some")
@@ -253,12 +263,15 @@ describe("budget page", () => {
     expect(run([Message.ShowedMoveMoney({ categoryId: Sample.categoryId(1) })], moving).model.opened._tag).toBe(
       "Closed"
     )
+
     const unnamed = {
       ...data,
       month: { ...data.month, spending: [{ categoryId: coffee, payee: "", amount: dollars(-3) }] }
     }
+
     const coffeeLine = tableFrom(unnamed, run([Message.ShowedActivity({ categoryId: coffee })]).model).groups[1]
       ?.categories[2]
+
     expect(coffeeLine?.opened).toEqual({
       _tag: "Activity",
       total: "-$38.00",
@@ -322,6 +335,7 @@ describe("budget page", () => {
   it("quick filters and the search narrow the table; an empty result says why", () => {
     const names = (model: Model) =>
       tableFrom(data, model).groups.flatMap((group) => group.categories.map((line) => line.name))
+
     expect(overspentOf(data)).toBe(3)
     expect(names(run([Message.ChoseFilter({ filter: "overspent" })]).model)).toEqual([
       "⚡ Electricity",
@@ -409,15 +423,19 @@ describe("budget page", () => {
     })
     const editing = run([Message.StartedTarget()], chosen).model
     expect(inspectorFrom(data, editing)).toMatchObject({ single: Option.some({ target: { _tag: "Editing" } }) })
+
     const wrong = run(
       [Message.GotTarget({ message: TargetMessage.TypedAmount({ text: "x" }) }), Message.SavedTarget()],
       editing
     )
+
     expect(wrong.outMessage).toBeUndefined()
+
     const saved = run(
       [Message.GotTarget({ message: TargetMessage.TypedAmount({ text: "450" }) }), Message.SavedTarget()],
       wrong.model
     )
+
     expect(saved.outMessage).toEqual(
       OutMessage.SaveTarget({
         categoryId: gifts,
@@ -467,6 +485,7 @@ describe("budget page", () => {
     expect(inspectorFrom(data, full)).toMatchObject({
       single: Option.some({ target: { tone: "good", stillNeeded: Option.none() } })
     })
+
     const nearly = {
       ...data,
       month: {
@@ -476,7 +495,9 @@ describe("budget page", () => {
         )
       }
     }
+
     expect(inspectorFrom(nearly, half)).toMatchObject({ single: Option.some({ target: { tone: "warn" } }) })
+
     const free = {
       ...data,
       groups: data.groups.map((group) => ({
@@ -488,6 +509,7 @@ describe("budget page", () => {
         )
       }))
     }
+
     expect(inspectorFrom(free, full)).toMatchObject({
       single: Option.some({ target: { progress: 0, label: "Custom Target" } })
     })
@@ -495,11 +517,13 @@ describe("budget page", () => {
 
   it("a note is kept while typing and saved on leaving; changing the selection starts the inspector fresh", () => {
     const gifts = Sample.categoryId(13)
+
     const typing = run([
       Message.CheckedRow({ categoryId: gifts }),
       Message.ToggledSection({ section: "notes" }),
       Message.TypedNote({ text: "Mom" })
     ]).model
+
     expect(inspectorFrom(data, typing)).toMatchObject({ single: Option.some({ notesOpen: true, note: "Mom" }) })
     const left = run([Message.LeftNote()], typing)
     expect(left.outMessage).toEqual(OutMessage.SaveNote({ categoryId: gifts, note: "Mom" }))
@@ -528,10 +552,12 @@ describe("budget page", () => {
 
   it("dragging moves a category before another, to the top of a group, or moves a whole group, and dims what's dragged", () => {
     const startedCategory = run([Message.StartedDrag({ drag: { _tag: "Category", categoryId: coffee } })]).model
+
     const over = run(
       [Message.DraggedOver({ drop: { _tag: "Category", categoryId: groceries, groupId: flexible } })],
       startedCategory
     ).model
+
     expect(
       run([Message.DraggedOver({ drop: { _tag: "Category", categoryId: groceries, groupId: flexible } })], over).model
     ).toBe(over)
@@ -542,16 +568,20 @@ describe("budget page", () => {
       OutMessage.MoveCategory({ categoryId: coffee, groupId: flexible, before: groceries })
     )
     expect(dropped.model.dragging).toEqual(Option.none())
+
     const toGroup = run(
       [Message.DraggedOver({ drop: { _tag: "Group", groupId: bills } }), Message.Dropped()],
       startedCategory
     )
+
     expect(toGroup.outMessage).toEqual(OutMessage.MoveCategory({ categoryId: coffee, groupId: bills, before: rent }))
+
     const emptyGroup = {
       groups: [...data.groups, { id: Sample.groupId(9), name: GroupName.make("Empty"), hidden: false, categories: [] }],
       month: data.month,
       ahead: []
     }
+
     expect(
       update(
         update(
@@ -656,11 +686,13 @@ describe("moving money from the available badge", () => {
       })
     )
     const nothing = run([Message.ShowedMoveMoney({ categoryId: Sample.categoryId(1) }), Message.Saved()])
+
     const itself = run([
       Message.ShowedMoveMoney({ categoryId: groceries }),
       Message.ChoseMoveOther({ key: groceries }),
       Message.Saved()
     ])
+
     expect([nothing.outMessage, itself.outMessage]).toEqual([undefined, undefined])
     expect(run([Message.ChoseMoveOther({ key: groceries })]).model).toEqual(initial)
     expect(lineOf(run([Message.ShowedMoveMoney({ categoryId: groceries })]).model, 4).opened).toMatchObject({
@@ -670,6 +702,7 @@ describe("moving money from the available badge", () => {
 })
 
 const opened = (state: Return) => state.model.opened
+
 const moves = (state: Return) =>
   state.outMessage?._tag === "Cover" ? state.outMessage.moves.map((move) => [move.from, move.to, move.amount]) : []
 
@@ -739,12 +772,14 @@ describe("covering overspending", () => {
     const later = { ...data, ahead: Sample.ahead }
     const step = (state: Model, by: -1 | 1) => update(state, Message.SteppedCoverMonth({ step: by }), later).model
     const shown = (state: Model) => coverFrom(later, state)
+
     const labels = (state: Model) =>
       Option.map(shown(state), (panel) =>
         panel.groups
           .filter((group) => group.group !== "Selected")
           .flatMap((group) => group.items.map((entry) => entry.label))
       )
+
     const panel = update(initial, Message.PressedCoverAll(), later).model
     const march = step(panel, 1)
     const april = step(march, 1)
@@ -784,10 +819,12 @@ describe("covering overspending", () => {
     expect(update(panel, Message.Covered(), later).outMessage).toMatchObject({ fromMonth: null })
 
     const spent = { ...later, ahead: Sample.ahead.filter((held) => held.month !== "2026-04") }
+
     const broke = {
       ...later,
       month: { ...later.month, leftover: dollars(0), inflows: dollars(0), categories: [] }
     }
+
     expect(coverFrom(broke, panel)).toMatchObject(
       Option.some({ any: false, empty: "Nothing in February 2026 has money to cover with. Try a later month." })
     )
@@ -800,6 +837,7 @@ describe("covering overspending", () => {
       ...data,
       ahead: [{ month: Month.make("2026-03"), categoryId: Sample.categoryId(99), has: dollars(5) }]
     }
+
     expect(coverFrom(unknown, update(panel, Message.SteppedCoverMonth({ step: 1 }), unknown).model)).toMatchObject(
       Option.some({ any: false, empty: "Nothing is assigned in March 2026 to cover with." })
     )
@@ -807,6 +845,7 @@ describe("covering overspending", () => {
 
   it("on a phone a swipe left goes to the next month and right to the one before, and in the cover panel it steps the month to cover from", () => {
     const later = { ...data, ahead: Sample.ahead }
+
     const swiped = (from: Model, startX: number, endX: number) =>
       update(
         update(from, Message.StartedSwipe({ x: startX, y: 300 }), later).model,
@@ -863,17 +902,20 @@ describe("covering overspending", () => {
         )
       }
     }
+
     const panel = update(initial, Message.PressedCoverAll(), broke)
     const pressed = update(panel.model, Message.Covered(), broke)
     expect([pressed.outMessage, pressed.model.opened._tag]).toEqual([undefined, "Covering"])
     expect(coverFrom(broke, panel.model)).toMatchObject(
       Option.some({ any: false, shown: "", chosen: "", giving: "$0.00" })
     )
+
     const searchingBroke = update(
       update(panel.model, Message.OpenedCoverPicker(), broke).model,
       Message.SearchedCover({ text: "x" }),
       broke
     ).model
+
     expect(update(searchingBroke, Message.ChoseFirstCover({ orClose: false }), broke).model).toEqual(searchingBroke)
     expect(coverFrom(data, initial)).toEqual(Option.none())
     expect(update(initial, Message.OpenedCoverPicker(), data).model.opened).toEqual({ _tag: "Closed" })

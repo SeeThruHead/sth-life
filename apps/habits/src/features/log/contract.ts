@@ -64,6 +64,7 @@ export const Counts = Schema.Struct({
   counts: Schema.Array(DayCount),
   deferred: Schema.optionalKey(Schema.Array(DeferredDay))
 })
+
 export type Counts = typeof Counts.Type
 
 export const GetCounts = Action.query("GetCounts", {
@@ -88,6 +89,7 @@ export const PendingEntry = Schema.Union([
   Schema.TaggedStruct("Defer", Recorded),
   Schema.TaggedStruct("Undefer", Recorded)
 ])
+
 export type PendingEntry = typeof PendingEntry.Type
 
 export const SyncResult = Schema.Struct({
@@ -95,6 +97,7 @@ export const SyncResult = Schema.Struct({
   applied: Schema.Boolean,
   reason: Schema.NullOr(Schema.String)
 })
+
 export type SyncResult = typeof SyncResult.Type
 
 export const SyncEntries = Action.command("SyncEntries", {

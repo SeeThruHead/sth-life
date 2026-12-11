@@ -29,22 +29,28 @@ const reward = Workflow.make(
   Schema.Struct({ name: Schema.String }),
   Effect.fnUntraced(function* (input: { readonly name: string }, steps: Workflow.Steps) {
     const world = yield* counters
+
     const held = yield* steps.step(
       "hold",
       Schema.Finite,
       Ref.modify(world, (now) => [now.holds + 1, { ...now, holds: now.holds + 1 }])
     )
+
     const score = yield* steps.waitFor("score", `score:${input.name}`, Schema.Finite)
     yield* steps.step(
       "pay",
       Schema.String,
       Effect.gen(function* () {
         const now = yield* Ref.get(world)
+
         if (now.dieOnPay) return yield* Effect.die("the payer crashed")
+
         if (now.failPays > 0) {
           yield* Ref.update(world, (state) => ({ ...state, failPays: state.failPays - 1 }))
+
           return yield* new Boom({ what: "YNAB is busy" })
         }
+
         const note = `${input.name} ${score === 1 ? "treat" : "saving"} after hold ${held}`
         yield* Ref.update(world, (state) => ({ ...state, paid: [...state.paid, note] }))
 

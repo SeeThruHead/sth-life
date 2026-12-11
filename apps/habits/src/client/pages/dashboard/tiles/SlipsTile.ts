@@ -9,6 +9,7 @@ import type { View } from "../data.ts"
 
 export const SlipsTile = <M>(h: HtmlBuilder<M>, view: View): ReadonlyArray<Html> => {
   const avoided = view.data.habits.filter((habit) => habit.kind === "avoid")
+
   if (avoided.length === 0)
     return [
       TileHeader(h, { title: "Avoiding", note: "slips per week" }),

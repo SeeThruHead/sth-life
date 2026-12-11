@@ -116,6 +116,7 @@ export const PureBudgetPage = ({
     setCollapsed((prev) => {
       const next = new Set(prev)
       next.has(id) ? next.delete(id) : next.add(id)
+
       return next
     })
   }
@@ -132,8 +133,11 @@ export const PureBudgetPage = ({
       if (searchQuery.trim()) {
         if (!cat.name.toLowerCase().includes(searchQuery.toLowerCase())) return false
       }
+
       const row = getCategoryRow(cat.name)
+
       if (!row) return filter === "all"
+
       switch (filter) {
         case "underfunded":
           return cat.target != null && row.budgeted < cat.target.targetAmount

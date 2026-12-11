@@ -9,6 +9,7 @@ const inspector = (page: Page) => page.getByLabel("Inspector").first()
 
 const closeSheet = async (page: Page) => {
   const sheet = page.getByRole("dialog", { name: "Inspector" })
+
   if ((await sheet.count()) > 0) await sheet.getByRole("button", { name: "Close inspector" }).click()
   await expect(sheet).toHaveCount(0)
 }
@@ -31,6 +32,7 @@ When(
       .click()
     await inspector(page).getByRole("group", { name: "Target kind" }).getByRole("button", { name: kind }).click()
     await inspector(page).getByRole("textbox", { name: "Target amount" }).fill(amount)
+
     if (kind === "Yearly") await inspector(page).getByLabel("Target date").fill("2026-12-31")
     await inspector(page).getByRole("button", { name: "Save Target" }).click()
     await expect(inspector(page).getByRole("button", { name: "Save Target" })).toHaveCount(0)

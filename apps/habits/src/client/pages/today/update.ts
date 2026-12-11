@@ -29,6 +29,7 @@ const Press = Schema.Struct({
   avoid: Schema.Boolean,
   outcome: Outcome
 })
+
 type Press = typeof Press.Type
 
 export const Model = Schema.Struct({
@@ -38,6 +39,7 @@ export const Model = Schema.Struct({
   menu: Schema.Option(HabitId),
   menuReady: Schema.Boolean
 })
+
 export type Model = typeof Model.Type
 
 export type Bounds = { readonly today: Day; readonly from: Day }
@@ -75,6 +77,7 @@ export const Message = defineMessageUnion({
   PressedLater: {},
   PressedToday: {}
 })
+
 export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
@@ -86,15 +89,20 @@ export const OutMessage = defineMessageUnion({
   OpenHabit: { id: HabitId },
   AddHabit: {}
 })
+
 export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
 
 const outcomeOf = (id: HabitId, action: RowAction): OutMessage => {
   if (action === "PutOff") return OutMessage.Deferred({ id })
+
   if (action === "TakeBackPutOff") return OutMessage.Undeferred({ id })
+
   if (action === "MarkDone") return OutMessage.Logged({ id })
+
   if (action === "Undo") return OutMessage.Undone({ id })
+
   if (action === "OpenHabit") return OutMessage.OpenHabit({ id })
 
   return OutMessage.Slipped({ id })
@@ -118,7 +126,9 @@ const settled = (model: Model, press: Press, outcome: Press["outcome"]): Model =
 
 export const shown = (model: Model, bounds: Bounds): Day => {
   const day = Option.getOrElse(model.day, () => bounds.today)
+
   if (isAfter(bounds.from, day)) return bounds.from
+
   if (isAfter(day, bounds.today)) return bounds.today
 
   return day
@@ -128,7 +138,9 @@ export const isToday = (model: Model, bounds: Bounds): boolean => shown(model, b
 
 const movedTo = (model: Model, bounds: Bounds, by: number): Model => {
   const day = addDays(shown(model, bounds), by)
+
   if (isAfter(bounds.from, day)) return model
+
   if (isAfter(day, bounds.today)) return model
 
   return { ...model, day: day === bounds.today ? Option.none() : Option.some(day) }
@@ -196,7 +208,9 @@ const menuPressed = (model: Model, id: HabitId): Model => ({
 
 const tapped = (model: Model, id: HabitId, avoid: boolean): Return => {
   if (wasSettled(model, id)) return { model: released(model) }
+
   if (Option.isSome(model.menu)) return { model: { ...released(model), menu: Option.none() } }
+
   if (avoid) return { model: released(model) }
 
   return { model: released(model), outMessage: OutMessage.Logged({ id }) }
@@ -205,6 +219,7 @@ const tapped = (model: Model, id: HabitId, avoid: boolean): Return => {
 const keyed = (model: Model, id: HabitId, key: string, avoid: boolean): Return => {
   if (key === "Enter" || key === " ")
     return { model, outMessage: avoid ? OutMessage.Slipped({ id }) : OutMessage.Logged({ id }) }
+
   if (key === "Backspace" || key === "Delete") return { model, outMessage: OutMessage.Undone({ id }) }
 
   return { model }

@@ -71,7 +71,9 @@ const caption = (model: Props, values: ReadonlyArray<DayScore>): string => {
   const weekly = isWeekly(model.ui.weeks) ? ". Each dot is a week." : ""
   const tracked = Progress.trackedDays(lastDays(values, window))
   const before = Progress.trackedDays(lastDays(beforeLast(values, window), window))
+
   if (tracked < window) return `since tracking began, ${dayCount(tracked)}${weekly}`
+
   if (before < window) return `over the last ${model.ui.weeks} weeks${weekly}`
   const delta = (Progress.windowScore(values, window) ?? 0) - (Progress.previousWindowScore(values, window) ?? 0)
 

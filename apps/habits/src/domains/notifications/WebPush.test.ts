@@ -13,6 +13,7 @@ const bytesOf = (text: string) => owned(Result.getOrThrow(Base64Url.decode(text)
 
 const hkdf = async (salt: Uint8Array<ArrayBuffer>, material: Uint8Array<ArrayBuffer>, info: string, length: number) => {
   const key = await subtle.importKey("raw", material, "HKDF", false, ["deriveBits"])
+
   const bits = await subtle.deriveBits(
     { name: "HKDF", hash: "SHA-256", salt, info: new TextEncoder().encode(info) },
     key,
@@ -32,18 +33,23 @@ const decrypt = (browser: Browser, body: Uint8Array<ArrayBuffer>) =>
     const serverPublic = body.slice(21, 21 + idLength)
     const sealed = body.slice(21 + idLength)
     const serverKey = await subtle.importKey("raw", serverPublic, { name: "ECDH", namedCurve: "P-256" }, false, [])
+
     const shared = new Uint8Array(
       await subtle.deriveBits({ name: "ECDH", public: serverKey }, browser.pair.privateKey, 256)
     )
+
     const info = Uint8Array.from([
       ...new TextEncoder().encode("WebPush: info\0"),
       ...browser.publicBytes,
       ...serverPublic
     ])
+
     const key = await subtle.importKey("raw", shared, "HKDF", false, ["deriveBits"])
+
     const material = new Uint8Array(
       await subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: browser.secret, info }, key, 256)
     )
+
     const contentKey = await hkdf(salt, material, "Content-Encoding: aes128gcm\0", 16)
     const nonce = await hkdf(salt, material, "Content-Encoding: nonce\0", 12)
     const aes = await subtle.importKey("raw", contentKey, "AES-GCM", false, ["decrypt"])
@@ -55,9 +61,11 @@ const decrypt = (browser: Browser, body: Uint8Array<ArrayBuffer>) =>
 const verify = (keys: WebPush.VapidKeys, token: string) =>
   Effect.promise(async () => {
     const [header = "", claims = "", signature = ""] = token.split(".")
+
     const key = await subtle.importKey("raw", bytesOf(keys.publicKey), { name: "ECDSA", namedCurve: "P-256" }, false, [
       "verify"
     ])
+
     const valid = await subtle.verify(
       { name: "ECDSA", hash: "SHA-256" },
       key,
@@ -135,14 +143,17 @@ describe("WebPush", () => {
   it.effect("refuses keys a browser could not have made", () =>
     Effect.gen(function* () {
       const browser = yield* aBrowser
+
       const shortSecret = {
         ...browser.subscription,
         keys: { ...browser.subscription.keys, auth: PushKey.make("AAAA") }
       }
+
       const badPoint = { ...browser.subscription, keys: { ...browser.subscription.keys, p256dh: PushKey.make("AAAA") } }
 
       const short = yield* WebPush.checkKeys(shortSecret).pipe(Effect.flip)
       const bad = yield* WebPush.checkKeys(badPoint).pipe(Effect.flip)
+
       const garbled = yield* WebPush.checkKeys({
         ...browser.subscription,
         keys: { ...browser.subscription.keys, auth: PushKey.make("A") }

@@ -62,6 +62,7 @@ export const pageFrom = (source: Source, at: At): Page => ({
 
 const nameOf = (page: Page, transaction: { readonly assignment: Assignment }): CategoryCell => {
   const assignment = transaction.assignment
+
   switch (assignment._tag) {
     case "None":
       return { _tag: "Needs" }
@@ -92,6 +93,7 @@ const matches = (page: Page, query: string, transaction: Transaction): boolean =
 
 export const rowsOf = (page: Page, ui: Model): ReadonlyArray<Transaction> => {
   const query = ui.search.trim().toLowerCase()
+
   const own = Option.match(page.accountId, {
     onNone: () => page.transactions,
     onSome: (accountId) => page.transactions.filter((transaction) => transaction.accountId === accountId)
@@ -300,6 +302,7 @@ const balanceOf = (page: Page) => {
     onNone: () => page.accounts.map((account) => account.id),
     onSome: (accountId) => [accountId]
   })
+
   const each = ids.map((accountId) => balancesOf(page.transactions, accountId))
 
   return {

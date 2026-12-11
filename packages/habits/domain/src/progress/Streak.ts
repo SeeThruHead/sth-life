@@ -13,7 +13,9 @@ const failing = new Set(["Missed", "Partial", "Slipped", "Untracked"])
 
 const verdict = (rules: Rules, judgement: Judgement, isToday: boolean): Verdict => {
   const tag = judgement._tag
+
   if (holding.has(tag)) return "holds"
+
   if (!failing.has(tag)) return "passes"
 
   return isToday && rules.kind === "do" ? "passes" : "breaks"

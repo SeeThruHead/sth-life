@@ -128,6 +128,7 @@ const bodies: { readonly [path: string]: unknown } = {
 
 const fake = Effect.gen(function* () {
   const seen = yield* Ref.make<ReadonlyArray<string>>([])
+
   const answer = Effect.fn(function* (request: HttpClientRequest.HttpClientRequest, url: URL) {
     yield* Ref.update(seen, (all) => [
       ...all,
@@ -139,6 +140,7 @@ const fake = Effect.gen(function* () {
 
     return HttpClientResponse.fromWeb(request, new Response(JSON.stringify(payload), { status }))
   })
+
   const client = HttpClient.make(answer)
 
   return { seen, layer: YnabClient.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, client))) }
@@ -150,6 +152,7 @@ describe("the YNAB client", () => {
     () =>
       Effect.gen(function* () {
         const { seen, layer } = yield* fake
+
         const read = Effect.gen(function* () {
           const ynab = yield* YnabClient
 
@@ -164,6 +167,7 @@ describe("the YNAB client", () => {
             spent: ynab.transactions("secret", plan, "2026-10-01")
           })
         }).pipe(Effect.provide(layer))
+
         const { plans, groups, accounts, month, months, scheduled, october, spent } = yield* read
 
         assert.strictEqual(plans[0]?.name, "PAYEE")
@@ -209,6 +213,7 @@ describe("the YNAB client", () => {
   it.effect("a refused request fails with YNAB's status and message", () =>
     Effect.gen(function* () {
       const { layer } = yield* fake
+
       const error = yield* Effect.flip(
         Effect.gen(function* () {
           const ynab = yield* YnabClient
@@ -242,7 +247,9 @@ describe("the YNAB client", () => {
                 )
               )
         )
+
         const layer = YnabClient.layer.pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, client)))
+
         const failures = yield* Effect.gen(function* () {
           const ynab = yield* YnabClient
 
@@ -279,11 +286,13 @@ const scheduledOne = {
 
 const writer = Effect.gen(function* () {
   const seen = yield* Ref.make<ReadonlyArray<string>>([])
+
   const answer = Effect.fn(function* (request: HttpClientRequest.HttpClientRequest, url: URL) {
     const body = request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : ""
     yield* Ref.update(seen, (all) => [...all, `${request.method} ${url.pathname} ${body}`])
     const gone = url.pathname.endsWith("/scheduled_transactions/gone")
     const status = request.method === "POST" ? 201 : gone ? 404 : 200
+
     const payload = gone
       ? { error: { id: "404", name: "not_found", detail: "Not found" } }
       : { data: { scheduled_transaction: scheduledOne, category: { id: "c-new" }, category_group: { id: "g-new" } } }
@@ -301,6 +310,7 @@ describe("writing to YNAB", () => {
   it.effect("sets and clears targets, and creates, moves, reads back and deletes scheduled transactions", () =>
     Effect.gen(function* () {
       const { seen, layer } = yield* writer
+
       const purchase = {
         account_id: "a1",
         date: "2026-11-13",
@@ -310,6 +320,7 @@ describe("writing to YNAB", () => {
         frequency: "never" as const,
         payee_name: "Tablet"
       }
+
       const results = yield* Effect.gen(function* () {
         const ynab = yield* YnabClient
         yield* ynab.setTarget("secret", plan, "c9", { amount: 2203100, date: "2026-11-13" })
@@ -345,6 +356,7 @@ describe("writing to YNAB", () => {
   it.effect("creates a category group and a category, and sets what a category has assigned for a month", () =>
     Effect.gen(function* () {
       const { seen, layer } = yield* writer
+
       const made = yield* Effect.gen(function* () {
         const ynab = yield* YnabClient
         const group = yield* ynab.createCategoryGroup("secret", plan, "Wish Farm")

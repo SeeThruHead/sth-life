@@ -31,7 +31,9 @@ const outcome = <E extends { readonly _tag: string }, R>(entry: PendingEntry, at
 
 const attempt = (entry: PendingEntry) => {
   if (entry._tag === "Log") return outcome(entry, logTap(entry))
+
   if (entry._tag === "UndoLast") return outcome(entry, undoLastTap(entry))
+
   if (entry._tag === "Defer") return outcome(entry, deferTap(entry))
 
   return outcome(entry, undeferTap(entry))

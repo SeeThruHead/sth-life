@@ -128,6 +128,7 @@ const arrowed =
   <M>(months: CoverMonths<M>) =>
   (key: string): Option.Option<M> => {
     if (key === "ArrowLeft") return months.earlier
+
     if (key === "ArrowRight") return months.later
 
     return Option.none()

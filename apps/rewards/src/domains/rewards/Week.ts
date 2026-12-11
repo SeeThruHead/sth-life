@@ -17,6 +17,7 @@ export const Held = Schema.Struct({
   wishName: Schema.NullOr(Schema.String),
   note: Schema.NullOr(Schema.String)
 })
+
 export type Held = typeof Held.Type
 
 export const Settled = Schema.Struct({
@@ -24,6 +25,7 @@ export const Settled = Schema.Struct({
   to: Schema.NullOr(WishKind),
   wishName: Schema.NullOr(Schema.String)
 })
+
 export type Settled = typeof Settled.Type
 
 export const nothingHeld = (note: string): Held => ({ amount: 0, wishName: null, note })
@@ -50,10 +52,14 @@ const stuck = (run: RunState): boolean => run.status === "retrying" || run.statu
 
 export const weekViewOf = (run: RunState): WeekView => {
   const amount = run.held?.amount ?? 0
+
   if (run.settled?.to != null)
     return view(run, { state: run.settled.to, amount, wishName: run.settled.wishName, note: null })
+
   if (stuck(run)) return view(run, { state: "stuck", amount, wishName: null, note: firstLine(run.lastError) })
+
   if (run.held === null) return view(run, { state: "holding", amount, wishName: null, note: null })
+
   if (amount === 0) return view(run, { state: "nothing", amount, wishName: null, note: run.held.note })
 
   return view(run, { state: "waiting", amount, wishName: run.held.wishName, note: null })

@@ -126,6 +126,7 @@ describe("admitting test runs across processes", () => {
     writeFileSync(join(dir, "10.grant"), "5")
     mkdirSync(join(dir, "11.grant"))
     writeFileSync(join(dir, "note.txt"), "ignored")
+
     const admission = await admit(
       2,
       "node",
@@ -142,6 +143,7 @@ describe("admitting test runs across processes", () => {
   it("waits for another run being admitted, and breaks a lock left behind for over ten seconds", async () => {
     const dir = folder()
     mkdirSync(join(dir, "lock"))
+
     const busy = await admit(
       1,
       "node",
@@ -149,8 +151,10 @@ describe("admitting test runs across processes", () => {
       probe(),
       clockFrom(performance.timeOrigin + performance.now())
     )
+
     mkdirSync(join(dir, "lock"))
     utimesSync(join(dir, "lock"), 1, 1)
+
     const stale = await admit(
       1,
       "node",
@@ -181,6 +185,7 @@ describe("the real clock and machine", () => {
   it("waits while the lock's place holds something that isn't a lock, until it is cleared", async () => {
     const dir = folder()
     symlinkSync(join(dir, "nowhere"), join(dir, "lock"))
+
     const admission = await admit(
       1,
       "node",
@@ -246,11 +251,13 @@ describe("recording an admission", () => {
   it("asks for a browser suite's or a fixed suite's workers, records it, and can be turned off", async () => {
     const dir = folder()
     const asked = MutableRef.make<ReadonlyArray<readonly [number, string]>>([])
+
     const admitting = (want: number, kind: string) => {
       MutableRef.update(asked, (calls) => [...calls, [want, kind] as const])
 
       return Promise.resolve(admission)
     }
+
     const environment = { CI_REPORTS: dir, MOON_PROJECT_ID: "budget", MOON_TASK_ID: "test-components" }
 
     await governed({ test: { name: "components", browser: { enabled: true } } }, environment, admitting)

@@ -21,6 +21,7 @@ export type Short = { readonly category: Category; readonly shortfall: Shortfall
 export const shortIn = (data: Data, scope: CategoryId | null): ReadonlyArray<Short> =>
   categoriesOf(data.groups).flatMap((category) => {
     const available = monthOf(data.month, category.id).available
+
     if (available >= 0) return []
 
     return inScope(scope, category.id)
@@ -77,6 +78,7 @@ export type Cover = { readonly moves: ReadonlyArray<CoverMove>; readonly done: b
 export const covered = (data: Data, scope: CategoryId | null, at: Month | null, key: string): Cover => {
   const shortfalls = shortfallsIn(data, scope)
   const source = chosenSource(data, at, key)
+
   if (source === undefined) return { moves: [], done: false }
   const moves = coverMoves(shortfalls, endOf(source.key), source.has)
   const given = moves.reduce((total, move) => total + move.amount, 0)

@@ -18,6 +18,7 @@ export const Catalogue = Schema.Struct({
   habits: Schema.Array(Habit),
   groups: Schema.Array(Group)
 })
+
 export type Catalogue = typeof Catalogue.Type
 
 export const CreateCategory = Action.command("CreateCategory", {

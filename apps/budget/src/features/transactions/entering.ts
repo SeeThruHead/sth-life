@@ -16,6 +16,7 @@ const enterBudget = Effect.fnUntraced(
     const transactions = yield* Transactions
     const owner = yield* (yield* Budgets).ownerOf(budgetId)
     const copy = yield* (yield* Ynab).copy(owner)
+
     if (Option.exists(copy, (found) => found.budgetId === budgetId)) return
     const clock = yield* identity.dayClock(owner)
     const now = yield* DateTime.now
@@ -30,6 +31,7 @@ const enterBudget = Effect.fnUntraced(
 
 export const enterEveryBudget = Effect.gen(function* () {
   const log = yield* EventLog
+
   const budgets = (yield* log.storesWith("v1.BudgetCreated")).flatMap((id) =>
     Option.toArray(Schema.decodeOption(BudgetId)(id))
   )

@@ -36,6 +36,7 @@
       }
     ],
     "sth/no-gen-wrapper": "error",
+    "sth/require-readable-spacing": "error",
     "house/days-from-clock": "error",
     "house/boundaries": "error",
     "house/shared-logic": "warn",

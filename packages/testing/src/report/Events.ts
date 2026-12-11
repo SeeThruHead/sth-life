@@ -94,9 +94,11 @@ const rerunFlakes = (tasks: ReadonlyArray<TaskRun>, prior: ReadonlyArray<Prior>)
   const proven = new Set(
     tasks.filter((task) => !task.cached && task.status === "passed").map((task) => `${task.app}:${task.task}`)
   )
+
   const reported = new Set(prior.filter((event) => event.kind === "flake" && event.how === "rerun").map(key))
   const failures = prior.filter((event) => event.kind === "test_failure" && proven.has(`${event.app}:${event.task}`))
   const fresh = new Map(failures.filter((event) => !reported.has(key(event))).map((event) => [key(event), event]))
+
   return [...fresh.values()].map((event) => flakeEvent("rerun", located(event)))
 }
 

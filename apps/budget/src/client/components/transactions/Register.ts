@@ -635,8 +635,11 @@ const keys =
   <M>(props: RegisterProps<M>, held: boolean) =>
   (key: string): Option.Option<M> => {
     const messages = props.messages
+
     if (key === "Shift") return Option.some(messages.holdKey("shift", held))
+
     if (toggleKeys.has(key)) return Option.some(messages.holdKey("toggle", held))
+
     if (picking(props)) return Option.none()
 
     return key === "Escape" && held ? Option.some(messages.escape) : Option.none()
@@ -662,7 +665,9 @@ const editorKeys =
   <M>(messages: RegisterMessages<M>, editor: EditorView) =>
   (key: string): Option.Option<M> => {
     if (editor.picking !== null) return Option.none()
+
     if (key === "Escape") return Option.some(messages.editor.cancel)
+
     if (key !== "Enter") return Option.none()
 
     return Option.some(messages.editor.save)
@@ -860,6 +865,7 @@ const shareChip = <M>(h: HtmlBuilder<M>, share: SplitShareView): Html =>
 
 const splitLines = <M>(h: HtmlBuilder<M>, props: RegisterProps<M>, editor: EditorView): ReadonlyArray<Html> => {
   if (props.compact) return phoneSplit(h, props, editor)
+
   if (!editor.splitting) return []
 
   return [

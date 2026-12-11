@@ -27,6 +27,7 @@ describe("income vs expense page", () => {
   it("amounts read as money, losses are marked, months are short, and the savings ratio is a percent", () => {
     const january = Month.make("2026-01")
     const february = Month.make("2026-02")
+
     const report = incomeExpense(
       [january, february],
       [{ month: january, key: acme, amount: dollars(1000) }],
@@ -34,6 +35,7 @@ describe("income vs expense page", () => {
       [{ id: bills, name: "Bills", categories: [{ id: rent, name: "Rent" }] }],
       () => "ACME"
     )
+
     const shown = incomeExpenseProps(report, { collapsed: [bills] })
 
     expect(shown.months).toEqual(["Jan 2026", "Feb 2026"])
@@ -52,6 +54,7 @@ describe("income vs expense page", () => {
 describe("income vs expense from the budget", () => {
   it("sets income from the register against each category's spending, month by month", () => {
     const food = CategoryId.make("01900000-0000-7000-8000-c00000000021")
+
     const fromBudget = incomeExpenseFrom({
       firstMonth: Month.make("2026-10"),
       today: Day.make("2026-10-24"),

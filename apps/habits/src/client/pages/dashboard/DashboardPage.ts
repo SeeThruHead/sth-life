@@ -47,6 +47,7 @@ const tile = (h: HtmlBuilder<Message>, props: Props, view: View, spec: TileSpec)
 
 const adder = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> => {
   if (!props.ui.editing) return []
+
   if (!props.ui.adding) return [AddTileButton(h, { onPress: Message.ToggledAdding() })]
 
   return [

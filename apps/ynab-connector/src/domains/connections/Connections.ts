@@ -29,9 +29,11 @@ export class Connections extends Context.Service<
 
       const connect = Effect.fn("Connections.connect")(function* (person: Person, token: string) {
         const plans = yield* ynab.plans(token).pipe(Effect.mapError(refused))
+
         const plan = yield* Effect.fromOption(Option.fromNullishOr(latestPlan(plans))).pipe(
           Effect.mapError(() => new BudgetRefused({ reason: "that YNAB account has no budgets" }))
         )
+
         const sealedToken = yield* vault.seal(token).pipe(Effect.mapError(refused))
         const now = yield* DateTime.now
         const connectedAt = DateTime.formatIso(now)
@@ -52,9 +54,11 @@ export class Connections extends Context.Service<
 
       const open = Effect.fn("Connections.open")(function* (person: Person) {
         const found = yield* repo.find(person)
+
         const stored = yield* Effect.fromOption(found).pipe(
           Effect.mapError(() => new BudgetRefused({ reason: "no YNAB account is connected" }))
         )
+
         const token = yield* vault.open(stored.sealedToken).pipe(Effect.mapError(refused))
 
         return { token, planId: stored.planId }

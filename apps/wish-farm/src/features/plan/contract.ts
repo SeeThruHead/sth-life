@@ -42,6 +42,7 @@ export const PlanView = Schema.Struct({
   allocation: Allocation,
   unmatched: Schema.Array(TaggedPurchase)
 })
+
 export type PlanView = typeof PlanView.Type
 
 export { ForecastView }

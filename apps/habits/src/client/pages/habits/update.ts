@@ -19,6 +19,7 @@ import * as GroupEditor from "./editor/group.ts"
 const categoryForm = Form.make({ name: CategoryNameInput })
 
 const CategoryDraft = Schema.Struct({ name: Form.Text, hue: Hue })
+
 type CategoryDraft = typeof CategoryDraft.Type
 
 export const Model = Schema.Struct({
@@ -28,6 +29,7 @@ export const Model = Schema.Struct({
   choosingGroup: Schema.Boolean,
   reward: Schema.Option(RewardDraft)
 })
+
 export type Model = typeof Model.Type
 
 export const initial: Model = {
@@ -70,6 +72,7 @@ export const Message = defineMessageUnion({
   CancelledReward: {},
   StoppedReward: { rewardId: RewardId }
 })
+
 export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
@@ -84,6 +87,7 @@ export const OutMessage = defineMessageUnion({
   ChangeReward: { rewardId: RewardId, amount: Cents },
   StopReward: { rewardId: RewardId }
 })
+
 export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
@@ -104,6 +108,7 @@ const opened = (model: Model, context: Context, id: HabitId): Model => ({
 const saving = (draft: Editor.Draft, config: HabitConfig): { readonly outMessage?: OutMessage } => {
   if (draft.habitId === null) return { outMessage: OutMessage.CreateHabit({ config }) }
   const patch = draft.original === null ? config : changes(draft.original, config)
+
   if (isEmptyPatch(patch)) return {}
 
   return { outMessage: OutMessage.UpdateHabit({ habitId: draft.habitId, patch }) }
@@ -217,6 +222,7 @@ const joined = (model: Model, context: Context, id: GroupId): Return => {
 
 const leaving = (group: Group, habitId: HabitId): OutMessage => {
   const rest = group.habitIds.filter((id) => id !== habitId)
+
   if (rest.length < 2) return OutMessage.RemoveGroup({ groupId: group.id })
 
   return OutMessage.SaveGroup({

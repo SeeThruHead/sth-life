@@ -9,6 +9,7 @@ export const YnabCopy = Schema.Struct({
   problem: Schema.NullOr(Schema.String),
   copy: Schema.NullOr(CopyState)
 })
+
 export type YnabCopy = typeof YnabCopy.Type
 
 export const GetYnabCopy = Action.query("GetYnabCopy", {

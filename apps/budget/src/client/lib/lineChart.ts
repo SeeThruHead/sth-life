@@ -18,12 +18,14 @@ export const lines = (series: ReadonlyArray<ReadonlyArray<number>>, size: Size, 
   const count = Math.max(...series.map((line) => line.length), 1)
   const x = (index: number) => rounded(((index + 0.5) / count) * size.width)
   const flat = (value: number) => `M 0 ${y(value)} H ${size.width}`
+
   const path = (line: ReadonlyArray<number>) =>
     line.length === 1
       ? flat(Math.max(...line))
       : line
           .map((value, index) => {
             if (index === 0) return `M ${x(index)} ${y(value)}`
+
             if (steps) return `H ${x(index)} V ${y(value)}`
 
             return `L ${x(index)} ${y(value)}`

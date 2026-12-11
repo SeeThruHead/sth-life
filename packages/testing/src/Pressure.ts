@@ -33,9 +33,11 @@ export const defaultLimits: Limits = { peakUsedPercent: 90, worstMemoryPressure:
 export const sampleOf = (line: string): Sample | undefined => {
   const [at, available, ...rest] = line.split("|")
   const [cpu, memory, io] = rest
+
   if (at === undefined || available === undefined) return undefined
   const seconds = Number(at)
   const kilobytes = Number(available)
+
   if (!Number.isFinite(seconds) || !Number.isFinite(kilobytes) || kilobytes <= 0) return undefined
 
   return {
@@ -56,6 +58,7 @@ export const summarize = (text: string, totalMb: number, waits: ReadonlyArray<nu
 
     return sample === undefined ? [] : [sample]
   })
+
   const lowest = samples.reduce((least, sample) => Math.min(least, sample.availableMb), totalMb)
   const first = samples[0]?.at ?? 0
   const last = samples.at(-1)?.at ?? first

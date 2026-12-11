@@ -15,6 +15,7 @@ export const Model = Schema.Struct({
   ynabToken: Form.Text,
   ynabWorking: Schema.Boolean
 })
+
 export type Model = typeof Model.Type
 
 export const initial: Model = { ...startForm.blank, ...ynabForm.blank, creating: false, ynabWorking: false }
@@ -29,6 +30,7 @@ export const Message = defineMessageUnion({
   PressedConnectYnab: {},
   PressedStartCopy: {}
 })
+
 export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
@@ -36,6 +38,7 @@ export const OutMessage = defineMessageUnion({
   ConnectYnab: { token: Schema.String },
   StartYnabCopy: {}
 })
+
 export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>

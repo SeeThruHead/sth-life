@@ -42,9 +42,11 @@ const nameForm = Form.make({ name: CategoryNameInput })
 const groupForm = Form.make({ name: GroupNameInput })
 
 export const Filter = Schema.Literals(["all", "overspent", "underfunded", "available"])
+
 export type Filter = typeof Filter.Type
 
 export const AssignTab = Schema.Literals(["auto", "manually"])
+
 export type AssignTab = typeof AssignTab.Type
 
 export const Opened = Schema.Union([
@@ -65,9 +67,11 @@ export const Opened = Schema.Union([
   Schema.TaggedStruct("Breakdown", {}),
   Schema.TaggedStruct("AssignMenu", { tab: AssignTab })
 ])
+
 export type Opened = typeof Opened.Type
 
 export const Section = Schema.Literals(["target", "auto", "notes"])
+
 export type Section = typeof Section.Type
 
 export const Inspector = Schema.Struct({
@@ -75,26 +79,31 @@ export const Inspector = Schema.Struct({
   editing: Schema.Option(TargetDraft),
   note: Schema.Option(Schema.String)
 })
+
 export type Inspector = typeof Inspector.Type
 
 const freshInspector: Inspector = { closed: ["notes"], editing: Option.none(), note: Option.none() }
 
 export const Saving = Schema.NullOr(Schema.Literals(["opened", "target"]))
+
 export type Saving = typeof Saving.Type
 
 export const Scope = Schema.Literals(["all", "selected"])
+
 export type Scope = typeof Scope.Type
 
 export const Drag = Schema.Union([
   Schema.TaggedStruct("Group", { groupId: CategoryGroupId }),
   Schema.TaggedStruct("Category", { categoryId: CategoryId })
 ])
+
 export type Drag = typeof Drag.Type
 
 export const Drop = Schema.Union([
   Schema.TaggedStruct("Group", { groupId: CategoryGroupId }),
   Schema.TaggedStruct("Category", { categoryId: CategoryId, groupId: CategoryGroupId })
 ])
+
 export type Drop = typeof Drop.Type
 
 export const Model = Schema.Struct({
@@ -111,6 +120,7 @@ export const Model = Schema.Struct({
   swipe: Schema.Option(Point),
   saving: Saving
 })
+
 export type Model = typeof Model.Type
 
 export const initial: Model = {
@@ -192,9 +202,11 @@ export const Message = defineMessageUnion({
   Dropped: {},
   EndedDrag: {}
 })
+
 export type Message = typeof Message.Type
 
 export const Move = Schema.Struct({ from: Budgeted, to: Budgeted, amount: MovedAmount })
+
 export type Move = typeof Move.Type
 
 export { AutoAssign }
@@ -217,6 +229,7 @@ export const OutMessage = defineMessageUnion({
   MoveGroup: { groupId: CategoryGroupId, before: Schema.NullOr(CategoryGroupId) },
   MoveCategory: { categoryId: CategoryId, groupId: CategoryGroupId, before: Schema.NullOr(CategoryId) }
 })
+
 export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
@@ -236,6 +249,7 @@ const keptOpen = (model: Model, saving: Exclude<Saving, null>, outMessage: OutMe
 
 const closedAfterSave = (model: Model): Model => {
   if (model.saving === "opened") return { ...model, opened: closed, saving: null }
+
   if (model.saving === "target")
     return { ...model, inspector: { ...model.inspector, editing: Option.none() }, saving: null }
 
@@ -267,6 +281,7 @@ const range = (data: Data, anchor: CategoryId, target: CategoryId): ReadonlyArra
 
 const clicked = (model: Model, data: Data, categoryId: CategoryId): Model => {
   const anchor = model.selected[0]
+
   if (!model.shift || anchor === undefined) return { ...model, selected: [categoryId] }
 
   return { ...model, selected: [anchor, ...without(range(data, anchor, categoryId), anchor)] }
@@ -274,6 +289,7 @@ const clicked = (model: Model, data: Data, categoryId: CategoryId): Model => {
 
 const checkedGroup = (model: Model, data: Data, groupId: CategoryGroupId): Model => {
   const ids = groupIds(data, groupId)
+
   if (isAllSelected(model, ids)) return { ...model, selected: model.selected.filter((id) => !ids.includes(id)) }
 
   return { ...model, selected: [...model.selected, ...ids.filter((id) => !model.selected.includes(id))] }
@@ -286,6 +302,7 @@ const toggledAllGroups = (model: Model, data: Data): Model =>
 
 const typed = (model: Model, text: string): Model => {
   const opened = model.opened
+
   switch (opened._tag) {
     case "Renaming":
       return { ...model, opened: nameForm.edit(opened, "name", text) }
@@ -328,7 +345,9 @@ const assigned = (model: Model, data: Data, opened: Extract<Opened, { readonly _
   const current = monthOf(data.month, opened.categoryId).assigned
   const amount = assignedFrom(opened.text, current)
   const next = { ...model, opened: closed }
+
   if (opened.text.trim() === "") return { model: next }
+
   if (Option.isNone(amount) || amount.value === current) return { model: next }
 
   return keptOpen(model, "opened", OutMessage.Assign({ categoryId: opened.categoryId, amount: amount.value }))
@@ -336,6 +355,7 @@ const assigned = (model: Model, data: Data, opened: Extract<Opened, { readonly _
 
 const saved = (model: Model, data: Data): Return => {
   const opened = model.opened
+
   switch (opened._tag) {
     case "Renaming":
       return named(model, opened, (name) => OutMessage.Rename({ categoryId: opened.categoryId, name }))
@@ -362,6 +382,7 @@ const renaming = (model: Model, data: Data, categoryId: CategoryId): Model => {
 
 const sameToggle = (model: Model, categoryId: CategoryId): Model => {
   const opened = model.opened
+
   if (opened._tag === "Activity" && opened.categoryId === categoryId) return opening(model, closed)
 
   return opening(model, { _tag: "Activity", categoryId })
@@ -375,6 +396,7 @@ const choseSource = (model: Model, key: string): Model =>
 const steppedCover = (model: Model, data: Data, step: -1 | 1): Model => {
   if (model.opened._tag !== "Covering") return model
   const at = steppedFrom(coverMonths(data), model.opened.at ?? data.month.month, step)
+
   if (at === undefined) return model
 
   return {
@@ -385,11 +407,14 @@ const steppedCover = (model: Model, data: Data, step: -1 | 1): Model => {
 
 const swiped = (model: Model, data: Data, end: Point): Return => {
   const ended = { ...model, swipe: Option.none() }
+
   const step: SwipeStep = Option.match(model.swipe, {
     onNone: (): SwipeStep => 0,
     onSome: (start) => swipeOf(start, end)
   })
+
   if (step === 0) return { model: ended }
+
   if (model.opened._tag === "Covering") return { model: steppedCover(ended, data, step) }
 
   return { model: ended, outMessage: OutMessage.StepMonth({ step }) }
@@ -400,9 +425,11 @@ const coverPicker = (model: Model, picking: boolean, query: string): Model =>
 
 const firstCover = (model: Model, data: Data, orClose: boolean): Model => {
   if (model.opened._tag !== "Covering") return model
+
   if (model.opened.query === "") return orClose ? coverPicker(model, false, "") : model
   const { at, query, from } = model.opened
   const first = coverGroups(data, at, query, chosenSource(data, at, from)?.key ?? "")[0]?.items[0]
+
   if (first !== undefined) return choseSource(model, first.value)
 
   return orClose ? coverPicker(model, false, "") : model
@@ -410,10 +437,13 @@ const firstCover = (model: Model, data: Data, orClose: boolean): Model => {
 
 const coveredOut = (model: Model, data: Data): Return => {
   const opened = model.opened
+
   if (opened._tag !== "Covering") return { model }
   const cover = covered(data, opened.scope, opened.at, opened.from)
   const next = cover.done ? opening(model, closed) : { ...model, opened: { ...opened, from: "" } }
+
   if (cover.moves.length === 0) return { model: next }
+
   const outMessage = OutMessage.Cover({
     moves: cover.moves.map((move) => ({ ...move, amount: MovedAmount.make(move.amount) })),
     fromMonth: opened.at
@@ -424,8 +454,10 @@ const coveredOut = (model: Model, data: Data): Return => {
 
 const movingOpen = (model: Model, data: Data, categoryId: CategoryId): Model => {
   const opened = model.opened
+
   if (opened._tag === "Moving" && opened.categoryId === categoryId) return opening(model, closed)
   const available = monthOf(data.month, categoryId).available
+
   if (available < 0)
     return opening(model, { _tag: "Covering", scope: categoryId, at: null, from: "", picking: false, query: "" })
 
@@ -442,7 +474,9 @@ const moved = (model: Model, data: Data, opened: Extract<Opened, { readonly _tag
   const amount = assignedFrom(opened.text, milliunits(Math.abs(available)))
   const next = { ...model, opened: closed }
   const ends = moveEnds(available, opened.categoryId, endOf(opened.other))
+
   if (Option.isNone(amount) || amount.value <= 0) return { model: next }
+
   if (sameEnd(ends.from, ends.to)) return { model: next }
 
   return keptOpen(model, "opened", OutMessage.MoveMoney({ move: { ...ends, amount: MovedAmount.make(amount.value) } }))
@@ -492,6 +526,7 @@ const filled = (model: Model, data: Data): Return =>
       const category = categoriesOf(data.groups).find((each) => each.id === categoryId)
       const entry = monthOf(data.month, categoryId)
       const short = category === undefined ? 0 : underfundedBy(neededIn(category, data.month.month), entry)
+
       if (short <= 0) return { model: next }
 
       return keptOpen(model, "opened", OutMessage.Assign({ categoryId, amount: milliunits(entry.assigned + short) }))
@@ -537,6 +572,7 @@ const savedTarget = (model: Model): Return =>
 const leftNote = (model: Model): Return => {
   const note = model.inspector.note
   const categoryId = single(model)
+
   if (Option.isNone(note) || Option.isNone(categoryId)) return { model }
 
   return {
@@ -561,6 +597,7 @@ const movement = (data: Data, drag: Drag, drop: Drop): Option.Option<OutMessage>
       ? Option.none()
       : Option.some(OutMessage.MoveGroup({ groupId: drag.groupId, before: target }))
   }
+
   if (drop._tag === "Group")
     return Option.some(
       OutMessage.MoveCategory({

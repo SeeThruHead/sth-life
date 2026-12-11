@@ -12,14 +12,18 @@ const anchorOf = (element: HTMLElement, placement: Placement): Box | undefined =
 
 const placed = (element: HTMLElement): void => {
   const placement = placementOf(element.dataset["place"])
+
   if (placement === undefined) return
   element.style.setProperty("translate", "0px 0px")
   const anchor = anchorOf(element, placement)
+
   if (anchor === undefined) return
+
   const shift = shiftFor(placement, element.getBoundingClientRect(), anchor, {
     width: window.innerWidth,
     height: window.innerHeight
   })
+
   element.style.setProperty("translate", `${shift.dx}px ${shift.dy}px`)
 }
 

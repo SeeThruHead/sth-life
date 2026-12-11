@@ -76,18 +76,23 @@ const variantColorResolver: VariantColorsResolver = (input) => {
   if (input.variant === "primary") {
     return defaultVariantColorsResolver({ ...input, variant: "filled", color: "brand" })
   }
+
   if (input.variant === "secondary") {
     return defaultVariantColorsResolver({ ...input, variant: "outline", color: "brand" })
   }
+
   if (input.variant === "danger") {
     return defaultVariantColorsResolver({ ...input, variant: "filled", color: "red" })
   }
+
   if (input.variant === "danger-subtle") {
     return defaultVariantColorsResolver({ ...input, variant: "subtle", color: "red" })
   }
+
   if (input.variant === "warning") {
     return defaultVariantColorsResolver({ ...input, variant: "filled", color: "orange" })
   }
+
   return defaultVariantColorsResolver(input)
 }
 
@@ -108,6 +113,7 @@ const baseConfig = {
 }
 
 export type ThemeName = "green" | "blue" | "lilac"
+
 export type ColorMode = "light" | "dark"
 
 export const themes: Record<ThemeName, MantineThemeOverride> = {
@@ -201,6 +207,7 @@ const semanticByTheme: Record<ThemeName, SemanticColors> = {
 export function createCssVariablesResolver(themeName: ThemeName): CSSVariablesResolver {
   return () => {
     const s = semanticByTheme[themeName]
+
     return {
       variables: {
         // Surface vars

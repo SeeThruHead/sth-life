@@ -22,6 +22,7 @@ const contents = (summary: Summary) =>
 const backUpControl = <M>(h: HtmlBuilder<M>, props: AdminBackupProps<M>): Html => {
   if (props.state._tag === "Ready")
     return DownloadLink(h, { label: "Save file", href: props.state.href, fileName: props.state.fileName })
+
   if (props.state._tag === "Preparing") return SettingValue(h, { text: "Preparing…" })
 
   return Button(h, { label: "Back up now", onPress: props.backUp, tone: "quiet" })
@@ -29,11 +30,16 @@ const backUpControl = <M>(h: HtmlBuilder<M>, props: AdminBackupProps<M>): Html =
 
 const restoreHint = <M>(props: AdminBackupProps<M>): string => {
   const state = props.state
+
   if (state._tag === "Confirming")
     return `This backup has ${contents(state.summary)}. Restoring replaces everything in ${props.app}, for everyone, and signs everyone out. Restore it?`
+
   if (state._tag === "Checking") return "Reading the file…"
+
   if (state._tag === "Restoring") return "Restoring…"
+
   if (state._tag === "Restored") return `Restored. ${props.app} is restarting; this page reloads in a moment.`
+
   if (state._tag === "Failed") return state.reason
 
   return `Replace everything in ${props.app} with a backup`
@@ -45,6 +51,7 @@ const restoreControls = <M>(h: HtmlBuilder<M>, props: AdminBackupProps<M>): Read
       Button(h, { label: "Restore", onPress: props.confirm, tone: "danger" }),
       Button(h, { label: "Cancel", onPress: props.cancel, tone: "quiet" })
     ]
+
   if (["Checking", "Restoring", "Restored"].includes(props.state._tag)) return []
 
   return [Button(h, { label: "Choose file", onPress: props.restore, tone: "quiet" })]

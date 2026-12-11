@@ -85,7 +85,9 @@ export const deleteBudget = Effect.fnUntraced(function* (input: Action.Input<typ
   const budgets = yield* Budgets
   const last = (yield* budgets.list(actor.userId)).length === 1
   const open = yield* budgets.remove(actor.userId, input.budgetId)
+
   if (last) yield* startEmpty(actor.userId, open, newBudgetName)
+
   if (Option.contains(copiedInto, input.budgetId)) yield* ynab.stop(actor.userId)
 
   return { open }

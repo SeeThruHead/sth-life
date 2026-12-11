@@ -11,7 +11,9 @@ const Action = Schema.Struct({
 })
 
 export const RunReport = Schema.Struct({ actions: Schema.Array(Action) })
+
 export type RunReport = typeof RunReport.Type
+
 type Action = typeof Action.Type
 
 export type TaskStatus = "passed" | "failed" | "skipped"
@@ -28,7 +30,9 @@ const cachedStatuses = new Set(["cached", "cached-from-remote"])
 
 const statusOf = (status: string): TaskStatus => {
   if (status === "passed" || cachedStatuses.has(status)) return "passed"
+
   if (status === "skipped") return "skipped"
+
   return "failed"
 }
 
@@ -37,10 +41,12 @@ const millis = (duration: Action["duration"]): number =>
 
 const taskOf = (action: Action): ReadonlyArray<TaskRun> => {
   const target = action.node.params?.target
+
   if (!target) return []
   const colon = target.indexOf(":")
   const app = target.slice(0, colon)
   const task = target.slice(colon + 1)
+
   return [
     {
       app,

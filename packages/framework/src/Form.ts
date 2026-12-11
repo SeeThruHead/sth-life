@@ -26,7 +26,9 @@ const labelOf = (annotations: { readonly [key: string]: unknown } | undefined): 
 
 const ownLabel = (issue: SchemaIssue.Issue): Option.Option<string> => {
   if (issue._tag === "Filter") return labelOf(issue.filter.annotations)
+
   if (issue._tag === "Pointer") return Option.none()
+
   if ("ast" in issue) return labelOf(issue.ast.annotations)
 
   return labelOf(issue.annotations)
@@ -34,7 +36,9 @@ const ownLabel = (issue: SchemaIssue.Issue): Option.Option<string> => {
 
 const nested = (issue: SchemaIssue.Issue): ReadonlyArray<SchemaIssue.Issue> => {
   if (issue._tag === "Filter") return []
+
   if ("issues" in issue) return issue.issues
+
   if ("issue" in issue) return [issue.issue]
 
   return []

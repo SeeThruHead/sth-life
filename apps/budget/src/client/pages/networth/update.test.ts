@@ -9,6 +9,7 @@ import { Message, initial, update } from "./update.ts"
 
 const chequing = AccountId.make("01900000-0000-7000-8000-a00000000001")
 const loan = AccountId.make("01900000-0000-7000-8000-a00000000002")
+
 const months = netWorth(
   [
     { accountId: chequing, month: Month.make("2026-01"), cleared: dollars(1000), working: dollars(1000) },
@@ -56,6 +57,7 @@ describe("net worth from the budget", () => {
   it("runs from the first month to today's, adding assets and taking away debts", () => {
     const cash = AccountId.make("01900000-0000-7000-8000-a00000000011")
     const visa = AccountId.make("01900000-0000-7000-8000-a00000000012")
+
     const fromBudget = netWorthFrom({
       firstMonth: Month.make("2026-09"),
       today: Day.make("2026-10-24"),

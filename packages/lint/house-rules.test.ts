@@ -82,6 +82,7 @@ const lintFixtures = Effect.gen(function* () {
     ],
     { stdout: "pipe", stderr: "pipe" }
   )
+
   const [stdout, stderr] = yield* Effect.all([textOf(child.stdout), textOf(child.stderr)])
 
   return yield* Schema.decodeEffect(Report)(stdout).pipe(
@@ -100,6 +101,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const report = yield* lintFixtures
+
       const found = report.diagnostics
         .map(
           (d) =>

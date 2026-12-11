@@ -6,6 +6,7 @@ import * as Action from "../Action.ts"
 import { ApiTokenId } from "@sth-life/kernel/Ids.ts"
 
 export const ProfileView = Schema.Struct({ profile: Profile, tokens: Schema.Array(ApiTokenSummary) })
+
 export type ProfileView = typeof ProfileView.Type
 
 export const GetProfile = Action.query("GetProfile", {

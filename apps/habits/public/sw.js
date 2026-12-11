@@ -19,6 +19,7 @@ const fresh = async (request) => {
 
   try {
     const response = await fetch(request)
+
     if (response.ok) await cache.put("/", response.clone())
     prune().catch(() => undefined)
 
@@ -33,8 +34,10 @@ const fresh = async (request) => {
 const kept = async (request) => {
   const cache = await caches.open(shell)
   const hit = await cache.match(request)
+
   if (hit) return hit
   const response = await fetch(request)
+
   if (response.ok) await cache.put(request, response.clone())
 
   return response
@@ -45,6 +48,7 @@ const assetsIn = (html) => Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^
 const precache = async () => {
   const cache = await caches.open(shell)
   const response = await fetch("/", { cache: "no-cache" })
+
   if (!response.ok) return
   const html = await response.clone().text()
 
@@ -55,9 +59,11 @@ const precache = async () => {
 const prune = async () => {
   const cache = await caches.open(shell)
   const page = await cache.match("/")
+
   if (!page) return
   const current = new Set(assetsIn(await page.text()))
   const keys = await cache.keys()
+
   const old = keys.filter(
     (key) => new URL(key.url).pathname.startsWith("/assets/") && !current.has(new URL(key.url).pathname)
   )
@@ -77,10 +83,14 @@ self.addEventListener("activate", (event) => event.waitUntil(prune().then(() => 
 
 self.addEventListener("fetch", (event) => {
   const request = event.request
+
   if (request.method !== "GET") return
   const url = new URL(request.url)
+
   if (url.origin !== self.location.origin) return
+
   if (request.mode === "navigate") return event.respondWith(fresh(request))
+
   if (isAsset(url)) event.respondWith(kept(request))
 })
 
@@ -101,6 +111,7 @@ self.addEventListener("push", (event) => {
 const focusOrOpen = async (path) => {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true })
   const open = windows.find((client) => "focus" in client)
+
   if (open) return open.focus()
 
   return self.clients.openWindow(path)

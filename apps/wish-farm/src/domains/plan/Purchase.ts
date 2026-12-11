@@ -15,9 +15,11 @@ export const TaggedPurchase = Schema.Struct({
   amount: SignedCents,
   memo: Private.name(Schema.String)
 })
+
 export type TaggedPurchase = typeof TaggedPurchase.Type
 
 export const PurchasePick = Schema.Struct({ lineId: Schema.String, wishId: WishId })
+
 export type PurchasePick = typeof PurchasePick.Type
 
 export type SpentLine = {
@@ -77,6 +79,7 @@ const holds = (words: ReadonlyArray<string>, name: string): boolean => {
 
 const wishFor = (matching: Matching, line: SpentLine, words: ReadonlyArray<string>): WishId | undefined => {
   const picked = matching.picks.find((pick) => pick.lineId === line.lineId)?.wishId
+
   if (matching.wishes.some((wish) => wish.id === picked)) return picked
   const candidates = matching.wishes.filter((wish) => holds(words, wish.name))
 
@@ -94,6 +97,7 @@ const categoryNameOf = (categories: ReadonlyArray<Category>, categoryId: string 
 const boughtFor = (matching: Matching, wish: Candidate, lines: ReadonlyArray<SpentLine>): BoughtPurchase | null => {
   const total = lines.reduce((sum, each) => sum + each.spent, 0)
   const largest = lines.reduce((best, each) => (each.spent > best.spent ? each : best))
+
   if (total <= 0) return null
 
   return {
@@ -184,6 +188,7 @@ const withPurchase =
   (bought: ReadonlyArray<BoughtPurchase>) =>
   (wish: Wish): Wish => {
     const found = bought.find((each) => each.wishId === wish.id)
+
     if (found === undefined) return wish.bought === undefined ? wish : Struct.omit(wish, ["bought"])
 
     return { ...wish, bought: Struct.omit(found, ["wishId"]) }
@@ -194,7 +199,9 @@ const savedIn = (wish: Wish): number => wish.saved?.amount ?? 0
 const owedOf = (wishes: ReadonlyArray<Wish>): ReadonlyArray<Owed> =>
   wishes.flatMap((wish) => {
     const bought = wish.bought
+
     if (bought === undefined) return []
+
     if (bought.own) return []
 
     return [
@@ -219,7 +226,9 @@ const withShare =
 
 const closingOf = (wish: Wish, today: Day): ReadonlyArray<{ readonly id: WishId; readonly on: Day }> => {
   const bought = wish.bought
+
   if (bought === undefined) return []
+
   if (savedIn(wish) < bought.amount) return []
 
   return [{ id: wish.id, on: bought.own ? bought.on : today }]
@@ -227,11 +236,13 @@ const closingOf = (wish: Wish, today: Day): ReadonlyArray<{ readonly id: WishId;
 
 export const settle = (settling: Settling): Settled => {
   const bought = settling.wishes.map(withPurchase(settling.bought))
+
   const shares = repayments(owedOf(bought), (categoryId, from) =>
     settling.expenses.some((expense) => expense.categoryId === categoryId)
       ? extraAssigned(settling.monthsOf(categoryId), dueIn(settling.expenses, categoryId), from)
       : 0
   )
+
   const wishes = bought.map(withShare(shares, settling.today))
 
   return { wishes, closing: wishes.flatMap((wish) => closingOf(wish, settling.today)) }

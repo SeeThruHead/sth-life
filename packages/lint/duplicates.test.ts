@@ -103,6 +103,7 @@ describe("duplicates", () => {
     const other = `export const sweep = (rows: ReadonlyArray<number>, limit: number) =>
   rows.filter((row) => row > limit).map((row) => row * 2).reduce((sum, row) => sum + row, 0)
 `
+
     const found = duplicates(
       [
         {

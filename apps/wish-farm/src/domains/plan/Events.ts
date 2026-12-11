@@ -29,6 +29,7 @@ export const tables = {
 }
 
 export const Held = Schema.Struct({ categoryId: Schema.String, amount: Cents })
+
 export type Held = typeof Held.Type
 
 export const Cash = Schema.Struct({
@@ -37,6 +38,7 @@ export const Cash = Schema.Struct({
   countedOn: Day,
   held: Schema.optionalKey(Schema.Array(Held))
 })
+
 export type Cash = typeof Cash.Type
 
 export const events = {

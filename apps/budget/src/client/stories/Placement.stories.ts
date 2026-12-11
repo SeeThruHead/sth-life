@@ -50,6 +50,7 @@ const overlays = (panel: HTMLElement) => getComputedStyle(panel).position === "a
 
 const placedWell = (canvasElement: HTMLElement) => {
   const panel = element(inspector(canvasElement))
+
   if (overlays(panel)) return within(panel).queryByRole("button", { name: "Close inspector" }) !== null
   const table = element(canvasElement.querySelector('table[aria-label="Budget"]'))
 

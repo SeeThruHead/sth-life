@@ -77,6 +77,7 @@ describe("Tracking", () => {
     Effect.gen(function* () {
       yield* atNow
       const tracking = yield* Tracking
+
       const entry = {
         entryId: yield* newId(EntryId),
         habitId: gym,
@@ -149,6 +150,7 @@ describe("Tracking", () => {
       yield* atNow
       const tracking = yield* Tracking
       const entry = yield* done(gym, today)
+
       const retract = Effect.fnUntraced(function* (retracts: EntryId) {
         return yield* tracking.retract(userId, {
           entryId: yield* newId(EntryId),
@@ -175,6 +177,7 @@ describe("Tracking", () => {
     const stamped = Effect.fnUntraced(function* (habitId: HabitId, forDay: Day) {
       return { entryId: yield* newId(EntryId), habitId, forDay, occurredAt: now, deviceId: device }
     })
+
     const deferredBetween = Effect.fnUntraced(function* (from: Day, to: Day) {
       const tracking = yield* Tracking
 

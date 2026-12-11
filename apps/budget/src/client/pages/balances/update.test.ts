@@ -11,12 +11,14 @@ import { Message, initial, update } from "./update.ts"
 const chequing = AccountId.make("01900000-0000-7000-8000-a00000000001")
 const savings = AccountId.make("01900000-0000-7000-8000-a00000000002")
 const months = [Month.make("2026-01"), Month.make("2026-02")]
+
 const row = (accountId: AccountId, month: Month, working: number) => ({
   accountId,
   month,
   cleared: dollars(working),
   working: dollars(working)
 })
+
 const series = balanceSeries(
   [row(chequing, months[0] ?? Month.make("2026-01"), 100), row(savings, Month.make("2026-02"), 300)],
   months,
@@ -25,6 +27,7 @@ const series = balanceSeries(
     { id: savings, name: "Savings" }
   ]
 )
+
 const run = (messages: ReadonlyArray<Message>) =>
   messages.reduce((model, message) => update(model, message).model, initial)
 
@@ -67,11 +70,13 @@ describe("balance over time page", () => {
       balanceProps(series, months, run([Message.ToggledAccount({ key: savings })])).lines.map((line) => line.name)
     ).toEqual(["Chequing"])
     expect(run([Message.ToggledAccount({ key: savings }), Message.ToggledAccount({ key: savings })]).hidden).toEqual([])
+
     const both = balanceProps(
       series,
       months,
       run([Message.ToggledOption({ option: "combine" }), Message.ToggledOption({ option: "trend" })])
     )
+
     expect(both.lines.map((line) => [line.name, line.value, line.dashed])).toEqual([
       ["Combined", "$400.00", false],
       ["Trend", "$400.00", true]
@@ -120,6 +125,7 @@ describe("balance colours", () => {
         { id: savings, name: "Savings" }
       ]
     )
+
     expect(balanceProps(mixed, months, initial).accounts.map((account) => [account.name, account.colour])).toEqual([
       ["Chequing", "#6f9a6b"],
       ["Visa", "#c46a4f"],
@@ -132,6 +138,7 @@ describe("balances from the budget", () => {
   it("runs from the first month to today's, one line per open account, carrying each balance forward", () => {
     const everyday = AccountId.make("01900000-0000-7000-8000-a00000000001")
     const old = AccountId.make("01900000-0000-7000-8000-a00000000002")
+
     const report = reportSeries({
       firstMonth: Month.make("2026-08"),
       today: Day.make("2026-10-24"),

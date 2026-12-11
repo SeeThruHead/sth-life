@@ -15,9 +15,13 @@ const isChain = (batch: ReadonlyArray<Event>, head: number): boolean =>
 
 const rejection = (batch: ReadonlyArray<Event>, head: number): Option.Option<SyncRejected> => {
   const first = batch[0]
+
   if (first === undefined) return Option.some(new SyncRejected({ reason: "BadBatch", head }))
+
   if (first.seqNum <= head) return Option.some(new SyncRejected({ reason: "ServerAhead", head }))
+
   if (first.parentSeqNum > head) return Option.some(new SyncRejected({ reason: "Behind", head }))
+
   if (!isChain(batch, head)) return Option.some(new SyncRejected({ reason: "BadBatch", head }))
 
   return Option.none()
@@ -48,6 +52,7 @@ export class EventLog extends Context.Service<
       const append = Effect.fn("EventLog.append")(function* (storeId: StoreId, batch: ReadonlyArray<Event>) {
         const current = yield* head(storeId)
         const refused = rejection(batch, current)
+
         if (Option.isSome(refused)) return yield* refused.value
 
         const now = yield* DateTime.now
@@ -75,6 +80,7 @@ export class EventLog extends Context.Service<
             const subscription = yield* PubSub.subscribe(appended)
             const seen = yield* Ref.make(after)
             const sent = (page: Page) => Ref.update(seen, (last) => lastOf(page.batch, last))
+
             const unseen = (batch: ReadonlyArray<Event>) =>
               Effect.map(Ref.get(seen), (last): Page => ({
                 batch: batch.filter((event) => event.seqNum > last),
@@ -87,6 +93,7 @@ export class EventLog extends Context.Service<
               Stream.mapEffect((item) => unseen(item.batch)),
               Stream.filter((page) => page.batch.length > 0)
             )
+
             return Stream.concat(history(storeId, after), since).pipe(Stream.tap(sent))
           })
         )

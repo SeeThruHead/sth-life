@@ -35,6 +35,7 @@ import { Message } from "./messages.ts"
 const reason = (error: unknown): string => {
   if (Schema.is(Schema.TaggedStruct("RpcClientError", {}))(error))
     return "The server can't be reached. Your last change may not be saved."
+
   if (Schema.is(Schema.Struct({ message: Schema.String }))(error) && error.message !== "") return error.message
 
   return "Something went wrong. Try again."
@@ -71,9 +72,11 @@ const opened = Effect.fnUntraced(function* (profile: ProfileView, online: boolea
 
 const fromPhone = Effect.fnUntraced(function* (error: unknown) {
   if (isUnauthenticated(error)) return Message.SignedOut()
+
   if (!isTransport(error)) return yield* failed(error)
   const local = yield* LocalLog
   const saved = yield* local.profile
+
   if (Option.isNone(saved)) return yield* failed(error)
 
   return yield* opened(saved.value, false)
@@ -155,6 +158,7 @@ export const Tap = Command.define("Tap", {
 
 const putOff = Effect.fnUntraced(function* (habitId: HabitId, undo: boolean) {
   const local = yield* LocalLog
+
   const input = {
     entryId: yield* newId(EntryId),
     occurredAt: yield* DateTime.now,
@@ -327,6 +331,7 @@ export const ChooseBackup = Command.define("ChooseBackup", {
   messages: [Message.GotSettings],
   execute: Effect.gen(function* () {
     const chosen = yield* File.select(["application/json", ".json"])
+
     if (Option.isNone(chosen)) return toSettings(Settings.Message.CancelledRestore())
     const file = yield* File.readAsText(chosen.value)
     const data = yield* habitsBackup.read(file)
@@ -375,6 +380,7 @@ export const ChooseAdminBackup = Command.define("ChooseAdminBackup", {
   messages: [Message.GotSettings],
   execute: Effect.gen(function* () {
     const chosen = yield* File.select(["application/json", ".json"])
+
     if (Option.isNone(chosen)) return toAdmin(AdminBackup.Message.CancelledRestore())
     const file = yield* File.readAsText(chosen.value)
     const contents = yield* habitsDatabase.read(file)
@@ -440,9 +446,11 @@ export const CheckPush = Command.define("CheckPush", {
     const api = yield* ApiClient
     const { state, subscription } = yield* browser.current
     const endpoint = Option.map(subscription, (found) => found.endpoint)
+
     const { key, known } = yield* api.GetPushKey(
       Option.match(endpoint, { onNone: () => ({}), onSome: (at) => ({ endpoint: at }) })
     )
+
     if (Option.isSome(subscription) && !known) yield* api.EnablePush(subscription.value)
 
     return Message.GotSettings({ message: Settings.Message.GotPushCheck({ state, key }) })
@@ -457,6 +465,7 @@ export const EnablePush = Command.define("EnablePush", {
       const browser = yield* BrowserPush
       const api = yield* ApiClient
       const enabled = yield* browser.enable(key)
+
       if (enabled._tag === "Refused") return pushState(enabled.state, refusals[enabled.state])
 
       yield* api.EnablePush(enabled.subscription)
@@ -473,6 +482,7 @@ export const DisablePush = Command.define("DisablePush", {
     const browser = yield* BrowserPush
     const api = yield* ApiClient
     const endpoint = yield* browser.disable
+
     if (Option.isSome(endpoint)) yield* api.DisablePush({ endpoint: endpoint.value })
 
     return pushState("off", "Notifications are off for this device.")

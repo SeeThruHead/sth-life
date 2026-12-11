@@ -61,6 +61,7 @@ export class Identity extends Context.Service<
 
       const requireUser = Effect.fnUntraced(function* (userId: UserId) {
         const user = yield* repo.findUser(userId).pipe(Effect.orDie)
+
         if (Option.isNone(user)) return yield* Effect.die(`actor ${userId} has no user row`)
 
         return user.value
@@ -69,6 +70,7 @@ export class Identity extends Context.Service<
       const provisionUser = Effect.fn("Identity.provisionUser")(
         function* (claims: { readonly subject: Subject; readonly displayName: DisplayName }) {
           const existing = yield* repo.findUserBySubject(claims.subject)
+
           if (Option.isSome(existing)) return existing.value.id
 
           const id = yield* newId(UserId)
@@ -88,12 +90,14 @@ export class Identity extends Context.Service<
       const signUp = Effect.fn("Identity.signUp")(function* (input: SignUp) {
         yield* Effect.annotateCurrentSpan({ "identity.username": input.username })
         const taken = yield* repo.findPassword(input.username).pipe(Effect.orDie)
+
         if (Option.isSome(taken)) return yield* new UsernameTaken({ username: input.username })
 
         const userId = yield* provisionUser({
           subject: passwordSubject(input.username),
           displayName: input.displayName
         })
+
         const hash = yield* passwords.hash(input.password)
         const now = yield* DateTime.now
 
@@ -105,9 +109,11 @@ export class Identity extends Context.Service<
       const logIn = Effect.fn("Identity.logIn")(function* (input: LogIn) {
         yield* Effect.annotateCurrentSpan({ "identity.username": input.username })
         const stored = yield* repo.findPassword(input.username).pipe(Effect.orDie)
+
         if (Option.isNone(stored)) return yield* new BadCredentials()
 
         const matches = yield* passwords.verify(input.password, stored.value.hash)
+
         if (!matches) return yield* new BadCredentials()
 
         return stored.value.userId
@@ -205,6 +211,7 @@ export class Identity extends Context.Service<
       const revokeApiToken = Effect.fn("Identity.revokeApiToken")(function* (userId: UserId, tokenId: ApiTokenId) {
         const now = yield* DateTime.now
         const revoked = yield* repo.revokeApiToken(userId, tokenId, now).pipe(Effect.orDie)
+
         if (!revoked) return yield* new ApiTokenNotFound({ tokenId })
       })
 
@@ -241,6 +248,7 @@ export class Identity extends Context.Service<
       const fromApiToken = Effect.fn("ActorResolver.fromApiToken")(
         function* (token: string) {
           const hash = yield* Secrets.hash(token)
+
           return yield* repo.findUserIdByApiToken(hash)
         },
         Effect.orDie,
@@ -252,6 +260,7 @@ export class Identity extends Context.Service<
           const now = yield* realNow
 
           const hash = yield* Secrets.hash(token)
+
           return yield* repo.findUserIdBySession(hash, now)
         },
         Effect.orDie,
@@ -260,11 +269,13 @@ export class Identity extends Context.Service<
 
       const subjectOf = Effect.fn("ActorResolver.subjectOf")(function* (userId: UserId) {
         const stored = yield* repo.findUser(userId)
+
         return Option.map(stored, (user): string => user.subject)
       }, Effect.orDie)
 
       const userOf = Effect.fn("ActorResolver.userOf")(function* (subject: string) {
         const stored = yield* repo.findUserBySubject(Subject.make(subject))
+
         return Option.map(stored, (user) => user.id)
       }, Effect.orDie)
 
@@ -281,6 +292,7 @@ export class Identity extends Context.Service<
 
       const hidesFromAgents = Effect.fn("AgentPrivacy.hidesFromAgents")(function* (userId: UserId) {
         const stored = yield* repo.findUser(userId)
+
         return Option.exists(stored, (user) => user.preferences.hideFromAgents)
       }, Effect.orDie)
 

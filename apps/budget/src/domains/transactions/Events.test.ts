@@ -193,6 +193,7 @@ describe("transactions events", () => {
   it.effect("a transfer records both sides; editing its amount or date moves both; deleting removes both", () =>
     Effect.gen(function* () {
       const store = yield* freshStore
+
       const transfer = events.transferRecorded({
         date: Day.make("2026-02-10"),
         amount: dollars(500),
@@ -200,6 +201,7 @@ describe("transactions events", () => {
         out: { id: transactionId(1), accountId: checking, placement: { _tag: "None" } },
         in: { id: transactionId(2), accountId: savings, placement: { _tag: "None" } }
       })
+
       store.commit(transfer, transfer)
       assert.deepStrictEqual(
         rows(store, "SELECT account_id, amount, transfer_id FROM transactions_entries ORDER BY amount"),
@@ -453,6 +455,7 @@ describe("transactions events", () => {
   it.effect("a schedule is saved and removed, and each day it is due is entered once, waiting for approval", () =>
     Effect.gen(function* () {
       const store = yield* freshStore
+
       const monthlyRent: Schedule = {
         id: ScheduledTransactionId.make("01900000-0000-7000-8000-f00000000001"),
         accountId: checking,
@@ -465,6 +468,7 @@ describe("transactions events", () => {
         start: Day.make("2026-02-01"),
         ends: null
       }
+
       const entry = (n: number, on: string) =>
         events.scheduledEntered({
           scheduleId: monthlyRent.id,
@@ -483,6 +487,7 @@ describe("transactions events", () => {
             placement: category(rent)
           }
         })
+
       store.commit(
         events.scheduleSaved({ schedule: monthlyRent }),
         events.scheduleSaved({ schedule: { ...monthlyRent, memo: Memo.make("Rent, Unit 4") } }),
@@ -507,6 +512,7 @@ describe("transactions events", () => {
     () =>
       Effect.gen(function* () {
         const placement = fc.constantFrom<Placement>(ready, category(groceries), category(rent), { _tag: "None" })
+
         const day = fc
           .integer({ min: 0, max: 5 })
           .chain((offset) =>
@@ -514,7 +520,9 @@ describe("transactions events", () => {
               .integer({ min: 1, max: 28 })
               .map((date) => Day.make(`${addMonths(february, offset)}-${String(date).padStart(2, "0")}`))
           )
+
         const amount = fc.integer({ min: -500_000, max: 500_000 }).map(milliunits)
+
         const step = fc.oneof(
           fc.record({ kind: fc.constant("record" as const), n: fc.nat(6), date: day, amount, placement }),
           fc.record({ kind: fc.constant("edit" as const), n: fc.nat(6), date: day, amount, placement }),
@@ -528,6 +536,7 @@ describe("transactions events", () => {
             amount
           })
         )
+
         const checks = yield* Effect.forEach(
           fc.sample(fc.array(step, { maxLength: 25 }), 15),
           Effect.fnUntraced(function* (steps) {
@@ -560,9 +569,11 @@ describe("transactions events", () => {
               }
             })
             const entries = rows(store, "SELECT date, amount, placement FROM transactions_entries")
+
             return { store, entries }
           })
         )
+
         checks.forEach(({ store }) => {
           assert.deepStrictEqual(
             rows(
@@ -572,6 +583,7 @@ describe("transactions events", () => {
             []
           )
           const stored = monthsTable(store)
+
           const allLines = linesFrom(rows(store, "SELECT month, category_id, amount FROM transactions_lines")).map(
             (row) => ({
               month: row.month,
@@ -579,15 +591,20 @@ describe("transactions events", () => {
               amount: row.amount
             })
           )
+
           const assigned = assignedFrom(
             rows(store, "SELECT month, category_id, amount FROM transactions_assigned")
           ).map((row) => ({ month: row.month, categoryId: row.category_id, amount: row.amount }))
+
           const first = stored[0]
           const last = stored.at(-1)
+
           if (first === undefined || last === undefined) return
+
           const fresh = rollup(
             monthEntries(allLines, assigned, Month.make(String(first["month"])), Month.make(String(last["month"])))
           )
+
           assert.deepStrictEqual(
             stored.map((row) => [row["month"], row["ready"], row["overspent"]]),
             fresh.map((month) => [month.month, month.readyToAssign, month.overspent])
@@ -602,6 +619,7 @@ describe("transactions events", () => {
 describe("credit card events", () => {
   const visa = AccountId.make("01900000-0000-7000-8000-a000000000c1")
   const visaPayment = CategoryId.make("01900000-0000-7000-8000-c000000000c1")
+
   const cardMonths = (store: Effect.Success<typeof freshStore>) =>
     rows(
       store,

@@ -111,6 +111,7 @@ describe("account routes", () => {
     Effect.gen(function* () {
       yield* atNow
       const greeted = yield* Ref.make<ReadonlyArray<UserId>>([])
+
       const { handler } = yield* serverWith(true).pipe(
         Effect.provideService(NewUser, (userId) => Ref.update(greeted, (all) => [...all, userId]))
       )

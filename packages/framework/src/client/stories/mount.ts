@@ -47,7 +47,9 @@ export type Frame = "phone" | "small-phone" | Device | "wide" | "panel"
 
 const element = (tag: string, className: string | undefined, style = ""): HTMLElement => {
   const node = document.createElement(tag)
+
   if (className !== undefined) node.setAttribute("class", className)
+
   if (style !== "") node.setAttribute("style", style)
 
   return node
@@ -80,6 +82,7 @@ const fit = (frame: Frame, width: number, height: number): number =>
 
 const sizeOf = (frame: Frame): string => {
   const device = sizes[frame]
+
   if (device === undefined) return ""
   const [width, height] = device
 
@@ -88,10 +91,15 @@ const sizeOf = (frame: Frame): string => {
 
 const frameStyles = (frame: Frame) => {
   if (frame === "phone") return [styles.phone]
+
   if (frame === "small-phone") return [styles.phone]
+
   if (frame === "duo-open" || frame === "galaxy-open") return [styles.phone, styles.fold]
+
   if (frame === "tablet") return [styles.phone, styles.tablet]
+
   if (frame in devices) return [styles.phone]
+
   if (frame === "wide") return [styles.wide]
 
   return [styles.panel]

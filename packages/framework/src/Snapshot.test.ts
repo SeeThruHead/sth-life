@@ -87,9 +87,11 @@ describe("snapshots of a whole app", () => {
         const restartCount = yield* Ref.get(restarts)
         assert.strictEqual(restartCount, 1)
         assert.deepStrictEqual(JSON.parse(original.file).format, "sth-life/notes database")
+
         const readable = yield* Effect.gen(function* () {
           return yield* (yield* Snapshots).take("2026-10-24T12:00:00Z", { readable: true })
         }).pipe(Effect.provide(install(v1, restarts)))
+
         assert.include(readable, '\n  "format": "sth-life/notes database"')
       })
   )

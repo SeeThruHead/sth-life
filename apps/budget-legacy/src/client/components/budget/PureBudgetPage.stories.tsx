@@ -108,7 +108,9 @@ const meta: Meta<typeof PureBudgetPage> = {
     monthlyTotalAvailable: 225
   }
 }
+
 export default meta
+
 type Story = StoryObj<typeof PureBudgetPage>
 
 export const EmptyBudget: Story = {

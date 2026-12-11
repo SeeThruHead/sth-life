@@ -28,6 +28,7 @@ export class History extends Context.Service<
 
         const shifted = Effect.fnUntraced(function* (stacks: Stacks) {
           const [last, ...rest] = stacks.from
+
           if (last === undefined) return stacks
           const back = yield* reversed(reverse, last)
 

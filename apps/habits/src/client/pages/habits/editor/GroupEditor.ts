@@ -28,6 +28,7 @@ export type GroupEditorProps<M> = {
 
 const elsewhere = <M>(props: GroupEditorProps<M>, habit: Habit) => {
   const group = groupOf(habit.id, props.groups)
+
   if (group === undefined || group.id === props.draft.groupId) return null
 
   return group.name

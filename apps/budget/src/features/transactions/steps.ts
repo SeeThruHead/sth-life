@@ -72,6 +72,7 @@ export const listPayees = Effect.fnUntraced(function* (input: Action.Input<typeo
   const transactions = yield* Transactions
 
   const payees = yield* transactions.payees(actor.userId)
+
   return searched(payees, input.search ?? "")
 })
 
@@ -209,6 +210,7 @@ export const editTransaction = Effect.fnUntraced(function* (input: Action.Input<
   const account = yield* configuration.requireOpenAccount(actor.userId, next.accountId)
   yield* placementChecked(actor.userId, next.placement)
   const partner = yield* transactions.partner(actor.userId, current.id)
+
   const partnerOnBudget = yield* Effect.transposeOption(
     Option.map(partner, (side) =>
       configuration.requireOpenAccount(actor.userId, side.accountId).pipe(Effect.map((other) => other.onBudget))
@@ -256,9 +258,11 @@ export const recordTransfer = Effect.fnUntraced(function* (input: Action.Input<t
   const from = yield* configuration.requireOpenAccount(actor.userId, input.from)
   const to = yield* configuration.requireOpenAccount(actor.userId, input.to)
   const cards = yield* transactions.cards(actor.userId)
+
   const placements = yield* Effect.fromResult(
     transferPlacements(endOf(from, cards), endOf(to, cards), input.placement ?? null)
   )
+
   yield* placementChecked(actor.userId, placements.out)
   yield* placementChecked(actor.userId, placements.in)
 
@@ -298,6 +302,7 @@ const payeeNamed = Effect.fnUntraced(function* (text: string) {
 
 export const recordEntry = Effect.fnUntraced(function* (entry: Entry) {
   const payee = yield* payeeNamed(entry.payee)
+
   const recorded = yield* recordTransaction({
     accountId: entry.accountId,
     date: entry.date,
@@ -341,6 +346,7 @@ export const transferEntry = Effect.fnUntraced(function* (entry: TransferEntry) 
   const direction = transferDirection(entry.accountId, entry.other, entry.amount)
   const from = yield* configuration.requireOpenAccount(actor.userId, direction.from)
   const to = yield* configuration.requireOpenAccount(actor.userId, direction.to)
+
   const placement = transferPlacementFor(
     { accountId: from.id, onBudget: from.onBudget },
     { accountId: to.id, onBudget: to.onBudget },
@@ -355,8 +361,10 @@ export const transferEntry = Effect.fnUntraced(function* (entry: TransferEntry) 
     memo: Memo.make(entry.memo.trim()),
     ...(placement === null ? {} : { placement })
   })
+
   const budget = yield* configuration.setup(actor.userId)
   const entered = direction.from === entry.accountId ? transferred.out : transferred.in
+
   if (budget.enteredCleared) yield* clearTransactions({ transactionIds: [entered], cleared: true })
 
   return transferred
@@ -364,6 +372,7 @@ export const transferEntry = Effect.fnUntraced(function* (entry: TransferEntry) 
 
 export const editEntry = Effect.fnUntraced(function* (transactionId: TransactionId, entry: Omit<Entry, "accountId">) {
   const payee = yield* payeeNamed(entry.payee)
+
   const changed = yield* editTransaction({
     transactionId,
     date: entry.date,
@@ -383,9 +392,11 @@ export const autoAssign = Effect.fnUntraced(function* (input: Action.Input<typeo
 
   yield* configuration.requireMonth(actor.userId, input.month)
   const groups = yield* configuration.groups(actor.userId)
+
   const chosen = groups
     .flatMap((group) => group.categories)
     .filter((category) => input.categoryIds.length === 0 || input.categoryIds.includes(category.id))
+
   const goals = chosen.map((category) => ({ categoryId: category.id, target: neededIn(category, input.month) }))
   const month = yield* transactions.month(actor.userId, input.month)
   const amounts = autoAssignments(month, input.kind, goals)

@@ -13,6 +13,7 @@ import type { Target } from "../../../domains/configuration/Category.ts"
 import { moneyText } from "../../../kernel/MoneyInput.ts"
 
 export const TargetKind = Schema.Literals(["Weekly", "Monthly", "Yearly", "Custom"])
+
 export type TargetKind = typeof TargetKind.Type
 
 export const TargetDraft = Schema.Struct({
@@ -25,6 +26,7 @@ export const TargetDraft = Schema.Struct({
   behavior: CustomBehavior,
   existing: Schema.Boolean
 })
+
 export type TargetDraft = typeof TargetDraft.Type
 
 const amountForm = Form.make({ amount: TargetAmountInput })
@@ -44,6 +46,7 @@ const blank: TargetDraft = {
 
 const fromTarget = (target: Target): TargetDraft => {
   const base = { ...blank, kind: target._tag, amount: Form.filled(moneyText(target.amount)), existing: true }
+
   switch (target._tag) {
     case "Weekly":
       return { ...base, weekday: target.weekday, next: target.next }
@@ -68,6 +71,7 @@ export const TargetMessage = defineMessageUnion({
   ChoseNext: { next: NextPeriod },
   ChoseBehavior: { behavior: CustomBehavior }
 })
+
 export type TargetMessage = typeof TargetMessage.Type
 
 export const edited = (draft: TargetDraft, message: TargetMessage): TargetDraft =>

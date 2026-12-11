@@ -42,6 +42,7 @@ describe("identity migration", () => {
 
       yield* identity
       yield* identity
+
       const rows = yield* sql<{ readonly display_name: string; readonly day_cutoff_hour: number }>`
         SELECT display_name, day_cutoff_hour FROM identity_users
       `

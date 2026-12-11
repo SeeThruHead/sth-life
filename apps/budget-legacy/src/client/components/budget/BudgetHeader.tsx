@@ -21,6 +21,7 @@ const fmt = (n: number) => n.toLocaleString("en-US", { style: "currency", curren
 
 const fmtSigned = (n: number) => {
   const s = fmt(Math.abs(n))
+
   return n >= 0 ? `+${s}` : `-${s}`
 }
 
@@ -222,6 +223,7 @@ const AssignDropdown = ({
         const row = categoryRows.find((r) => r.category === cat.name)
         const assigned = row?.budgeted ?? 0
         const needed = cat.target.targetAmount - assigned
+
         return catSum + Math.max(0, needed)
       }, 0)
     )

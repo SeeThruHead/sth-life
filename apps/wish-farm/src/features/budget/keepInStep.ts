@@ -38,11 +38,13 @@ const round = Effect.fnUntraced(function* (userId: UserId, today: Day) {
   const plan = yield* Plan
   const saved = yield* plan.saved(userId)
   const since = savingSince(saved.wishes, today)
+
   const snapshot = yield* budget
     .snapshot(userId, since)
     .pipe(Effect.flatMap((found) => Effect.orDie(Effect.fromOption(found))))
 
   const wantedPlan = yield* wanted(userId, today)
+
   return syncPlan(
     wantedPlan,
     snapshot,
@@ -65,6 +67,7 @@ const settle: (
 ) {
   const budget = yield* Budget
   const sync = yield* round(userId, today)
+
   if (sync.changes.length === 0 || left === 0) return { made, left: sync.changes.length }
   const exits = yield* Effect.forEach(sync.changes, (change) => Effect.exit(budget.apply(userId, change)))
 
@@ -76,13 +79,18 @@ const run = Effect.fnUntraced(function* (job: Job) {
   const identity = yield* Identity
   const found = yield* budget.connection(job.userId)
   const connection = Option.getOrNull(found)
+
   if (connection === null) return
+
   if (!job.force && !connection.keepInStep) return
   const today = yield* identity.today(job.userId)
+
   const settled = yield* settle(job.userId, today, rounds, 0).pipe(
     Effect.tapError((error) => budget.recordSync(job.userId, `Couldn't reach YNAB on ${today}: ${error.reason}`))
   )
+
   yield* budget.recordSync(job.userId, outcomeOf(settled, today))
+
   if (settled.left > 0) return yield* new DeliveryFailed({ message: outcomeOf(settled, today) })
 })
 

@@ -10,7 +10,9 @@ const importPaths = (text: string): ReadonlyArray<string> =>
 
 const ignored = (path: string): boolean => {
   if (path.endsWith(".test.ts")) return true
+
   if (path.endsWith(".stories.ts")) return true
+
   if (path.startsWith("client/sample/")) return true
 
   return path.startsWith("client/stories/")
@@ -18,9 +20,13 @@ const ignored = (path: string): boolean => {
 
 export const consumerOf = (path: string): string | undefined => {
   const parts = path.split("/")
+
   if (parts[0] === "features") return `features/${parts[1]}`
+
   if (parts[0] === "app") return "app"
+
   if (parts[0] !== "client") return undefined
+
   if (parts[1] === "pages") return `client/pages/${parts[2]}`
 
   return `client/${parts[1]}`
@@ -38,6 +44,7 @@ export const fanIn = (sources: ReadonlyArray<Source>): Readonly<Record<string, R
     .filter((source) => !ignored(source.path))
     .flatMap((source) => {
       const consumer = consumerOf(source.path)
+
       if (consumer === undefined) return []
 
       return importPaths(source.text).flatMap((specifier) => {
@@ -46,6 +53,7 @@ export const fanIn = (sources: ReadonlyArray<Source>): Readonly<Record<string, R
         return target !== undefined && isPureDomainModule(target) ? [{ target, consumer }] : []
       })
     })
+
   const targets = [...new Set(edges.map((edge) => edge.target))].toSorted()
 
   return Object.fromEntries(
@@ -62,8 +70,10 @@ export const verdicts = (
 ): ReadonlyArray<string> =>
   Object.entries(found).flatMap(([module, consumers]) => {
     const allowed = baseline[module] ?? newModuleLimit
+
     if (consumers.length > allowed)
       return [`${module} is used by ${consumers.length} consumers (allowed ${allowed}): ${consumers.join(", ")}`]
+
     if (consumers.length < allowed && module in baseline)
       return [`${module} is down to ${consumers.length} consumers; lower its baseline in lint/fan-in.json`]
 

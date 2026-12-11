@@ -97,6 +97,7 @@ describe("a payee's look", () => {
 
   it("is the chosen emoji, else the website's icon once fetched, else the initials", () => {
     const images = [{ domain: Domain.make("loblaws.ca"), image }]
+
     const looks = [
       payee(1, "Loblaws", { icon: { _tag: "Emoji", emoji: Emoji.make("🛒") } }),
       payee(2, "Loblaws"),
@@ -124,6 +125,7 @@ describe("the quick entry grid", () => {
       payee(6, "Transfer"),
       payee(7, "Bakery")
     ]
+
     const transactions = [
       spent(1, "Loblaws", "2026-10-20"),
       spent(2, "Loblaws", "2026-10-30", { _tag: "Category", categoryId: groceries }, visa),
@@ -132,6 +134,7 @@ describe("the quick entry grid", () => {
       spent(5, "Old Shop", "2026-06-01"),
       spent(6, "Transfer", "2026-10-29", { _tag: "Transfer", accountId: visa })
     ]
+
     const tiles = tilesOf(payees, transactions, today, [])
 
     assert.deepStrictEqual(

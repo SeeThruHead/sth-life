@@ -8,6 +8,7 @@ describe("Observability", () => {
       const quiet = yield* Effect.succeed("quiet").pipe(
         Effect.provide(Observability.layer({ endpoint: Option.none(), serviceName: "test", serviceVersion: "0" }))
       )
+
       const exporting = yield* Effect.succeed("exporting").pipe(
         Effect.provide(
           Observability.layer({

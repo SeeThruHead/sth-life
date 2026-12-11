@@ -23,6 +23,7 @@ const pushed = Effect.fnUntraced(
     const log = yield* EventLog
     yield* TestClock.adjust("50 millis")
     const head = yield* log.head(storeId)
+
     if (head < expected) return yield* Effect.fail(head)
 
     return head

@@ -12,6 +12,7 @@ const ignoredIn = (code: string): ReadonlyArray<string> => {
   traverse(parse(code, { sourceType: "module", plugins: ["typescript"] }), {
     enter: (path: NodePath) => {
       const reason = typeOnly(path)
+
       if (reason !== undefined) MutableRef.update(reasons, (all) => [...all, `${sourceOf(code, path)}: ${reason}`])
     }
   })

@@ -29,8 +29,10 @@ Then(
   "the register on {string} comes to show the entered {string}",
   async ({ page }, account: string, payee: string) => {
     const entered = page.getByRole("row", { name: new RegExp(payee) }).and(page.locator("[data-transaction]"))
+
     const shown = async () => {
       await page.reload()
+
       if (onPhone(page)) await page.getByRole("button", { name: "Accounts", exact: true }).click()
       await page.getByRole("button", { name: new RegExp(`^${account} `) }).click()
 
@@ -39,6 +41,7 @@ Then(
         () => false
       )
     }
+
     await expect.poll(shown, { timeout: 40_000, intervals: [1_000] }).toBe(true)
   }
 )

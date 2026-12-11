@@ -3,6 +3,7 @@ import { SqlClient, SqlSchema } from "effect/sql"
 import { Outgoing } from "./Bus.ts"
 
 export const Waiting = Schema.Struct({ seq: Schema.Int, ...Outgoing.fields })
+
 export type Waiting = typeof Waiting.Type
 
 export class BusRepo extends Context.Service<

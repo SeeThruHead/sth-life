@@ -47,17 +47,20 @@ describe("budget setup", () => {
       closed,
       note: ""
     })
+
     const category = (n: number, hidden: boolean) => ({
       id: CategoryId.make(id(n)),
       name: CategoryName.make("C"),
       hidden
     })
+
     const group = (n: number, hidden: boolean) => ({
       id: CategoryGroupId.make(id(n)),
       name: GroupName.make("G"),
       hidden,
       categories: [category(5, false), category(6, true)]
     })
+
     const setup = {
       name: BudgetName.make("Home"),
       currency: Currency.make("CAD"),
@@ -66,6 +69,7 @@ describe("budget setup", () => {
       accounts: [account(1, false), account(2, true)],
       groups: [group(3, false), group(4, true)]
     }
+
     const visible = shown(setup, false)
     expect(visible.accounts.map((entry) => entry.id)).toEqual([id(1)])
     expect(visible.groups.map((entry) => [entry.id, entry.categories.map((child) => child.id)])).toEqual([

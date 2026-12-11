@@ -61,9 +61,11 @@ export const CategoryRow = forwardRef<HTMLTableRowElement, CategoryRowProps>(
 
     const handleRename = async () => {
       const trimmed = editName.trim()
+
       if (trimmed && trimmed !== category.name && onRenameCategory) {
         await onRenameCategory(category.name, trimmed)
       }
+
       setRenameOpen(false)
     }
 
@@ -121,10 +123,12 @@ export const CategoryRow = forwardRef<HTMLTableRowElement, CategoryRowProps>(
                       onBlur={handleRename}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") handleRename()
+
                         if (e.key === "Escape") {
                           setRenameOpen(false)
                           setEditName(category.name)
                         }
+
                         e.stopPropagation()
                       }}
                       onClick={(e) => e.stopPropagation()}
@@ -176,6 +180,7 @@ export const CategoryRow = forwardRef<HTMLTableRowElement, CategoryRowProps>(
                 style={{ cursor: "pointer" }}
                 onClick={(e) => {
                   e.stopPropagation()
+
                   if (activity !== 0) setActivityOpen((o) => !o)
                 }}
               >

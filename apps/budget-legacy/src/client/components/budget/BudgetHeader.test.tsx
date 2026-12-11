@@ -71,6 +71,7 @@ describe("BudgetHeader", () => {
       ...mockRTA,
       amount: -500
     }
+
     wrap(<BudgetHeader {...defaultProps} readyToAssign={negativeRTA} />)
     expect(screen.getByText("-$500.00")).toBeInTheDocument()
   })

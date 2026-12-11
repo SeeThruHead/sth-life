@@ -24,10 +24,12 @@ export const chart = (columns: ReadonlyArray<Column>, size: Size, flipped: boole
   const y = (value: number) => rounded(((top - value) / span) * size.height)
   const slot = columns.length === 0 ? 0 : size.width / columns.length
   const zero = y(0)
+
   const between = (from: number, to: number) => ({
     y: Math.min(y(from), y(to)),
     height: rounded(Math.abs(y(from) - y(to)))
   })
+
   const barWidth = rounded(slot * (flipped ? 0.6 : 0.35))
   const assetX = (index: number) => rounded(index * slot + (flipped ? slot * 0.2 : slot * 0.13))
   const debtX = (index: number) => rounded(flipped ? assetX(index) : index * slot + slot * 0.52)

@@ -12,13 +12,16 @@ export const layer: Layer.Layer<Today, never, LocalLog> = Layer.effect(
     return Today.of({
       of: Effect.fnUntraced(function* () {
         const saved = yield* local.profile
+
         const preferences = Option.match(saved, {
           onNone: () => newUserPreferences,
           onSome: (view) => view.profile.preferences
         })
+
         const timeZone = yield* DateTime.zoneMakeNamedEffect(preferences.timeZone).pipe(Effect.orDie)
 
         const now = yield* DateTime.now
+
         return dayOf(now, { timeZone, cutoffHour: preferences.dayCutoffHour })
       })
     })

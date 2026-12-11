@@ -64,11 +64,13 @@ export const EditableTransactionRow = ({
 
   useEffect(() => {
     const t = setTimeout(() => dateRef.current?.focus(), 50)
+
     return () => clearTimeout(t)
   }, [])
 
   const collectData = (): TransactionSaveData => {
     const transferAccountId = transferAccountMap.get(payee)
+
     return {
       date: date ? dayjs(date).format("YYYY-MM-DD") : dayjs().format("YYYY-MM-DD"),
       payee,
@@ -82,11 +84,13 @@ export const EditableTransactionRow = ({
 
   const handleOutflowChange = (v: number) => {
     setOutflow(v)
+
     if (v > 0) setInflow(0)
   }
 
   const handleInflowChange = (v: number) => {
     setInflow(v)
+
     if (v > 0) setOutflow(0)
   }
 
@@ -95,6 +99,7 @@ export const EditableTransactionRow = ({
       e.preventDefault()
       onSave(collectData())
     }
+
     if (e.key === "Escape") {
       e.preventDefault()
       onCancel()

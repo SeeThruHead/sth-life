@@ -67,6 +67,7 @@ export const Request = Schema.Union([
   Schema.TaggedStruct("CloseWish", { wishId: WishId, outcome: Schema.Literals(["bought", "dropped"]) }),
   Schema.TaggedStruct("ReorderWishes", { order: Schema.Array(WishId) })
 ])
+
 export type Request = typeof Request.Type
 
 type Linked = { readonly endsOn?: Day; readonly budgetId?: string }
@@ -78,6 +79,7 @@ const keptOf = (entry: Linked | undefined) => ({
 
 const balanceOf = (balance: Cents | null, existing: Expense | undefined, today: Day) => {
   if (balance === null) return {}
+
   if (existing?.balance?.amount === balance) return { balance: existing.balance }
 
   return { balance: { amount: balance, asOf: today } }
@@ -115,6 +117,7 @@ export const requestOf = (change: Change, plan: PlanView): Request =>
     RemoveIncome: ({ id }): Request => ({ _tag: "RemoveIncome", incomeId: id }),
     SaveExpense: ({ id, name, kind, cadence, amount, balance, categoryId }): Request => {
       const existing = plan.expenses.find((expense) => expense.id === id)
+
       if (id === null)
         return {
           _tag: "AddExpense",

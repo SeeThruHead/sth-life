@@ -30,6 +30,7 @@ export const HabitProgress = Schema.Struct({
   perWeek: Schema.Int,
   score: Schema.NullOr(Schema.Int)
 })
+
 export type HabitProgress = typeof HabitProgress.Type
 
 export const GetProgress = Action.query("GetProgress", {

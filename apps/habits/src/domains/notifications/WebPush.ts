@@ -57,6 +57,7 @@ const hkdf = Effect.fnUntraced(function* (
   length: number
 ) {
   const key = yield* Effect.promise(() => subtle.importKey("raw", material, "HKDF", false, ["deriveBits"]))
+
   const bits = yield* Effect.promise(() =>
     subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt, info }, key, length * 8)
   )
@@ -80,6 +81,7 @@ const browserKeys = Effect.fnUntraced(function* (subscription: PushSubscription)
   const publicBytes = yield* decoded(subscription.keys.p256dh)
   const secret = yield* decoded(subscription.keys.auth)
   const publicKey = yield* attempt(() => subtle.importKey("raw", publicBytes, ecdh, false, []))
+
   if (secret.length !== 16) return yield* new InvalidPushKeys({})
 
   return { publicBytes, publicKey, secret }
@@ -94,9 +96,11 @@ export const encrypt = Effect.fnUntraced(function* (subscription: PushSubscripti
   const local = yield* Effect.promise(() => subtle.generateKey(ecdh, true, ["deriveBits"]))
   const exported = yield* Effect.promise(() => subtle.exportKey("raw", local.publicKey))
   const localPublic = new Uint8Array(exported)
+
   const derived = yield* Effect.promise(() =>
     subtle.deriveBits({ name: "ECDH", public: browser.publicKey }, local.privateKey, 256)
   )
+
   const shared = new Uint8Array(derived)
   const saltBytes = yield* secure.randomBytes(16)
   const salt = owned(saltBytes)
@@ -105,6 +109,7 @@ export const encrypt = Effect.fnUntraced(function* (subscription: PushSubscripti
   const contentKey = yield* hkdf(salt, material, utf8("Content-Encoding: aes128gcm\0"), 16)
   const nonce = yield* hkdf(salt, material, utf8("Content-Encoding: nonce\0"), 12)
   const aes = yield* Effect.promise(() => subtle.importKey("raw", contentKey, "AES-GCM", false, ["encrypt"]))
+
   const sealed = yield* Effect.promise(() =>
     subtle.encrypt({ name: "AES-GCM", iv: nonce }, aes, concat(plaintext, Uint8Array.of(2)))
   )
@@ -120,11 +125,13 @@ const jwtHeader = Schema.encodeSync(JwtHeaderJson)({ typ: "JWT", alg: "ES256" })
 
 export const authorization = Effect.fnUntraced(function* (keys: VapidKeys, subject: string, endpoint: string) {
   const now = yield* DateTime.now
+
   const claims = yield* Schema.encodeEffect(ClaimsJson)({
     aud: new URL(endpoint).origin,
     exp: Math.floor(DateTime.toEpochMillis(now) / 1000) + lifetime,
     sub: subject
   }).pipe(Effect.orDie)
+
   const unsigned = `${Base64Url.encode(jwtHeader)}.${Base64Url.encode(claims)}`
   const key = yield* Effect.promise(() => subtle.importKey("jwk", keys.signingKey, ecdsa, false, ["sign"]))
   const signature = yield* Effect.promise(() => subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, utf8(unsigned)))
@@ -141,6 +148,7 @@ export const request = Effect.fnUntraced(function* (
 ) {
   const body = yield* encrypt(subscription, utf8(payload))
   const auth = yield* authorization(keys, subject, subscription.endpoint)
+
   const push: PushRequest = {
     url: subscription.endpoint,
     headers: {

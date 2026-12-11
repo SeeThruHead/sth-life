@@ -84,11 +84,14 @@ const choosing = <M>(
 const groupBody = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): ReadonlyArray<Html> => {
   const slot = props.group
   const actions = props.groupActions
+
   if (slot._tag === "Avoid") return []
+
   if (slot._tag === "Unsaved")
     return [
       FieldNote(h, { text: "Add the habit first, then you can group it with habits it shouldn't share a day with." })
     ]
+
   if (slot._tag === "In")
     return [
       FieldNote(h, { text: slot.text }),
@@ -100,6 +103,7 @@ const groupBody = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): ReadonlyAr
         ]
       })
     ]
+
   if (slot.choosing) return choosing(h, props, slot.groups)
 
   return [
@@ -122,6 +126,7 @@ const groupField = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): ReadonlyA
 
 const measureFields = <M>(h: HtmlBuilder<M>, props: HabitEditorProps<M>): ReadonlyArray<Html> => {
   const { draft: habit, toMessage } = props
+
   if (habit.kind === "avoid") return []
   const step = habit.measure === "health" ? 1000 : 1
 

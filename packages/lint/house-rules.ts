@@ -27,6 +27,7 @@ const packageName = (found: RegExpExecArray): string =>
 const srcPath = (file: string): string | undefined => {
   const normalized = posix(Path.resolve(file))
   const inPackage = packageSource.exec(normalized)
+
   if (inPackage !== null) return `${packageName(inPackage)}/${inPackage[5]}`
   const index = normalized.lastIndexOf("/src/")
 
@@ -37,6 +38,7 @@ const workspacePackage = /^@sth-life\/([^/]+)(?:\/(.+))?$/
 
 const packageTarget = (specifier: string): string | undefined => {
   const found = workspacePackage.exec(specifier)
+
   if (found === null) return undefined
 
   return `${found[1]}/${found[2] ?? "index.ts"}`
@@ -74,6 +76,7 @@ const packageClient = /^[^/]+\/(client\/.*)$/
 
 const clientPathOf = (path: string | undefined): string | undefined => {
   if (path === undefined) return undefined
+
   if (path.startsWith("client/")) return path
 
   return packageClient.exec(path)?.[1]
@@ -83,8 +86,11 @@ const isClientFile = (path: string | undefined): boolean => clientPathOf(path) !
 
 const ownsMarkup = (path: string | undefined): boolean => {
   const client = clientPathOf(path)
+
   if (client === undefined) return true
+
   if (client.startsWith("client/components/")) return true
+
   if (client.startsWith("client/theme/")) return true
 
   return client.startsWith("client/stories/")
@@ -119,7 +125,9 @@ const isSqlImport = (specifier: string): boolean => specifier === "effect/sql" |
 
 const mayImportSql = (file: string, path: string | undefined): boolean => {
   if (file.endsWith("Repo.ts")) return true
+
   if (posix(file).endsWith("/migrations.ts")) return true
+
   if (isTestFile(file)) return true
 
   return path?.startsWith("framework/") === true
@@ -127,7 +135,9 @@ const mayImportSql = (file: string, path: string | undefined): boolean => {
 
 const isServerOnly = (target: string | undefined): boolean => {
   if (target === undefined) return false
+
   if (isSharedService(target)) return false
+
   if (isServerOnlyDomainFile(target)) return true
 
   return serverOnlyTargets.some((pattern) => pattern.test(target))
@@ -146,15 +156,21 @@ const boundaryViolation = (file: string, specifier: string, names: ReadonlyArray
 
   if (fromDomain !== undefined && targetDomain !== undefined && fromDomain !== targetDomain)
     return `domains/${fromDomain} imports domains/${targetDomain}; cross-domain steps belong in a handler.`
+
   if (isSqlImport(specifier) && !mayImportSql(file, from))
     return "effect/sql imported outside *Repo.ts, migrations.ts and framework/."
+
   if (isClientFile(from) && isServerOnly(target)) return `client code imports server code (${target}).`
+
   if (isPureDomainModule(from ?? "") && importsService(specifier, names))
     return "a concept module imports Context or Layer; services and layers belong in the domain's service."
+
   if (isClientFile(from) && serverOnlyPackages.some((pattern) => pattern.test(specifier)))
     return `client code imports ${specifier}.`
+
   if (isClientFile(from) && specifier === "foldkit/fieldValidation")
     return "a form imports foldkit/fieldValidation; forms use @sth-life/framework/Form.ts, which takes each field's rules and messages from its domain schema."
+
   if (posix(file).endsWith("/handlers.ts") && /^effect\/(rpc|ai|http)/.test(specifier))
     return "a handlers.ts imports a transport; handlers orchestrate domain services, and transports belong in framework/ and app/."
 
@@ -170,9 +186,11 @@ const importedNames = (node: Node): ReadonlyArray<string> =>
 
 const checkSource = (report: Reporter, filename: string) => (node: Node) => {
   const specifier = stringAt(field(node, "source"), "value")
+
   if (specifier === undefined) return
 
   const violation = boundaryViolation(filename, specifier, importedNames(node))
+
   if (violation === undefined) return
 
   report(node, `Found ${violation}`)
@@ -216,14 +234,18 @@ const daysFromClock = defineRule({
   create: ({ report, filename }) => ({
     MemberExpression: (node) => {
       const property = memberParts(node).property
+
       if (!dayFormatters.has(property)) return
+
       if (ownsDays(filename)) return
 
       report(node, `Found \`${property}\` outside kernel/Day.ts.`)
     },
     TaggedTemplateExpression: (node) => {
       if (nameOf(field(node, "tag")) !== "sql") return
+
       if (!sqlDateFunctions.test(templateText(node))) return
+
       if (isShippedMigration(node)) return
 
       report(node, "Found a SQL date function that turns a timestamp into a day.")
@@ -244,8 +266,10 @@ const markupInComponents = defineRule({
     CallExpression: (node) => {
       if (ownsMarkup(srcPath(filename))) return
       const callee = memberParts(field(node, "callee"))
+
       if (callee.object === "h" && !markupAllowed.has(callee.property))
         return report(node, `Found \`h.${callee.property}\` outside client/components.`)
+
       if (callee.object !== "stylex" || !styleMethods.has(callee.property)) return
 
       report(node, `Found \`stylex.${callee.property}\` outside client/components and client/theme.`)

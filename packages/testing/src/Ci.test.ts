@@ -26,6 +26,7 @@ describe("withCi", () => {
       { CI: "true", CI_REPORTS: "/reports", MOON_PROJECT_ID: "wish-farm", MOON_TASK_ID: "check" },
       none
     ).test
+
     expect(test?.reporters).toEqual(["default", expect.objectContaining({ onTestRunEnd: expect.any(Function) })])
   })
 

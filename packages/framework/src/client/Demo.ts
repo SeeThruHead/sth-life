@@ -36,6 +36,7 @@ const maskData = (data: Data): Data => ({
 
 const isAmountField = (node: Node): boolean => {
   if (node.sel === undefined) return false
+
   if (!node.sel.startsWith("input")) return false
   const value: unknown = node.data?.props?.["value"]
 
@@ -53,6 +54,7 @@ const lockedField = (node: Node, data: Data): Node => ({
 
 const maskNode = (node: Node | string): Node | string => {
   if (typeof node === "string") return maskText(node)
+
   if (node.data !== undefined && isAmountField(node)) return lockedField(node, node.data)
 
   return {

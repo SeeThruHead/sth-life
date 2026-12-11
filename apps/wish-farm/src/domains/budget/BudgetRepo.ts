@@ -19,6 +19,7 @@ export const StoredConnection = Schema.Struct({
   keepInStep: Schema.Boolean,
   lastSync: Schema.NullOr(Schema.String)
 })
+
 export type StoredConnection = typeof StoredConnection.Type
 
 const Row = Schema.Struct({
@@ -43,6 +44,7 @@ export const Funding = Schema.Struct({
   amount: Schema.Int,
   month: Schema.String
 })
+
 export type Funding = typeof Funding.Type
 
 export const Settlement = Schema.Struct({
@@ -51,6 +53,7 @@ export const Settlement = Schema.Struct({
   categoryId: Schema.String,
   month: Schema.String
 })
+
 export type Settlement = typeof Settlement.Type
 
 export const Hold = Schema.Struct({
@@ -63,6 +66,7 @@ export const Hold = Schema.Struct({
   month: Schema.String,
   settlement: Schema.NullOr(Settlement)
 })
+
 export type Hold = typeof Hold.Type
 
 const HoldRow = Schema.Struct({

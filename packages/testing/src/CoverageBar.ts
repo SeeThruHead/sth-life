@@ -5,7 +5,9 @@ import { Option, Predicate, Schema } from "effect"
 import type { Reporter } from "vitest/node"
 
 export const metrics = ["lines", "branches", "functions", "statements"] as const
+
 export type Metric = (typeof metrics)[number]
+
 export type Bar = Readonly<Record<Metric, number>>
 
 export const fullBar: Bar = { lines: 100, branches: 100, functions: 100, statements: 100 }
@@ -13,6 +15,7 @@ export const fullBar: Bar = { lines: 100, branches: 100, functions: 100, stateme
 const Counts = Schema.Struct({ pct: Schema.Finite })
 
 export const Summary = Schema.Struct({ lines: Counts, branches: Counts, functions: Counts, statements: Counts })
+
 export type Summary = typeof Summary.Type
 
 export type FileSummary = { readonly file: string; readonly summary: Summary }
@@ -75,6 +78,7 @@ export type Output = {
 
 export const ciAnnotations = (folder: string | undefined, name: string) => (lines: ReadonlyArray<string>) => {
   if (!folder) return
+
   if (lines.length === 0) return
   mkdirSync(`${folder}/coverage`, { recursive: true })
   writeFileSync(`${folder}/coverage/${name}.txt`, `${lines.join("\n")}\n`)
@@ -96,6 +100,7 @@ export const coverageWarnings = (
   onCoverage: (map) => {
     const found = shortfalls(summariesOf(map, root), bar)
     const lines = warningLines(found)
+
     if (lines.length > 0) output.write(`\n${lines.join("\n")}\n`)
     output.annotate(annotations(found, suite))
   }

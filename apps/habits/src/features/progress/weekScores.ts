@@ -47,6 +47,7 @@ const publishOnce = Effect.fnUntraced(function* (
 export const scoreWeekFor = Effect.fn("WeekScores.scoreFor")(function* (userId: UserId) {
   const resolver = yield* ActorResolver
   const subject = yield* resolver.subjectOf(userId)
+
   if (Option.isNone(subject)) return
   const identity = yield* Identity
   const catalogue = yield* Catalogue
@@ -57,6 +58,7 @@ export const scoreWeekFor = Effect.fn("WeekScores.scoreFor")(function* (userId: 
   const activeHabits = yield* catalogue.listHabits(userId, { includeArchived: false })
   const groups = yield* catalogue.listGroups(userId)
   const habits = spaced(activeHabits, groups).filter((habit) => habit.trackedSince <= to)
+
   const history = History.make({
     today,
     from: week,

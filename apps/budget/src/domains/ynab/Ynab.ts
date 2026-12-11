@@ -66,6 +66,7 @@ export class Ynab extends Context.Service<
 
       const personFor = Effect.fnUntraced(function* (userId: UserId) {
         const found = yield* resolver.subjectOf(userId)
+
         const subject = yield* Effect.fromOption(found).pipe(
           Effect.mapError(() => new YnabUnavailable({ reason: "That person isn't known here" }))
         )
@@ -75,6 +76,7 @@ export class Ynab extends Context.Service<
 
       const connection = Effect.fn("Ynab.connection")(function* (userId: UserId) {
         const calls = yield* callsOf
+
         const connected = yield* calls
           .Connection({ person: yield* personFor(userId) })
           .pipe(Effect.mapError(unavailable))
@@ -84,6 +86,7 @@ export class Ynab extends Context.Service<
 
       const connect = Effect.fn("Ynab.connect")(function* (userId: UserId, token: string) {
         const calls = yield* callsOf
+
         const connected = yield* calls
           .Connect({ person: yield* personFor(userId), token })
           .pipe(Effect.mapError(unavailable))
@@ -96,9 +99,11 @@ export class Ynab extends Context.Service<
         const person = yield* personFor(userId)
         const asked = { person }
         const found = yield* connection(userId)
+
         const planName = yield* Effect.fromOption(found).pipe(
           Effect.mapError(() => new YnabUnavailable({ reason: "YNAB isn't connected" }))
         )
+
         const [accounts, groups, payees, summaries, current, transactions, scheduled] = yield* Effect.all(
           [
             calls.Accounts(asked),
@@ -111,7 +116,9 @@ export class Ynab extends Context.Service<
           ],
           { concurrency: 4 }
         ).pipe(Effect.mapError(unavailable))
+
         const copied = summaries.filter((summary) => !summary.deleted && monthOfYnab(summary.month) >= start)
+
         const months = yield* Effect.forEach(copied, (summary) => calls.MonthOf({ person, month: summary.month }), {
           concurrency: 4
         }).pipe(Effect.mapError(unavailable))

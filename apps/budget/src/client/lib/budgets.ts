@@ -16,6 +16,7 @@ export const unstarted = (budgets: BudgetList): boolean =>
 export const copyPlaceOf = (ynab: YnabCopy, budgets: BudgetList): CopyPlace => {
   if (ynab.copy === null) return { _tag: "None" }
   const into = ynab.copy.budgetId
+
   if (into === budgets.open) return { _tag: "Here" }
   const other = budgets.budgets.find((budget) => budget.id === into)
 

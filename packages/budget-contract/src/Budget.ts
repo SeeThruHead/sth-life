@@ -25,9 +25,11 @@ export class BudgetRefused extends Schema.TaggedError<BudgetRefused, { readonly 
 }
 
 export const CommandId = Schema.String.check(Schema.isNonEmpty()).pipe(Schema.brand("CommandId"))
+
 export type CommandId = typeof CommandId.Type
 
 export const Target = Schema.Struct({ amount: Schema.Int, date: Schema.NullOr(Schema.String) })
+
 export type Target = typeof Target.Type
 
 const asked = { person: Person }
@@ -47,6 +49,7 @@ const command = <const Tag extends string, P extends Schema.Struct.Fields, S ext
 ) => Action.procedure(tag, { payload: { ...commanded, ...payload }, success, error: BudgetRefused })
 
 export const Connected = Schema.Struct({ planName: Schema.String })
+
 export type Connected = typeof Connected.Type
 
 export const Connect = Action.procedure("Connect", {
@@ -54,6 +57,7 @@ export const Connect = Action.procedure("Connect", {
   success: Connected,
   error: BudgetRefused
 })
+
 export const Disconnect = Action.procedure("Disconnect", { payload: asked, success: Schema.Void })
 export const Connection = Action.procedure("Connection", { payload: asked, success: Schema.NullOr(Connected) })
 
@@ -69,11 +73,13 @@ export const Payees = query("Payees", {}, Schema.Array(Payee))
 export const SetTarget = command("SetTarget", { categoryId: Schema.String, target: Schema.NullOr(Target) }, Schema.Void)
 export const MoveCategory = command("MoveCategory", { categoryId: Schema.String, groupId: Schema.String }, Schema.Void)
 export const Unschedule = command("Unschedule", { scheduledId: Schema.String }, Schema.Void)
+
 export const EnsureCategory = command(
   "EnsureCategory",
   { group: Schema.String, name: Schema.String },
   Schema.Struct({ categoryId: Schema.String })
 )
+
 export const Assign = command(
   "Assign",
   { categoryId: Schema.String, month: Schema.String, change: Schema.Int },

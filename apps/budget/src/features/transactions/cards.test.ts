@@ -24,19 +24,24 @@ describe("credit cards", () => {
         const user = yield* signedIn
         const run = asActor(user)
         yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
         const chequing = yield* Configuration.openAccount
           .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true, balance: dollars(2000) })
           .pipe(run)
+
         const visa = yield* Configuration.openAccount
           .run({ name: AccountName.make("Visa"), kind: "credit_card", onBudget: true, balance: dollars(-400) })
           .pipe(run)
+
         yield* Configuration.openAccount
           .run({ name: AccountName.make("Amex"), kind: "credit_card", onBudget: true })
           .pipe(run)
         const everyday = yield* Configuration.addGroup.run({ name: GroupName.make("Everyday") }).pipe(run)
+
         const groceries = yield* Configuration.addCategory
           .run({ groupId: everyday.id, name: CategoryName.make("Groceries") })
           .pipe(run)
+
         const view = () => budgetView(Option.none()).pipe(run, Effect.map(Option.getOrThrow))
         const opened = yield* view()
         const payments = opened.groups.find((group) => group.name === "Credit Card Payments")
@@ -49,6 +54,7 @@ describe("credit cards", () => {
           ]
         )
         assert.strictEqual(readyToAssign(opened.month), dollars(2000))
+
         if (visaPayment === undefined) return yield* Effect.die("no Visa payment category")
 
         yield* Money.assignMoney

@@ -14,6 +14,7 @@ export class TravelledBackwards extends Schema.TaggedError<TravelledBackwards, {
 }
 
 export const Travelled = Schema.Struct({ offsetMillis: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)) })
+
 export type Travelled = typeof Travelled.Type
 
 const TravelledJson = Schema.fromJsonString(Travelled)
@@ -43,10 +44,12 @@ export class TimeTravel extends Context.Service<
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem
         const base = yield* Effect.clockWith(Effect.succeed)
+
         const saved = yield* fs.readFileString(file).pipe(
           Effect.flatMap(Schema.decodeEffect(TravelledJson)),
           Effect.orElseSucceed(() => ({ offsetMillis: 0 }))
         )
+
         const offset = yield* Ref.make(saved.offsetMillis)
         const jobs = yield* Ref.make<ReadonlyArray<Effect.Effect<void>>>([])
         const travelling = yield* Semaphore.make(1)
@@ -59,6 +62,7 @@ export class TimeTravel extends Context.Service<
 
         const moved = Effect.fnUntraced(function* (by: Duration.Duration) {
           const millis = Math.round(Duration.toMillis(by))
+
           if (millis < 0) return yield* new TravelledBackwards()
           const next = yield* Ref.updateAndGet(offset, (current) => current + millis)
 

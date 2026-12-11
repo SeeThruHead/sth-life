@@ -34,6 +34,7 @@ export const test = base.extend<{ traces: Traces; user: User }>({
   baseURL: async ({}, use) => use(readStack().baseUrl),
   context: async ({ playwright, browserName, baseURL }, use, testInfo) => {
     const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, channel, launchOptions } = testInfo.project.use
+
     const context = await playwright[browserName].launchPersistentContext(testInfo.outputPath("profile"), {
       ...launchOptions,
       ...(channel === undefined ? {} : { channel }),
@@ -44,6 +45,7 @@ export const test = base.extend<{ traces: Traces; user: User }>({
       ...(isMobile === undefined ? {} : { isMobile }),
       ...(hasTouch === undefined ? {} : { hasTouch })
     })
+
     if (browserName === "webkit") await context.addInitScript(hidePush)
     await use(context)
     await context.close()
@@ -58,11 +60,13 @@ export const test = base.extend<{ traces: Traces; user: User }>({
     const { collectorUrl } = readStack()
     const skip = (await batchesAt(collectorUrl)).length
     const all = async () => tracesOf(spansOf((await batchesAt(collectorUrl)).slice(skip)))
+
     const expectTrace = async (root: string, includes: ReadonlyArray<string>) => {
       const wanted = `a ${root} trace containing ${includes.join(", ")}`
       const find = async () => (await all()).findLast((trace) => contains(trace, root, includes))
       await expect.poll(find, { message: wanted, timeout: 30_000 }).toBeDefined()
       const trace = await find()
+
       if (trace === undefined) throw new Error(`expected ${wanted}`)
 
       return trace

@@ -12,9 +12,11 @@ export const Budgeted = Schema.Union([
   Schema.TaggedStruct("Category", { categoryId: CategoryId }),
   Schema.TaggedStruct("ReadyToAssign", {})
 ])
+
 export type Budgeted = typeof Budgeted.Type
 
 export const SplitLine = Schema.Struct({ to: Budgeted, amount: Milliunits, memo: Memo })
+
 export type SplitLine = typeof SplitLine.Type
 
 export const Placement = Schema.Union([
@@ -23,6 +25,7 @@ export const Placement = Schema.Union([
   Schema.TaggedStruct("None", {}),
   Schema.TaggedStruct("Split", { lines: Schema.Array(SplitLine) })
 ])
+
 export type Placement = typeof Placement.Type
 
 export type Line = {
@@ -38,6 +41,7 @@ const targetOf = (to: Budgeted): CategoryId | null => (to._tag === "Category" ? 
 
 const placed = (date: Day, amount: Milliunits, placement: Placement): ReadonlyArray<Line> => {
   const month = monthOf(date)
+
   switch (placement._tag) {
     case "Category":
       return [{ month, categoryId: placement.categoryId, amount }]
@@ -68,6 +72,7 @@ const categoriesIn = (
 ): ReadonlyArray<CategoryEntry> => {
   const spent = lines.filter((line) => line.month === month)
   const given = assigned.filter((entry) => entry.month === month)
+
   const ids = [
     ...new Set([
       ...given.map((entry) => entry.categoryId),
@@ -123,6 +128,7 @@ const latest = (months: ReadonlyArray<Month>): Month => months.reduce((last, mon
 
 export const recalculated = (change: Recalculation): ReadonlyArray<MonthRollup> => {
   const lines = [...change.stored, ...negated(change.removed), ...change.added]
+
   const through = latest([
     change.from,
     ...(change.lastStored === undefined ? [] : [change.lastStored]),
@@ -136,6 +142,7 @@ export const recalculated = (change: Recalculation): ReadonlyArray<MonthRollup> 
 export const ExternalId = Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(200)).pipe(
   Schema.brand("ExternalId")
 )
+
 export type ExternalId = typeof ExternalId.Type
 
 export const Recorded = Schema.Struct({
@@ -151,6 +158,7 @@ export const Recorded = Schema.Struct({
   externalId: Schema.NullOr(ExternalId),
   placement: Placement
 })
+
 export type Recorded = typeof Recorded.Type
 
 const redirectedTo = (to: Budgeted, redirect: (categoryId: CategoryId) => CategoryId): Budgeted =>
@@ -177,6 +185,7 @@ export type AccountLine = {
 export type Balance = { readonly cleared: Milliunits; readonly working: Milliunits }
 
 export const CategoryActivity = Schema.Struct({ month: Month, key: CategoryId, amount: Milliunits })
+
 export type CategoryActivity = typeof CategoryActivity.Type
 
 export const AccountMonth = Schema.Struct({
@@ -185,6 +194,7 @@ export const AccountMonth = Schema.Struct({
   cleared: Milliunits,
   working: Milliunits
 })
+
 export type AccountMonth = typeof AccountMonth.Type
 
 export type AccountRecalculation = {
@@ -211,6 +221,7 @@ const changeIn = (lines: ReadonlyArray<AccountLine>, accountId: AccountId, month
 export const accountsRecalculated = (change: AccountRecalculation): ReadonlyArray<AccountMonth> => {
   const lines = [...change.stored, ...without(change.removed), ...change.added]
   const accounts = [...new Set([...change.seeds.map((seed) => seed.accountId), ...lines.map((line) => line.accountId)])]
+
   const through = latest([
     change.from,
     ...(change.lastStored === undefined ? [] : [change.lastStored]),
@@ -371,6 +382,7 @@ export const transferPlacements = (
   placement: Placement | null
 ): Result.Result<TransferPlacements, TransferToItself | TransferWithinBudget> => {
   if (from.accountId === to.accountId) return Result.fail(new TransferToItself())
+
   if (from.onBudget === to.onBudget) return sameSide(from, to, placement)
   const budgeted = placement ?? none
 
@@ -389,6 +401,7 @@ export const transferPlacementFor = (
 ): Placement | null => (from.onBudget === to.onBudget || categoryId === null ? null : { _tag: "Category", categoryId })
 
 export const TransferAmount = Milliunits.check(Schema.isGreaterThan(0, { message: "Transfer more than zero" }))
+
 export type TransferAmount = typeof TransferAmount.Type
 
 export class TransferSideChanged extends Schema.TaggedError<TransferSideChanged, { readonly brand: unique symbol }>()(
@@ -407,7 +420,9 @@ export const transferEditRefused = (
   onBudget: boolean
 ): Option.Option<TransferSideChanged | TransferWithinBudget> => {
   if (Math.sign(next.amount) !== Math.sign(current.amount)) return Option.some(new TransferSideChanged())
+
   if (onBudget !== partnerOnBudget) return Option.none()
+
   if (next.placement._tag === "None") return Option.none()
 
   return keepsPlacement(current.placement, next.placement) ? Option.none() : Option.some(new TransferWithinBudget())

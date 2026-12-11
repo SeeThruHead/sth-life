@@ -19,10 +19,12 @@ const incomeNames = Effect.fnUntraced(function* (run: ReturnType<typeof asActor>
 const brokenConnection = Effect.gen(function* () {
   const identity = yield* Identity
   const budget = yield* Budget
+
   const userId = yield* identity.provisionUser({
     subject: Subject.make("pocket-id|someone"),
     displayName: DisplayName.make("Someone")
   })
+
   yield* budget.remember(userId, { planName: "Old" })
 
   return Actor.of({ userId })

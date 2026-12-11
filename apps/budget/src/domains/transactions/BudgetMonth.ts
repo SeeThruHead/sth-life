@@ -11,9 +11,11 @@ export const CategoryMonth = Schema.Struct({
   activity: Milliunits,
   available: Milliunits
 })
+
 export type CategoryMonth = typeof CategoryMonth.Type
 
 export const Spending = Schema.Struct({ categoryId: CategoryId, payee: Schema.String, amount: Milliunits })
+
 export type Spending = typeof Spending.Type
 
 export const BudgetMonth = Schema.Struct({
@@ -25,6 +27,7 @@ export const BudgetMonth = Schema.Struct({
   spending: Schema.Array(Spending),
   assignedLater: Schema.optionalKey(Milliunits)
 })
+
 export type BudgetMonth = typeof BudgetMonth.Type
 
 const nothing = (categoryId: CategoryId): CategoryMonth => ({
@@ -130,6 +133,7 @@ export const AutoAssign = Schema.Literals([
   "resetAssigned",
   "resetAvailable"
 ])
+
 export type AutoAssign = typeof AutoAssign.Type
 
 export const autoAssigned = (budget: BudgetMonth, kind: AutoAssign, goals: ReadonlyArray<Goal>): BudgetMonth => {
@@ -207,6 +211,7 @@ export type TargetFunding = { readonly targetMet: boolean; readonly underfunded:
 
 export const targetFunding = (target: Milliunits | null, entry: CategoryMonth): TargetFunding => {
   const amount = target ?? 0
+
   if (amount <= 0) return { targetMet: false, underfunded: false }
 
   return { targetMet: entry.assigned >= amount, underfunded: entry.assigned < amount }

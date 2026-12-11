@@ -9,7 +9,9 @@ const isValue = (value: unknown): value is Value =>
 
 const entriesOf = (prefix: string, value: unknown): ReadonlyArray<readonly [string, Value]> => {
   if (isValue(value)) return [[prefix, value]]
+
   if (Array.isArray(value)) return [[`${prefix}.length`, value.length]]
+
   if (typeof value !== "object" || value === null) return []
 
   return Object.entries(value).flatMap(([key, inner]) => entriesOf(`${prefix}.${key}`, inner))
@@ -28,7 +30,9 @@ const errorOf = (error: unknown): Attributes => {
 export const outcomeOf = <A, E>(exit: Exit.Exit<A, E>): Attributes => {
   if (Exit.isSuccess(exit)) return { outcome: "ok" }
   const error = Cause.findErrorOption(exit.cause)
+
   if (Option.isSome(error)) return { outcome: "rejected", ...errorOf(error.value) }
+
   if (Cause.hasInterruptsOnly(exit.cause)) return { outcome: "interrupted" }
 
   return { outcome: "failed", "error.tag": "Defect" }

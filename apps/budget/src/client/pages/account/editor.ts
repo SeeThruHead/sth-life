@@ -29,9 +29,11 @@ export const SplitDraft = Schema.Struct({
   outflow: Schema.String,
   inflow: Schema.String
 })
+
 export type SplitDraft = typeof SplitDraft.Type
 
 export const Picking = Schema.Struct({ line: Schema.NullOr(Schema.Int), query: Schema.String })
+
 export type Picking = typeof Picking.Type
 
 export const Draft = Schema.Struct({
@@ -51,6 +53,7 @@ export const Draft = Schema.Struct({
   splitOpen: Schema.Boolean,
   picking: Schema.NullOr(Picking)
 })
+
 export type Draft = typeof Draft.Type
 
 export const splitKey = "split"
@@ -72,6 +75,7 @@ export const categoryKey = (assignment: Assignment): string => {
 
 export const payeeText = (transaction: Transaction, accounts: ReadonlyArray<Account>): string => {
   const assignment = transaction.assignment
+
   if (assignment._tag !== "Transfer") return transaction.payee
   const other = accounts.find((account) => account.id === assignment.accountId)
 
@@ -132,6 +136,7 @@ const blankLine: SplitDraft = { category: "", memo: "", outflow: "", inflow: "" 
 
 const linesFor = (draft: Draft, key: string): ReadonlyArray<SplitDraft> => {
   if (key !== splitKey) return []
+
   if (draft.lines.length > 0) return draft.lines
 
   return [{ ...blankLine, outflow: draft.outflow, inflow: draft.inflow }, blankLine]
@@ -164,6 +169,7 @@ export const EditorMessage = defineMessageUnion({
   SearchedCategories: { text: Schema.String },
   ClosedPicker: {}
 })
+
 export type EditorMessage = typeof EditorMessage.Type
 
 export const edited = (draft: Draft, message: EditorMessage): Draft =>
@@ -224,8 +230,11 @@ export type Saving = {
 
 const assignmentOf = (draft: Draft, accounts: ReadonlyArray<Account>): Assignment => {
   const transfer = accounts.find((account) => draft.payee === `${transferPrefix}${account.name}`)
+
   if (transfer !== undefined) return { _tag: "Transfer", accountId: transfer.id }
+
   if (draft.category === "ready") return { _tag: "ReadyToAssign" }
+
   if (draft.category === splitKey) return { _tag: "Split", lines: splitLinesOf(draftLines(draft)).map(shareOf) }
 
   const category = categoryOf(draft)
@@ -273,9 +282,11 @@ export const submitted = (
 ): { readonly draft: Draft; readonly saving: Option.Option<Saving> } => {
   const checked = dateForm.submit(draft)
   const splitting = splitCheck(draft)
+
   if (Option.isSome(splitting))
     return { draft: { ...checked.draft, splitError: splitting.value }, saving: Option.none() }
   const problem = Option.flatMap(checked.values, ({ date }) => startProblem(draft, date, today))
+
   if (Option.isSome(problem))
     return {
       draft: { ...draft, date: { _tag: "Invalid", value: draft.date.value, errors: [problem.value] } },

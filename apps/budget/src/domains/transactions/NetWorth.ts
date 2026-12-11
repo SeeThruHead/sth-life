@@ -43,6 +43,7 @@ export const netWorth = (
 ): ReadonlyArray<NetWorthMonth> =>
   months.map((month, index) => {
     const now = standing(balances, month)
+
     const before = Option.match(Array.get(months, index - 1), {
       onNone: () => 0,
       onSome: (earlier) => standing(balances, earlier).net

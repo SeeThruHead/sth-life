@@ -8,6 +8,7 @@ const meta: Meta<typeof AddCategoryPopover> = {
   component: AddCategoryPopover,
   tags: ["autodocs"]
 }
+
 export default meta
 
 type Story = StoryObj<typeof AddCategoryPopover>
@@ -36,6 +37,7 @@ export const Closed: Story = {
 
 const InteractiveTemplate = () => {
   const [opened, setOpened] = useState(false)
+
   return (
     <AddCategoryPopover
       opened={opened}
@@ -56,6 +58,7 @@ export const Interactive: Story = {
 
 const ErrorTemplate = () => {
   const [opened, setOpened] = useState(true)
+
   return (
     <AddCategoryPopover
       opened={opened}

@@ -3,6 +3,7 @@ import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
 
 export const Model = Schema.Struct({ collapsed: Schema.Array(Schema.String) })
+
 export type Model = typeof Model.Type
 
 export const initial: Model = { collapsed: [] }
@@ -12,6 +13,7 @@ export const Message = defineMessageUnion({
   ExpandedAll: {},
   CollapsedAll: { keys: Schema.Array(Schema.String) }
 })
+
 export type Message = typeof Message.Type
 
 export type Return = Update.Return<Model, Message>

@@ -18,6 +18,7 @@ const Payload = Schema.fromJsonString(HabitWeekScored.payload)
 
 const published = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
+
   const rows = yield* sql<{ readonly topic: string; readonly payload: string }>`
     SELECT topic, payload FROM framework_bus_outbox ORDER BY rowid`
 
@@ -76,10 +77,12 @@ describe("publishing a habit's week", () => {
       const shane = yield* signedIn
       yield* tracked(shane.userId, 7)
       const identity = yield* Identity
+
       const other = yield* identity.provisionUser({
         subject: Subject.make("pocket-id|other"),
         displayName: DisplayName.make("Other")
       })
+
       yield* tracked(other, 7)
       yield* scoreWeekFor(UserId.make("01900000-0000-7000-8000-000000000099"))
       yield* Layer.build(scheduledWeekScores)

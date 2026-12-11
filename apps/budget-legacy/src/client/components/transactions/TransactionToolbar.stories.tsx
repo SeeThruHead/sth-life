@@ -8,7 +8,9 @@ const meta: Meta<typeof TransactionToolbar> = {
   component: TransactionToolbar,
   tags: ["autodocs"]
 }
+
 export default meta
+
 type Story = StoryObj<typeof TransactionToolbar>
 
 const noop = () => {}
@@ -69,6 +71,7 @@ export const AllStates: Story = {
 export const Interactive: Story = {
   render: () => {
     const [search, setSearch] = useState("")
+
     return (
       <Box
         maw={860}

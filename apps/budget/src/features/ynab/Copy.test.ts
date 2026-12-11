@@ -398,6 +398,7 @@ describe("copying a YNAB plan into Budget", () => {
 
   it("follows YNAB's changes: renames, moves, notes, hidden, closed, targets, amounts, and whatever YNAB removed", () => {
     const first = copyPlan(plan, november, new Map())
+
     const changed: YnabPlan = {
       ...plan,
       planName: "Our household",
@@ -433,6 +434,7 @@ describe("copying a YNAB plan into Budget", () => {
         .map((transaction) => (transaction.id === "to-savings-out" ? { ...transaction, memo: "Saving" } : transaction)),
       scheduled: []
     }
+
     const { events } = copyPlan(changed, november, first.written)
     const names = named(events).map((event) => event.name)
 
@@ -543,6 +545,7 @@ describe("copying what older or odd YNAB data looks like", () => {
 
   it("shows what YNAB shows again, hides what it hides, drops a removed target and saves a changed schedule", () => {
     const first = copyPlan(plan, november, new Map())
+
     const changed: YnabPlan = {
       ...plan,
       groups: plan.groups.map((each) =>
@@ -557,6 +560,7 @@ describe("copying what older or odd YNAB data looks like", () => {
       ),
       scheduled: plan.scheduled.map((each) => (each.id === "rent-due" ? { ...each, amount: -1300000 } : each))
     }
+
     const { events } = copyPlan(changed, november, first.written)
 
     expect(ofName(events, "v1.GroupShown")).toEqual([{ id: nameId("group:archived") }])
@@ -577,6 +581,7 @@ describe("snoozed targets", () => {
         categories: each.categories.map((entry) => (entry.id === "rent" ? { ...entry, goal_snoozed_at: at } : entry))
       }))
     })
+
     const snoozed = copyPlan(snoozing("2026-11-02T07:50:00.000Z"), november, new Map())
     const again = copyPlan(snoozing("2026-11-02T07:50:00.000Z"), november, snoozed.written)
     const woken = copyPlan(snoozing(null), november, snoozed.written)
@@ -644,6 +649,7 @@ describe("copying the captured YNAB plan", () => {
     () =>
       Effect.gen(function* () {
         yield* atNow
+
         const loaded = yield* Effect.promise(async () => ({
           accounts: await fixture("accounts"),
           categories: await fixture("categories"),
@@ -651,7 +657,9 @@ describe("copying the captured YNAB plan", () => {
           transactions: await fixture("transactions"),
           scheduled: await fixture("scheduled_transactions")
         }))
+
         const files = yield* Schema.decodeEffect(Fixtures)(loaded)
+
         const captured: YnabPlan = {
           planName: "Captured",
           accounts: files.accounts.data.accounts,
@@ -661,17 +669,20 @@ describe("copying the captured YNAB plan", () => {
           transactions: files.transactions.data.transactions,
           scheduled: files.scheduled.data.scheduled_transactions
         }
+
         const start = Month.make("2026-09")
         const copied = copyPlan(captured, start, new Map())
         const store = yield* storeOf(ownStore(userId))
         yield* commit(store, ...copied.events)
         yield* commit(store, ...copyPlan(captured, start, new Map()).events)
+
         const rows = yield* read(
           store,
           "SELECT account_id, working, cleared FROM transactions_account_months a WHERE month = (SELECT max(month) FROM transactions_account_months b WHERE b.account_id = a.account_id)",
           {},
           Schema.Array(Balance)
         )
+
         const live = captured.accounts.filter((each) => !each.deleted && each.balance !== 0)
 
         assert.deepStrictEqual(

@@ -58,6 +58,7 @@ export class Notifications extends Context.Service<
       const repo = yield* NotificationsRepo
       const client = yield* HttpClient.HttpClient
       const context = yield* Effect.context<SecureRandom.SecureRandom>()
+
       const subject = yield* Config.String("PUSH_SUBJECT").pipe(
         Config.withDefault("https://habits.sthloc.vip"),
         Effect.orDie
@@ -65,6 +66,7 @@ export class Notifications extends Context.Service<
 
       const keys = yield* Effect.gen(function* () {
         const stored = yield* repo.findKeys
+
         if (Option.isSome(stored)) return stored.value
 
         const vapidKeys = yield* WebPush.generateKeys
@@ -92,16 +94,20 @@ export class Notifications extends Context.Service<
 
       const send = Effect.fn("Notifications.send")(function* (device: PushDevice, payload: PushPayload) {
         const body = yield* Schema.encodeEffect(NoticeJson)(payload.notice).pipe(Effect.orDie)
+
         const push = yield* WebPush.request(keys, subject, device.subscription, body, payload.notice.tag).pipe(
           Effect.orDie
         )
+
         const response = yield* HttpClientRequest.post(push.url).pipe(
           HttpClientRequest.setHeaders(push.headers),
           HttpClientRequest.bodyUint8Array(push.body, "application/octet-stream"),
           client.execute,
           Effect.mapError((error) => failed(`push service unreachable: ${error.message}`))
         )
+
         if (isGone(response.status)) return yield* repo.removeDevice(device.id).pipe(Effect.orDie)
+
         if (response.status < 300) return
         const reason = yield* response.text.pipe(Effect.orElseSucceed(() => ""))
 
@@ -110,6 +116,7 @@ export class Notifications extends Context.Service<
 
       const deliver = Effect.fn("Notifications.deliver")(function* (payload: PushPayload) {
         const device = yield* repo.findDevice(payload.deviceId).pipe(Effect.orDie)
+
         if (Option.isNone(device)) return
 
         yield* send(device.value, payload)

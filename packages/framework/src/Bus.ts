@@ -8,6 +8,7 @@ export const Outgoing = Schema.Struct({
   payload: Schema.String,
   at: Schema.String
 })
+
 export type Outgoing = typeof Outgoing.Type
 
 export const Published = Schema.Struct({
@@ -15,6 +16,7 @@ export const Published = Schema.Struct({
   seq: Schema.Int,
   ...Outgoing.fields
 })
+
 export type Published = typeof Published.Type
 
 export class Bus extends Context.Service<

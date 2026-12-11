@@ -5,6 +5,7 @@ import * as Form from "../../Form.ts"
 import { DisplayNameInput, Password, UsernameInput } from "../../identity/Account.ts"
 
 export const Mode = Schema.Literals(["login", "signup"])
+
 export type Mode = typeof Mode.Type
 
 const logInForm = Form.make({ username: UsernameInput, password: Password })
@@ -19,6 +20,7 @@ export const Model = Schema.Struct({
   failure: Schema.Option(Schema.String),
   busy: Schema.Boolean
 })
+
 export type Model = typeof Model.Type
 
 export const initial: Model = {
@@ -39,11 +41,13 @@ export const Message = defineMessageUnion({
   Submitted: {},
   Failed: { error: Schema.String }
 })
+
 export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
   Submit: { mode: Mode, username: Schema.String, password: Schema.String, displayName: Schema.String }
 })
+
 export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
@@ -64,6 +68,7 @@ const submitted = (model: Model): Return => {
       onSome: (values) => sending(checked.draft, { ...values, displayName: "" })
     })
   }
+
   const checked = signUpForm.submit(model)
 
   return Option.match(checked.values, {

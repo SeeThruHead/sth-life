@@ -44,11 +44,13 @@ describe("habit editor lifecycle", () => {
     ).toBe(true)
     const opened = Habits.update(Habits.initial, Habits.Message.OpenedHabit({ id: habit.id }), context).model
     expect(draftOf(opened).habitId).toBe(habit.id)
+
     const edited = Habits.update(
       opened,
       Habits.Message.GotEditor({ message: Editor.Message.ChangedName({ name: " Walk " }) }),
       context
     ).model
+
     const saved = Habits.update(edited, Habits.Message.Saved(), context)
     expect(saved.outMessage).toEqual(
       Habits.OutMessage.UpdateHabit({ habitId: habit.id, patch: { name: HabitName.make("Walk") } })
@@ -59,11 +61,13 @@ describe("habit editor lifecycle", () => {
       _tag: "UpdateHabit",
       patch: { name: habit.name, weight: habit.weight }
     })
+
     const named = Habits.update(
       Habits.update(Habits.initial, Habits.Message.StartedNew(), context).model,
       Habits.Message.GotEditor({ message: Editor.Message.ChangedName({ name: "Run" }) }),
       context
     ).model
+
     expect(Habits.update(named, Habits.Message.Saved(), context).outMessage).toMatchObject({
       _tag: "CreateHabit",
       config: { name: "Run" }
@@ -73,15 +77,18 @@ describe("habit editor lifecycle", () => {
     const fresh = Habits.update(Habits.initial, Habits.Message.StartedNew(), context).model
     const unsaved = draftOf(Habits.update(fresh, Habits.Message.Saved(), context).model)
     expect(Form.errors(unsaved.name)).toEqual(["Enter a name"])
+
     const noCategory = Habits.update(Habits.initial, Habits.Message.StartedNew(), {
       habits,
       categories: [],
       groups: [],
       today
     }).model
+
     expect(Form.errors(draftOf(Habits.update(noCategory, Habits.Message.Saved(), context).model).categoryId)).toEqual([
       "Choose a category, or add one first"
     ])
+
     const counted = [
       Editor.Message.ChangedName({ name: "Water" }),
       Editor.Message.ChoseMeasure({ measure: "count" }),
@@ -89,13 +96,16 @@ describe("habit editor lifecycle", () => {
       Editor.Message.LeftUnit(),
       Editor.Message.LeftName()
     ].reduce((model, message) => Habits.update(model, Habits.Message.GotEditor({ message }), context).model, fresh)
+
     expect(Form.errors(draftOf(counted).unit)).toEqual(["Use 24 characters or fewer"])
     expect(Form.errors(draftOf(counted).name)).toEqual([])
+
     const tapped = Habits.update(
       counted,
       Habits.Message.GotEditor({ message: Editor.Message.ChoseMeasure({ measure: "check" }) }),
       context
     ).model
+
     expect(Habits.update(tapped, Habits.Message.Saved(), context).outMessage).toMatchObject({
       _tag: "CreateHabit",
       config: { name: "Water", unit: "", target: 1 }
@@ -135,12 +145,14 @@ describe("habit editor lifecycle", () => {
       fields: { name: "Health", hue: "clay" }
     })
     expect(Option.isNone(Habits.update(colored, Habits.Message.CancelledCategory(), context).model.category)).toBe(true)
+
     const empty = Habits.update(Habits.initial, Habits.Message.StartedNew(), {
       habits: [],
       categories: [],
       groups: [],
       today
     }).model
+
     const added = Habits.Message.CategoryAdded({ id: category.id, hue: category.hue })
     expect(draftOf(Habits.update(empty, added, context).model).categoryId.value).toBe(category.id)
     const existing = Habits.update(Habits.initial, Habits.Message.OpenedHabit({ id: habit.id }), context).model
@@ -153,6 +165,7 @@ const groupOf = (model: Habits.Model) => Option.getOrThrow(model.group)
 
 describe("groups on the habits page", () => {
   const third = required(habits[2])
+
   const workouts = {
     id: GroupId.make("01900000-0000-7000-8000-0000000000f1"),
     name: GroupName.make("Workouts"),
@@ -160,8 +173,10 @@ describe("groups on the habits page", () => {
     restDays: RestDays.make(1),
     startsOn: today
   }
+
   const grouped = { ...context, groups: [workouts] }
   const step = (model: Habits.Model, message: Habits.Message, with_ = grouped) => Habits.update(model, message, with_)
+
   const editing = (model: Habits.Model, message: GroupEditor.Message) =>
     step(model, Habits.Message.GotGroup({ message })).model
 
@@ -175,15 +190,19 @@ describe("groups on the habits page", () => {
 
     const named = editing(started, GroupEditor.Message.ChangedName({ name: " Mornings " }))
     const left = editing(named, GroupEditor.Message.LeftName())
+
     const picked = [habit.id, third.id, other.id].reduce(
       (model, habitId) => editing(model, GroupEditor.Message.ToggledHabit({ habitId })),
       left
     )
+
     const unpicked = editing(picked, GroupEditor.Message.ToggledHabit({ habitId: other.id }))
+
     const rested = [1, 1, 1, -4].reduce(
       (model, by) => editing(model, GroupEditor.Message.SteppedRest({ by })),
       unpicked
     )
+
     expect(groupOf(rested).restDays).toBe(0)
     expect(groupOf(editing(unpicked, GroupEditor.Message.SteppedRest({ by: 5 }))).restDays).toBe(3)
 
@@ -326,6 +345,7 @@ describe("backups in settings", () => {
 
   it("export asks for the file and then offers it to save", () => {
     const pressed = settingsAfter(Settings.initial, Settings.Message.PressedExport())
+
     const ready = settingsAfter(
       pressed.model,
       Settings.Message.GotExport({ href: "data:x", fileName: "habits-my-data.json" })
@@ -499,11 +519,13 @@ describe("a reward in the habit sheet", () => {
     const fixed = Habits.update(refused.model, Habits.Message.ChangedRewardAmount({ value: "$25.50" }), context).model
     const started = Habits.update(fixed, Habits.Message.SavedReward({ habitId: habit.id }), context)
     const rewardId = RewardId.make("01900000-0000-7000-8000-000000000001")
+
     const editing = Habits.update(
       opened,
       Habits.Message.EditingReward({ draft: { amount: Form.filled("100"), rewardId } }),
       context
     ).model
+
     const changed = Habits.update(editing, Habits.Message.SavedReward({ habitId: habit.id }), context)
     const stopped = Habits.update(editing, Habits.Message.StoppedReward({ rewardId }), context)
     const cancelled = Habits.update(editing, Habits.Message.CancelledReward(), context).model

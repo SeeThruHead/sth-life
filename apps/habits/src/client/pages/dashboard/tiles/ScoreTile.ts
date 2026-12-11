@@ -27,6 +27,7 @@ const bestOf = (weekly: ReadonlyArray<number>): string => {
 
 const comparison = (score: number | null, previous: number | null, weeks: number) => {
   if (score === null) return []
+
   if (previous === null) return []
 
   return [

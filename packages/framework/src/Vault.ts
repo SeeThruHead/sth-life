@@ -32,6 +32,7 @@ export class Vault extends Context.Service<
       Effect.gen(function* () {
         const secure = yield* SecureRandom.SecureRandom
         const raw = yield* bytesOf(Redacted.value(key))
+
         const aes = yield* subtle(
           () => globalThis.crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]),
           "the key must be 32 bytes, base64url"
@@ -40,6 +41,7 @@ export class Vault extends Context.Service<
         const seal = Effect.fn("Vault.seal")(function* (plain: string) {
           const ivBytes = yield* secure.randomBytes(12)
           const iv = new Uint8Array(ivBytes)
+
           const sealed = yield* subtle(
             () => globalThis.crypto.subtle.encrypt({ name: "AES-GCM", iv }, aes, new TextEncoder().encode(plain)),
             "encryption failed"
@@ -52,8 +54,10 @@ export class Vault extends Context.Service<
           const parts = yield* Effect.fromOption(Option.fromNullishOr(/^([^.]*)\.([^.]*)$/.exec(sealed))).pipe(
             Effect.mapError(() => new VaultError({ reason: "it isn't base64url" }))
           )
+
           const iv = yield* bytesOf(String(parts[1]))
           const body = yield* bytesOf(String(parts[2]))
+
           const plain = yield* subtle(
             () => globalThis.crypto.subtle.decrypt({ name: "AES-GCM", iv }, aes, body),
             "it was sealed with another key, or changed"

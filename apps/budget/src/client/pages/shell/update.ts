@@ -17,12 +17,15 @@ export const Destination = Schema.Union([
   Schema.TaggedStruct("Settings", {}),
   Schema.TaggedStruct("Reports", {})
 ])
+
 export type Destination = typeof Destination.Type
 
 export const AccountGroup = Schema.Literals(["cash", "tracking", "closed"])
+
 export type AccountGroup = typeof AccountGroup.Type
 
 export const NewAccount = Schema.Struct({ name: Form.Text, balance: Form.Text, type: AccountType })
+
 export type NewAccount = typeof NewAccount.Type
 
 export const Model = Schema.Struct({
@@ -30,6 +33,7 @@ export const Model = Schema.Struct({
   adding: Schema.Option(NewAccount),
   switching: Schema.Boolean
 })
+
 export type Model = typeof Model.Type
 
 export const initial: Model = { collapsed: [], adding: Option.none(), switching: false }
@@ -50,6 +54,7 @@ export const Message = defineMessageUnion({
   ChoseBudget: { budgetId: BudgetId },
   PressedNewBudget: {}
 })
+
 export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
@@ -58,6 +63,7 @@ export const OutMessage = defineMessageUnion({
   OpenBudget: { budgetId: BudgetId },
   NewBudget: {}
 })
+
 export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>

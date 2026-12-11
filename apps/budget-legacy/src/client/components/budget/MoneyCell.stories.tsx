@@ -8,11 +8,14 @@ const meta: Meta<typeof MoneyCell> = {
   component: MoneyCell,
   tags: ["autodocs"]
 }
+
 export default meta
+
 type Story = StoryObj<typeof MoneyCell>
 
 function MoneyCellStateful({ value: init, readOnly }: { value: number; readOnly: boolean }) {
   const [value, setValue] = useState(init)
+
   return <MoneyCell value={value} onChange={setValue} readOnly={readOnly} />
 }
 

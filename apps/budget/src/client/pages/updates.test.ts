@@ -28,11 +28,13 @@ const settingsSteps = (messages: ReadonlyArray<Settings.Message>) =>
 describe("settings", () => {
   it("renames the budget and makes a fresh start with the names typed, and asks for a name first", () => {
     const empty = settingsSteps([Settings.Message.PressedRename(), Settings.Message.PressedFreshStart()])
+
     const renamed = settingsSteps([
       Settings.Message.ChangedBudgetName({ text: " Household " }),
       Settings.Message.LeftBudgetName(),
       Settings.Message.PressedRename()
     ])
+
     const fresh = settingsSteps([
       Settings.Message.ChangedFreshName({ text: "Household 2027" }),
       Settings.Message.LeftFreshName(),
@@ -148,6 +150,7 @@ const withKeys = (keys: Readonly<Record<string, ReadonlyArray<string>>>) => {
 describe("keyboard settings", () => {
   it("each command is listed with its keys as the platform writes them, what was changed, and any clash", () => {
     const plain = SettingsProps.propsFrom(data(), Settings.initial, "https://budget.example", false, false, true)
+
     const clashing = SettingsProps.propsFrom(
       withKeys({ undo: ["Ctrl+a n"], "go.settings": [], gone: ["Ctrl+a g w"] }),
       Settings.initial,
@@ -178,10 +181,12 @@ describe("keyboard settings", () => {
     const preferences = withKeys({ redo: ["Ctrl+y"] }).profile.profile.preferences
     const step = (model: Settings.Model, message: Settings.Message) => Settings.update(model, message, preferences)
     const editing = step(Settings.initial, Settings.Message.EditedKeys({ id: "undo", keys: ["Mod+z"] })).model
+
     const wrong = step(
       step(editing, Settings.Message.ChangedKeys({ text: "Command+z" })).model,
       Settings.Message.LeftKeys()
     )
+
     const refused = step(wrong.model, Settings.Message.SavedKeys())
     const fixed = step(refused.model, Settings.Message.ChangedKeys({ text: "Ctrl+u, Ctrl+a u" })).model
 

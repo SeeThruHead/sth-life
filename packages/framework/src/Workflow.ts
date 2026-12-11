@@ -94,6 +94,7 @@ export class Workflows extends Context.Service<
           waitFor: Effect.fnUntraced(function* <A, I>(name: string, key: string, schema: Schema.Codec<A, I>) {
             const recorded = yield* repo.step(runId, name)
             const arrived = Option.isSome(recorded) ? recorded : yield* repo.signal(key)
+
             if (Option.isNone(arrived)) return yield* new Suspended({ key })
             yield* repo.recordStep(runId, name, arrived.value)
 
@@ -117,12 +118,15 @@ export class Workflows extends Context.Service<
 
         const drive = Effect.fn("Workflows.drive")(function* (runId: string) {
           const run = yield* Effect.flatMap(repo.run(runId), Effect.fromOption).pipe(Effect.orDie)
+
           if (run.status === "done" || run.status === "failed") return
           const workflow = registered.find((each) => each.name === run.workflow)
+
           if (workflow === undefined)
             return yield* settleFailed({ ...run, attempts: maxAttempts }, `no workflow called ${run.workflow}`)
           const exit = yield* Effect.exit(workflow.run(run.input, stepsFor(run.id)))
           const at = yield* now
+
           if (Exit.isSuccess(exit))
             return yield* repo.settle(run.id, {
               status: "done",
@@ -132,7 +136,9 @@ export class Workflows extends Context.Service<
               error: null
             })
           const error = Cause.findErrorOption(exit.cause)
+
           if (Option.isNone(error)) return yield* settleFailed(run, reasonOf(exit.cause))
+
           if (error.value._tag === "Suspended")
             return yield* repo.settle(run.id, {
               status: "waiting",

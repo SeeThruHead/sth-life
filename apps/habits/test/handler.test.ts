@@ -46,6 +46,7 @@ const probe = Handler.make(
       hue: "sage"
     })
     yield* outbox.enqueue(Greeting, { to: input.name })
+
     if (input.fail) return yield* new ProbeFailed()
   })
 )
@@ -71,6 +72,7 @@ const TestLayer = Layer.mergeAll(Catalogue.layer, Identity.layer, RecordingOutbo
 const actionSpan = Effect.gen(function* () {
   const seen = yield* Seen
   const span = yield* Ref.get(seen)
+
   if (Option.isNone(span) || span.value._tag !== "Span") return yield* Effect.die("the action ran without a span")
 
   return Object.fromEntries(span.value.attributes)
@@ -125,6 +127,7 @@ describe("Handler.make", () => {
     Effect.gen(function* () {
       yield* atNow
       const actor = yield* signedIn
+
       const error = yield* probe
         .run({ name: CategoryName.make("Fitness"), fail: true })
         .pipe(asActor(actor), Effect.flip)

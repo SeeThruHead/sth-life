@@ -68,6 +68,7 @@ export const saved = (
 
 export const assignmentOf = (placement: Placement, transferAccount: AccountId | null): Assignment => {
   if (transferAccount !== null) return { _tag: "Transfer", accountId: transferAccount }
+
   if (placement._tag === "Split") return { _tag: "Split", lines: placement.lines.map(shareOf) }
 
   return placement

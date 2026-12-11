@@ -5,6 +5,7 @@ import { migrations as own } from "../src/app/migrations.ts"
 import { withPlatform } from "@sth-life/platform/Migrations.ts"
 
 const migrations = withPlatform(own)
+
 import { declaration, version } from "../src/app/Definition.ts"
 import * as Life from "@sth-life/framework/Life.ts"
 import * as Database from "@sth-life/framework/Database.ts"

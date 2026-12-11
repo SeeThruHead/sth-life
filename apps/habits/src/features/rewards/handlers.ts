@@ -26,8 +26,10 @@ const rewards = Effect.flatMap(Effect.serviceOption(Rewards), Effect.fromOption)
 
 const overview = Effect.fnUntraced(function* (input: { readonly habitId?: HabitId }) {
   const found = yield* Effect.serviceOption(Rewards)
+
   if (Option.isNone(found)) return null
   const who = yield* person
+
   const all = yield* found.value
     .overview(who)
     .pipe(Effect.catch((refused) => Effect.succeed({ unavailable: refused.reason, rewards: [] })))
@@ -42,9 +44,11 @@ const started = Effect.fnUntraced(function* (input: { readonly habitId: HabitId;
   const actor = yield* Actor
   const catalogue = yield* Catalogue
   const identity = yield* Identity
+
   const habit = (yield* catalogue.listHabits(actor.userId, { includeArchived: false })).find(
     (each) => each.id === input.habitId
   )
+
   if (habit === undefined) return yield* new RewardsRefused({ reason: "That habit isn't here" })
   const remote = yield* rewards
 

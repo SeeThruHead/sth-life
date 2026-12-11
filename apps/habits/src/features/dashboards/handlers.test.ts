@@ -18,6 +18,7 @@ describe("dashboard handlers", () => {
       const one = yield* listBoards.run({ boardId: empty.id }).pipe(run)
       yield* deleteBoard.run({ boardId: second.id }).pipe(run)
       const all = yield* listBoards.run({}).pipe(run)
+
       const missing = yield* deleteBoard
         .run({ boardId: BoardId.make("01900000-0000-7000-8000-0000000000ee") })
         .pipe(run, Effect.flip)

@@ -6,6 +6,7 @@ import { HabitId } from "@sth-life/habits-domain/Ids.ts"
 import { Weeks } from "../../lib/range.ts"
 
 export const Model = Schema.Struct({ weeks: Weeks, editing: Schema.Boolean, adding: Schema.Boolean })
+
 export type Model = typeof Model.Type
 
 export const initial: Model = { weeks: 12, editing: false, adding: false }
@@ -20,6 +21,7 @@ export const Message = defineMessageUnion({
   AddedTile: { kind: TileKind, ref: TileRef },
   ToggledToday: { id: HabitId, done: Schema.Boolean }
 })
+
 export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
@@ -27,6 +29,7 @@ export const OutMessage = defineMessageUnion({
   Logged: { id: HabitId },
   Undone: { id: HabitId }
 })
+
 export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
@@ -48,6 +51,7 @@ const defaultSpan: { readonly [kind in TileKind]: Span } = {
 export const moved = (tiles: ReadonlyArray<Tile>, key: TileKey, by: number): ReadonlyArray<Tile> => {
   const from = tiles.findIndex((tile) => tile.key === key)
   const tile = tiles[from]
+
   if (tile === undefined) return tiles
   const to = Math.min(tiles.length - 1, Math.max(0, from + by))
   const without = tiles.filter((other) => other.key !== key)
@@ -58,6 +62,7 @@ export const moved = (tiles: ReadonlyArray<Tile>, key: TileKey, by: number): Rea
 export const freshKey = (tiles: ReadonlyArray<Tile>, kind: TileKind, ref: TileRef): TileKey => {
   const base = [kind, ref].filter((part) => part !== "").join("-")
   const taken = new Set<string>(tiles.map((tile) => tile.key))
+
   const free = (index: number): TileKey =>
     taken.has(`${base}-${index}`) ? free(index + 1) : TileKey.make(`${base}-${index}`)
 

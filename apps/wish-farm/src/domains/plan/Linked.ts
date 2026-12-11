@@ -14,6 +14,7 @@ export const LinkedIncome = Schema.Struct({
   amount: Cents,
   next: Day
 })
+
 export type LinkedIncome = typeof LinkedIncome.Type
 
 export const LinkedExpense = Schema.Struct({
@@ -23,6 +24,7 @@ export const LinkedExpense = Schema.Struct({
   amount: Cents,
   categoryIds: Schema.Array(Schema.String)
 })
+
 export type LinkedExpense = typeof LinkedExpense.Type
 
 type Amounts = Arr.NonEmptyReadonlyArray<{ readonly from: Day; readonly amount: Cents }>

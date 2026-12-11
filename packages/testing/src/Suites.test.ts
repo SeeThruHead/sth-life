@@ -152,10 +152,12 @@ describe("withCoverageBar", () => {
   it("in CI, files the warnings under the moon project, task and suite for the report step", () => {
     const folder = mkdtempSync(join(tmpdir(), "coverage-bar-"))
     const quietTerminal = vi.spyOn(process.stdout, "write").mockReturnValue(true)
+
     const reporters = withCoverageBar(
       { test: { name: "pure" } },
       { CI_REPORTS: folder, MOON_PROJECT_ID: "habits", MOON_TASK_ID: "test-pure" }
     ).test?.reporters
+
     const reporter = Array.isArray(reporters) ? reporters[1] : undefined
     const onCoverage = typeof reporter === "object" && !Array.isArray(reporter) ? reporter.onCoverage : undefined
     onCoverage?.({

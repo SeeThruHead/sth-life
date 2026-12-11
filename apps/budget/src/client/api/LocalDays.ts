@@ -10,6 +10,7 @@ export const layer: Layer.Layer<Today> = Layer.succeed(Today)(
       const timeZone = yield* DateTime.zoneMakeNamedEffect(zoneName()).pipe(Effect.orDie)
 
       const now = yield* DateTime.now
+
       return dayOf(now, { timeZone, cutoffHour: DayCutoffHour.make(2) })
     })
   })

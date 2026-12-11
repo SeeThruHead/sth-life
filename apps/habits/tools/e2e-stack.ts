@@ -78,6 +78,7 @@ const Stack = Effect.gen(function* () {
   const start = Effect.gen(function* () {
     const scope = yield* Scope.make()
     const appPort = yield* Ref.get(port)
+
     const child = yield* ChildProcess.make("bun", ["tools/e2e-app.ts"], {
       env: {
         PORT: String(appPort),
@@ -90,6 +91,7 @@ const Stack = Effect.gen(function* () {
       stderr: "inherit",
       forceKillAfter: "5 seconds"
     }).pipe(Scope.provide(scope))
+
     const line = yield* child.stdout.pipe(
       Stream.decodeText(),
       Stream.splitLines,
@@ -99,6 +101,7 @@ const Stack = Effect.gen(function* () {
       Effect.flatMap(Schema.decodeEffect(Started)),
       Effect.onError(() => Scope.close(scope, Exit.void))
     )
+
     yield* Ref.set(port, Number(new URL(line.baseUrl).port))
     yield* Ref.set(running, Option.some(scope))
 
@@ -112,6 +115,7 @@ const Stack = Effect.gen(function* () {
   const nextBuild = Effect.gen(function* () {
     const page = yield* fs.readFileString(`${clientRoot}/index.html`)
     const entry = /src="(\/assets\/[^"]+)\.js"/.exec(page)?.[1]
+
     if (entry === undefined) return
     const next = `${entry}-next`
     yield* fs.copyFile(`${clientRoot}${entry}.js`, `${clientRoot}${next}.js`)
@@ -126,6 +130,7 @@ const Stack = Effect.gen(function* () {
   const restarted = Effect.gen(function* () {
     const request = yield* Queue.take(requests)
     yield* stop
+
     if (request.newBuild) yield* nextBuild
     yield* Effect.sleep("2 seconds")
     yield* Effect.retry(start, { times: 5, schedule: Schedule.spaced("1 second") })

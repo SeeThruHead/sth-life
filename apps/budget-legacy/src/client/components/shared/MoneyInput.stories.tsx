@@ -15,6 +15,7 @@ const meta: Meta<typeof MoneyInput> = {
     )
   ]
 }
+
 export default meta
 
 type Story = StoryObj<typeof MoneyInput>
@@ -52,6 +53,7 @@ export const AllStates: Story = {
 
 const InteractiveTemplate = () => {
   const [value, setValue] = useState(100)
+
   return (
     <div>
       <MoneyInput

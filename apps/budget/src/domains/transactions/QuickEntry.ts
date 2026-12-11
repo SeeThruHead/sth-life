@@ -13,6 +13,7 @@ export const Domain = Schema.String.check(
     message: "Enter a website like loblaws.ca"
   })
 ).pipe(Schema.brand("Domain"))
+
 export type Domain = typeof Domain.Type
 
 export const DomainInput = Schema.Trim.pipe(
@@ -35,6 +36,7 @@ export const Emoji = Schema.String.check(
   Schema.isNonEmpty({ message: "Pick an emoji" }),
   Schema.isMaxLength(16, { message: "Use one emoji" })
 ).pipe(Schema.brand("Emoji"))
+
 export type Emoji = typeof Emoji.Type
 
 export const EmojiInput = Schema.Trim.pipe(Schema.decodeTo(Emoji))
@@ -43,6 +45,7 @@ export const PayeeIcon = Schema.Union([
   Schema.TaggedStruct("Site", { domain: Domain }),
   Schema.TaggedStruct("Emoji", { emoji: Emoji })
 ])
+
 export type PayeeIcon = typeof PayeeIcon.Type
 
 export const SiteImage = Schema.String.check(
@@ -51,6 +54,7 @@ export const SiteImage = Schema.String.check(
   }),
   Schema.isMaxLength(140_000, { message: "Icons are at most about 100 KB" })
 ).pipe(Schema.brand("SiteImage"))
+
 export type SiteImage = typeof SiteImage.Type
 
 export const QuickPayee = Schema.Struct({
@@ -59,9 +63,11 @@ export const QuickPayee = Schema.Struct({
   pinned: Schema.NullOr(Schema.Finite),
   icon: Schema.NullOr(PayeeIcon)
 })
+
 export type QuickPayee = typeof QuickPayee.Type
 
 export const SiteIcon = Schema.Struct({ domain: Domain, image: SiteImage })
+
 export type SiteIcon = typeof SiteIcon.Type
 
 const knownSites: ReadonlyArray<readonly [string, string]> = [
@@ -159,6 +165,7 @@ export const initials = (name: string): string => {
   const words = cleaned(name)
     .split(" ")
     .filter((word) => word !== "")
+
   const letters =
     words.length > 1
       ? words
@@ -184,6 +191,7 @@ const siteOf = (payee: QuickPayee): Option.Option<Domain> =>
 export const lookOf = (payee: QuickPayee, images: ReadonlyArray<SiteIcon>): Look => {
   if (payee.icon?._tag === "Emoji") return { _tag: "Emoji", emoji: payee.icon.emoji }
   const image = Option.flatMap(siteOf(payee), (domain) => Array.findFirst(images, (entry) => entry.domain === domain))
+
   if (Option.isSome(image)) return { _tag: "Image", image: image.value.image }
 
   return { _tag: "Initials", letters: initials(payee.name), hue: hueOf(payee.name) }
@@ -232,6 +240,7 @@ export const tilesOf = (
   hidden: ReadonlyArray<string>
 ): ReadonlyArray<Tile> => {
   const since = addDays(today, -recentDays)
+
   const tiles = payees
     .filter((payee) => !hidden.includes(payee.name))
     .map((payee) => {
@@ -244,10 +253,12 @@ export const tilesOf = (
         usual: usualOf(entries)
       }
     })
+
   const pinned = tiles
     .flatMap((tile) => (tile.payee.pinned === null ? [] : [{ tile, pin: tile.payee.pinned }]))
     .toSorted((first, second) => first.pin - second.pin)
     .map((entry) => entry.tile)
+
   const used = Array.sort(
     tiles.filter((tile) => !tile.pinned && tile.uses > 0),
     byUse
@@ -261,6 +272,7 @@ export const nextPin = (payees: ReadonlyArray<QuickPayee>): number =>
 
 export const searched = (payees: ReadonlyArray<QuickPayee>, query: string): ReadonlyArray<QuickPayee> => {
   const wanted = cleaned(query)
+
   if (wanted === "") return []
 
   return payees.filter((payee) => cleaned(payee.name).includes(wanted)).slice(0, 8)
@@ -276,6 +288,7 @@ const attribute = (tag: string, name: string): string =>
 
 const rank = (rel: string): number => {
   if (rel.includes("apple-touch-icon")) return 0
+
   if (rel.split(/\s+/).includes("icon")) return 1
 
   return -1
@@ -298,6 +311,7 @@ const toBase64 = Schema.encodeSync(Schema.Uint8ArrayFromBase64)
 
 export const siteImageOf = (contentType: string, bytes: Uint8Array): Option.Option<SiteImage> => {
   const type = contentType.replace(/;.*$/s, "").trim().toLowerCase()
+
   if (!type.startsWith("image/")) return Option.none()
 
   return Schema.decodeOption(SiteImage)(`data:${type};base64,${toBase64(bytes)}`)

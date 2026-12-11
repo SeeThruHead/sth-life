@@ -34,6 +34,7 @@ const prior: ReadonlyArray<Prior> = [
 const metrics = Effect.gen(function* () {
   const asked = yield* Ref.make<ReadonlyArray<string>>([])
   const sent = yield* Ref.make<ReadonlyArray<unknown>>([])
+
   const layer = Layer.succeed(
     CiMetrics,
     CiMetrics.of({
@@ -41,6 +42,7 @@ const metrics = Effect.gen(function* () {
       send: (payload) => Ref.update(sent, (all) => [...all, payload])
     })
   )
+
   return { asked, sent, layer: Layer.merge(layer, BunServices.layer) }
 })
 
@@ -107,16 +109,20 @@ describe("report", () => {
   it.effect("fails on a report it can't read", () =>
     Effect.gen(function* () {
       const { layer } = yield* metrics
+
       const unreadable = yield* report(`${fixtures}/run`, `${fixtures}/run/broken.check.ts`, context).pipe(
         Effect.provide(layer),
         Effect.flip
       )
+
       assert.instanceOf(unreadable, CiMetricsError)
       assert.match(unreadable.message, /could not read the reports/)
+
       const gone = yield* report(`${fixtures}/reports`, `${fixtures}/none.json`, context).pipe(
         Effect.provide(layer),
         Effect.flip
       )
+
       assert.match(gone.message, /could not read the reports/)
     })
   )

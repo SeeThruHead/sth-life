@@ -177,11 +177,13 @@ export class IdentityRepo extends Context.Service<
 
       const findUserBySubject = Effect.fn("IdentityRepo.findUserBySubject")(function* (subject: Subject) {
         const found = yield* userBySubject(subject)
+
         return Option.map(found, toUser)
       }, repoError)
 
       const findUser = Effect.fn("IdentityRepo.findUser")(function* (id: UserId) {
         const found = yield* userById(id)
+
         return Option.map(found, toUser)
       }, repoError)
 
@@ -213,6 +215,7 @@ export class IdentityRepo extends Context.Service<
 
       const findPassword = Effect.fn("IdentityRepo.findPassword")(function* (username: Username) {
         const found = yield* passwordByUsername(username)
+
         return Option.map(found, (row) => ({
           userId: row.user_id,
           hash: row.password_hash
@@ -221,6 +224,7 @@ export class IdentityRepo extends Context.Service<
 
       const findUsername = Effect.fn("IdentityRepo.findUsername")(function* (userId: UserId) {
         const found = yield* usernameByUser(userId)
+
         return Option.map(found, (row) => row.username)
       }, repoError)
 
@@ -239,6 +243,7 @@ export class IdentityRepo extends Context.Service<
 
       const findUserIdByApiToken = Effect.fn("IdentityRepo.findUserIdByApiToken")(function* (tokenHash: SecretHash) {
         const found = yield* userIdByApiToken(tokenHash)
+
         return Option.map(found, (row) => row.user_id)
       }, repoError)
 
@@ -256,6 +261,7 @@ export class IdentityRepo extends Context.Service<
         now: DateTime.Utc
       ) {
         const at = DateTime.formatIso(now)
+
         const rows =
           yield* sql`UPDATE identity_api_tokens SET revoked_at = ${at} WHERE user_id = ${userId} AND id = ${id} AND revoked_at IS NULL RETURNING id`
 
@@ -325,6 +331,7 @@ export class IdentityRepo extends Context.Service<
         now: DateTime.Utc
       ) {
         const found = yield* userIdBySession({ hash: tokenHash, now: DateTime.formatIso(now) })
+
         return Option.map(found, (row) => row.user_id)
       }, repoError)
 
@@ -346,6 +353,7 @@ export class IdentityRepo extends Context.Service<
 
       const settingsOf = Effect.fn("IdentityRepo.settingsOf")(function* (userId: UserId) {
         const found = yield* settingsById(userId)
+
         return Option.map(found, (row) => row.settings)
       }, repoError)
 

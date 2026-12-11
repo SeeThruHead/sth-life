@@ -38,15 +38,18 @@ const imageAt = (client: HttpClient.HttpClient, url: string) =>
 
 export const fetchSiteIcon = Effect.fn("SiteIcons.fetch")(function* (domain: Domain) {
   const client = yield* HttpClient.HttpClient
+
   const pageAt = (url: string) =>
     get(client, url).pipe(
       Effect.flatMap(HttpClientResponse.filterStatusOk),
       Effect.flatMap((response) => response.text),
       Effect.timeout(waitAtMost)
     )
+
   const page = yield* Effect.firstSuccessOf([pageAt(`https://${domain}/`), pageAt(`https://www.${domain}/`)]).pipe(
     Effect.mapError((cause) => new DeliveryFailed({ message: `${domain} didn't answer: ${String(cause)}` }))
   )
+
   const candidates = [
     ...iconCandidates(domain, page),
     `https://www.${domain}/apple-touch-icon.png`,
@@ -73,6 +76,7 @@ export const iconFetching = Effect.map(Effect.context<Transactions | HttpClient.
     Effect.gen(function* () {
       const transactions = yield* Transactions
       const found = yield* fetchSiteIcon(job.domain)
+
       if (Option.isNone(found)) return
       yield* transactions.keepSiteIcon(job.userId, { domain: job.domain, image: found.value })
     }).pipe(Effect.provideContext(context))

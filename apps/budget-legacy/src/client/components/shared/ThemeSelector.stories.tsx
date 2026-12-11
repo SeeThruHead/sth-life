@@ -7,6 +7,7 @@ const meta: Meta<typeof ThemeSelector> = {
   title: "Shared/ThemeSelector",
   component: ThemeSelector
 }
+
 export default meta
 
 type Story = StoryObj<typeof ThemeSelector>
@@ -15,6 +16,7 @@ export const Interactive: Story = {
   render: () => {
     const [themeName, setThemeName] = useState<ThemeName>("green")
     const [colorMode, setColorMode] = useState<ColorMode>("light")
+
     return (
       <ThemeSelector
         themeName={themeName}

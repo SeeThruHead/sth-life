@@ -13,6 +13,7 @@ export const WeekInput = Schema.Struct({
   week: Day,
   amount: Cents
 })
+
 export type WeekInput = typeof WeekInput.Type
 
 export const rewardWeek = Workflow.make(
@@ -20,6 +21,7 @@ export const rewardWeek = Workflow.make(
   WeekInput,
   Effect.fnUntraced(function* (input: WeekInput, steps: Workflow.Steps) {
     const peers = yield* Peers
+
     const held = yield* steps.step(
       "hold",
       Held,
@@ -28,6 +30,7 @@ export const rewardWeek = Workflow.make(
         Effect.catchTag("Refused", (refused) => Effect.succeed(nothingHeld(refused.reason)))
       )
     )
+
     if (held.amount === 0) return
     const score = yield* steps.waitFor("score", scoreKey(input.person, input.habitId, input.week), WeekScore)
     yield* steps.step(

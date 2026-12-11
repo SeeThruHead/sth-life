@@ -22,11 +22,17 @@ const notChecked = [/\.test\.ts$/, /\.testing\.ts$/, /\.stories\.ts$/, /^client\
 
 export const sideOf = (path: string): Side | undefined => {
   if (notChecked.some((pattern) => pattern.test(path))) return undefined
+
   if (path.startsWith("client/")) return "client"
+
   if (path.startsWith("kernel/")) return "shared"
+
   if (isPureDomainModule(path)) return "shared"
+
   if (path.startsWith("domains/")) return "server"
+
   if (path.startsWith("features/")) return "server"
+
   if (path.startsWith("app/")) return "server"
 
   return path.startsWith("framework/") ? "server" : undefined
@@ -42,10 +48,15 @@ const keywords = new Set(
 
 const normalized = (text: string, previous: string | undefined, next: string | undefined): string => {
   if (/^["'`]/.test(text)) return "S"
+
   if (/^\d/.test(text)) return "N"
+
   if (!/^[A-Za-z_$]/.test(text)) return text
+
   if (keywords.has(text)) return text
+
   if (previous === ".") return text
+
   if (next === ":") return text
 
   return "I"
@@ -95,9 +106,13 @@ const windowsOf = (source: Source, size: number): ReadonlyArray<readonly [string
 const merge = (found: ReadonlyArray<Match>): ReadonlyArray<Match> =>
   found.reduce<ReadonlyArray<Match>>((merged, next) => {
     const last = merged[merged.length - 1]
+
     if (last === undefined) return [next]
+
     if (last.path !== next.path) return [...merged, next]
+
     if (last.other !== next.other) return [...merged, next]
+
     if (next.line > last.endLine) return [...merged, next]
 
     return [
@@ -112,7 +127,9 @@ export const duplicates = (sources: ReadonlyArray<Source>, size: number): Readon
 
     return side === undefined ? [] : [{ source, side }]
   })
+
   const sideByPath = new Map(checked.map(({ source, side }) => [source.path, side]))
+
   const index = Map.groupBy(
     checked.flatMap(({ source }) => windowsOf(source, size)),
     ([key]) => key

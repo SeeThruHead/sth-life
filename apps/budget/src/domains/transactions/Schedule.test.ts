@@ -110,6 +110,7 @@ describe("Schedule", () => {
         second: DayOfMonth.make(second)
       }))
     )
+
     const offset = fc.integer({ min: 0, max: 900 })
     fc.assert(
       fc.property(repeat, offset, offset, (given, start, span) => {
@@ -119,7 +120,9 @@ describe("Schedule", () => {
 
         return due.every((entry, index) => {
           const before = due[index - 1]
+
           if (entry < first) return false
+
           if (entry > through) return false
 
           return before === undefined || before < entry
@@ -188,14 +191,17 @@ describe("choosing and reading a repeat", () => {
 describe("what is coming up", () => {
   it("each schedule shows its next date, soonest first, and one with nothing left drops out", () => {
     const rent = schedule({ _tag: "Months", every: Every.make(1) }, "2026-03-01")
+
     const gym = {
       ...schedule({ _tag: "Weeks", every: Every.make(2) }, "2026-02-20"),
       id: ScheduledTransactionId.make("01900000-0000-7000-8000-f00000000002")
     }
+
     const done = {
       ...schedule({ _tag: "Once" }, "2026-01-05"),
       id: ScheduledTransactionId.make("01900000-0000-7000-8000-f00000000003")
     }
+
     const coming = upcomingOf([
       { schedule: rent, lastEntered: day("2026-03-01"), payee: Payee.make("Landlord") },
       { schedule: gym, lastEntered: null, payee: Payee.make("") },

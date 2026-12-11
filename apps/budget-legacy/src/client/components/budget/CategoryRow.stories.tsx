@@ -11,7 +11,9 @@ const meta: Meta<typeof CategoryRow> = {
   component: CategoryRow,
   tags: ["autodocs"]
 }
+
 export default meta
+
 type Story = StoryObj<typeof CategoryRow>
 
 /* ── helpers for AllStates ───────────────────────────────── */
@@ -145,6 +147,7 @@ export const AllStates: Story = {
           <SectionLabel key={`label-${section.label}`} label={section.label} />,
           ...section.rows.map((spec) => {
             const r = row(spec)
+
             return (
               <CategoryRow
                 key={spec.name}

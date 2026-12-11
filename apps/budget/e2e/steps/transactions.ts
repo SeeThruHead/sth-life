@@ -50,6 +50,7 @@ const registerHas = async (
   const row = page.getByRole("row", { name: new RegExp(shown.payee) }).and(page.locator("[data-transaction]"))
   await expect(row).toContainText(shown.amount)
   await expect(row).toContainText(shown.category)
+
   if (!onPhone(page)) await expect(row).toContainText(shown.memo)
   await expect(row.getByLabel(cleared, { exact: true })).toBeVisible()
 }
@@ -78,6 +79,7 @@ const openEditor = async (page: Page, payee: string) => {
 
 const nextMonthStart = (shown: string): string => {
   const [month = "1", , year = "2000"] = shown.split("/")
+
   const next =
     Number(month) === 12 ? { year: Number(year) + 1, month: 1 } : { year: Number(year), month: Number(month) + 1 }
 
@@ -101,6 +103,7 @@ When(
 When("I move {string} to the first day of next month", async ({ page }, payee: string) => {
   const shown =
     (await page.getByRole("row", { name: new RegExp(payee) }).innerText()).match(/\d{2}\/\d{2}\/\d{4}/)?.[0] ?? ""
+
   await openEditor(page, payee)
   await page.getByLabel("Transaction being edited").getByLabel("Date").fill(nextMonthStart(shown))
   await page.getByRole("button", { name: "Save", exact: true }).click()
@@ -182,6 +185,7 @@ const transfer = async (page: Page, amount: string, from: string, to: string, ca
   await page.getByRole("button", { name: "Add Transaction" }).click()
   const editor = page.getByLabel("Transaction being edited").first()
   await editor.getByRole("combobox", { name: "Payee" }).fill(`Transfer: ${to}`)
+
   if (category !== null) await pickCategory(editor, category)
   await editor.getByRole("textbox", { name: "Outflow" }).fill(amount)
   await page.getByRole("button", { name: "Save", exact: true }).click()

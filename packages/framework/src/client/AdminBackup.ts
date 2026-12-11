@@ -2,6 +2,7 @@ import { Schema } from "effect"
 import { defineMessageUnion } from "foldkit/message"
 
 export const Summary = Schema.Struct({ tables: Schema.Int, rows: Schema.Int })
+
 export type Summary = typeof Summary.Type
 
 export const State = Schema.Union([
@@ -15,6 +16,7 @@ export const State = Schema.Union([
   Schema.TaggedStruct("Restored", {}),
   Schema.TaggedStruct("Failed", { reason: Schema.String })
 ])
+
 export type State = typeof State.Type
 
 export const initial: State = { _tag: "Hidden" }
@@ -30,6 +32,7 @@ export const Message = defineMessageUnion({
   Restored: {},
   Failed: { reason: Schema.String }
 })
+
 export type Message = typeof Message.Type
 
 export const Request = defineMessageUnion({
@@ -37,6 +40,7 @@ export const Request = defineMessageUnion({
   Choose: {},
   Restore: { file: Schema.String }
 })
+
 export type Request = typeof Request.Type
 
 export type Return = { readonly state: State; readonly request?: Request }

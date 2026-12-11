@@ -24,6 +24,7 @@ const InspectorSection = ({
   defaultOpen?: boolean
 }) => {
   const [open, setOpen] = useState(defaultOpen)
+
   return (
     <Box px="md" py="sm">
       <Group justify="space-between" mb={open ? "xs" : 0}>
@@ -116,6 +117,7 @@ const QuickAssignRow = ({
 const targetViewToData = (t: CategoryView["target"]): TargetData | null => {
   if (!t) return null
   const amount = t.targetAmount
+
   switch (t.type) {
     case "weekly":
       return {
@@ -410,18 +412,22 @@ export const CategoryInspector = ({
   const underfundedEntries = categories
     .map((cat) => {
       const row = catRows.find((r) => r.category === cat.name)
+
       if (!cat.target || cat.target.targetAmount <= 0) return null
       const assigned = row?.budgeted ?? 0
       const needed = cat.target.targetAmount - assigned
+
       return needed > 0 ? { category: cat.name, needed, targetAmount: cat.target.targetAmount } : null
     })
     .filter(Boolean) as Array<{ category: string; needed: number; targetAmount: number }>
+
   const totalUnderfunded = underfundedEntries.reduce((s, e) => s + e.needed, 0)
 
   const bulkAssign = async (getAmount: (cat: CategoryView, prev?: CategoryRowView) => number | null) => {
     for (const cat of categories) {
       const prev = prevCatRows.find((r) => r.category === cat.name)
       const amount = getAmount(cat, prev)
+
       if (amount !== null) {
         await onAssignCategory(cat.name, month, amount)
       }

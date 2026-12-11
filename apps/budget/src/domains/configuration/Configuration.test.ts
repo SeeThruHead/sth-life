@@ -35,11 +35,13 @@ describe("Configuration", () => {
         currency: Currency.make("CAD"),
         firstMonth: Month.make("2026-10")
       })
+
       const account = yield* configuration.openAccount(userId, {
         name: AccountName.make("Old Visa"),
         kind: "credit_card",
         onBudget: true
       })
+
       yield* repo.record(userId, events.accountClosed({ id: account.id }))
 
       const refused = yield* configuration.requireOpenAccount(userId, account.id).pipe(Effect.flip)

@@ -43,6 +43,7 @@ describe("Transaction", () => {
       transaction(3, -45, "uncleared"),
       transaction(9, 10000, "cleared")
     ]
+
     assert.deepStrictEqual(balancesOf(all, checking), {
       cleared: dollars(3414.08),
       uncleared: dollars(-45),

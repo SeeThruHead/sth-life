@@ -73,6 +73,7 @@ describe("habit rewards", () => {
       Effect.gen(function* () {
         yield* atNow
         const world = yield* withWorld()
+
         const seen = yield* Effect.gen(function* () {
           const rewards = yield* client
           const workflows = yield* Workflows
@@ -93,6 +94,7 @@ describe("habit rewards", () => {
           yield* workflows.resumeDue
           const stopped = yield* rewards.GetOverview({ person: shane })
           const stopAgain = yield* reasonOf(rewards.StopReward({ person: shane, rewardId: started.id }))
+
           const changeStopped = yield* reasonOf(
             rewards.ChangeReward({ person: shane, rewardId: started.id, amount: Cents.make(100) })
           )
@@ -130,6 +132,7 @@ describe("habit rewards", () => {
   it.effect("rewards say why they can't be used, and don't start", () =>
     Effect.gen(function* () {
       yield* atNow
+
       const tries = yield* Effect.forEach(
         [
           { world: {}, person: Person.make("habits/password|shane") },
@@ -148,6 +151,7 @@ describe("habit rewards", () => {
   it.effect("a week with nothing to hold says why and waits for nothing", () =>
     Effect.gen(function* () {
       yield* atNow
+
       const weeks = yield* Effect.all([
         firstWeekWith({ treat: { name: "Tablet", balance: 0 } }, 1),
         firstWeekWith({ treat: null }, 1),
@@ -168,6 +172,7 @@ describe("habit rewards", () => {
       Effect.gen(function* () {
         yield* atNow
         const world = yield* withWorld({ unreachableSettles: 1 })
+
         const seen = yield* Effect.gen(function* () {
           const rewards = yield* client
           const workflows = yield* Workflows

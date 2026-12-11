@@ -46,6 +46,7 @@ describe("paydays", () => {
       landing: "onTheDay",
       amounts: [{ from: day("2026-01-01"), net: dollars(3000) }]
     }
+
     const monthly: PaySchedule = {
       cadence: { _tag: "Monthly", day: DayOfMonth.make(31) },
       landing: "onTheDay",
@@ -147,6 +148,7 @@ describe("income on its days", () => {
       { _tag: "Monthly", day: DayOfMonth.make(9) },
       { landing: "onTheDay", endsOn: day("2026-12-31") }
     )
+
     const later = income(
       { _tag: "Monthly", day: DayOfMonth.make(9) },
       { landing: "onTheDay", startsOn: day("2027-01-01") }

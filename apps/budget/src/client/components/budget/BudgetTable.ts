@@ -555,6 +555,7 @@ const statusTone = (tone: Tone) => {
 
 const showsStatus = (line: CategoryLine, compact: boolean): boolean => {
   if (compact) return false
+
   if (line.opened._tag === "Renaming") return false
 
   return line.status.text !== ""

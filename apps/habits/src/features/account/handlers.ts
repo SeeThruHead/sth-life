@@ -35,6 +35,7 @@ export const updatePreferences = Handler.make(
 
     const core = yield* identity.updatePreferences(actor.userId, parts.core)
     const own = yield* settings.update(actor.userId, parts.settings)
+
     if (changesReminders(patch)) yield* outbox.enqueue(Settings.remindersChanged, { userId: actor.userId })
 
     return combine(core, own)

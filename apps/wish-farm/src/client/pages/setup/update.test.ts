@@ -12,6 +12,7 @@ import type { Context, Model } from "./update.ts"
 
 const today = Day.make("2026-10-24")
 const joonId = IncomeId.make("01900000-0000-7000-8000-b00000000001")
+
 const plan = {
   ...Sample.plan,
   incomes: [
@@ -25,6 +26,7 @@ const plan = {
     }
   ]
 }
+
 const context: Context = { plan, today, connected: false }
 const car = ExpenseId.make("01900000-0000-7000-8000-e00000000003")
 const rent = ExpenseId.make("01900000-0000-7000-8000-e00000000001")
@@ -137,6 +139,7 @@ describe("the setup page", () => {
 
   it("an expense can be a bill, a debt with a balance, or a yearly cost spread over the year", () => {
     const open = run(initial, Message.OpenedExpense({ id: null }))
+
     const debt = run(
       open.model,
       Message.Edited({ field: "name", value: "Car loan" }),
@@ -217,6 +220,7 @@ describe("the setup page", () => {
     const payoff = editorOf(
       run(initial, Message.OpenedWish({ id: WishId.make("01900000-0000-7000-8000-a00000000005") })).model
     )
+
     const dated = editorOf(
       run(initial, Message.OpenedWish({ id: WishId.make("01900000-0000-7000-8000-a00000000003") })).model
     )
@@ -234,6 +238,7 @@ describe("the setup page", () => {
 
   it("cash with nothing counted yet starts at zero; yearly and one-off expenses open as they are", () => {
     const fresh = { plan: Sample.emptyPlan, today, connected: false }
+
     const yearly = {
       id: ExpenseId.make("01900000-0000-7000-8000-e00000000091"),
       name: ExpenseName.make("Music app"),
@@ -242,11 +247,13 @@ describe("the setup page", () => {
       amounts: [{ from: today, amount: dollars(1000) }] as const,
       startsOn: today
     }
+
     const once = {
       ...yearly,
       id: ExpenseId.make("01900000-0000-7000-8000-e00000000092"),
       cadence: { _tag: "Once" as const, day: Day.make("2026-11-30") }
     }
+
     const withBoth: Context = { plan: { ...plan, expenses: [yearly, once] }, today, connected: false }
 
     expect(editorOf(update(initial, Message.OpenedCash(), fresh).model).texts.floor.value).toBe("0.00")
@@ -282,6 +289,7 @@ describe("the setup page", () => {
 
   it("a choice meant for another kind of editor changes nothing", () => {
     const cash = run(initial, Message.OpenedCash()).model
+
     const unchanged = [
       Message.ChoseIncome({ choice: "once" }),
       Message.ChoseExpense({ choice: "once" }),
@@ -308,10 +316,12 @@ describe("the setup page", () => {
     const connected: Context = { ...context, connected: true }
     const step = (model: Model, message: Message) => update(model, message, connected)
     const opened = step(initial, Message.OpenedExpense({ id: rent }))
+
     const categories = [
       { categoryId: "c-fun", name: "Discretionary" },
       { categoryId: "c-food", name: "Groceries" }
     ]
+
     const loaded = step(opened.model, Message.GotCategories({ categories }))
     const chosen = step(loaded.model, Message.ChoseCategory({ categoryId: "c-fun" }))
 
@@ -328,6 +338,7 @@ describe("the setup page", () => {
         expense.id === rent ? { ...expense, budgetId: "s-rent" } : { ...expense, categoryId: "c-fun" }
       )
     }
+
     const connected: Context = { plan: linkedPlan, today, connected: true }
 
     expect(update(initial, Message.OpenedExpense({ id: rent }), connected).outMessage).toBeUndefined()
@@ -349,8 +360,10 @@ describe("the setup page", () => {
         wishes: plan.wishes.map((wish) => (wish.id === Tablet ? { ...wish, startsOn: Day.make("2027-01-01") } : wish))
       }
     }
+
     const opened = update(initial, Message.OpenedWish({ id: Tablet }), later).model
     const fresh = run(initial, Message.OpenedWish({ id: null }), Message.Edited({ field: "name", value: "FHSA 2027" }))
+
     const blank = run(
       fresh.model,
       Message.Edited({ field: "cost", value: "8000" }),

@@ -32,6 +32,7 @@ describe("the token vault", () => {
   it.effect("another key, a changed token or garbage can't be opened, and a bad key is refused", () =>
     Effect.gen(function* () {
       const sealed = yield* sealWith(1, "ynab-token-123")
+
       const failures = yield* Effect.all([
         Effect.flip(openWith(2, sealed)),
         Effect.flip(openWith(1, `${sealed}AA`)),

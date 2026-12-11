@@ -55,6 +55,7 @@ const shares = (h: H, entry: { readonly shares: ReadonlyArray<Share> }): Readonl
 
 const payday = (h: H, entry: Extract<Entry, { readonly _tag: "Payday" }>): ReadonlyArray<Html> => {
   const total = entry.earned.reduce((sum, earning) => sum + earning.amount, 0)
+
   return [
     FeedHead(h, { title: titleOf(entry.earned), amount: `+${money(total)}` }),
     ...(entry.earned.length === 1
@@ -70,7 +71,9 @@ const payday = (h: H, entry: Extract<Entry, { readonly _tag: "Payday" }>): Reado
 
 const body = (h: H, entry: Entry): ReadonlyArray<Html> => {
   if (entry._tag === "Payday") return payday(h, entry)
+
   if (entry._tag === "Saved") return [FeedHead(h, { title: "From cash on hand" }), ...shares(h, entry)]
+
   if (entry._tag === "Missed")
     return [FeedHead(h, { title: entry.label }), FeedNote(h, { text: "Won't be ready by its deadline" })]
 
@@ -284,7 +287,9 @@ const empty = (h: H): Html =>
 
 export const page = (props: PageProps, h: H): Html => {
   const header = PageHeader(h, { look: props.look, title: "Plan" })
+
   if (!props.started) return Screen(h, { children: [header, empty(h)] })
+
   if (props.layout === "compact")
     return Screen(h, { children: [header, Stack(h, { gap: 18, children: [tabs(h, props), ...phone(h, props)] })] })
 

@@ -87,6 +87,7 @@ describe("EventLog", () => {
           log.pull(a, 0, true).pipe(Stream.takeUntil((page) => page.batch.some((entry) => entry.seqNum === 3)))
         )
       )
+
       yield* Effect.yieldNow
       yield* log.append(b, [event(1)])
       yield* log.append(a, [event(2)])

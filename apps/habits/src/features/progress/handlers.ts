@@ -51,10 +51,12 @@ export const getProgress = Handler.make(
     const all = spaced(activeHabits, groups)
     const habits = all.filter((habit) => input.habitId === undefined || habit.id === input.habitId)
     const today = yield* identity.today(actor.userId)
+
     const from = earliest(
       addDays(today, -(Score.recentDays - 1)),
       habits.map((habit) => habit.trackedSince)
     )
+
     const rows = yield* tracking.dayCounts(actor.userId, { from, to: today })
     const deferrals = yield* tracking.deferredDays(actor.userId, { from, to: today })
 
@@ -76,25 +78,31 @@ export const sendReminder = Handler.make(
 
     const day = input.forDay ?? (yield* identity.today(actor.userId))
     const first = yield* notifications.markReminderSent(actor.userId, input.slot, day)
+
     if (input.onlyOnce === true && !first) return notSent
 
     const activeHabits = yield* catalogue.listHabits(actor.userId, { includeArchived: false })
     const groups = yield* catalogue.listGroups(actor.userId)
     const habits = spaced(activeHabits, groups)
+
     const from = earliest(
       addDays(day, -(Score.recentDays - 1)),
       habits.map((habit) => habit.trackedSince)
     )
+
     const rows = yield* tracking.dayCounts(actor.userId, { from, to: day })
     const deferrals = yield* tracking.deferredDays(actor.userId, { from, to: day })
     const history = History.make({ today: day, from, rows, deferrals })
+
     const left = habits.filter((habit) => {
       const summary = Summary.of(habit, history)
 
       return isDueBy(habit.slot, input.slot) && Summary.isDue(summary) && !Summary.isDoneToday(summary)
     })
+
     if (left.length === 0) return notSent
     const devices = yield* notifications.devices(actor.userId)
+
     const notice = Notifications.notice(
       "Still to do today",
       left.map((habit) => habit.name).join(", "),

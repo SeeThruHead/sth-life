@@ -5,21 +5,25 @@ import { AccountId, CategoryId, PayeeId, TransactionId } from "../../kernel/Ids.
 import { Milliunits, milliunits } from "../../kernel/Money.ts"
 
 export const Cleared = Schema.Literals(["uncleared", "cleared", "reconciled"])
+
 export type Cleared = typeof Cleared.Type
 
 export const Flag = Schema.Literals(["none", "red", "orange", "yellow", "green", "blue", "purple"])
+
 export type Flag = typeof Flag.Type
 
 export const Payee = Schema.String.check(Schema.isMaxLength(100, { message: "Use 100 characters or fewer" })).pipe(
   Schema.brand("Payee"),
   Private.name
 )
+
 export type Payee = typeof Payee.Type
 
 export const Memo = Schema.String.check(Schema.isMaxLength(500, { message: "Use 500 characters or fewer" })).pipe(
   Schema.brand("Memo"),
   Private.name
 )
+
 export type Memo = typeof Memo.Type
 
 export const SplitShare = Schema.Struct({
@@ -27,6 +31,7 @@ export const SplitShare = Schema.Struct({
   memo: Memo,
   amount: Milliunits
 })
+
 export type SplitShare = typeof SplitShare.Type
 
 export const Assignment = Schema.Union([
@@ -36,6 +41,7 @@ export const Assignment = Schema.Union([
   Schema.TaggedStruct("Split", { lines: Schema.Array(SplitShare) }),
   Schema.TaggedStruct("None", {})
 ])
+
 export type Assignment = typeof Assignment.Type
 
 export const Transaction = Schema.Struct({
@@ -49,6 +55,7 @@ export const Transaction = Schema.Struct({
   cleared: Cleared,
   flag: Flag
 })
+
 export type Transaction = typeof Transaction.Type
 
 export type Balances = { readonly cleared: Milliunits; readonly uncleared: Milliunits; readonly working: Milliunits }
@@ -94,6 +101,7 @@ export const PayeeInput = Schema.Trim.pipe(
 )
 
 export const PayeeEntry = Schema.Struct({ id: PayeeId, name: Payee })
+
 export type PayeeEntry = typeof PayeeEntry.Type
 
 export class PayeeNotFound extends Schema.TaggedError<PayeeNotFound, { readonly brand: unique symbol }>()(

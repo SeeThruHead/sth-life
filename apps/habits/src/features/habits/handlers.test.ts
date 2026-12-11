@@ -52,6 +52,7 @@ describe("habit handlers", () => {
         const user = yield* signedIn
         const run = asActor(user)
         const health = yield* createCategory.run({ name: CategoryName.make("Health"), hue: "sky" }).pipe(run)
+
         const create = (name: string) =>
           createHabit.run({ categoryId: health.id, name: HabitName.make(name), kind: "do" }).pipe(run)
 
@@ -75,6 +76,7 @@ describe("habit handlers", () => {
       const fresh = yield* createHabit
         .run({ categoryId: health.id, name: HabitName.make("Stretch"), kind: "do" })
         .pipe(run)
+
       const sober = yield* createHabit
         .run({
           categoryId: health.id,
@@ -83,6 +85,7 @@ describe("habit handlers", () => {
           trackedSince: Day.make("2026-10-10")
         })
         .pipe(run)
+
       const moved = yield* updateHabit.run({ habitId: fresh.id, trackedSince: Day.make("2026-10-01") }).pipe(run)
 
       assert.strictEqual(fresh.trackedSince, "2026-10-18")
@@ -101,6 +104,7 @@ describe("habit handlers", () => {
       const candy = yield* createHabit
         .run({ categoryId: health.id, name: HabitName.make("Candy"), kind: "avoid" })
         .pipe(run)
+
       const quiet = yield* createHabit
         .run({ categoryId: health.id, name: HabitName.make("Soda"), kind: "avoid", streak: false })
         .pipe(run)
@@ -160,9 +164,11 @@ describe("habit handlers", () => {
       const gym = yield* createHabit.run({ categoryId: fitness.id, name: HabitName.make("Gym"), kind: "do" }).pipe(run)
 
       const updated = yield* updateHabit.run({ habitId: gym.id, perWeek: PerWeek.make(3), slot: "evening" }).pipe(run)
+
       const renamed = yield* updateCategory
         .run({ categoryId: fitness.id, name: CategoryName.make("Movement"), hue: "sky" })
         .pipe(run)
+
       const before = yield* listHabits.run({}).pipe(run)
       yield* archiveHabit.run({ habitId: gym.id }).pipe(run)
       const after = yield* listHabits.run({}).pipe(run)
@@ -194,9 +200,11 @@ describe("habit handlers", () => {
 
         const made = yield* saveGroup.run(fields).pipe(run)
         yield* at("2026-11-02T16:00:00Z")
+
         const renamed = yield* saveGroup
           .run({ ...fields, groupId: made.id, name: GroupName.make("Training") })
           .pipe(run)
+
         const listed = yield* listHabits.run({}).pipe(run)
         yield* removeGroup.run({ groupId: made.id }).pipe(run)
         const after = yield* listHabits.run({}).pipe(run)

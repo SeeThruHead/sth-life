@@ -26,16 +26,20 @@ export const useRowSelection = ({ rowIds, onEditRow }: UseRowSelectionOptions): 
       if (event.shiftKey && lastClickedRef.current) {
         const startIdx = rowIds.indexOf(lastClickedRef.current)
         const endIdx = rowIds.indexOf(id)
+
         if (startIdx !== -1 && endIdx !== -1) {
           const lo = Math.min(startIdx, endIdx)
           const hi = Math.max(startIdx, endIdx)
           const rangeIds = rowIds.slice(lo, hi + 1)
           setSelected((prev) => {
             const next = new Set(prev)
+
             for (const rid of rangeIds) next.add(rid)
+
             return next
           })
         }
+
         return
       }
 
@@ -43,14 +47,17 @@ export const useRowSelection = ({ rowIds, onEditRow }: UseRowSelectionOptions): 
         setSelected((prev) => {
           const next = new Set(prev)
           next.has(id) ? next.delete(id) : next.add(id)
+
           return next
         })
         lastClickedRef.current = id
+
         return
       }
 
       if (selected.has(id) && selected.size === 1) {
         onEditRow?.(id)
+
         return
       }
 
@@ -64,6 +71,7 @@ export const useRowSelection = ({ rowIds, onEditRow }: UseRowSelectionOptions): 
     setSelected((prev) => {
       const next = new Set(prev)
       next.has(id) ? next.delete(id) : next.add(id)
+
       return next
     })
     lastClickedRef.current = id
@@ -72,6 +80,7 @@ export const useRowSelection = ({ rowIds, onEditRow }: UseRowSelectionOptions): 
   const handleSelectAll = useCallback(() => {
     setSelected((prev) => {
       if (prev.size === rowIds.length) return new Set()
+
       return new Set(rowIds)
     })
   }, [rowIds])
@@ -82,6 +91,7 @@ export const useRowSelection = ({ rowIds, onEditRow }: UseRowSelectionOptions): 
       const next = new Set([id])
       setSelected(next)
       lastClickedRef.current = id
+
       return next
     },
     [selected]

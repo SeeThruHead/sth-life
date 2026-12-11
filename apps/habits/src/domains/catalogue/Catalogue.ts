@@ -57,6 +57,7 @@ export class Catalogue extends Context.Service<
 
       const requireCategory = Effect.fnUntraced(function* (userId: UserId, id: CategoryId) {
         const category = yield* repo.findCategory(userId, id).pipe(Effect.orDie)
+
         if (Option.isNone(category)) return yield* new CategoryNotFound({ categoryId: id })
 
         return category.value
@@ -64,6 +65,7 @@ export class Catalogue extends Context.Service<
 
       const requireHabit = Effect.fn("Catalogue.requireHabit")(function* (userId: UserId, habitId: HabitId) {
         const habit = yield* repo.findHabit(userId, habitId).pipe(Effect.orDie)
+
         if (Option.isNone(habit)) return yield* new HabitNotFound({ habitId })
 
         return habit.value
@@ -115,6 +117,7 @@ export class Catalogue extends Context.Service<
       ) {
         const current = yield* requireHabit(userId, id)
         const habit = applyPatch(current, patch)
+
         if (patch.categoryId !== undefined) yield* requireCategory(userId, patch.categoryId)
 
         yield* repo.updateHabit(userId, habit).pipe(Effect.orDie)
@@ -140,6 +143,7 @@ export class Catalogue extends Context.Service<
 
       const coverDay = Effect.fn("Catalogue.coverDay")(function* (userId: UserId, habit: Habit, day: Day) {
         const covered = covering(habit, day)
+
         if (Option.isNone(covered)) return
 
         yield* repo.updateHabit(userId, covered.value).pipe(Effect.orDie)
@@ -152,6 +156,7 @@ export class Catalogue extends Context.Service<
 
       const requireGroup = Effect.fnUntraced(function* (userId: UserId, id: GroupId) {
         const found = (yield* listGroups(userId)).find((group) => group.id === id)
+
         if (found === undefined) return yield* new GroupNotFound({ groupId: id })
 
         return found
@@ -165,13 +170,16 @@ export class Catalogue extends Context.Service<
       ) {
         const existing = id === undefined ? undefined : yield* requireGroup(userId, id)
         yield* Effect.forEach(fields.habitIds, (habitId) => requireHabit(userId, habitId), { discard: true })
+
         const group: Group = {
           id: existing?.id ?? (yield* newId(GroupId)),
           ...fields,
           startsOn: existing?.startsOn ?? today
         }
+
         const groups = yield* listGroups(userId)
         const [clash] = clashes(groups, group)
+
         if (clash !== undefined) return yield* new HabitInAnotherGroup(clash)
         const now = yield* DateTime.now
 

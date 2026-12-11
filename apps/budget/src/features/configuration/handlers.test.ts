@@ -25,6 +25,7 @@ describe("configuration actions", () => {
         const run = asActor(user)
 
         const before = yield* Configuration.getBudget.run({}).pipe(run, Effect.flip)
+
         const early = yield* Effect.all([
           Configuration.openAccount
             .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
@@ -34,6 +35,7 @@ describe("configuration actions", () => {
             .run({ groupId: missingGroup, name: CategoryName.make("Rent") })
             .pipe(run, Effect.flip)
         ])
+
         assert.deepStrictEqual(
           [before._tag, ...early.map((error) => error._tag)],
           ["NoBudget", "NoBudget", "NoBudget", "NoBudget"]
@@ -48,27 +50,35 @@ describe("configuration actions", () => {
           accounts: [],
           groups: []
         })
+
         const again = yield* Configuration.createBudget
           .run({ name: BudgetName.make("Other"), currency: Currency.make("USD"), firstMonth: Month.make("2026-01") })
           .pipe(run, Effect.flip)
+
         assert.strictEqual(again._tag, "BudgetExists")
 
         const chequing = yield* Configuration.openAccount
           .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
           .pipe(run)
+
         const rrsp = yield* Configuration.openAccount
           .run({ name: AccountName.make("RRSP"), kind: "other", onBudget: false })
           .pipe(run)
+
         const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
         const fun = yield* Configuration.addGroup.run({ name: GroupName.make("Fun") }).pipe(run)
+
         const rent = yield* Configuration.addCategory
           .run({ groupId: bills.id, name: CategoryName.make("Rent") })
           .pipe(run)
+
         yield* Configuration.addCategory.run({ groupId: bills.id, name: CategoryName.make("Hydro") }).pipe(run)
         yield* Configuration.addCategory.run({ groupId: fun.id, name: CategoryName.make("Games") }).pipe(run)
+
         const renamed = yield* Configuration.renameCategory
           .run({ categoryId: rent.id, name: CategoryName.make("Rent and insurance") })
           .pipe(run)
+
         assert.deepStrictEqual(renamed, { id: rent.id, name: "Rent and insurance", hidden: false })
         const monthly = { _tag: "Monthly", amount: dollars(1200), dueDay: 1, next: "set_aside" } as const
         yield* Configuration.setTarget.run({ categoryId: rent.id, target: monthly }).pipe(run)
@@ -119,6 +129,7 @@ describe("configuration actions", () => {
           Configuration.setTarget.run({ categoryId: missingCategory, target: null }).pipe(run, Effect.flip),
           Configuration.snoozeTarget.run({ categoryId: missingCategory, month: null }).pipe(run, Effect.flip)
         ])
+
         assert.deepStrictEqual(
           refused.map((error) => error._tag),
           ["GroupNotFound", "CategoryNotFound", "CategoryNotFound", "CategoryNotFound", "CategoryNotFound"]
@@ -212,21 +223,26 @@ describe("closing an account", () => {
         const user = yield* signedIn
         const run = asActor(user)
         yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
         const chequing = yield* Configuration.openAccount
           .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true, balance: dollars(100) })
           .pipe(run)
+
         const savings = yield* Configuration.openAccount
           .run({ name: AccountName.make("Savings"), kind: "savings", onBudget: true })
           .pipe(run)
+
         const missing = AccountId.make("01900000-0000-7000-8000-0000000000cc")
 
         const closed = yield* Configuration.closeAccount.run({ accountId: savings.id }).pipe(run)
+
         const refused = yield* Effect.all([
           Configuration.closeAccount.run({ accountId: chequing.id }).pipe(run, Effect.flip),
           Configuration.closeAccount.run({ accountId: savings.id }).pipe(run, Effect.flip),
           Configuration.closeAccount.run({ accountId: missing }).pipe(run, Effect.flip),
           Configuration.reopenAccount.run({ accountId: missing }).pipe(run, Effect.flip)
         ])
+
         const open = yield* Configuration.getBudget.run({}).pipe(run)
         const reopened = yield* Configuration.reopenAccount.run({ accountId: savings.id }).pipe(run)
         const after = yield* Configuration.getBudget.run({}).pipe(run)

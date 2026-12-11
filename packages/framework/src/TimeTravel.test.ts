@@ -161,6 +161,7 @@ describe("time travel", () => {
         yield* travel.travel(Duration.days(40))
 
         const real = yield* realNow
+
         return DateTime.formatIso(real)
       }).pipe(Effect.provide(TimeTravel.travelling(file)))
 

@@ -55,9 +55,11 @@ describe("Streak", () => {
 
   it("a weekly habit's streak counts the sessions it was asked for, passing over the days off", () => {
     const twice = { ...daily, perWeek: 2, restDays: 1 }
+
     const done = [weekStart(today), addDays(weekStart(today), -7)].flatMap((start) =>
       Plan.assigned(twice, start).map((day) => [day, 1] as const)
     )
+
     const saturday = addDays(weekStart(today), 6)
 
     assert.strictEqual(

@@ -56,6 +56,7 @@ export const getBudgetConnection = Effect.fnUntraced(function* () {
   const { userId, budget } = yield* caller
 
   const connection = yield* budget.connection(userId)
+
   return Option.getOrNull(connection)
 })
 
@@ -96,6 +97,7 @@ export const refreshFromBudget = Effect.fnUntraced(function* (
   const pulled = planFrom(snapshot.value, today, assigned)
   const incomes = linked(Schema.decodeUnknownOption(LinkedIncome), pulled.incomes)
   const expenses = linked(Schema.decodeUnknownOption(LinkedExpense), pulled.expenses)
+
   const { funding, ...synced } = yield* plan.syncFromBudget(
     userId,
     {
@@ -114,6 +116,7 @@ export const refreshFromBudget = Effect.fnUntraced(function* (
 
   const connection = yield* budget.connection(userId)
   const saved = (yield* plan.saved(userId)).expenses
+
   const ynab = preview(
     syncPlan(
       wantedOf(funding),
@@ -123,6 +126,7 @@ export const refreshFromBudget = Effect.fnUntraced(function* (
       assignedThisMonth(saved, today)
     )
   )
+
   if (Option.exists(connection, (found) => found.keepInStep))
     yield* (yield* Outbox).enqueue(Budget.keepInStep, { userId, force: false })
 
@@ -157,9 +161,11 @@ const preview = (sync: SyncPlan): YnabPreview => ({ changes: sync.changes.map(vi
 export const setBudgetSync = Effect.fnUntraced(function* (input: Action.Input<typeof SetBudgetSync>) {
   const { userId, budget } = yield* caller
   yield* budget.setSync(userId, input)
+
   if (input.keepInStep) yield* (yield* Outbox).enqueue(Budget.keepInStep, { userId, force: false })
 
   const connection = yield* budget.connection(userId)
+
   return Option.getOrNull(connection)
 })
 

@@ -65,6 +65,7 @@ describe("plan events", () => {
     Effect.gen(function* () {
       const store = yield* freshStore
       const lump = { id: lumpSumId, name: LumpSumName.make("Bonus"), amount: dollars(6777), day: day("2027-04-15") }
+
       const Tablet = {
         id: wishId,
         name: WishName.make("Tablet"),
@@ -96,6 +97,7 @@ describe("plan events", () => {
   it.effect("income is saved in place and removed, and clearing the older pay schedule leaves cash alone", () =>
     Effect.gen(function* () {
       const store = yield* freshStore
+
       const gig = {
         id: IncomeId.make("01900000-0000-7000-8000-b00000000001"),
         name: IncomeName.make("Gig"),
@@ -104,6 +106,7 @@ describe("plan events", () => {
         amounts: [{ from: day("2026-01-01"), amount: dollars(192.34) }] as const,
         startsOn: day("2026-01-01")
       }
+
       const employer = {
         ...gig,
         id: IncomeId.make("01900000-0000-7000-8000-b00000000002"),

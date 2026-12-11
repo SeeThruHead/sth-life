@@ -7,8 +7,10 @@ import type { Model } from "./model.ts"
 
 export const shownEntries = (model: Model): ReadonlyArray<Entry> => {
   if (model.palette === null) return []
+
   if (model.session._tag !== "Ready") return []
   const session = model.session
+
   const accounts = Option.match(session.data.budget, {
     onNone: () => [],
     onSome: (budget) =>

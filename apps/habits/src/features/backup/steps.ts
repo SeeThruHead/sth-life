@@ -38,6 +38,7 @@ export const exportData = Effect.fnUntraced(function* (input: Action.Input<typeo
   const saved = yield* catalogue.backup(userId)
   const entries = yield* tracking.backup(userId)
   const boards = yield* dashboards.backup(userId)
+
   const data: HabitsBackup = {
     preferences: combine(profile.preferences, own),
     categories: saved.categories.map(({ category, createdAt }) => ({ ...category, createdAt })),
@@ -52,6 +53,7 @@ export const exportData = Effect.fnUntraced(function* (input: Action.Input<typeo
   }
 
   const now = yield* DateTime.now
+
   return {
     file: yield* habitsBackup.write(data, DateTime.formatIso(now), {
       readable: input.readable === true
@@ -107,6 +109,7 @@ export const importData = Effect.fnUntraced(function* (
   const { userId, identity, settings, catalogue, tracking, dashboards } = yield* services
   const existing = yield* catalogue.backup(userId)
   const logged = yield* tracking.backup(userId)
+
   if (existing.habits.length + existing.categories.length + logged.length > 0) return yield* new AccountNotEmpty()
   const parts = split(restored.preferences)
 

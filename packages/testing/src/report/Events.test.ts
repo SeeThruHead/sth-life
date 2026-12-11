@@ -68,10 +68,12 @@ describe("eventsOf", () => {
 
   it("calls a failure on this commit a flake once the task runs again uncached and passes", () => {
     const prior = [failure("habits", "bad"), failure("habits", "bad"), failure("wish-farm", "other")]
+
     const events = eventsOf(
       { tasks: [task("habits", "passed", false), task("wish-farm", "passed", true)], tests: [], quarantine: [] },
       prior
     )
+
     expect(events.filter((event) => event.kind === "flake")).toEqual([
       {
         kind: "flake",

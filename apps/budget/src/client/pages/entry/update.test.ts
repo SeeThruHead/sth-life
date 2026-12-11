@@ -28,6 +28,7 @@ const run = (model: Model, messages: ReadonlyArray<Message>, within: Context = c
 
 const payeeNamed = (name: string) => {
   const found = payees.find((payee) => payee.name === name)
+
   if (found === undefined) throw new Error(`no sample payee ${name}`)
 
   return found
@@ -102,10 +103,12 @@ describe("choosing who was paid", () => {
 
   it("starts a payee never used, or one typed in, blank in the account on screen or the first budget account", () => {
     const typed = run(picking, [Message.Searched({ text: "  Bakery  " }), Message.ChoseTyped()]).model
+
     const here = run(picking, [Message.Searched({ text: "Bakery" }), Message.ChoseTyped()], {
       ...context,
       accountId: Option.some(accountId(3))
     }).model
+
     const unused = fieldsOf(entering("Farmers Market"))
 
     expect(fieldsOf(typed)).toMatchObject({ payee: "Bakery", category: "", accountId: accountId(1) })
@@ -118,6 +121,7 @@ describe("choosing who was paid", () => {
 
   it("pins and unpins, closes, and finds the icons every site still needs", () => {
     const costco = payeeNamed("Costco").id
+
     const done = run(picking, [
       Message.ToggledEditing(),
       Message.Pinned({ payeeId: costco }),
@@ -143,10 +147,12 @@ describe("a payee's icon", () => {
       ...budget,
       payees: [{ ...payeeNamed("Walmart"), icon: { _tag: "Site" as const, domain: Domain.make("walmart.com") } }]
     }
+
     const withSite = run(picking, [Message.EditedIcon({ payeeId: payeeNamed("Walmart").id })], {
       ...context,
       budget: site
     })
+
     const guessed = run(picking, [Message.EditedIcon({ payeeId: payeeNamed("Loblaws").id })])
     const none = run(picking, [Message.EditedIcon({ payeeId: payeeNamed("Corner Bakery").id })])
     const missing = run(picking, [Message.EditedIcon({ payeeId: unknownPayee })])
@@ -160,12 +166,14 @@ describe("a payee's icon", () => {
   it("becomes the website typed, an emoji or the default, and a website that isn't one is refused", () => {
     const corner = payeeNamed("Corner Bakery").id
     const opened = [Message.EditedIcon({ payeeId: corner })]
+
     const site = run(picking, [
       ...opened,
       Message.TypedSite({ text: "https://www.CornerBakery.ca/menu" }),
       Message.LeftSite(),
       Message.UsedSite()
     ])
+
     const bad = run(picking, [...opened, Message.TypedSite({ text: "bakery" }), Message.UsedSite()])
     const emoji = run(picking, [...opened, Message.UsedEmoji({ emoji: "🥐" })])
     const reset = run(picking, [...opened, Message.UsedDefault()])
@@ -189,6 +197,7 @@ describe("a payee's icon", () => {
       ...budget,
       siteIcons: [{ domain: Domain.make("costco.ca"), image: SiteImage.make("data:image/png;base64,AAAA") }]
     }
+
     const chosen = {
       ...budget,
       siteIcons: [],
@@ -227,27 +236,33 @@ describe("entering the amount", () => {
 
   it("picks a category from the list, the first match, or closes without one", () => {
     const start = entering("Corner Bakery")
+
     const listed = run(start, [
       Message.OpenedCategories(),
       Message.SearchedCategories({ text: "zz" }),
       Message.ChoseCategory({ key: "ready" })
     ])
+
     const first = run(start, [
       Message.OpenedCategories(),
       Message.SearchedCategories({ text: "groc" }),
       Message.ChoseFirstCategory({ orClose: false })
     ])
+
     const nothing = run(start, [Message.OpenedCategories(), Message.ChoseFirstCategory({ orClose: true })])
+
     const unmatched = run(start, [
       Message.OpenedCategories(),
       Message.SearchedCategories({ text: "zz" }),
       Message.ChoseFirstCategory({ orClose: false })
     ])
+
     const left = run(start, [
       Message.OpenedCategories(),
       Message.SearchedCategories({ text: "zz" }),
       Message.ChoseFirstCategory({ orClose: true })
     ])
+
     const shut = run(start, [Message.OpenedCategories(), Message.ClosedCategories()])
     const unopened = run(start, [Message.ChoseFirstCategory({ orClose: true })])
 
@@ -264,28 +279,33 @@ describe("entering the amount", () => {
     const start = entering("Corner Bakery")
     const noAmount = run(start, [Message.Saved()])
     const noCategory = run(start, [Message.TypedAmount({ text: "8" }), Message.Saved()])
+
     const badCategory = run(start, [
       Message.TypedAmount({ text: "8" }),
       Message.ChoseCategory({ key: "category:nope" }),
       Message.Saved()
     ])
+
     const noAccount = run(start, [
       Message.TypedAmount({ text: "8" }),
       Message.ChoseCategory({ key: "ready" }),
       Message.ChoseAccount({ accountId: "" }),
       Message.Saved()
     ])
+
     const noDate = run(start, [
       Message.TypedAmount({ text: "8" }),
       Message.ChoseCategory({ key: "ready" }),
       Message.TypedDate({ text: "" }),
       Message.Saved()
     ])
+
     const spent = run(entering("Loblaws"), [
       Message.TypedAmount({ text: "86.42" }),
       Message.TypedMemo({ text: " weekly " }),
       Message.Saved()
     ])
+
     const received = run(entering("ACME Corp"), [Message.TypedAmount({ text: "1,250" }), Message.Saved()])
 
     expect(

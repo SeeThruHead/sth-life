@@ -37,6 +37,7 @@ export const Draft = Schema.Struct({
   trackedSince: Day,
   original: Schema.NullOr(HabitConfig)
 })
+
 export type Draft = typeof Draft.Type
 
 export const blank = (categories: ReadonlyArray<Category>, today: Day): Draft => ({
@@ -103,6 +104,7 @@ export const Message = defineMessageUnion({
   ToggledMakeUp: {},
   ChangedTrackedSince: { day: Schema.String }
 })
+
 export type Message = typeof Message.Type
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))

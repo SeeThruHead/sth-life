@@ -35,6 +35,7 @@ const category = (n: number) => ({
   note: "",
   target: null
 })
+
 const group = (n: number, categories: ReadonlyArray<ReturnType<typeof category>>) => ({
   id: CategoryGroupId.make(`01900000-0000-7000-8000-00000000010${n}`),
   name: GroupName.make(`G${n}`),

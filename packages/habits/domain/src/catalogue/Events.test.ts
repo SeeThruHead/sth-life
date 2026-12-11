@@ -96,6 +96,7 @@ describe("catalogue events", () => {
       Effect.gen(function* () {
         const store = yield* freshStore
         const otherId = HabitId.make("01900000-0000-7000-8000-0000000000a2")
+
         const group = {
           id: GroupId.make("01900000-0000-7000-8000-0000000000f1"),
           name: GroupName.make("Workouts"),

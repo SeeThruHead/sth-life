@@ -41,6 +41,7 @@ export class Commands extends Context.Service<
 
       const assignedNow = Effect.fnUntraced(function* (account: Account, month: string, categoryId: string) {
         const detail = yield* ynab.month(account.token, account.planId, month).pipe(Effect.mapError(refused))
+
         const category = yield* Effect.fromOption(
           Option.fromNullishOr(detail.categories.find((each) => each.id === categoryId))
         ).pipe(Effect.mapError(() => new BudgetRefused({ reason: "that category isn't in the budget" })))
@@ -50,6 +51,7 @@ export class Commands extends Context.Service<
 
       const planned = Effect.fnUntraced(function* (account: Account, assigning: Assigning) {
         const recorded = yield* repo.assigned(account.person, assigning.commandId)
+
         if (Option.isSome(recorded)) return recorded.value.assigned
         const target = (yield* assignedNow(account, assigning.month, assigning.categoryId)) + assigning.change
         yield* repo.recordAssigned({ person: account.person, ...assigning, assigned: target }).pipe(Effect.orDie)
@@ -73,6 +75,7 @@ export class Commands extends Context.Service<
       ) {
         const groups = yield* ynab.categories(account.token, account.planId)
         const found = named(groups, group, name)
+
         if (found.categoryId !== undefined) return found.categoryId
         const groupId = found.groupId ?? (yield* ynab.createCategoryGroup(account.token, account.planId, group))
 

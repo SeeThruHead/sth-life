@@ -2,6 +2,7 @@
 export const formatDollars = (dollars: number): string => {
   const abs = Math.abs(dollars)
   const s = abs.toLocaleString("en-US", { style: "currency", currency: "USD" })
+
   return dollars < 0 ? `-${s}` : s
 }
 
@@ -13,5 +14,6 @@ export const formatDollarsAbs = (dollars: number): string =>
 export const formatMonth = (m: string): string => {
   const [year, month] = m.split("-")
   const date = new Date(Number(year), Number(month) - 1, 1)
+
   return date.toLocaleDateString("en-US", { month: "long", year: "numeric" })
 }

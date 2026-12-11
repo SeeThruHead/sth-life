@@ -143,6 +143,7 @@ describe("traces", () => {
         const trace = yield* traceOf(
           oidcLogin({ subject: Subject.make("pocket-id|x"), displayName: DisplayName.make("X") })
         )
+
         assert.deepStrictEqual(
           trace,
           under("Account.oidcLogin", inTransaction([...provisioning, ...seedingDashboards, ...sessionIssued]))
@@ -240,6 +241,7 @@ describe("traces", () => {
 
       const tokens = yield* getProfile.run({ withTokens: true }).pipe(run)
       const tokenId = tokens.tokens[0]?.id
+
       if (tokenId === undefined) return yield* Effect.die("the token was not created")
       const revokeTrace = yield* traceOf(revokeApiToken.run({ tokenId }).pipe(run))
       assert.deepStrictEqual(

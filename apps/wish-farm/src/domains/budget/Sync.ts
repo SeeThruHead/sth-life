@@ -39,8 +39,10 @@ const targetChange =
     const category = current.wishCategories.find(
       (each) => each.group === "farm" && keyOf(each.name) === keyOf(wish.name)
     )
+
     if (category === undefined) return []
     const target = targetFor(wish, category, month)
+
     if (sameTarget(category.target, target)) return []
 
     return [{ _tag: "SetTarget", categoryId: category.categoryId, name: wish.name, target }]
@@ -50,8 +52,10 @@ const assignedChange =
   (categories: ReadonlyArray<BudgetCategory>) =>
   (assigned: Assigned): ReadonlyArray<Change> => {
     const category = categories.find((each) => each.categoryId === assigned.categoryId)
+
     if (category === undefined) return []
     const target = assigned.thisMonth > 0 ? { amount: assigned.thisMonth, by: null } : null
+
     if (sameTarget(category.target, target)) return []
 
     return [{ _tag: "SetTarget", categoryId: category.categoryId, name: assigned.name, target }]

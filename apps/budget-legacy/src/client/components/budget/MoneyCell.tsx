@@ -15,14 +15,18 @@ type ParseResult =
 
 const parse = (input: string, current: number): ParseResult => {
   const trimmed = input.trim()
+
   if (trimmed === "") return { kind: "empty" }
 
   const relMatch = trimmed.match(/^([+\-*/])\s*(.+)$/)
+
   if (relMatch) {
     const op = relMatch[1]! as Op
     const num = parseFloat(relMatch[2]!)
+
     if (isNaN(num)) return { kind: "invalid" }
     let result: number
+
     switch (op) {
       case "+":
         result = current + num
@@ -38,11 +42,14 @@ const parse = (input: string, current: number): ParseResult => {
         result = current / num
         break
     }
+
     return { kind: "relative", op, operand: num, result: result! }
   }
 
   const num = parseFloat(trimmed)
+
   if (isNaN(num)) return { kind: "invalid" }
+
   return { kind: "absolute", value: num }
 }
 
@@ -58,21 +65,25 @@ const sanitize = (raw: string): string => {
       hasOp = true
       continue
     }
+
     if (ch === " " && hasOp && !hasSpace && out.length > 0 && !/\d/.test(out[out.length - 1]!)) {
       out += ch
       hasSpace = true
       continue
     }
+
     if (ch === "." && !hasDot) {
       out += ch
       hasDot = true
       continue
     }
+
     if (/\d/.test(ch)) {
       out += ch
       continue
     }
   }
+
   return out
 }
 
@@ -110,6 +121,7 @@ export const MoneyCell = ({ value, onChange, readOnly, autoFocus, c }: MoneyCell
 
   const resolveFromText = (t: string): number | null => {
     const p = parse(t, value)
+
     switch (p.kind) {
       case "empty":
         return 0
@@ -125,11 +137,13 @@ export const MoneyCell = ({ value, onChange, readOnly, autoFocus, c }: MoneyCell
   const save = () => {
     if (saving) return
     const v = resolveFromText(textRef.current)
+
     if (v !== null) {
       setSaving(true)
       onChange(v)
       setSaving(false)
     }
+
     setEditing(false)
     setText("")
   }
@@ -183,10 +197,12 @@ export const MoneyCell = ({ value, onChange, readOnly, autoFocus, c }: MoneyCell
           e.preventDefault()
           save()
         }
+
         if (e.key === "Escape") {
           e.preventDefault()
           cancel()
         }
+
         e.stopPropagation()
       }}
       styles={{

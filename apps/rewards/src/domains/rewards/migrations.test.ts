@@ -34,9 +34,11 @@ describe("runs saved by the first design of rewards", () => {
       yield* step("other", "hold", '{"held":true}')
 
       yield* restartFirstDesignRuns
+
       const runs = yield* sql<{ readonly id: string; readonly status: string; readonly attempts: number }>`
         SELECT id, status, attempts FROM framework_workflow_runs ORDER BY id
       `
+
       const steps = yield* sql<{ readonly run_id: string; readonly step: string }>`
         SELECT run_id, step FROM framework_workflow_steps ORDER BY run_id, step
       `

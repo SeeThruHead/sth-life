@@ -37,11 +37,13 @@ describe("Dashboards", () => {
       yield* dashboards.seedDefaults(userId)
 
       const mine = yield* dashboards.create(userId, { name: BoardName.make("Mine"), tiles: [] })
+
       const saved = yield* dashboards.save(userId, {
         ...mine,
         name: BoardName.make("Evenings"),
         tiles: [{ key: TileKey.make("evening"), kind: "slot", span: 6, ref: TileRef.make("evening") }]
       })
+
       const boards = yield* dashboards.list(userId)
 
       assert.deepStrictEqual(boards.at(-1), saved)
@@ -54,6 +56,7 @@ describe("Dashboards", () => {
       yield* atNow
       const dashboards = yield* Dashboards
       const [first] = yield* dashboards.seedDefaults(userId)
+
       if (first === undefined) return assert.fail("no default board")
 
       yield* dashboards.remove(userId, first.id)

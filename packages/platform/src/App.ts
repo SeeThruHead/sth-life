@@ -42,6 +42,7 @@ const services = (name: string, migrations: Database.Migrations, settings: Setti
     filename: `${settings.folder}/${name}.db`,
     migrations: withPlatform(migrations)
   })
+
   const bus = Layer.provideMerge(Publisher.layer, BusRepo.layer).pipe(Layer.provide([database, platform]))
 
   const snapshots = Snapshot.layer(name, settings.restart).pipe(Layer.provide(database))

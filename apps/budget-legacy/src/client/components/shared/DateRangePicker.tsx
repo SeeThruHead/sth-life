@@ -16,6 +16,7 @@ export interface DateRangePickerProps {
 const toDate = (iso: string | null): Date | null => {
   if (!iso) return null
   const d = new Date(iso + "T00:00:00")
+
   return isNaN(d.getTime()) ? null : d
 }
 
@@ -24,6 +25,7 @@ const toISO = (d: Date | null): string | null => {
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, "0")
   const day = String(d.getDate()).padStart(2, "0")
+
   return `${y}-${m}-${day}`
 }
 

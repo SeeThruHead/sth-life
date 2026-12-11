@@ -21,7 +21,9 @@ const summary = summarize(read(join(governor, "samples.txt")), totalMb, waits, r
 const crossed = breaches(summary)
 
 writeFileSync(join(governor, "summary.json"), JSON.stringify({ ...summary, breaches: crossed }, null, 2))
+
 stdout.write(`\n== CI capacity ==\n${describeSummary(summary)}\n`)
+
 stdout.write(
   crossed.length === 0 ? "within limits\n" : `over the limits:\n${crossed.map((each) => `  ${each}`).join("\n")}\n`
 )

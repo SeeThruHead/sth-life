@@ -19,7 +19,9 @@ const meta: Meta<typeof TargetEditor> = {
     onCancel: fn()
   }
 }
+
 export default meta
+
 type Story = StoryObj<typeof TargetEditor>
 
 export const AllStates: Story = {

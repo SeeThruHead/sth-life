@@ -6,7 +6,9 @@ import type { Admission, Environment } from "./Governor.ts"
 import type { Kind } from "./Capacity.ts"
 
 export type { Config } from "./Ci.ts"
+
 type Test = NonNullable<Config["test"]>
+
 type Coverage = NonNullable<Test["coverage"]>
 
 export type Layout = {
@@ -33,6 +35,7 @@ export const domainLayout = (isPure: (path: string) => boolean, cwd = "."): Layo
     .filter((path) => !path.endsWith(".test.ts"))
     .filter((path) => isPure(path.replace(/^src\//, "")))
     .toSorted()
+
   return { pureModules, pureTests: pureModules.map((path) => path.replace(/\.ts$/, ".test.ts")) }
 }
 
@@ -141,9 +144,11 @@ export const governed = async (config: Config, environment: Environment, admitti
   if (environment["CI_GOVERNOR"] === "off") return config
   const admission = await admitting(wanted(config, Number.POSITIVE_INFINITY), kindOf(config), environment)
   const suite = typeof config.test?.name === "string" ? config.test.name : undefined
+
   const name = [environment["MOON_PROJECT_ID"], environment["MOON_TASK_ID"], suite]
     .filter((part): part is string => part !== undefined)
     .join(".")
+
   record(admission, name === "" ? "vitest" : name, environment)
 
   return governedBy(config, admission, environment)
@@ -153,6 +158,7 @@ type ReporterEntry = Extract<NonNullable<Test["reporters"]>, ReadonlyArray<unkno
 
 const reportersOf = (config: Config): ReadonlyArray<ReporterEntry> => {
   const reporters = config.test?.reporters
+
   if (reporters === undefined) return ["default"]
 
   return Array.isArray(reporters) ? reporters : [reporters]
@@ -192,6 +198,7 @@ export const select = (
   environment: Environment = env
 ): Promise<Config> => {
   const suite = suites[chosen]
+
   if (suite) return governed(withCoverageBar(withCi(suite), environment), environment)
   throw new Error(`Set VITEST_SUITE to one of: ${Object.keys(suites).join(", ")} (got "${chosen}")`)
 }

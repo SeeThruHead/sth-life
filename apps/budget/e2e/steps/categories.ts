@@ -50,6 +50,7 @@ const keyIn = async (page: Page, name: string, amount: string) => {
 When("I assign {string} to {string}", async ({ page }, amount: string, name: string) => {
   await onBudget(page)
   await page.getByRole("button", { name: new RegExp(`^Assigned to ${name}: `) }).click()
+
   if ((page.viewportSize()?.width ?? 0) < 960) return keyIn(page, name, amount)
   await page.getByRole("textbox", { name: `Assigned to ${name}` }).fill(amount)
   await page.getByRole("textbox", { name: `Assigned to ${name}` }).press("Enter")
@@ -62,6 +63,7 @@ Then(
     const table = page.getByRole("table", { name: "Budget" })
     await expect(table.getByLabel(group, { exact: true })).toContainText(name)
     await expect(table.getByLabel(`Assigned to ${name}: ${assigned}`)).toBeVisible()
+
     if ((page.viewportSize()?.width ?? 0) >= 960)
       await expect(table.getByLabel(`Activity in ${name}: ${activity}`)).toBeVisible()
     await expect(table.getByLabel(`Available in ${name}: ${available}`)).toBeVisible()
@@ -96,6 +98,7 @@ Then("the budget has no {string}", async ({ page }, name: string) => {
 const hiddenList = async (page: Page) => {
   await onBudget(page)
   const toggle = page.getByRole("button", { name: /^Hidden categories/ })
+
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click()
 
   return page.getByRole("region", { name: "Hidden categories" })

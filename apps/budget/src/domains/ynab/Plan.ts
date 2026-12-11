@@ -29,6 +29,7 @@ export const Difference = Schema.Struct({
   ynab: Schema.Int,
   budget: Schema.Int
 })
+
 export type Difference = typeof Difference.Type
 
 export const CopyState = Schema.Struct({
@@ -40,6 +41,7 @@ export const CopyState = Schema.Struct({
   error: Schema.NullOr(Schema.String),
   audit: Schema.NullOr(Schema.Struct({ month: Month, differences: Schema.Array(Difference) }))
 })
+
 export type CopyState = typeof CopyState.Type
 
 export const auditedMonth = (current: Month, start: Month): Month => (current > start ? current : start)

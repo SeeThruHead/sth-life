@@ -27,6 +27,7 @@ export const ForecastView = Schema.Struct({
   ledger: Schema.Array(LedgerDay),
   cash: Private.amount(Schema.Int)
 })
+
 export type ForecastView = typeof ForecastView.Type
 
 export type Planned = {

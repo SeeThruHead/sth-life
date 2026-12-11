@@ -29,6 +29,7 @@ const noise = (seed: string, index: number): number => {
     (hash, char) => Math.imul(hash ^ (char.codePointAt(0) ?? 0), 16777619) >>> 0,
     2166136261
   )
+
   const mixed = Math.imul(hashed ^ (hashed >>> 15), 2246822507) >>> 0
 
   return ((mixed ^ (mixed >>> 13)) >>> 0) / 4294967296
@@ -117,8 +118,11 @@ const countFor = (spec: Spec, habit: Habit, offset: number): number => {
   const progress = offset / 182
   const drift = spec.fading === true ? 1.15 - progress * 0.55 : Math.min(1, 0.6 + progress)
   const roll = noise(habit.name, offset)
+
   if (roll > spec.chance * drift) return 0
+
   if (habit.measure === "health") return Math.round((0.55 + noise(`${habit.name}+`, offset) * 0.7) * habit.target)
+
   if (habit.measure === "count") return Math.max(1, Math.round(noise(`${habit.name}+`, offset) * habit.target))
 
   return 1

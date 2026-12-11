@@ -19,6 +19,7 @@ const once = Array.from({ length: 20 }, (_, index) => ({
   id: HabitId.make(`01900000-0000-7000-8000-b000000000${String(index).padStart(2, "0")}`),
   perWeek: 1
 })).find((habit) => (Plan.assigned(habit, sunday)[0] ?? sunday) >= addDays(sunday, 2)) ?? { ...daily, perWeek: 1 }
+
 const onceOn = Plan.assigned(once, sunday)[0] ?? sunday
 
 const tags = (rules: Rules, now: Day, counts: ReadonlyArray<readonly [Day, number]>, days: ReadonlyArray<Day>) =>
@@ -33,6 +34,7 @@ describe("Judgement", () => {
 
   it("a habit is done at its target, partly done below it, and missed with nothing logged", () => {
     const water = { ...daily, target: 4 }
+
     const history = historyOf([
       [0, 4],
       [1, 1]
@@ -110,8 +112,10 @@ describe("Judgement", () => {
 
         return day >= addDays(sunday, 1) && day <= addDays(sunday, 4)
       }) ?? once
+
     const deferredOn = Plan.assigned(movable, sunday)[0] ?? sunday
     const movedTo = Plan.assigned(movable, sunday, () => [deferredOn])[0] ?? saturday
+
     const deferredTags = (now: Day, counts: ReadonlyArray<readonly [Day, number]>, days: ReadonlyArray<Day>) =>
       days.map((day) => judge(movable, historyAt(now, counts, movable.id, [deferredOn]), day)._tag)
 

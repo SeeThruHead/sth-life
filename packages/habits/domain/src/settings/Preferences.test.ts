@@ -30,6 +30,7 @@ describe("habits preferences", () => {
 
   it("a change splits into what the framework keeps and what habits keeps, and they recombine", () => {
     const reminders = [{ slot: "morning" as const, on: false, minute: MinuteOfDay.make(420) }]
+
     const patch = {
       timeZone: TimeZoneName.make("Asia/Tokyo"),
       dayCutoffHour: DayCutoffHour.make(4),

@@ -25,6 +25,7 @@ import { Snapshots } from "./Snapshot.ts"
 const asAdmin = Effect.gen(function* () {
   const actor = yield* Actor
   const admins = yield* Admins
+
   if (!(yield* admins.check(actor.userId))) return yield* new NotAdmin()
 })
 

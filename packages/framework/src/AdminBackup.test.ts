@@ -53,6 +53,7 @@ describe("admin users and tokens", () => {
     Effect.gen(function* () {
       yield* atNow
       const operator = yield* Effect.flatMap(UserAdmin, (users) => users.bootstrap(false))
+
       const { userId } = yield* createUser
         .run({
           username: Username.make("guest"),
@@ -60,6 +61,7 @@ describe("admin users and tokens", () => {
           displayName: DisplayName.make("Guest")
         })
         .pipe(as(admin))
+
       yield* renameUser.run({ userId, displayName: DisplayName.make("Visitor") }).pipe(as(admin))
       const issued = yield* issueUserToken.run({ userId, name: ApiTokenName.make("claude") }).pipe(as(admin))
       const tokens = yield* listUserTokens.run({ userId }).pipe(as(admin))

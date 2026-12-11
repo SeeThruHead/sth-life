@@ -33,6 +33,7 @@ const all = [tim, timStore, timCoffee, timmies, amazonCa, amazon, prime, shell]
 
 const fair = (made: ReturnType<typeof suggestions>): boolean => {
   const named = made.flatMap((suggestion) => suggestion.merge)
+
   if (new Set(named).size !== named.length) return false
 
   return made.every((suggestion) => !suggestion.merge.includes(suggestion.keep))
@@ -78,9 +79,11 @@ describe("duplicate payees", () => {
       "Shell Gas",
       "#55"
     )
+
     fc.assert(
       fc.property(fc.array(fc.tuple(name, fc.nat(20)), { maxLength: 12 }), (entries) => {
         const given = entries.map(([text, uses], index) => payee(index, text, uses))
+
         return fair(suggestions(given))
       })
     )
@@ -106,6 +109,7 @@ describe("duplicate payees", () => {
         { keep: shell.id, merge: [prime.id] }
       ]
     })
+
     assert.deepStrictEqual(confirmed(answer, likely), [{ keep: tim.id, merge: [timCoffee.id], confidence: "certain" }])
   })
 

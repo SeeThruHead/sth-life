@@ -62,8 +62,10 @@ export type HeatmapLaneProps = {
 const cellVars = (lane: HeatmapLaneProps, value: number) => {
   const scale = lane.big === true ? 1.3 : 1
   const grow = lane.maxDot ?? 9
+
   if (lane.look === "soft")
     return { "--size": `${(4 + value * grow) * scale}px`, "--mix": `${value === 0 ? 0 : 35 + value * 65}%` }
+
   if (lane.look === "crisp") return { "--size": `${(2 + value * 14) * scale}px`, "--mix": `${value === 0 ? 0 : 100}%` }
 
   return { "--size": "100%", "--mix": `${value * 100}%` }
@@ -71,6 +73,7 @@ const cellVars = (lane: HeatmapLaneProps, value: number) => {
 
 const markFor = (look: Look) => {
   if (look === "soft") return styles.dot
+
   if (look === "crisp") return styles.bar
 
   return styles.strip
@@ -87,6 +90,7 @@ const cell = <M>(h: HtmlBuilder<M>, lane: HeatmapLaneProps, value: number | null
 
 const groupsFor = (lane: HeatmapLaneProps): ReadonlyArray<ReadonlyArray<number | null | undefined>> => {
   const recent = lastDays(lane.values, visibleDays(lane.weeks, lane.elapsedInWeek))
+
   if (lane.weekly ?? isWeekly(lane.weeks)) return [weeklyScores(recent)]
 
   return chunk([...recent, ...Array.from({ length: 7 - lane.elapsedInWeek }, () => undefined)], 7)

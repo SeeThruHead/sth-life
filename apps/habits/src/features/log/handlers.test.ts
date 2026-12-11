@@ -49,6 +49,7 @@ describe("log handlers", () => {
   it.effect("logging a day before a habit was tracked moves its start back to that day", () =>
     Effect.gen(function* () {
       const { gym, run } = yield* setUp
+
       const trackedSince = Effect.map(
         listHabits.run({}).pipe(run),
         (catalogue) => catalogue.habits.find((habit) => habit.id === gym.id)?.trackedSince
@@ -95,6 +96,7 @@ describe("log handlers", () => {
   it.effect("keep the caller's ids so a retried tap is recorded once", () =>
     Effect.gen(function* () {
       const { gym, run } = yield* setUp
+
       const tap = {
         habitId: gym.id,
         entryId: EntryId.make("01900000-0000-7000-8000-0000000000e1"),
@@ -131,6 +133,7 @@ describe("log handlers", () => {
   it.effect("take one tap a day for a checkbox or an avoided habit, and up to the target for a count", () =>
     Effect.gen(function* () {
       const { gym, water, alcohol, run } = yield* setUp
+
       const tap = (habitId: typeof gym.id) =>
         logHabit.run({ habitId }).pipe(
           run,
@@ -207,6 +210,7 @@ describe("log handlers", () => {
         const water = yield* givenHabit(actor.userId, fitness, "Water", { measure: "count", target: Target.make(3) })
         const deviceId = DeviceId.make("01900000-0000-7000-8000-00000000d001")
         const occurredAt = DateTime.makeUnsafe("2026-10-18T15:00:00Z")
+
         const entry = (tag: "Log" | "UndoLast", habitId: HabitId, n: number, forDay = Day.make("2026-10-18")) => ({
           _tag: tag,
           entryId: EntryId.make(`01900000-0000-7000-8000-0000000e00${String(n).padStart(2, "0")}`),
@@ -215,6 +219,7 @@ describe("log handlers", () => {
           occurredAt,
           deviceId
         })
+
         const queued = [
           entry("Log", gym.id, 1),
           entry("Log", gym.id, 2),
@@ -263,12 +268,15 @@ describe("log handlers", () => {
 
 describe("deferring", () => {
   const sunday = Day.make("2026-10-18")
+
   const setUpWeekly = Effect.gen(function* () {
     const { actor, gym, alcohol, run } = yield* setUp
     const fitness = yield* givenCategory(actor.userId)
+
     const candidates = yield* Effect.forEach(["Run", "Swim", "Bike", "Row"], (name) =>
       givenHabit(actor.userId, fitness, name, { perWeek: PerWeek.make(6) })
     )
+
     const weekly = candidates.find((habit) => Plan.assigned(habit, sunday).includes(sunday)) ?? gym
 
     return { gym, alcohol, weekly, run }
@@ -291,6 +299,7 @@ describe("deferring", () => {
   it.effect("refuses a daily habit, an avoided one, one already put off or done, and an unknown one", () =>
     Effect.gen(function* () {
       const { gym, alcohol, weekly, run } = yield* setUpWeekly
+
       const refused = (habitId: HabitId) =>
         deferHabit.run({ habitId }).pipe(
           run,
@@ -334,6 +343,7 @@ describe("deferring", () => {
   it.effect("a device's queued deferrals and take-backs sync like taps", () =>
     Effect.gen(function* () {
       const { gym, weekly, run } = yield* setUpWeekly
+
       const pending = (tag: "Defer" | "Undefer", habitId: HabitId, n: number) => ({
         _tag: tag,
         entryId: EntryId.make(`01900000-0000-7000-8000-0000000f00${String(n).padStart(2, "0")}`),
@@ -373,13 +383,16 @@ describe("deferring in a group", () => {
       const fitness = yield* givenCategory(actor.userId)
       const gym = yield* givenHabit(actor.userId, fitness, "Gym", { perWeek: PerWeek.make(1) })
       const bike = yield* givenHabit(actor.userId, fitness, "Bike", { perWeek: PerWeek.make(1) })
+
       const pushups = yield* givenHabit(actor.userId, fitness, "Pushups", {
         perWeek: PerWeek.make(2),
         restDays: RestDays.make(1)
       })
+
       yield* saveGroup
         .run({ name: GroupName.make("Workouts"), habitIds: [gym.id, bike.id, pushups.id], restDays: RestDays.make(1) })
         .pipe(run)
+
       const holder = Effect.map(getProgress.run({}).pipe(run), (all) =>
         all.find((each) => each.today !== "Off" && each.today !== "Deferred")
       )

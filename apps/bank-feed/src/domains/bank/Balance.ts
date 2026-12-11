@@ -22,9 +22,11 @@ export const explain = (
 ): Explanation => {
   const missing = sum(outcomes.flatMap((outcome) => (outcome._tag === "BankOnly" ? [outcome.bank.amount] : [])))
   const extra = sum(outcomes.flatMap((outcome) => (outcome._tag === "LedgerOnly" ? [outcome.entry.amount] : [])))
+
   const typos = sum(
     outcomes.flatMap((outcome) => (outcome._tag === "Question" ? [outcome.bank.amount - outcome.entry.amount] : []))
   )
+
   const fees = sum(outcomes.flatMap((outcome) => (outcome._tag === "CashWithFee" ? [outcome.fee] : [])))
   const difference = Amount.make(balances.bank - balances.ledger)
   const unexplained = Amount.make(difference - (missing - extra + typos + fees))

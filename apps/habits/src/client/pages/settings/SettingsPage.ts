@@ -160,8 +160,10 @@ const pushHints: { readonly [state in PushState]: string } = {
 
 const pushControls = (h: HtmlBuilder<Message>, state: PushState): ReadonlyArray<Html> => {
   if (state === "off") return [Button(h, { label: "Turn on", onPress: Message.PressedEnablePush() })]
+
   if (state === "blocked")
     return [Button(h, { label: "Try again", onPress: Message.PressedEnablePush(), tone: "quiet" })]
+
   if (state === "on") return [Button(h, { label: "Turn off", onPress: Message.PressedDisablePush(), tone: "quiet" })]
 
   return []
@@ -280,6 +282,7 @@ const summaryText = (summary: BackupSummary): string =>
 const exportControl = (h: HtmlBuilder<Message>, backup: BackupState): Html => {
   if (backup._tag === "Ready")
     return DownloadLink(h, { label: "Save file", href: backup.href, fileName: backup.fileName })
+
   if (backup._tag === "Preparing") return SettingValue(h, { text: "Preparing…" })
 
   return Button(h, { label: "Export", onPress: Message.PressedExport(), tone: "quiet" })
@@ -292,7 +295,9 @@ const restoreHints: { readonly [tag in BackupState["_tag"]]?: string } = {
 
 const restoreHint = (backup: BackupState): string => {
   if (backup._tag === "Confirming") return `This file has ${summaryText(backup.summary)}. Import it?`
+
   if (backup._tag === "Restored") return `Imported ${summaryText(backup.summary)}.`
+
   if (backup._tag === "Failed") return backup.reason
 
   return restoreHints[backup._tag] ?? "Only into an account with no habits yet"
@@ -304,6 +309,7 @@ const restoreControls = (h: HtmlBuilder<Message>, backup: BackupState): Readonly
       Button(h, { label: "Import", onPress: Message.ConfirmedRestore() }),
       Button(h, { label: "Cancel", onPress: Message.CancelledRestore(), tone: "quiet" })
     ]
+
   if (backup._tag === "Checking" || backup._tag === "Restoring") return []
 
   return [Button(h, { label: "Choose file", onPress: Message.PressedRestore(), tone: "quiet" })]

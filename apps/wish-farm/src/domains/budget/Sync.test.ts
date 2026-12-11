@@ -64,6 +64,7 @@ describe("keeping YNAB in step with the plan", () => {
         { month: oct, assigned: dollars(5000), heldBefore: dollars(700) }
       ]
     })
+
     const pulled = category("c-tablet", "Tablet", {
       months: [{ month: oct, assigned: -30000, heldBefore: dollars(900) }]
     })
@@ -141,6 +142,7 @@ describe("keeping YNAB in step with the plan", () => {
       categoryId: "c-landlord",
       categoryName: "Landlord"
     }
+
     const unfiled = { ...schedule("s-loose", "Loose payment"), categoryId: null, categoryName: "Loose" }
 
     expect(
@@ -207,6 +209,7 @@ describe("keeping a category the plan spends from in step", () => {
       { name: "Tablet", thisMonth: dollars(300), paidFrom: "c-discretionary" },
       { name: "Savings 2026", thisMonth: dollars(100), paidFrom: null }
     ]
+
     const now = {
       ...current(null),
       wishCategories: [

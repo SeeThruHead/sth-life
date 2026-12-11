@@ -187,12 +187,15 @@ export const startingFake: Fake = {
 
 export const connector = Effect.gen(function* () {
   const fake = yield* Ref.make(startingFake)
+
   const routes = routesWith(fakeYnab(fake)).pipe(
     Layer.provide(Database.layer({ filename: ":memory:", migrations: withPlatform(migrations) })),
     Layer.provide([environment("s3cret"), BunCrypto.layer])
   )
+
   const { handler, dispose } = HttpRouter.toWebHandler(routes, { disableLogger: true })
   yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
   const callAs = (key: string) =>
     Internal.client("ynab", BudgetApi).pipe(Effect.provide([throughHandler(handler), environment(key)]))
 

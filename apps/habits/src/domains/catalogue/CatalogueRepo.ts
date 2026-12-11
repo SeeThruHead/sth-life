@@ -234,6 +234,7 @@ export class CatalogueRepo extends Context.Service<
         function* (userId: UserId, habit: Habit) {
           const store = yield* storeOf(ownStore(userId))
           const before = (yield* habitsWhere(userId, "AND id = $id", { id: habit.id }))[0]
+
           if (before === undefined) return
           const patch = changes(configOf(before), configOf(habit))
 
@@ -284,6 +285,7 @@ export class CatalogueRepo extends Context.Service<
       const listGroups = Effect.fn("CatalogueRepo.listGroups")(
         function* (userId: UserId) {
           const store = yield* storeOf(ownStore(userId))
+
           const rows = yield* read(
             store,
             "SELECT id, name, habit_ids, rest_days, starts_on FROM catalogue_groups WHERE removed_at IS NULL ORDER BY created_at, rowid",
@@ -300,18 +302,21 @@ export class CatalogueRepo extends Context.Service<
       const backup = Effect.fn("CatalogueRepo.backup")(
         function* (userId: UserId) {
           const store = yield* storeOf(ownStore(userId))
+
           const categories = yield* read(
             store,
             "SELECT id, name, hue, created_at FROM catalogue_categories ORDER BY created_at, rowid",
             {},
             BackupCategories
           )
+
           const habits = yield* read(
             store,
             "SELECT * FROM catalogue_habits ORDER BY created_at, rowid",
             {},
             BackupHabits
           )
+
           const groups = yield* read(
             store,
             "SELECT id, name, habit_ids, rest_days, starts_on, created_at, removed_at FROM catalogue_groups ORDER BY created_at, rowid",

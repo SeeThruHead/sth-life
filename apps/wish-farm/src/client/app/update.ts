@@ -66,6 +66,7 @@ const auth = (model: Model, message: Auth.Message): Return => {
   if (model.session._tag !== "SignedOut") return { model }
   const next = Auth.update(model.session.auth, message)
   const session = { _tag: "SignedOut" as const, auth: next.model }
+
   if (next.outMessage === undefined) return { model: { ...model, session } }
 
   return { model: { ...model, session }, commands: [Commands.Authenticate(next.outMessage)] }
@@ -85,6 +86,7 @@ const plan = (model: Model, message: PlanUi.Message): Return => {
   const next = PlanUi.update(session.ui.plan, message)
   const lifted = Command.mapMessages(next.commands, (each) => Message.GotPlan({ message: each }))
   const commands = [...lifted, ...(next.outMessage === undefined ? [] : [Commands.PickPurchase(next.outMessage)])]
+
   if (next.model === session.ui.plan) return { model, commands }
 
   return { model: { ...model, session: { ...session, ui: { ...session.ui, plan: next.model } } }, commands }
@@ -101,7 +103,9 @@ const setup = (session: Ready, message: Setup.Message): Step => {
     today: session.data.plan.today,
     connected: session.data.budget !== null
   })
+
   const base: Ready = { ...session, ui: { ...session.ui, setup: next.model } }
+
   if (next.outMessage === undefined) return { session: base }
 
   return { session: base, commands: [setupCommand(next.outMessage, session)] }
@@ -128,6 +132,7 @@ const adminCommand = (request: AdminBackup.Request) =>
 const settings = (session: Ready, message: Settings.Message): Step => {
   const next = Settings.update(session.ui.settings, message, session.data.profile.profile.preferences)
   const base: Ready = { ...session, ui: { ...session.ui, settings: next.model } }
+
   if (next.outMessage === undefined) return { session: base }
 
   return Settings.OutMessage.match<Step>(next.outMessage, {

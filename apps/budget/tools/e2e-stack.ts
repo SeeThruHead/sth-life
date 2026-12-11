@@ -5,6 +5,7 @@ import { migrations as own } from "../src/app/migrations.ts"
 import { withPlatform } from "@sth-life/platform/Migrations.ts"
 
 const migrations = withPlatform(own)
+
 import { declaration, version } from "../src/app/Definition.ts"
 import * as Life from "@sth-life/framework/Life.ts"
 import * as Database from "@sth-life/framework/Database.ts"
@@ -76,6 +77,7 @@ const Stack = Effect.gen(function* () {
 
   const app = yield* Layer.build(budgetIn(dataDir, collectorUrl))
   const travelDir = yield* fs.makeTempDirectoryScoped({ prefix: "budget-e2e-travel-" })
+
   const travelling = yield* Layer.build(
     budgetIn(travelDir, collectorUrl).pipe(Layer.provide(TimeTravel.travelling(`${travelDir}/time-travel.json`)))
   )

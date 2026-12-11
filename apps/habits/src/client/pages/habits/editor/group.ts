@@ -14,6 +14,7 @@ export const GroupDraft = Schema.Struct({
   habitIds: Form.Text,
   restDays: RestDays
 })
+
 export type GroupDraft = typeof GroupDraft.Type
 
 export const blank = (habitId: HabitId | null): GroupDraft => ({
@@ -53,6 +54,7 @@ export const Message = defineMessageUnion({
   ToggledHabit: { habitId: HabitId },
   SteppedRest: { by: Schema.Int }
 })
+
 export type Message = typeof Message.Type
 
 const restBetween = (value: number) => RestDays.make(Math.min(3, Math.max(0, value)))

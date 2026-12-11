@@ -17,7 +17,9 @@ export const memoryBus = (failedAppends = 0) =>
 
       const append = Effect.fnUntraced(function* (publisher: string, events: ReadonlyArray<Outgoing>) {
         const left = yield* Ref.getAndUpdate(failures, (count) => Math.max(0, count - 1))
+
         if (left > 0) return yield* Effect.die("the bus is unavailable")
+
         const next = yield* Ref.updateAndGet(log, (current) =>
           events.reduce((acc, event) => appendOnce(acc, publisher, event), current)
         )

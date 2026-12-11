@@ -10,9 +10,11 @@ export const RewardRow = Schema.Struct({
   habit_name: Schema.String,
   amount: Cents
 })
+
 export type RewardRow = typeof RewardRow.Type
 
 const WeekRow = Schema.Struct({ week: Day, run_id: Schema.String })
+
 export type WeekRow = typeof WeekRow.Type
 
 export type NewReward = {

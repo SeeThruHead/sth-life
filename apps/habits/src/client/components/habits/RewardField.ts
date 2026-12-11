@@ -40,7 +40,9 @@ const weeks = <M>(h: HtmlBuilder<M>, lines: ReadonlyArray<WeekLine>): ReadonlyAr
 
 const body = <M>(h: HtmlBuilder<M>, props: RewardFieldProps<M>): ReadonlyArray<Html> => {
   const state = props.state
+
   if (state._tag === "Unavailable") return [FieldNote(h, { text: state.reason })]
+
   if (state._tag === "Off")
     return [
       FieldNote(h, { text: explained }),
@@ -49,6 +51,7 @@ const body = <M>(h: HtmlBuilder<M>, props: RewardFieldProps<M>): ReadonlyArray<H
         control: Button(h, { label: "Set up a reward", onPress: props.onSetUp, tone: "quiet" })
       })
     ]
+
   if (state._tag === "Editing")
     return [
       FieldNote(h, { text: explained }),

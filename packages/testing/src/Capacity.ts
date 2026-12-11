@@ -52,6 +52,7 @@ const perWorker = (profile: Profile, kind: Kind): number => (kind === "browser" 
 
 const pressureReason = (machine: Machine, profile: Profile): string | undefined => {
   if (machine.memoryPressure > profile.maxMemoryPressure) return `memory pressure is ${machine.memoryPressure}%`
+
   if (machine.cpuPressure > profile.maxCpuPressure) return `CPU pressure is ${machine.cpuPressure}%`
 
   return undefined
@@ -60,10 +61,13 @@ const pressureReason = (machine: Machine, profile: Profile): string | undefined 
 const fits = (want: number, kind: Kind, machine: Machine, grants: ReadonlyArray<Grant>, profile: Profile): Decision => {
   const each = perWorker(profile, kind)
   const freeWorkers = profile.workers - grants.reduce((sum, grant) => sum + grant.workers, 0)
+
   if (freeWorkers < 1) return { _tag: "Wait", reason: `all ${profile.workers} workers are busy` }
   const pressure = pressureReason(machine, profile)
+
   if (pressure !== undefined) return { _tag: "Wait", reason: pressure }
   const byMemory = Math.floor((machine.availableMb - profile.reserveMb) / each)
+
   if (byMemory < 1) return { _tag: "Wait", reason: `only ${machine.availableMb} MB of memory is free` }
   const workers = Math.max(1, Math.min(want, profile.perRun, freeWorkers, byMemory))
 
@@ -78,6 +82,7 @@ export const decide = (
   profile: Profile
 ): Decision => {
   const decision = fits(want, kind, machine, grants, profile)
+
   if (decision._tag === "Wait" && grants.length === 0) {
     return { _tag: "Admit", workers: 1, mb: perWorker(profile, kind) }
   }
@@ -98,6 +103,7 @@ export const megabytes = (bytes: number): number => Math.round(bytes / 1024 / 10
 
 export const memoryLimitOf = (text: string): number | undefined => {
   const trimmed = text.trim()
+
   if (trimmed === "max" || trimmed === "") return undefined
 
   return Number(trimmed)
@@ -105,6 +111,7 @@ export const memoryLimitOf = (text: string): number | undefined => {
 
 export const cpusOf = (text: string, fallback: number): number => {
   const [quota, period] = text.trim().split(/\s+/)
+
   if (quota === undefined || quota === "max" || period === undefined) return fallback
 
   return Math.max(1, Math.floor(Number(quota) / Number(period)))

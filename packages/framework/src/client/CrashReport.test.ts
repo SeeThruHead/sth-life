@@ -12,6 +12,7 @@ describe("a front-end crash", () => {
       traceId: "0".repeat(32),
       spanId: "1".repeat(16)
     })
+
     const span = payload.resourceSpans[0]?.scopeSpans[0]?.spans[0]
 
     expect(payload.resourceSpans[0]?.resource.attributes).toEqual([

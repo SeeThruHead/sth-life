@@ -35,6 +35,7 @@ describe("Catalogue", () => {
         name: CategoryName.make("Movement"),
         hue: "sky"
       })
+
       const listed = yield* catalogue.listCategories(userId)
 
       assert.deepStrictEqual(
@@ -150,6 +151,7 @@ describe("Catalogue", () => {
       const gym = yield* givenHabit(userId, fitness)
 
       const missing = yield* catalogue.updateHabit(userId, missingHabit, configOf(gym)).pipe(Effect.flip)
+
       const moved = yield* catalogue
         .updateHabit(userId, gym.id, { ...configOf(gym), categoryId: missingCategory })
         .pipe(Effect.flip)
@@ -215,6 +217,7 @@ describe("Catalogue", () => {
     Effect.gen(function* () {
       yield* atNow
       const repo = yield* CatalogueRepo
+
       const ghost = {
         id: missingHabit,
         archived: false,

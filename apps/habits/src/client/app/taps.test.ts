@@ -77,6 +77,7 @@ describe("a tap the phone can't keep is never lost quietly", () => {
       const saved = yield* tap()
 
       assert.strictEqual(saved._tag, "StoreChanged")
+
       if (saved._tag !== "StoreChanged" || stretch === undefined) return
       assert.strictEqual(countOn(saved.counts.counts, stretch.id, Sample.today), 1)
     }).pipe(Effect.provide(failingSaves(1)))

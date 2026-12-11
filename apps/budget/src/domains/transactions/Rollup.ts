@@ -56,6 +56,7 @@ export const fromStored = (stored: StoredCategory): CategoryRollup => ({
 
 const idsOf = (previous: MonthRollup | undefined, entry: MonthEntry): ReadonlyArray<CategoryId> => {
   const before = (previous?.categories ?? []).map((category) => category.categoryId)
+
   const named = [
     ...entry.categories.map((category) => category.categoryId),
     ...(entry.cards ?? []).map((card) => card.payment)
@@ -115,10 +116,12 @@ const settled = (
   const onCards = entry.onCards ?? []
   const short = Math.max(0, 0 - available)
   const cashSpent = spentOf(entry.activity - onCards.reduce((sum, spend) => sum + spend.amount, 0))
+
   const credit = Math.min(
     Math.max(0, short - cashSpent),
     onCards.reduce((sum, spend) => sum + spentOf(spend.amount), 0)
   )
+
   const spending = cardSpending(entry, cards)
   const spentToPayments = spending.reduce((sum, { net }) => sum + spentOf(net), 0)
   const covered = spentToPayments - Math.min(credit, spentToPayments)
@@ -141,10 +144,13 @@ export const nextMonth = (previous: MonthRollup | undefined, entry: MonthEntry):
   const cards = entry.cards ?? []
   const payments = cards.map((card) => card.payment)
   const ids = idsOf(previous, entry)
+
   const spending = ids
     .filter((id) => !payments.includes(id))
     .map((id) => settled(previous, entryOf(entry, id), cards, 0))
+
   const moves = spending.flatMap((category) => category.moves)
+
   const paying = ids
     .filter((id) => payments.includes(id))
     .map((id) =>
@@ -155,9 +161,11 @@ export const nextMonth = (previous: MonthRollup | undefined, entry: MonthEntry):
         moves.filter((move) => move.payment === id).reduce((sum, move) => sum + move.amount, 0)
       )
     )
+
   const categories = [...spending, ...paying]
     .map((category) => category.rollup)
     .toSorted((first, second) => ids.indexOf(first.categoryId) - ids.indexOf(second.categoryId))
+
   const assigned = total(categories.map((category) => category.assigned))
   const readyCarried = previous === undefined ? zero : milliunits(previous.readyToAssign - previous.overspent)
 
@@ -197,7 +205,9 @@ export const rollForward = (
 
 export const monthAt = (month: Month, latest: MonthRollup | undefined): MonthRollup | undefined => {
   if (latest === undefined) return undefined
+
   if (latest.month > month) return undefined
+
   if (latest.month === month) return latest
 
   return monthAt(

@@ -68,8 +68,11 @@ const copying = (h: HtmlBuilder<Message>, planName: string): Html =>
 
 const ynabChoice = (props: Props, h: HtmlBuilder<Message>): ReadonlyArray<Html> => {
   const planName = props.ynab.connected
+
   if (props.copyElsewhere) return []
+
   if (planName === null) return [connect(props, h)]
+
   if (props.ynab.copy !== null) return [copying(h, planName)]
 
   return [copy(props, h, planName)]

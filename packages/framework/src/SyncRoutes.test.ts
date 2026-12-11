@@ -48,6 +48,7 @@ describe("SyncRoutes", () => {
       const pages = yield* Stream.runCollect(client.Pull({ storeId: mine, after: 0, live: false }))
       const live = yield* client.Pull({ storeId: mine, after: 0, live: true }).pipe(Stream.take(1), Stream.runCollect)
       const pushElsewhere = yield* Effect.exit(client.Push({ storeId: elsewhere, batch: [event(1)] }))
+
       const pullElsewhere = yield* Effect.exit(
         Stream.runCollect(client.Pull({ storeId: elsewhere, after: 0, live: false }))
       )
@@ -94,6 +95,7 @@ describe("SyncRoutes", () => {
       const pulling = yield* Effect.forkChild(
         Stream.runCollect(withHeartbeat(Stream.never, "server-1").pipe(Stream.take(3)))
       )
+
       yield* Effect.yieldNow
       yield* TestClock.adjust("5 seconds")
       yield* TestClock.adjust("5 seconds")

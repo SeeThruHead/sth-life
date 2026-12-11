@@ -157,6 +157,7 @@ describe("Authentication", () => {
   it.effect("an agent's request hides amounts only when the app says that person hides them", () =>
     Effect.gen(function* () {
       const fetch = yield* server
+
       const get = (path: string, headers: Record<string, string>) =>
         Effect.flatMap(
           Effect.promise(() => fetch(path, { headers })),

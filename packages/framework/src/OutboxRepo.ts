@@ -8,6 +8,7 @@ export const OutboxRow = Schema.Struct({
   payload: Schema.String,
   attempts: Schema.Int
 })
+
 export type OutboxRow = typeof OutboxRow.Type
 
 export class OutboxRepoError extends Schema.TaggedError<OutboxRepoError, { readonly brand: unique symbol }>()(

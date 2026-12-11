@@ -12,6 +12,7 @@ export const relay = Effect.fnUntraced(function* (publisher: string, every: Dura
   const step = Effect.gen(function* () {
     const rows = yield* repo.waiting(batch)
     const last = rows.at(-1)
+
     if (last === undefined) return
 
     yield* bus.append(

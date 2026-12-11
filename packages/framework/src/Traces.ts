@@ -20,6 +20,7 @@ export class Traces extends Context.Service<
   static readonly layer: Layer.Layer<Traces> = Layer.unwrap(
     Effect.sync(() => {
       const recorded = MutableRef.make<ReadonlyArray<Tracer.NativeSpan>>([])
+
       const tracer = Tracer.make({
         span: (options) => {
           const span = new Tracer.NativeSpan(options)
@@ -28,6 +29,7 @@ export class Traces extends Context.Service<
           return span
         }
       })
+
       const spans = Effect.sync(() => MutableRef.get(recorded))
 
       return Layer.mergeAll(

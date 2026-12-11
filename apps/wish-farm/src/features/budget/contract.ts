@@ -35,6 +35,7 @@ export const GetBudgetConnection = Action.query("GetBudgetConnection", {
 })
 
 export const BudgetCategoryView = Schema.Struct({ categoryId: Schema.String, name: Label })
+
 export type BudgetCategoryView = typeof BudgetCategoryView.Type
 
 export const GetBudgetCategories = Action.query("GetBudgetCategories", {
@@ -52,6 +53,7 @@ export const TargetProposals = Schema.Struct({
   missing: Schema.Array(Label),
   extra: Schema.Array(Label)
 })
+
 export type TargetProposals = typeof TargetProposals.Type
 
 export const YnabPreview = Schema.Struct({
@@ -64,6 +66,7 @@ export const YnabPreview = Schema.Struct({
     })
   )
 })
+
 export type YnabPreview = typeof YnabPreview.Type
 
 export const Refreshed = Schema.Struct({
@@ -77,6 +80,7 @@ export const Refreshed = Schema.Struct({
   targets: Schema.optionalKey(TargetProposals),
   ynab: Schema.optionalKey(YnabPreview)
 })
+
 export type Refreshed = typeof Refreshed.Type
 
 export const RefreshFromBudget = Action.command("RefreshFromBudget", {

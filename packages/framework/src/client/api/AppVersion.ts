@@ -8,6 +8,7 @@ const loadedEntry = (): string | undefined =>
 
 const isStale = (served: string | undefined, loaded: string | undefined): boolean => {
   if (served === undefined) return false
+
   if (loaded === undefined) return false
 
   return served !== loaded

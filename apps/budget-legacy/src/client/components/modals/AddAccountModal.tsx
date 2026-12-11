@@ -28,8 +28,10 @@ export const AddAccountModal = ({ opened, onClose, onSubmit }: AddAccountModalPr
   const handleSubmit = async () => {
     if (!name.trim()) {
       setError("Name is required")
+
       return
     }
+
     setSaving(true)
     setError("")
 

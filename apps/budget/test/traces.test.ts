@@ -147,6 +147,7 @@ describe("traces", () => {
       const trace = yield* traceOf(
         oidcLogin({ subject: Subject.make("pocket-id|x"), displayName: DisplayName.make("X") })
       )
+
       assert.deepStrictEqual(trace, under("Account.oidcLogin", inTransaction([...provisioning, ...sessionIssued])))
     }).pipe(Effect.provide(Traced))
   )
@@ -228,6 +229,7 @@ describe("traces", () => {
 
       const tokens = yield* getProfile.run({ withTokens: true }).pipe(run)
       const tokenId = tokens.tokens[0]?.id
+
       if (tokenId === undefined) return yield* Effect.die("the token was not created")
       const revokeTrace = yield* traceOf(revokeApiToken.run({ tokenId }).pipe(run))
       assert.deepStrictEqual(
@@ -254,6 +256,7 @@ describe("traces", () => {
       const trace = yield* traceOf(
         Configuration.addCategory.run({ groupId: bills.id, name: CategoryName.make("Rent") }).pipe(run)
       )
+
       assert.deepStrictEqual(trace, [
         ...under(
           "AddCategory",
@@ -271,6 +274,7 @@ describe("traces", () => {
       const run = yield* signedUp
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
       const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+
       const rent = yield* Configuration.addCategory
         .run({ groupId: bills.id, name: CategoryName.make("Rent") })
         .pipe(run)
@@ -316,9 +320,11 @@ describe("traces", () => {
       const run = yield* signedUp
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
       const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+
       const rent = yield* Configuration.addCategory
         .run({ groupId: bills.id, name: CategoryName.make("Rent") })
         .pipe(run)
+
       const target = { _tag: "Monthly", amount: dollars(1200), dueDay: 1, next: "set_aside" } as const
 
       const targetTrace = yield* traceOf(Configuration.setTarget.run({ categoryId: rent.id, target }).pipe(run))
@@ -335,9 +341,11 @@ describe("traces", () => {
         "SetTarget > LiveStore.commit",
         "SetTarget > LiveStore.reachedLeader"
       ])
+
       const snoozeTrace = yield* traceOf(
         Configuration.snoozeTarget.run({ categoryId: rent.id, month: Month.make("2026-10") }).pipe(run)
       )
+
       assert.deepStrictEqual(snoozeTrace, [
         ...under(
           "SnoozeTarget",
@@ -360,9 +368,11 @@ describe("traces", () => {
       const run = yield* signedUp
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
       const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+
       const rent = yield* Configuration.addCategory
         .run({ groupId: bills.id, name: CategoryName.make("Rent") })
         .pipe(run)
+
       const hydro = yield* Configuration.addCategory
         .run({ groupId: bills.id, name: CategoryName.make("Hydro") })
         .pipe(run)
@@ -377,6 +387,7 @@ describe("traces", () => {
           })
           .pipe(run)
       )
+
       assert.deepStrictEqual(trace, [
         ...under(
           "MoveMoney",
@@ -390,6 +401,7 @@ describe("traces", () => {
         "MoveMoney > LiveStore.commit",
         "MoveMoney > LiveStore.reachedLeader"
       ])
+
       const across = yield* traceOf(
         Money.moveMoney
           .run({
@@ -401,6 +413,7 @@ describe("traces", () => {
           })
           .pipe(run)
       )
+
       assert.deepStrictEqual(
         across.filter((span) => !span.includes("LiveStore.query") && !span.includes("ConfigurationRepo.stored")),
         [
@@ -440,13 +453,17 @@ describe("traces", () => {
       yield* atNow
       const run = yield* signedUp
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
       const chequing = yield* Configuration.openAccount
         .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
         .pipe(run)
+
       const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+
       const rent = yield* Configuration.addCategory
         .run({ groupId: bills.id, name: CategoryName.make("Rent") })
         .pipe(run)
+
       const landlord = yield* TransactionActions.addPayee.run({ name: Payee.make("Landlord") }).pipe(run)
 
       const trace = yield* traceOf(
@@ -460,6 +477,7 @@ describe("traces", () => {
           })
           .pipe(run)
       )
+
       assert.deepStrictEqual(trace, [
         ...under(
           "RecordTransaction",
@@ -486,13 +504,17 @@ describe("traces", () => {
         yield* atNow
         const run = yield* signedUp
         yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
         const chequing = yield* Configuration.openAccount
           .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
           .pipe(run)
+
         const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+
         const rent = yield* Configuration.addCategory
           .run({ groupId: bills.id, name: CategoryName.make("Rent") })
           .pipe(run)
+
         const scheduling = TransactionActions.scheduleTransaction.run({
           accountId: chequing.id,
           start: Day.make("2026-11-01"),
@@ -500,6 +522,7 @@ describe("traces", () => {
           placement: { _tag: "Category", categoryId: rent.id },
           repeat: { _tag: "Months", every: Every.make(1) }
         })
+
         const scheduled = yield* traceOf(scheduling.pipe(run))
         const saved = yield* TransactionActions.listScheduled.run({}).pipe(run)
         const scheduleId = saved[0]?.id ?? ScheduledTransactionId.make("01900000-0000-7000-8000-f00000000009")
@@ -547,11 +570,14 @@ describe("traces", () => {
       const run = yield* signedUp
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
       const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+
       const rent = yield* Configuration.addCategory
         .run({ groupId: bills.id, name: CategoryName.make("Rent") })
         .pipe(run)
+
       const october = Month.make("2026-10")
       yield* Money.assignMoney.run({ categoryId: rent.id, month: october, amount: dollars(100) }).pipe(run)
+
       const rollup = [
         "TransactionsRepo.rollup",
         "TransactionsRepo.rollup > LiveStore.query",
@@ -561,6 +587,7 @@ describe("traces", () => {
       const trace = yield* traceOf(
         TransactionActions.autoAssign.run({ month: october, kind: "resetAssigned", categoryIds: [] }).pipe(run)
       )
+
       assert.deepStrictEqual(trace, [
         ...under(
           "AutoAssign",
@@ -589,6 +616,7 @@ describe("traces", () => {
       yield* atNow
       const run = yield* signedUp
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
       const savings = yield* Configuration.openAccount
         .run({ name: AccountName.make("Savings"), kind: "savings", onBudget: true })
         .pipe(run)
@@ -628,6 +656,7 @@ describe("traces", () => {
       yield* atNow
       const run = yield* signedUp
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
       const chequing = yield* Configuration.openAccount
         .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
         .pipe(run)
@@ -635,6 +664,7 @@ describe("traces", () => {
       const trace = yield* traceOf(
         TransactionActions.reconcileAccount.run({ accountId: chequing.id, balance: dollars(0) }).pipe(run)
       )
+
       assert.deepStrictEqual(trace, [
         ...under(
           "ReconcileAccount",
@@ -679,9 +709,11 @@ describe("traces", () => {
           "PinPayee > LiveStore.commit",
           "PinPayee > LiveStore.reachedLeader"
         ])
+
         const iconsTrace = yield* traceOf(
           TransactionActions.fetchSiteIcons.run({ domains: [Domain.make("loblaws.ca")] }).pipe(run)
         )
+
         assert.deepStrictEqual(
           iconsTrace,
           under(
@@ -704,6 +736,7 @@ describe("traces", () => {
       const trace = yield* traceOf(
         Configuration.openAccount.run({ name: AccountName.make("Visa"), kind: "credit_card", onBudget: true }).pipe(run)
       )
+
       assert.deepStrictEqual(trace, [
         ...under(
           "OpenAccount",
@@ -726,9 +759,11 @@ describe("traces", () => {
       yield* atNow
       const run = yield* signedUp
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
       const chequing = yield* Configuration.openAccount
         .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
         .pipe(run)
+
       const savings = yield* Configuration.openAccount
         .run({ name: AccountName.make("Savings"), kind: "savings", onBudget: true })
         .pipe(run)
@@ -743,6 +778,7 @@ describe("traces", () => {
           })
           .pipe(run)
       )
+
       assert.deepStrictEqual(trace, [
         ...under(
           "RecordTransfer",

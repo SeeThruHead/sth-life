@@ -13,6 +13,7 @@ describe("bar chart", () => {
       size,
       false
     )
+
     expect(shape.zero).toBeCloseTo(66.67)
     expect(shape.assets[0]).toEqual({ x: 13, width: 35, y: 0, height: 66.67 })
     expect(shape.debts[1]).toEqual({ x: 152, width: 35, y: 0, height: 66.67 })

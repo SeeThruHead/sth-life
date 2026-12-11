@@ -47,6 +47,7 @@ import { Message } from "./messages.ts"
 const reason = (error: unknown): string => {
   if (Schema.is(Schema.TaggedStruct("RpcClientError", {}))(error))
     return "The server can't be reached. Your last change may not be saved."
+
   if (Schema.is(Schema.Struct({ message: Schema.String }))(error) && error.message !== "") return error.message
 
   return "Something went wrong. Try again."
@@ -69,10 +70,12 @@ const budgetRead = (month: Option.Option<Month>) => asUser(Overview.budgetView(m
 const loadAll = Effect.gen(function* () {
   const api = yield* ApiClient
   const local = yield* LocalStore
+
   const [profile, ynab, budgets] = yield* Effect.all(
     [api.GetProfile({ withTokens: true }), api.GetYnabCopy({}), api.ListBudgets({})],
     { concurrency: 3 }
   )
+
   yield* local.use(profile.profile.userId, openStoreOf(budgets))
   const budget = yield* budgetRead(Option.none())
 
@@ -498,6 +501,7 @@ export const ChooseAdminBackup = Command.define("ChooseAdminBackup", {
   messages: [Message.GotSettings],
   execute: Effect.gen(function* () {
     const chosen = yield* File.select(["application/json", ".json"])
+
     if (Option.isNone(chosen)) return toAdmin(AdminBackup.Message.CancelledRestore())
     const file = yield* File.readAsText(chosen.value)
     const contents = yield* budgetDatabase.read(file)

@@ -42,6 +42,7 @@ export const spaced = <R extends Rules>(
 ): ReadonlyArray<R> =>
   habits.map((habit) => {
     const group = groups.find((each) => each.habitIds.includes(habit.id))
+
     if (group === undefined) return habit
     const spacing = spacingFor(habits, group)
 

@@ -44,6 +44,7 @@ When("I change the split line for {string} to {string}", async ({ page }, catego
   const line = page
     .getByLabel(/^Split line \d+$/)
     .filter({ has: page.getByLabel(`Category: ${category}`, { exact: true }) })
+
   await line.getByRole("textbox", { name: "Outflow" }).fill(amount)
 })
 
@@ -78,9 +79,11 @@ When(
       if ((await editor.count()) === 0) await payeeRow(page, payee).click({ timeout: 2000 })
       await expect(editor).toBeVisible({ timeout: 1000 })
     }).toPass({ timeout: 15000 })
+
     if (onPhone(page)) await page.getByRole("button", { name: "Edit split" }).click()
     await lineFor(page, firstCategory).getByRole("textbox", { name: "Outflow" }).fill(first)
     await lineFor(page, secondCategory).getByRole("textbox", { name: "Outflow" }).fill(second)
+
     if (onPhone(page)) await splitPage(page).getByRole("button", { name: "Done" }).click()
     await expect(splitPage(page)).toHaveCount(0)
     await page.getByRole("button", { name: "Save", exact: true }).click()
@@ -100,12 +103,14 @@ Then(
     secondCategory: string
   ) => {
     if ((await payeeRow(page, payee).count()) === 0) await openAccount(page, account)
+
     const shares = onPhone(page)
       ? page
           .locator("[data-transaction]")
           .filter({ hasText: payee })
           .getByLabel(/^Split: /)
       : page.getByRole("row", { name: /^Split: / })
+
     await expect(shares).toHaveCount(2)
     await expect(shares.nth(0)).toContainText(firstCategory)
     await expect(shares.nth(0)).toContainText(first)
@@ -141,6 +146,7 @@ Then(
     const shares = onPhone(page)
       ? page.locator("[data-transaction]").getByLabel(/^Split: /)
       : page.getByRole("row", { name: /^Split: / })
+
     await expect(shares.nth(0)).toContainText(onPhone(page) ? (first.split(": ")[1] ?? first) : first)
     await expect(shares.nth(1)).toContainText(onPhone(page) ? (second.split(": ")[1] ?? second) : second)
   }

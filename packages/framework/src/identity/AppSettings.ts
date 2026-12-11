@@ -21,6 +21,7 @@ export const layer = <Id, S, I>(
 
       const of = Effect.fn("AppSettings.of")(function* (userId: UserId) {
         const raw = yield* repo.settingsOf(userId).pipe(Effect.orDie)
+
         if (Option.isNone(raw)) return yield* Effect.die(`actor ${userId} has no user row`)
 
         return yield* decode(raw.value)

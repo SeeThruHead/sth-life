@@ -8,6 +8,7 @@ import * as Summary from "./Summary.ts"
 describe("Summary", () => {
   it("sums up a habit today: how it stands, its count, streak, week, daily scores and counts", () => {
     const vitamins = { ...daily, trackedSince: daysAgo(2) }
+
     const summary = Summary.of(
       vitamins,
       historyOf([
@@ -44,9 +45,11 @@ describe("Summary.deferBlock", () => {
     id: HabitId.make(`01900000-0000-7000-8000-e000000000${String(index).padStart(2, "0")}`),
     perWeek: 1
   }))
+
   const weekly = weeklies.find((habit) => Plan.assigned(habit, weekStart(today))[0] === today)
   const elsewhere = weeklies.find((habit) => Plan.assigned(habit, weekStart(today))[0] !== today)
   const habit = weekly ?? { ...daily, perWeek: 1 }
+
   const blocked = (overrides: Partial<Summary.Standing> = {}, id = habit.id) =>
     Summary.deferBlock({ habits: [habit], groups: [], today, rows: [], deferrals: [], ...overrides }, id)
 
@@ -70,11 +73,13 @@ describe("Summary.deferBlock", () => {
 
 const groupOf = (salt: number) => {
   const id = (n: number) => HabitId.make(`01900000-0000-7000-8000-${String(salt).padStart(6, "0")}00000${n}`)
+
   const habits = [
     { ...daily, id: id(1), perWeek: 1, trackedSince: daysAgo(60) },
     { ...daily, id: id(2), perWeek: 1, trackedSince: daysAgo(60) },
     { ...daily, id: id(3), perWeek: 2, restDays: 1, trackedSince: daysAgo(60) }
   ]
+
   const groups = [{ id: `g${salt}`, habitIds: habits.map((habit) => habit.id), restDays: 1, startsOn: daysAgo(30) }]
 
   return { habits, groups }
@@ -108,6 +113,7 @@ const turns = (shape: Shape): ReadonlyArray<HabitId> =>
 describe("Summary.deferring in a group", () => {
   const cycles = Array.from({ length: 80 }, (_, salt) => groupOf(salt)).flatMap((shape) => {
     const [first, second, third] = turns(shape)
+
     if (third === undefined) return []
 
     return first === undefined || second === undefined ? [] : [{ shape, first, second, third }]
@@ -115,6 +121,7 @@ describe("Summary.deferring in a group", () => {
 
   it("hands today on to each habit in turn, then puts every deferral back", () => {
     const found = cycles[0]
+
     if (found === undefined) return assert.fail("no group in the sample hands today on twice")
     const { shape, first, second, third } = found
 

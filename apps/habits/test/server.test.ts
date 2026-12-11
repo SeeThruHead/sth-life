@@ -9,6 +9,7 @@ import { migrations as own } from "../src/app/migrations.ts"
 import { withPlatform } from "@sth-life/platform/Migrations.ts"
 
 const migrations = withPlatform(own)
+
 import { declaration, version } from "../src/app/Definition.ts"
 import * as Life from "@sth-life/framework/Life.ts"
 import * as Database from "@sth-life/framework/Database.ts"
@@ -24,11 +25,13 @@ const shane = { username: "shane", password: "correct horse battery", displayNam
 const collector = Effect.acquireRelease(
   Effect.gen(function* () {
     const received = yield* Deferred.make<string>()
+
     const server = Bun.serve({
       port: 0,
       fetch: async (request) => {
         const path = new URL(request.url).pathname
         await request.text()
+
         if (path === "/v1/traces") Deferred.doneUnsafe(received, Effect.succeed(path))
 
         return new Response("{}", { headers: { "content-type": "application/json" } })
@@ -98,6 +101,7 @@ describe("server", () => {
       const url = yield* baseUrl.pipe(Effect.provideContext(context))
       const signedUp = yield* signUp(url, shane)
       const cookie = (signedUp.headers["set-cookie"] ?? "").split(";")[0] ?? ""
+
       const client = yield* RpcClient.make(Api).pipe(
         Effect.provide(
           RpcClient.layerProtocolHttp({ url: `${url}/rpc` }).pipe(
@@ -110,6 +114,7 @@ describe("server", () => {
       const phoneBrowser = yield* browserAt("https://127.0.0.1:9/push")
       yield* client.EnablePush(phoneBrowser)
       yield* client.SendTestNotification({})
+
       const attempted = yield* Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient
         const rows = yield* sql<{ readonly attempts: number }>`SELECT attempts FROM framework_outbox`

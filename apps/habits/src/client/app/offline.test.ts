@@ -35,6 +35,7 @@ describe("offline", () => {
       const history = yield* tracking.history(userId, stretch.id)
 
       assert.strictEqual(tapped._tag, "StoreChanged")
+
       if (tapped._tag !== "StoreChanged") return
       assert.strictEqual(countOn(tapped.counts.counts, stretch.id, Sample.today), 1)
       assert.deepStrictEqual(
@@ -73,6 +74,7 @@ describe("offline", () => {
 
         assert.strictEqual(nothing._tag, "Failed")
         assert.strictEqual(saved._tag, "LoadedOffline")
+
         if (saved._tag !== "LoadedOffline") return
         assert.lengthOf(saved.data.catalogue.habits, data.catalogue.habits.length)
       }).pipe(Effect.provide(Offline))

@@ -77,6 +77,7 @@ describe("budget actions", () => {
         const run = asActor(user)
         const day = Day.make
         yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
+
         const loan = yield* Plan.addExpense
           .run({
             name: ExpenseName.make("Loan"),
@@ -86,6 +87,7 @@ describe("budget actions", () => {
             balance: { amount: dollars(300), asOf: day("2026-10-23") }
           })
           .pipe(run)
+
         const gym = yield* Plan.addExpense
           .run({
             name: ExpenseName.make("Gym"),
@@ -94,6 +96,7 @@ describe("budget actions", () => {
             amount: dollars(10)
           })
           .pipe(run)
+
         const gone = yield* Plan.addExpense
           .run({
             name: ExpenseName.make("Gone"),
@@ -102,6 +105,7 @@ describe("budget actions", () => {
             amount: dollars(10)
           })
           .pipe(run)
+
         yield* Plan.addWish
           .run({ name: WishName.make("Kayak"), cost: { _tag: "Fixed", amount: dollars(1200) } })
           .pipe(run)
@@ -155,6 +159,7 @@ describe("budget actions", () => {
         const unconnected = yield* Budget.getBudgetCategories.run({}).pipe(run)
         yield* Budget.connectBudget.run({ token: goodBudgetToken }).pipe(run)
         const listed = yield* Budget.getBudgetCategories.run({ source: "ynab" }).pipe(run)
+
         const fun = yield* Plan.addExpense
           .run({
             name: ExpenseName.make("Fun money"),
@@ -164,6 +169,7 @@ describe("budget actions", () => {
             categoryId: "c-grocery"
           })
           .pipe(run)
+
         const refreshed = yield* Budget.refreshFromBudget.run({}).pipe(run)
         const plan = yield* Plan.getPlan.run({}).pipe(run)
 

@@ -63,6 +63,7 @@ export const BudgetView = Schema.Struct({
   payees: Schema.Array(QuickPayee),
   siteIcons: Schema.Array(SiteIcon)
 })
+
 export type BudgetView = typeof BudgetView.Type
 
 export {
@@ -80,7 +81,9 @@ export {
   splitLinesOf,
   splitProblem
 }
+
 export type { Budgeted, DraftSplitLine, Look, SplitLine, Tile }
+
 export {
   Domain,
   DomainInput,
@@ -97,6 +100,7 @@ export {
   searchedPayees,
   tilesOf
 }
+
 export {
   AccountName,
   AccountType,

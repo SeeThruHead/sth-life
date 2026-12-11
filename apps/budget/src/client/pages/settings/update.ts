@@ -35,6 +35,7 @@ export const Model = Schema.Struct({
   freshName: Form.Text,
   deleting: Schema.Boolean
 })
+
 export type Model = typeof Model.Type
 
 export const initial: Model = {
@@ -89,6 +90,7 @@ export const Message = defineMessageUnion({
   ConfirmedDelete: {},
   CancelledDelete: {}
 })
+
 export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
@@ -107,6 +109,7 @@ export const OutMessage = defineMessageUnion({
   CopyBudget: { name: BudgetName },
   DeleteBudget: {}
 })
+
 export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
@@ -148,6 +151,7 @@ const working = (model: Model, outMessage: OutMessage): Return => ({
 const admin = (model: Model, message: AdminBackup.Message): Return => {
   const next = AdminBackup.update(model.admin, message)
   const changed = { ...model, admin: next.state }
+
   if (next.request === undefined) return { model: changed }
 
   return { model: changed, outMessage: OutMessage.Admin({ request: next.request }) }
@@ -157,6 +161,7 @@ const closedKeys = (model: Model): Model => ({ ...model, ...keysForm.blank, keys
 
 const savedKeys = (model: Model, preferences: Preferences): Return => {
   const id = model.keysFor
+
   if (id === null) return { model }
   const checked = keysForm.submit(model)
 

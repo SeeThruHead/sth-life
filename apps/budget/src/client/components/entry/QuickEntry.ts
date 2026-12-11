@@ -307,11 +307,13 @@ export type Look =
 
 export const PayeeMark = <M>(h: HtmlBuilder<M>, look: Look, size: number): Html => {
   const sized = { "--size": `${String(size)}px` }
+
   if (look._tag === "Image")
     return h.span(
       [...sxv(h, sized, styles.mark), h.AriaHidden(true)],
       [h.img([...sx(h, styles.image), h.Src(look.image), h.Alt("")])]
     )
+
   if (look._tag === "Emoji")
     return h.span([...sxv(h, sized, styles.mark, styles.emoji), h.AriaHidden(true)], [look.emoji])
 
@@ -411,6 +413,7 @@ const matchRow = <M>(h: HtmlBuilder<M>, props: GridProps<M>, view: TileView): Ht
 
 const typedRow = <M>(h: HtmlBuilder<M>, props: GridProps<M>): ReadonlyArray<Html> => {
   const name = props.query.trim()
+
   if (props.matches.some((view) => view.name.toLowerCase() === name.toLowerCase())) return []
 
   return [
@@ -429,6 +432,7 @@ const searchKeys =
   <M>(props: GridProps<M>) =>
   (key: string): Option.Option<M> => {
     if (key === "Escape") return Option.some(props.messages.close)
+
     if (key !== "Enter") return Option.none()
     const first = props.matches[0]
 

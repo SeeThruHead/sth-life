@@ -47,7 +47,9 @@ const meta: Meta<typeof CategoryInspector> = {
   tags: ["autodocs"],
   args: sharedArgs
 }
+
 export default meta
+
 type Story = StoryObj<typeof CategoryInspector>
 
 const InspectorContainer = ({ label, children }: { label: string; children: React.ReactNode }) => (

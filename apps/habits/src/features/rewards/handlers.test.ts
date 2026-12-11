@@ -50,17 +50,20 @@ describe("rewards in Habits", () => {
     Effect.gen(function* () {
       yield* atNow
       const calls = yield* Ref.make<ReadonlyArray<string>>([])
+
       const seen = yield* Effect.gen(function* () {
         const actor = yield* signedIn
         const run = asActor(actor)
         const health = yield* givenCategory(actor.userId, "Health")
         const gym = yield* givenHabit(actor.userId, health, "Gym")
         const started = yield* startReward.run({ habitId: gym.id, amount: Cents.make(10000) }).pipe(run)
+
         const missing = yield* Effect.flip(
           startReward
             .run({ habitId: HabitId.make("01900000-0000-7000-8000-0000000000ff"), amount: Cents.make(100) })
             .pipe(run)
         )
+
         const changed = yield* changeReward.run({ rewardId, amount: Cents.make(5000) }).pipe(run)
         yield* stopReward.run({ rewardId }).pipe(run)
         const all = yield* getRewards.run({}).pipe(run)
@@ -89,6 +92,7 @@ describe("rewards in Habits", () => {
     Effect.gen(function* () {
       yield* atNow
       const calls = yield* Ref.make<ReadonlyArray<string>>([])
+
       const overview = yield* Effect.gen(function* () {
         const actor = yield* signedIn
 

@@ -55,4 +55,5 @@ export const Message = defineMessageUnion({
   TokenRevoked: { tokenId: Schema.String },
   BoardSaved: { board: Board }
 })
+
 export type Message = typeof Message.Type

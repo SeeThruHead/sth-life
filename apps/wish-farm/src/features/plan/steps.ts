@@ -84,6 +84,7 @@ export const setAllocation = Effect.fnUntraced(function* (input: Action.Input<ty
 export const addIncome = Effect.fnUntraced(function* (input: Action.Input<typeof AddIncome>) {
   const { userId, today, plan } = yield* caller
   const startsOn = input.startsOn ?? today
+
   if (input.replacesPaySchedule === true) yield* plan.clearSchedule(userId)
 
   return yield* plan.addIncome(userId, {

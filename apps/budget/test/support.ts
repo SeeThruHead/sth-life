@@ -8,6 +8,7 @@ import { migrations as own } from "../src/app/migrations.ts"
 import { withPlatform } from "@sth-life/platform/Migrations.ts"
 
 const migrations = withPlatform(own)
+
 import { declaration } from "../src/app/Definition.ts"
 import { schema } from "../src/app/LiveSchema.ts"
 import * as Life from "@sth-life/framework/Life.ts"
@@ -46,6 +47,7 @@ export const at = (iso: string) => TestClock.setTime(DateTime.toEpochMillis(Date
 
 export const signedIn = Effect.gen(function* () {
   const identity = yield* Identity
+
   const userId = yield* identity.provisionUser({
     subject: Subject.make("pocket-id|shane"),
     displayName: DisplayName.make("Shane")

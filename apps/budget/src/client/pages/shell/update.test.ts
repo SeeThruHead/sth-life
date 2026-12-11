@@ -24,6 +24,7 @@ describe("shell", () => {
     const blank = run([Message.SubmittedAccount()], open)
     expect(blank.outMessage).toBeUndefined()
     expect(Option.map(blank.model.adding, (draft) => draft.name._tag)).toEqual(Option.some("Invalid"))
+
     const typed = run(
       [
         Message.ChangedName({ text: " Visa " }),
@@ -35,6 +36,7 @@ describe("shell", () => {
       ],
       blank.model
     )
+
     expect(typed.outMessage).toEqual(
       OutMessage.AddAccount({ name: AccountName.make("Visa"), balance: dollars(-1200), type: "credit_card" })
     )

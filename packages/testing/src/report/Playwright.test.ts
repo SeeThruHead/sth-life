@@ -55,6 +55,7 @@ describe("playwrightTests", () => {
         }
       ]
     }
+
     expect(playwrightTests("habits", bare).tests).toEqual([
       { file: "f", test: "s > t", project: "iphone", state: "failed", flaky: false }
     ])

@@ -77,7 +77,9 @@ const meta: Meta<typeof GroupRow> = {
   component: GroupRow,
   tags: ["autodocs"]
 }
+
 export default meta
+
 type Story = StoryObj<typeof GroupRow>
 
 interface VariantProps {
@@ -141,8 +143,10 @@ export const Interactive: Story = {
     const onCheckboxChange = (category: string) => {
       setSelected((prev) => {
         const next = new Set(prev)
+
         if (next.has(category)) next.delete(category)
         else next.add(category)
+
         return next
       })
     }
@@ -152,6 +156,7 @@ export const Interactive: Story = {
         const allIn = categoryNames.every((id) => prev.has(id))
         const next = new Set(prev)
         categoryNames.forEach((id) => (allIn ? next.delete(id) : next.add(id)))
+
         return next
       })
     }

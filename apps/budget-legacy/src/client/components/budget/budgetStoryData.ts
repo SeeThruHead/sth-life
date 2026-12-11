@@ -342,6 +342,7 @@ export const MONTHS = ["2025-10", "2025-11", "2025-12", "2026-01", "2026-02", "2
 export const computeReadyToAssign = (rows: CategoryRowView[]) => {
   const totalBudgeted = rows.reduce((s, r) => s + r.budgeted, 0)
   const income = 6200
+
   return {
     income,
     budgeted: totalBudgeted,

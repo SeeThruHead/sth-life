@@ -8,6 +8,7 @@ const meta: Meta<typeof AddAccountModal> = {
   component: AddAccountModal,
   tags: ["autodocs"]
 }
+
 export default meta
 
 type Story = StoryObj<typeof AddAccountModal>
@@ -32,6 +33,7 @@ export const Closed: Story = {
 
 const InteractiveTemplate = () => {
   const [opened, setOpened] = useState(false)
+
   return (
     <>
       <Button onClick={() => setOpened(true)}>Open Add Account Modal</Button>
@@ -53,6 +55,7 @@ export const Interactive: Story = {
 
 const ErrorTemplate = () => {
   const [opened, setOpened] = useState(true)
+
   return (
     <AddAccountModal
       opened={opened}

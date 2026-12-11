@@ -36,6 +36,7 @@ const through = Layer.succeed(HttpClient.HttpClient)(
   HttpClient.make((request, url) =>
     Effect.promise(async () => {
       const body = request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : null
+
       const answer =
         url.host === "broken.test"
           ? new Response("gone", { status: 502 })
@@ -53,6 +54,7 @@ describe("reaching the rewards unit from another app", () => {
     Effect.gen(function* () {
       const rewards = yield* Rewards
       const overview = yield* rewards.overview(shane)
+
       const refused = yield* Effect.flip(
         rewards.start(shane, {
           habitId: "h-gym",
@@ -61,6 +63,7 @@ describe("reaching the rewards unit from another app", () => {
           today: Day.make("2026-10-28")
         })
       )
+
       const changed = yield* rewards.change(shane, gym.id, Cents.make(5000))
       yield* rewards.stop(shane, gym.id)
       const broke = yield* Effect.flip(rewards.overview(Person.make("https://id.example/|down")))

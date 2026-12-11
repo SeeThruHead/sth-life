@@ -12,19 +12,25 @@ type ParseResult =
 
 const parse = (input: string, current: number): ParseResult => {
   const trimmed = input.replace(/[$,]/g, "").trim()
+
   if (trimmed === "") return { kind: "empty" }
 
   const relMatch = /^([+-])\s*(.+)$/.exec(trimmed)
+
   if (relMatch && relMatch[1] && relMatch[2]) {
     const op = relMatch[1] as "+" | "-"
     const num = parseFloat(relMatch[2])
+
     if (isNaN(num)) return { kind: "invalid" }
     const result = op === "+" ? current + num : current - num
+
     return { kind: "relative", op, operand: num, result }
   }
 
   const num = parseFloat(trimmed)
+
   if (isNaN(num)) return { kind: "invalid" }
+
   return { kind: "absolute", value: num }
 }
 
@@ -40,21 +46,25 @@ const sanitize = (raw: string): string => {
       hasOp = true
       continue
     }
+
     if (ch === " " && hasOp && !hasSpace && out.length > 0 && !/\d/.test(out[out.length - 1]!)) {
       out += ch
       hasSpace = true
       continue
     }
+
     if (ch === "." && !hasDot) {
       out += ch
       hasDot = true
       continue
     }
+
     if (/\d/.test(ch)) {
       out += ch
       continue
     }
   }
+
   return out
 }
 
@@ -78,6 +88,7 @@ export const MoneyInput = ({ value, onChange, onCommit, onKeyDown, ...rest }: Mo
   const resolve = useCallback(
     (t: string): number | null => {
       const p = parse(t, value)
+
       switch (p.kind) {
         case "empty":
           return null
@@ -95,10 +106,13 @@ export const MoneyInput = ({ value, onChange, onCommit, onKeyDown, ...rest }: Mo
   const doCommit = useCallback(
     (triggerSubmit: boolean) => {
       const v = resolve(text)
+
       if (v !== null) {
         onChange(v)
+
         if (triggerSubmit) onCommit?.(v)
       }
+
       setEditing(false)
       setText("")
     },
@@ -138,11 +152,13 @@ export const MoneyInput = ({ value, onChange, onCommit, onKeyDown, ...rest }: Mo
           e.preventDefault()
           doCommit(true)
         }
+
         if (e.key === "Escape") {
           e.preventDefault()
           setEditing(false)
           setText("")
         }
+
         onKeyDown?.(e)
       }}
       {...rest}

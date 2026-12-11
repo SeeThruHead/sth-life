@@ -15,6 +15,7 @@ import * as Today from "../pages/today/update.ts"
 export const wideAt = 960
 
 export const Page = Schema.Literals(["today", "progress", "habits", "settings", "board"])
+
 export type Page = typeof Page.Type
 
 export const Data = Schema.Struct({
@@ -23,6 +24,7 @@ export const Data = Schema.Struct({
   counts: Counts,
   boards: Schema.Array(Board)
 })
+
 export type Data = typeof Data.Type
 
 export const Ui = Schema.Struct({
@@ -33,6 +35,7 @@ export const Ui = Schema.Struct({
   dashboard: Dashboard.Model,
   rewards: Schema.NullOr(Overview)
 })
+
 export type Ui = typeof Ui.Type
 
 export const initialUi: Ui = {
@@ -49,6 +52,7 @@ export const Session = Schema.Union([
   Schema.TaggedStruct("SignedOut", { auth: Auth.Model }),
   Schema.TaggedStruct("Ready", { data: Data, page: Page, board: Schema.Option(BoardId), ui: Ui })
 ])
+
 export type Session = typeof Session.Type
 
 export type Ready = Extract<Session, { readonly _tag: "Ready" }>
@@ -61,6 +65,7 @@ export const Model = Schema.Struct({
   notice: Schema.Option(Schema.String),
   offline: Schema.Boolean
 })
+
 export type Model = typeof Model.Type
 
 export const isWide = (model: Model): boolean => model.width >= wideAt

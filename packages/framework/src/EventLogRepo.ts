@@ -42,8 +42,10 @@ export class EventLogRepo extends Context.Service<
     EventLogRepo,
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
+
       const ownTransaction = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A, E> =>
         Effect.updateContext(effect, (context: Context.Context<never>) => Context.omit(sql.transactionService)(context))
+
       const decodeArgs = Schema.decodeEffect(Args)
       const decodeEvent = Schema.decodeUnknownEffect(LiveStoreEvent.Global.Encoded)
       const encodeArgs = Schema.encodeEffect(Args)
@@ -101,6 +103,7 @@ export class EventLogRepo extends Context.Service<
 
       const after = Effect.fn("EventLogRepo.after")(function* (storeId: StoreId, seq: number, limit: number) {
         const found = yield* rows({ storeId, after: seq, limit })
+
         return yield* Effect.forEach(found, toEvent)
       }, repoError)
 

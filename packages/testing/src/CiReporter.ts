@@ -13,6 +13,7 @@ const states = { passed: "passed", failed: "failed", skipped: "skipped", pending
 
 const recordOf = (file: string, test: TestCase): TestRecord => {
   const result = test.result()
+
   return {
     file,
     test: test.fullName,

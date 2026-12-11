@@ -13,6 +13,7 @@ describe("the production image", () => {
     const workspace = Object.entries(dependencies)
       .filter(([, version]) => version.startsWith("workspace:"))
       .map(([name]) => name.replace("@sth-life/", "").replace(/^(.+)-(domain|server|ui)$/, "$1/$2"))
+
     const missing = workspace.flatMap((folder) =>
       [
         `COPY packages/${folder}/package.json packages/${folder}/`,

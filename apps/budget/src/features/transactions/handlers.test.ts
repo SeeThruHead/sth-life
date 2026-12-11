@@ -39,9 +39,11 @@ describe("payee actions", () => {
       const again = yield* Transactions.addPayee.run({ name: Payee.make("COSTCO #1234") }).pipe(run)
       assert.deepStrictEqual(again, costco)
       const landlord = yield* Transactions.addPayee.run({ name: Payee.make("Landlord") }).pipe(run)
+
       const renamed = yield* Transactions.renamePayee
         .run({ payeeId: landlord.id, name: Payee.make("Apartment rent") })
         .pipe(run)
+
       assert.deepStrictEqual(renamed, { id: landlord.id, name: "Apartment rent" })
 
       assert.deepStrictEqual(
@@ -52,17 +54,23 @@ describe("payee actions", () => {
         (yield* Transactions.listPayees.run({ search: " cost " }).pipe(run)).map((payee) => payee.id),
         [costco.id]
       )
+
       const clash = yield* Transactions.renamePayee
         .run({ payeeId: landlord.id, name: Payee.make("COSTCO") })
         .pipe(run, Effect.flip)
+
       assert.deepStrictEqual(clash, new PayeeExists({ payeeId: costco.id }))
+
       const same = yield* Transactions.renamePayee
         .run({ payeeId: costco.id, name: Payee.make("Costco Wholesale") })
         .pipe(run)
+
       assert.strictEqual(same.name, "Costco Wholesale")
+
       const missing = yield* Transactions.renamePayee
         .run({ payeeId: missingPayee, name: Payee.make("Nobody") })
         .pipe(run, Effect.flip)
+
       assert.strictEqual(missing._tag, "PayeeNotFound")
     }).pipe(Effect.provide(TestServices))
   )
@@ -73,19 +81,25 @@ const withBudget = Effect.gen(function* () {
   const user = yield* signedIn
   const run = asActor(user)
   yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
   const chequing = yield* Configuration.openAccount
     .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
     .pipe(run)
+
   const visa = yield* Configuration.openAccount
     .run({ name: AccountName.make("Visa"), kind: "credit_card", onBudget: true })
     .pipe(run)
+
   const rrsp = yield* Configuration.openAccount
     .run({ name: AccountName.make("RRSP"), kind: "other", onBudget: false })
     .pipe(run)
+
   const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+
   const groceries = yield* Configuration.addCategory
     .run({ groupId: bills.id, name: CategoryName.make("Groceries") })
     .pipe(run)
+
   const home = yield* Configuration.addCategory.run({ groupId: bills.id, name: CategoryName.make("Home") }).pipe(run)
   const costco = yield* Transactions.addPayee.run({ name: Payee.make("Costco") }).pipe(run)
 
@@ -113,6 +127,7 @@ describe("transaction actions", () => {
           memo: Memo.make("weekly shop")
         })
         .pipe(run)
+
       assert.deepInclude(shop, {
         accountId: visa.id,
         payeeId: costco.id,
@@ -123,6 +138,7 @@ describe("transaction actions", () => {
         approved: true,
         externalId: null
       })
+
       const pay = yield* Transactions.recordTransaction
         .run({
           accountId: chequing.id,
@@ -132,7 +148,9 @@ describe("transaction actions", () => {
           cleared: true
         })
         .pipe(run)
+
       assert.deepInclude(pay, { payeeId: null, memo: Memo.make(""), cleared: "cleared" })
+
       const coffee = yield* Transactions.recordTransaction
         .run({
           accountId: chequing.id,
@@ -158,6 +176,7 @@ describe("transaction actions", () => {
       const partly = yield* Transactions.deleteTransactions
         .run({ transactionIds: [coffee.id, missingTransaction] })
         .pipe(run, Effect.flip)
+
       assert.strictEqual(partly._tag, "TransactionNotFound")
       yield* Transactions.deleteTransactions.run({ transactionIds: [coffee.id] }).pipe(run)
       assert.deepStrictEqual(
@@ -172,6 +191,7 @@ describe("transaction actions", () => {
     () =>
       Effect.gen(function* () {
         const { run, chequing, rrsp, groceries } = yield* withBudget
+
         const attempt = (input: Parameters<typeof Transactions.recordTransaction.run>[0]) =>
           Transactions.recordTransaction.run(input).pipe(run, Effect.flip)
 
@@ -211,16 +231,19 @@ describe("transaction actions", () => {
             }
           })
         ])
+
         assert.deepStrictEqual(
           refused.map((error) => error._tag),
           ["BeforeBudget", "AccountNotFound", "TrackedNotBudgeted", "PayeeNotFound", "SplitUnbalanced"]
         )
+
         const recorded = yield* Transactions.recordTransaction
           .run({ accountId: rrsp.id, date: day("2026-10-20"), amount: dollars(500), placement: { _tag: "None" } })
           .pipe(
             run,
             Effect.map((entry) => entry.accountId)
           )
+
         assert.deepStrictEqual(recorded, rrsp.id)
       }).pipe(Effect.provide(TestServices))
   )
@@ -228,6 +251,7 @@ describe("transaction actions", () => {
 
 const withCoffee = Effect.gen(function* () {
   const setup = yield* withBudget
+
   const coffee = yield* Transactions.recordTransaction
     .run({
       accountId: setup.chequing.id,
@@ -260,6 +284,7 @@ describe("changing transactions", () => {
           }
         })
         .pipe(run)
+
       assert.deepInclude(changed, { id: coffee.id, amount: dollars(-60), payeeId: costco.id, memo: Memo.make("bulk") })
       const chequingTransactions = yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run)
       assert.deepStrictEqual(chequingTransactions, [changed])
@@ -271,6 +296,7 @@ describe("changing transactions", () => {
   it.effect("an edit is refused when the transaction is missing or the result breaks a rule", () =>
     Effect.gen(function* () {
       const { run, rrsp, coffee } = yield* withCoffee
+
       const tracked = yield* Transactions.recordTransaction
         .run({ accountId: rrsp.id, date: day("2026-10-20"), amount: dollars(100), placement: { _tag: "None" } })
         .pipe(run)
@@ -294,6 +320,7 @@ describe("changing transactions", () => {
           .run({ transactionId: tracked.id, placement: { _tag: "ReadyToAssign" } })
           .pipe(run, Effect.flip)
       ])
+
       assert.deepStrictEqual(
         refused.map((error) => error._tag),
         ["TransactionNotFound", "SplitUnbalanced", "BeforeBudget", "PayeeNotFound", "TrackedNotBudgeted"]
@@ -332,6 +359,7 @@ describe("changing transactions", () => {
         Transactions.flagTransactions.run({ transactionIds: [missingTransaction], flag: "red" }).pipe(run, Effect.flip),
         Transactions.approveTransactions.run({ transactionIds: [missingTransaction] }).pipe(run, Effect.flip)
       ])
+
       assert.deepStrictEqual(
         missing.map((error) => error._tag),
         ["TransactionNotFound", "TransactionNotFound", "TransactionNotFound"]
@@ -346,6 +374,7 @@ describe("changing transactions", () => {
       const payment = yield* Transactions.recordTransfer
         .run({ from: chequing.id, to: visa.id, date: day("2026-10-21"), amount: TransferAmount.make(dollars(200)) })
         .pipe(run)
+
       const saved = yield* Transactions.recordTransfer
         .run({
           from: chequing.id,
@@ -356,6 +385,7 @@ describe("changing transactions", () => {
           placement: { _tag: "Category", categoryId: groceries.id }
         })
         .pipe(run)
+
       const listed = yield* Transactions.listTransactions.run({}).pipe(run)
       assert.deepStrictEqual(
         listed.map((entry) => [entry.id, entry.accountId, entry.amount, entry.placement._tag]),
@@ -392,6 +422,7 @@ describe("changing transactions", () => {
           .run({ from: chequing.id, to: visa.id, date: day("2026-09-21"), amount: TransferAmount.make(dollars(1)) })
           .pipe(run, Effect.flip)
       ])
+
       assert.deepStrictEqual(
         refused.map((error) => error._tag),
         ["TransferToItself", "TransferWithinBudget", "AccountNotFound", "BeforeBudget"]
@@ -406,9 +437,11 @@ describe("editing transfers", () => {
     () =>
       Effect.gen(function* () {
         const { run, chequing, visa, rrsp, groceries, home } = yield* withBudget
+
         const inside = yield* Transactions.recordTransfer
           .run({ from: chequing.id, to: visa.id, date: day("2026-10-21"), amount: TransferAmount.make(dollars(30)) })
           .pipe(run)
+
         const out = yield* Transactions.recordTransfer
           .run({
             from: chequing.id,
@@ -422,10 +455,13 @@ describe("editing transfers", () => {
         const larger = yield* Transactions.editTransaction
           .run({ transactionId: inside.out, amount: dollars(-45), memo: Memo.make("card payment") })
           .pipe(run)
+
         assert.deepInclude(larger, { amount: dollars(-45), memo: Memo.make("card payment") })
+
         const recategorised = yield* Transactions.editTransaction
           .run({ transactionId: out.out, placement: { _tag: "Category", categoryId: home.id } })
           .pipe(run)
+
         assert.deepStrictEqual(recategorised.placement, { _tag: "Category", categoryId: home.id })
 
         const refused = yield* Effect.all([
@@ -438,6 +474,7 @@ describe("editing transfers", () => {
           Transactions.editTransaction.run({ transactionId: inside.out, amount: dollars(0) }).pipe(run, Effect.flip),
           Transactions.editTransaction.run({ transactionId: inside.out, amount: dollars(30) }).pipe(run, Effect.flip)
         ])
+
         assert.deepStrictEqual(
           refused.map((error) => error._tag),
           ["TransferWithinBudget", "TransferWithinBudget", "TransferSideChanged", "TransferSideChanged"]
@@ -450,6 +487,7 @@ describe("recording from the register", () => {
   it.effect("finds or adds the payee by name, leaves it out when blank, trims the memo, and edits the same way", () =>
     Effect.gen(function* () {
       const { run, chequing, groceries, costco } = yield* withBudget
+
       const named = yield* recordEntry({
         accountId: chequing.id,
         date: day("2026-10-20"),
@@ -459,6 +497,7 @@ describe("recording from the register", () => {
         amount: dollars(-45),
         flag: "red"
       }).pipe(run)
+
       const blank = yield* recordEntry({
         accountId: chequing.id,
         date: day("2026-10-21"),
@@ -474,6 +513,7 @@ describe("recording from the register", () => {
         [named.payeeId, named.memo, named.flag, named.cleared, blank.payeeId, blank.cleared],
         [costco.id, "weekly", "red", "cleared", null, "uncleared"]
       )
+
       const edited = yield* editEntry(named.id, {
         date: day("2026-10-22"),
         payee: "",
@@ -482,10 +522,12 @@ describe("recording from the register", () => {
         amount: dollars(45),
         flag: "none"
       }).pipe(run)
+
       assert.deepStrictEqual(
         [edited.payeeId, edited.memo, edited.date, edited.amount, edited.flag],
         [null, Memo.make("refund"), day("2026-10-22"), dollars(45), "none"]
       )
+
       const weekly = yield* scheduleEntry(
         {
           accountId: chequing.id,
@@ -498,6 +540,7 @@ describe("recording from the register", () => {
         },
         { _tag: "Weeks", every: Every.make(1) }
       ).pipe(run)
+
       const unnamed = yield* scheduleEntry(
         {
           accountId: chequing.id,
@@ -510,12 +553,15 @@ describe("recording from the register", () => {
         },
         { _tag: "Once" }
       ).pipe(run)
+
       const saving = yield* Configuration.openAccount
         .run({ name: AccountName.make("Savings"), kind: "savings", onBudget: true })
         .pipe(run)
+
       const loan = yield* Configuration.openAccount
         .run({ name: AccountName.make("Loan"), kind: "other", onBudget: false })
         .pipe(run)
+
       const out = yield* transferEntry({
         accountId: chequing.id,
         other: saving.id,
@@ -524,6 +570,7 @@ describe("recording from the register", () => {
         amount: dollars(-200),
         categoryId: groceries.id
       }).pipe(run)
+
       const paid = yield* transferEntry({
         accountId: loan.id,
         other: chequing.id,
@@ -532,9 +579,11 @@ describe("recording from the register", () => {
         amount: dollars(250),
         categoryId: groceries.id
       }).pipe(run)
+
       const legs = yield* Transactions.listTransactions
         .run({ from: day("2026-10-20"), through: day("2026-10-21") })
         .pipe(run)
+
       assert.deepStrictEqual(
         legs
           .filter(
@@ -565,18 +614,24 @@ describe("scheduled transactions", () => {
         const user = yield* signedIn
         const run = asActor(user)
         yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
         const chequing = yield* Configuration.openAccount
           .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
           .pipe(run)
+
         const house = yield* Configuration.openAccount
           .run({ name: AccountName.make("House"), kind: "other", onBudget: false })
           .pipe(run)
+
         const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+
         const rent = yield* Configuration.addCategory
           .run({ groupId: bills.id, name: CategoryName.make("Rent") })
           .pipe(run)
+
         const landlord = yield* Transactions.addPayee.run({ name: Payee.make("Landlord") }).pipe(run)
         const placement = { _tag: "Category", categoryId: rent.id } as const
+
         const entered = Effect.map(Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run), (entries) =>
           entries.map((entry) => `${entry.date} ${String(entry.approved)}`)
         )
@@ -591,6 +646,7 @@ describe("scheduled transactions", () => {
             payeeId: landlord.id
           })
           .pipe(run)
+
         const waiting = yield* Transactions.listScheduled.run({}).pipe(run)
         yield* enterEveryBudget
         const beforeMidnight = yield* entered
@@ -630,9 +686,11 @@ describe("scheduled transactions", () => {
       const actor = yield* signedIn
       const run = asActor(actor)
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
       const chequing = yield* Configuration.openAccount
         .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
         .pipe(run)
+
       yield* Transactions.scheduleTransaction
         .run({
           accountId: chequing.id,
@@ -680,9 +738,11 @@ describe("scheduled transactions", () => {
         const user = yield* signedIn
         const run = asActor(user)
         yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
         const house = yield* Configuration.openAccount
           .run({ name: AccountName.make("House"), kind: "other", onBudget: false })
           .pipe(run)
+
         const once = yield* Transactions.scheduleTransaction
           .run({
             accountId: house.id,
@@ -695,6 +755,7 @@ describe("scheduled transactions", () => {
             ends: day("2026-12-31")
           })
           .pipe(run)
+
         yield* Transactions.enterScheduled.run({ scheduleId: once.id }).pipe(run)
 
         const refused = yield* Effect.all([
@@ -736,6 +797,7 @@ describe("the default for entered transactions", () => {
   it.effect("a new budget enters transactions cleared, and once the default is uncleared they start uncleared", () =>
     Effect.gen(function* () {
       const { run, chequing, visa } = yield* withBudget
+
       const entered = (amount: number) =>
         Transactions.recordTransaction
           .run({
@@ -749,6 +811,7 @@ describe("the default for entered transactions", () => {
       const first = yield* entered(-5)
       yield* Configuration.setEnteredCleared.run({ cleared: false }).pipe(run)
       const second = yield* entered(-6)
+
       const asked = yield* Transactions.recordTransaction
         .run({
           accountId: chequing.id,
@@ -767,6 +830,7 @@ describe("the default for entered transactions", () => {
         amount: dollars(-40),
         categoryId: null
       }).pipe(run)
+
       const legs = yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run)
 
       assert.deepStrictEqual([first.cleared, second.cleared, asked.cleared], ["cleared", "uncleared", "cleared"])
@@ -795,12 +859,15 @@ describe("reconciling", () => {
         const user = yield* signedIn
         const run = asActor(user)
         yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
         const chequing = yield* Configuration.openAccount
           .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
           .pipe(run)
+
         const house = yield* Configuration.openAccount
           .run({ name: AccountName.make("House"), kind: "other", onBudget: false })
           .pipe(run)
+
         yield* Transactions.recordTransaction
           .run({
             accountId: chequing.id,
@@ -823,15 +890,19 @@ describe("reconciling", () => {
         const matched = yield* Transactions.reconcileAccount
           .run({ accountId: chequing.id, balance: dollars(1000) })
           .pipe(run)
+
         const refused = yield* Transactions.reconcileAccount
           .run({ accountId: chequing.id, balance: dollars(990) })
           .pipe(run, Effect.flip)
+
         const adjusted = yield* Transactions.reconcileAccount
           .run({ accountId: chequing.id, balance: dollars(990), adjust: true })
           .pipe(run)
+
         const tracked = yield* Transactions.reconcileAccount
           .run({ accountId: house.id, balance: dollars(250000), adjust: true })
           .pipe(run)
+
         const entries = yield* Transactions.listTransactions.run({ accountId: chequing.id }).pipe(run)
 
         assert.deepStrictEqual([matched.on, matched.adjustment], [day("2026-10-24"), null])
@@ -865,12 +936,15 @@ describe("auto-assigning", () => {
           .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true, balance: dollars(3000) })
           .pipe(run)
         const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+
         const rent = yield* Configuration.addCategory
           .run({ groupId: bills.id, name: CategoryName.make("Rent") })
           .pipe(run)
+
         const food = yield* Configuration.addCategory
           .run({ groupId: bills.id, name: CategoryName.make("Food") })
           .pipe(run)
+
         yield* Configuration.setTarget
           .run({ categoryId: rent.id, target: { _tag: "Custom", amount: dollars(1200), behavior: "set_aside" } })
           .pipe(run)
@@ -878,6 +952,7 @@ describe("auto-assigning", () => {
           .run({ categoryId: food.id, target: { _tag: "Custom", amount: dollars(300), behavior: "set_aside" } })
           .pipe(run)
         const october = Month.make("2026-10")
+
         const assigned = Effect.map(budgetView(Option.some(october)).pipe(run), (view) =>
           Option.match(view, {
             onNone: () => [],
@@ -888,16 +963,21 @@ describe("auto-assigning", () => {
         const onlyRent = yield* Transactions.autoAssign
           .run({ month: october, kind: "underfunded", categoryIds: [rent.id] })
           .pipe(run)
+
         const afterRent = yield* assigned
+
         const everything = yield* Transactions.autoAssign
           .run({ month: october, kind: "underfunded", categoryIds: [] })
           .pipe(run)
+
         const again = yield* Transactions.autoAssign
           .run({ month: october, kind: "underfunded", categoryIds: [] })
           .pipe(run)
+
         const reset = yield* Transactions.autoAssign
           .run({ month: october, kind: "resetAssigned", categoryIds: [] })
           .pipe(run)
+
         const early = yield* Transactions.autoAssign
           .run({ month: Month.make("2026-01"), kind: "underfunded", categoryIds: [] })
           .pipe(run, Effect.flip)

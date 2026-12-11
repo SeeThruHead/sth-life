@@ -20,6 +20,7 @@ import { disablePush, enablePush, getPushKey, sendTestNotification } from "./han
 
 const lastErrors = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
+
   const rows = yield* sql<{
     readonly last_error: string
   }>`SELECT last_error FROM framework_outbox WHERE last_error IS NOT NULL`
@@ -148,6 +149,7 @@ describe("notifications handlers", () => {
         const service = yield* PushService
         const phone = yield* browserAt("https://web.push.apple.com/phone")
         yield* enablePush.run(phone).pipe(run)
+
         const attemptWith = Effect.fnUntraced(function* (status: number) {
           yield* Ref.set(service.status, status)
           yield* sendTestNotification.run({}).pipe(run)

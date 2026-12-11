@@ -167,6 +167,7 @@ export const withPurchases: PlanView = {
         saved: { amount: dollars(400), asOf: plan.today },
         bought: bought("2026-10-20", 1800, "Discretionary", false)
       }
+
     if (index === 1) return { ...each, bought: bought("2026-10-21", 587, "Meta Sunglasses Gen 2", true) }
 
     return each

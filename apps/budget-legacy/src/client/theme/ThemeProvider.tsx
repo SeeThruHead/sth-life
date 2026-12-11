@@ -39,8 +39,10 @@ export const ThemeProvider = ({ defaultTheme = "green", defaultColorMode = "ligh
 
 export const useTheme = (): ThemeContextValue => {
   const ctx = useContext(ThemeContext)
+
   if (!ctx) {
     throw new Error("useTheme must be used within a ThemeProvider")
   }
+
   return ctx
 }

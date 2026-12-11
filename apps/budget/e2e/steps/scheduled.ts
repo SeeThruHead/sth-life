@@ -31,6 +31,7 @@ const partsOf = (day: string) => {
 
 const tomorrowOf = (day: string): string => {
   const { year, month, date } = partsOf(day)
+
   if (date < daysIn(year, month)) return `${String(year)}-${pad(month)}-${pad(date + 1)}`
 
   return month === 12 ? `${String(year + 1)}-01-01` : `${String(year)}-${pad(month + 1)}-01`

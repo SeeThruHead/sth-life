@@ -120,6 +120,7 @@ const TransactionIds = Schema.Array(TransactionId)
 const Side = Schema.Struct({ id: TransactionId, accountId: AccountId, placement: Placement })
 
 export const Restored = Schema.Struct({ ...Recorded.fields, transferId: Schema.NullOr(TransactionId) })
+
 export type Restored = typeof Restored.Type
 
 export const Changes = Schema.Struct({
@@ -264,8 +265,10 @@ const LineRow = Schema.Struct({
   account: Schema.NullOr(AccountId),
   amount: Milliunits
 })
+
 const CardRow = Schema.Struct({ account_id: AccountId, payment_category: CategoryId })
 const AssignedRow = Schema.Struct({ month: Month, category_id: CategoryId, amount: Milliunits })
+
 const MonthRow = Schema.Struct({
   month: Month,
   inflows: Milliunits,
@@ -274,6 +277,7 @@ const MonthRow = Schema.Struct({
   ready_carried: Milliunits,
   ready: Milliunits
 })
+
 const CategoryMonthRow = Schema.Struct({
   category_id: CategoryId,
   assigned: Milliunits,
@@ -282,6 +286,7 @@ const CategoryMonthRow = Schema.Struct({
   available: Milliunits,
   credit_overspent: Milliunits
 })
+
 const Latest = Schema.Struct({ month: Schema.NullOr(Month) })
 
 const decoded =
@@ -314,7 +319,9 @@ const seedOf = (query: MaterializerContextQuery, month: Month): MonthRollup | un
   const found = decoded(MonthRow)(
     query({ query: "SELECT * FROM transactions_months WHERE month = $month", bindValues: { month } })
   )[0]
+
   if (found === undefined) return undefined
+
   const categories = decoded(CategoryMonthRow)(
     query({
       query:
@@ -408,10 +415,12 @@ const rollupWrites = (query: MaterializerContextQuery, rewrite: Rewrite) => {
     ...rewrite.removed.map((line) => line.month),
     ...rewrite.added.map((line) => line.month)
   ]
+
   if (touched.length === 0) return []
   const from = startOf(earliest(touched), lastStored(query))
   const stored = storedAssigned(query, from)
   const cards = rewrite.cards === undefined ? cardsOf(query) : rewrite.cards(cardsOf(query))
+
   const months = recalculated({
     from,
     seed: seedOf(query, addMonths(from, -1)),
@@ -493,10 +502,12 @@ const accountWrites = (
   added: ReadonlyArray<AccountLine>
 ) => {
   const changed = [...removed, ...added]
+
   if (changed.length === 0) return []
   const from = earliest(changed.map((line) => line.month))
   const accounts = [...new Set(changed.map((line) => line.accountId))]
   const lasts = accounts.flatMap((accountId) => accountLast(query, accountId))
+
   const months = accountsRecalculated({
     from,
     seeds: accounts.flatMap((accountId) => accountSeed(query, accountId, from)),
@@ -679,9 +690,11 @@ const partnerEdit = (changes: Edit): Edit => ({
 
 const editing = (query: MaterializerContextQuery, id: TransactionId, changes: Edit) => {
   const entry = entryOf(query, id)
+
   if (entry === undefined) return []
   const partner = entry.transfer_id === null ? undefined : entryOf(query, TransactionId.make(entry.transfer_id))
   const redirect = redirectFor(query)
+
   const pairs = [
     { before: entry, after: editedEntry(entry, changes, redirect) },
     ...(partner === undefined ? [] : [{ before: partner, after: editedEntry(partner, partnerEdit(changes), redirect) }])
@@ -772,14 +785,17 @@ const Usage = Schema.Struct({ transaction_id: TransactionId })
 
 const merging = (query: MaterializerContextQuery, from: CategoryId, into: CategoryId) => {
   if (from === into) return []
+
   const usedBy = decoded(Usage)(
     query({
       query: "SELECT DISTINCT transaction_id FROM transactions_lines WHERE category_id = $from",
       bindValues: { from }
     })
   ).map((row) => row.transaction_id)
+
   const users = query(tables.entries.where({ id: { op: "IN", value: usedBy } }))
   const redirect = (categoryId: CategoryId) => (categoryId === from ? into : categoryId)
+
   const assignedTo = (categoryId: CategoryId) =>
     decoded(AssignedRow)(
       query({
@@ -787,21 +803,26 @@ const merging = (query: MaterializerContextQuery, from: CategoryId, into: Catego
         bindValues: { categoryId }
       })
     )
+
   const already = assignedTo(into)
+
   const sums = assignedTo(from).map((row) => ({
     month: row.month,
     categoryId: into,
     amount: milliunits(row.amount + (already.find((entry) => entry.month === row.month)?.amount ?? 0))
   }))
+
   const replaced = (entry: Assigned): boolean => {
     if (entry.categoryId === from) return true
 
     return sums.some((sum) => sum.month === entry.month && sum.categoryId === entry.categoryId)
   }
+
   const combined = (stored: ReadonlyArray<Assigned>): ReadonlyArray<Assigned> => [
     ...stored.filter((entry) => !replaced(entry)),
     ...sums
   ]
+
   const changed = users.map((entry) => ({
     before: entry,
     after: { ...entry, placement: placementJson(redirected(placementOf(entry.placement), redirect)) }
@@ -845,6 +866,7 @@ export const materializers = State.SQLite.materializers(events, {
   "v1.TransferRecorded": ({ date, amount, memo, out, in: incoming }, { query }) => {
     if (entryOf(query, out.id) !== undefined) return []
     const common = { date, memo, payeeId: null, flag: "none" as const, cleared: "uncleared" as const, approved: true }
+
     const leaving = entering(query, {
       ...common,
       ...out,
@@ -852,6 +874,7 @@ export const materializers = State.SQLite.materializers(events, {
       externalId: null,
       transferId: incoming.id
     })
+
     const arriving = entering(query, { ...common, ...incoming, amount, externalId: null, transferId: out.id })
 
     return [

@@ -58,12 +58,14 @@ describe("CategoryInspector", () => {
         target: null,
         group: "Food & Dining"
       }
+
       const secondRow: CategoryRowView = {
         category: "Restaurants",
         budgeted: 100,
         activity: -50,
         balance: 50
       }
+
       wrap(
         <CategoryInspector {...defaultProps} categories={[mockCategory, secondCat]} catRows={[mockCatRow, secondRow]} />
       )
@@ -79,12 +81,14 @@ describe("CategoryInspector", () => {
         target: null,
         group: "Food & Dining"
       }
+
       const secondRow: CategoryRowView = {
         category: "Restaurants",
         budgeted: 100,
         activity: -50,
         balance: 50
       }
+
       wrap(
         <CategoryInspector {...defaultProps} categories={[mockCategory, secondCat]} catRows={[mockCatRow, secondRow]} />
       )
@@ -142,6 +146,7 @@ describe("CategoryInspector", () => {
         target: null,
         group: "Food & Dining"
       }
+
       wrap(<CategoryInspector {...defaultProps} categories={[mockCategory, secondCat]} catRows={[mockCatRow]} />)
       expect(screen.queryByText("Create Target")).not.toBeInTheDocument()
     })

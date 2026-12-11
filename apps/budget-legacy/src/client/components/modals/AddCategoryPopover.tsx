@@ -28,8 +28,10 @@ export const AddCategoryPopover = ({ opened, onClose, onSubmit, group, target }:
   const handleSubmit = async () => {
     if (!name.trim()) {
       setError("Name is required")
+
       return
     }
+
     setSaving(true)
     setError("")
 

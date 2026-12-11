@@ -86,6 +86,7 @@ describe("Identity", () => {
       const wrong = yield* identity
         .logIn({ ...credentials, password: Password.make("not the password") })
         .pipe(Effect.flip)
+
       const unknown = yield* identity.logIn({ ...credentials, username: Username.make("nobody") }).pipe(Effect.flip)
 
       assert.strictEqual(wrong._tag, "BadCredentials")
@@ -121,6 +122,7 @@ describe("Identity", () => {
     Effect.gen(function* () {
       yield* atNow
       const identity = yield* Identity
+
       const userId = yield* identity.provisionUser({
         subject: Subject.make("pocket-id|b"),
         displayName: DisplayName.make("B")
@@ -139,6 +141,7 @@ describe("Identity", () => {
       const updated = yield* identity.updatePreferences(userId, {
         appearance: { look: "calm", palette: "dusk", mode: "dark" }
       })
+
       const reloaded = (yield* identity.profile(userId)).preferences
 
       assert.deepStrictEqual(reloaded, updated)
@@ -211,6 +214,7 @@ describe("Identity", () => {
       yield* sql`UPDATE identity_users SET settings = json_set(settings, '$.away', json('true')) WHERE id = ${userId}`
 
       yield* identity.updatePreferences(userId, { hideFromAgents: true })
+
       const [row] = yield* sql<{ readonly away: number; readonly hide: number }>`
         SELECT json_extract(settings, '$.away') AS away, json_extract(settings, '$.hideFromAgents') AS hide
         FROM identity_users WHERE id = ${userId}
@@ -242,6 +246,7 @@ describe("Identity", () => {
       yield* atNow
       const identity = yield* Identity
       const resolver = yield* ActorResolver
+
       const userId = yield* identity.provisionUser({
         subject: Subject.make("pocket-id|b"),
         displayName: DisplayName.make("B")

@@ -7,7 +7,9 @@ const meta: Meta<typeof BudgetStatusText> = {
   component: BudgetStatusText,
   tags: ["autodocs"]
 }
+
 export default meta
+
 type Story = StoryObj<typeof BudgetStatusText>
 
 export const AllStates: Story = {

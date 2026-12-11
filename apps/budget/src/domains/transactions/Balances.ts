@@ -43,6 +43,7 @@ export const combined = <N extends string>(series: ReadonlyArray<Line<string>>, 
 
 export const trend = (values: ReadonlyArray<number>): ReadonlyArray<number> => {
   const count = values.length
+
   if (count < 2) return values
   const meanX = (count - 1) / 2
   const meanY = values.reduce((total, value) => total + value, 0) / count

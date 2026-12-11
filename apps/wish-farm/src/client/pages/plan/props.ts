@@ -42,6 +42,7 @@ const unlinkedNote = (plan: PlanView, bought: Bought): string =>
 
 const boughtDetail = (plan: PlanView, wish: Wish, bought: Bought): string => {
   const when = `Bought ${shortDay(bought.on, plan.today)}`
+
   if (bought.own) return `${when} from its own savings`
   const left = Math.max(0, bought.amount - (wish.saved?.amount ?? 0))
 
@@ -97,6 +98,7 @@ const tones: { readonly [kind in EventKind]: EventTone } = {
 
 const signed = (event: DayEvent, amount: number): string => {
   if (event.kind === "pay" || event.kind === "windfall") return `+${money(amount)}`
+
   if (event.kind === "save") return `→ ${money(amount)}`
 
   return `${money(amount)} ✓`

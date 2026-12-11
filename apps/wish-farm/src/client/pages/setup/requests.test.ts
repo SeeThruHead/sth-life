@@ -11,6 +11,7 @@ import { OutMessage } from "./update.ts"
 
 const joonId = IncomeId.make("01900000-0000-7000-8000-b00000000001")
 const today = Sample.plan.today
+
 const plan = {
   ...Sample.plan,
   incomes: [
@@ -26,6 +27,7 @@ const plan = {
     }
   ]
 }
+
 const car = ExpenseId.make("01900000-0000-7000-8000-e00000000003")
 const gym = ExpenseId.make("01900000-0000-7000-8000-e00000000002")
 const Tablet = WishId.make("01900000-0000-7000-8000-a00000000001")

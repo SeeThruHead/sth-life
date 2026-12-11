@@ -24,8 +24,10 @@ const padded = (value: number): string => String(value).padStart(2, "0")
 
 const datedHeader = (line: string): Option.Option<Day> => {
   const found = /^([A-Za-z]{3,9})\.? (\d{1,2}), (\d{4})$/.exec(line)
+
   if (found === null) return Option.none()
   const month = monthOf(String(found[1]))
+
   if (month === 0) return Option.none()
 
   return Option.some(Day.make(`${found[3]}-${padded(month)}-${padded(Number(found[2]))}`))
@@ -33,6 +35,7 @@ const datedHeader = (line: string): Option.Option<Day> => {
 
 const dayHeader = (line: string, today: Day): Option.Option<Day> => {
   if (line === "Today") return Option.some(today)
+
   if (line === "Yesterday") return Option.some(addDays(today, -1))
 
   return datedHeader(line)
@@ -40,6 +43,7 @@ const dayHeader = (line: string, today: Day): Option.Option<Day> => {
 
 const moneyLine = (line: string): Option.Option<Amount> => {
   const found = /^\*?([−-])?\s*\$([\d,]+\.\d{2})(?:\s*[A-Z]{3})?$/.exec(line)
+
   if (found === null) return Option.none()
   const cents = Math.round(Number(String(found[2]).replaceAll(",", "")) * 100)
 
@@ -109,6 +113,7 @@ const step =
 const breakAt = (newer: BankTransaction, older: BankTransaction): ReadonlyArray<string> => {
   if (newer.balance === null || older.balance === null) return []
   const before = newer.balance - newer.amount
+
   if (before === older.balance) return []
 
   return [
@@ -134,6 +139,7 @@ export const parsePaste = (text: string, today: Day): Read => {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line !== "")
+
   const { transactions } = lines.reduce(step(today), started)
 
   return { transactions, problems: problemsIn(transactions) }

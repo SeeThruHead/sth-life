@@ -75,9 +75,11 @@ describe("budget actions", () => {
         .pipe(run)
       const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
       yield* Configuration.addCategory.run({ groupId: bills.id, name: CategoryName.make("Rent") }).pipe(run)
+
       const old = yield* Configuration.addCategory
         .run({ groupId: bills.id, name: CategoryName.make("Old gym") })
         .pipe(run)
+
       yield* Configuration.setCategoryHidden.run({ categoryId: old.id, hidden: true }).pipe(run)
 
       const fresh = yield* Budget.copyBudget.run({ name: BudgetName.make("Fresh") }).pipe(run)
@@ -91,6 +93,7 @@ describe("budget actions", () => {
         hidden: true,
         categories: [{ id: old.id, name: CategoryName.make("Boxes"), hidden: false }]
       }
+
       const hiddenGroup = yield* (yield* ConfigurationService).startFrom(
         actor.userId,
         { name: BudgetName.make("Attic"), currency: Currency.make("CAD"), firstMonth: Month.make("2026-10") },
@@ -115,6 +118,7 @@ describe("budget actions", () => {
           ]
         ]
       )
+
       const again = yield* (yield* ConfigurationService)
         .startFrom(
           actor.userId,
@@ -122,6 +126,7 @@ describe("budget actions", () => {
           []
         )
         .pipe(Effect.flip)
+
       assert.strictEqual(again._tag, "BudgetExists")
       assert.strictEqual(fromNothing._tag, "NoBudget")
       assert.deepStrictEqual(

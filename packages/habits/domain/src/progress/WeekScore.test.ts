@@ -23,6 +23,7 @@ describe("a habit's week", () => {
       monday,
       weekDays(week).map((each) => [each, 1] as const)
     )
+
     const oneMissed = historyAt(
       monday,
       weekDays(week)

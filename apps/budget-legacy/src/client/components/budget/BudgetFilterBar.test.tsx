@@ -111,6 +111,7 @@ describe("BudgetCategoryFilterBar", () => {
         canRedo={false}
       />
     )
+
     const actionButtons = container.querySelectorAll(".mantine-ActionIcon-root")
     expect(actionButtons.length).toBe(2)
   })
@@ -166,6 +167,7 @@ describe("BudgetFilterBar (combined, backward compat)", () => {
     const { container } = wrap(
       <BudgetFilterBar {...defaultProps} onUndo={vi.fn()} onRedo={vi.fn()} canUndo={true} canRedo={false} />
     )
+
     const actionButtons = container.querySelectorAll(".mantine-ActionIcon-root")
     expect(actionButtons.length).toBe(2)
   })

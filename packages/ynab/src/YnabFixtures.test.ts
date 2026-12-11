@@ -32,6 +32,7 @@ describe("YNAB sample fixtures", () => {
       const ynab = yield* YnabClient
       const plans = yield* ynab.plans(token)
       const plan = plans[0]
+
       if (plan === undefined) return assert.fail("the captured plans list is empty")
 
       assert.isAbove((yield* ynab.categories(token, plan.id)).length, 0)
@@ -45,11 +46,13 @@ describe("YNAB sample fixtures", () => {
       assert.isAbove(spent.length, 0)
       assert.isTrue(spent.every((each) => each.memo === null || each.memo === "memo"))
       assert.isTrue(spent.every((each) => each.cleared !== undefined))
+
       const partnered = spent.flatMap((each) => {
         const partner = spent.find((other) => other.id === each.transfer_transaction_id)
 
         return partner === undefined ? [] : [each.amount + partner.amount]
       })
+
       assert.isAbove(partnered.length, 0)
       assert.isTrue(partnered.every((total) => total === 0))
       const payees = yield* ynab.payees(token, plan.id)
@@ -58,6 +61,7 @@ describe("YNAB sample fixtures", () => {
       assert.isTrue((yield* ynab.accounts(token, plan.id)).every((account) => account.cleared_balance !== undefined))
       const scheduled = yield* ynab.scheduledTransactions(token, plan.id)
       const first = scheduled[0]
+
       if (first === undefined) return assert.fail("the captured scheduled transactions are empty")
       const found = yield* ynab.scheduledTransaction(token, plan.id, first.id)
       assert.isTrue(Option.isSome(found))
@@ -87,6 +91,7 @@ describe("YNAB sample fixtures", () => {
 
         return target
       })
+
       const months = yield* Effect.gen(function* () {
         const ynab = yield* YnabClient
         const own = yield* ynab.month(token, "plan", "2026-08-01")
@@ -103,6 +108,7 @@ describe("YNAB sample fixtures", () => {
   it.effect("read-only sends every read to YNAB and answers every write itself", () =>
     Effect.gen(function* () {
       const reached = yield* Ref.make<ReadonlyArray<string>>([])
+
       const real = Layer.succeed(HttpClient.HttpClient)(
         HttpClient.make((request) =>
           Effect.as(

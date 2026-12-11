@@ -74,6 +74,7 @@ describe("today rows", () => {
 
   it("an avoided habit shows how many days it has been avoided", () => {
     const sugar = habit("No sugar")
+
     const keeping: Data = {
       ...data,
       habits: data.habits.map((candidate) =>
@@ -83,6 +84,7 @@ describe("today rows", () => {
       ),
       counts: { ...data.counts, counts: data.counts.counts.filter((count) => count.habitId !== sugar.id) }
     }
+
     const fresh: Data = {
       ...keeping,
       habits: keeping.habits.map((candidate) =>
@@ -106,6 +108,7 @@ describe("today rows", () => {
 
   it("a streak habit shows its run once it is longer than a day, and archived habits disappear", () => {
     const meditate = habit("Meditate")
+
     const streaking: Data = {
       ...data,
       habits: data.habits.map((candidate) =>
@@ -123,6 +126,7 @@ describe("today rows", () => {
         ]
       }
     }
+
     const rows = todayRows(streaking)
 
     assert.strictEqual(row(rows, "Meditate").note, "3 days in a row")
@@ -133,6 +137,7 @@ describe("today rows", () => {
     const gym = habit("Gym")
     const first = Plan.assigned(gym, weekStart(data.counts.today))[0] ?? data.counts.today
     const after = addDays(first, 1)
+
     const on = (today: typeof first, logged: ReadonlyArray<typeof first>): Data => ({
       ...data,
       counts: {
@@ -144,6 +149,7 @@ describe("today rows", () => {
         ]
       }
     })
+
     const gymOn = (today: typeof first, logged: ReadonlyArray<typeof first>) =>
       todayRows(on(today, logged)).find((candidate) => candidate.id === gym.id)
 
@@ -156,6 +162,7 @@ describe("today rows", () => {
     const gym = habit("Gym")
     const start = weekStart(data.counts.today)
     const first = Plan.assigned(gym, start)[0] ?? data.counts.today
+
     const gymDeferred = (days: ReadonlyArray<typeof first>) =>
       required(
         todayRows({
@@ -204,6 +211,7 @@ describe("today rows", () => {
   it("an earlier day shows that day's taps and says it is not today", () => {
     const yesterday = addDays(data.counts.today, -1)
     const tapped = habit("Vitamins")
+
     const shape = {
       ...data,
       counts: {
@@ -214,6 +222,7 @@ describe("today rows", () => {
         ]
       }
     }
+
     const props = Today.propsFrom(loaded(shape), { ...TodayUpdate.initial, day: Option.some(yesterday) })
 
     assert.deepInclude(props, { weekday: "Saturday", date: "October 17", isToday: false, canGoBack: true })
@@ -234,6 +243,7 @@ describe("progress and dashboard", () => {
         { id: CategoryId.make("01900000-0000-7000-8000-0000000000c9"), name: CategoryName.make("Empty"), hue: "rose" }
       ]
     })
+
     const health = required(lanes.find((lane) => lane.name === "Health"))
 
     assert.isUndefined(lanes.find((lane) => lane.name === "Empty"))
@@ -256,12 +266,14 @@ describe("progress and dashboard", () => {
 
   it("a habit not tracked yet on the day shown is listed with a note that logging starts it there", () => {
     const vitamins = habit("Vitamins")
+
     const later: Data = {
       ...data,
       habits: data.habits.map((candidate) =>
         candidate.id === vitamins.id ? { ...candidate, trackedSince: addDays(data.counts.today, 1) } : candidate
       )
     }
+
     const listed = required(todayRows(later).find((candidate) => candidate.id === vitamins.id))
 
     assert.strictEqual(listed.note, "Before tracking began · logging starts it here")
@@ -270,6 +282,7 @@ describe("progress and dashboard", () => {
 
   it("rates are the percentage of the last four weeks a habit was done, and none before it is tracked", () => {
     const vitamins = habit("Vitamins")
+
     const later: Data = {
       ...data,
       habits: data.habits.map((candidate) =>
@@ -311,6 +324,7 @@ describe("page props", () => {
   it("every page gets its slice of the loaded data in the user's look", () => {
     const look = sample.profile.profile.preferences.appearance.look
     const board = required(sample.boards[0])
+
     const archived = {
       ...sample,
       catalogue: {

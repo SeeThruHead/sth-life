@@ -8,6 +8,7 @@ const Values = Schema.Array(Schema.NullOr(Schema.Finite.check(Schema.isBetween({
 describe("Score", () => {
   it("a day scores the share of the target done, a clean day scores 1, and an untracked day has no score", () => {
     const water = { ...daily, target: 2, trackedSince: daysAgo(1) }
+
     const history = historyOf([
       [0, 3],
       [1, 1],

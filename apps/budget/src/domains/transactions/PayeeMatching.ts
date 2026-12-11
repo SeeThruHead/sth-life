@@ -5,6 +5,7 @@ import type { Payee } from "./Transaction.ts"
 export type PayeeUse = { readonly id: PayeeId; readonly name: Payee; readonly uses: number }
 
 export const Confidence = Schema.Literals(["certain", "likely"])
+
 export type Confidence = typeof Confidence.Type
 
 export type Suggestion = {
@@ -35,6 +36,7 @@ const startsWithAll = (longer: ReadonlyArray<string>, shorter: ReadonlyArray<str
 export const closeNames = (left: string, right: string): boolean => {
   const a = words(left)
   const b = words(right)
+
   if (a.join(" ") === b.join(" ")) return false
   const [longer, shorter] = a.length >= b.length ? [a, b] : [b, a]
 
@@ -46,6 +48,7 @@ const byUse = (left: PayeeUse, right: PayeeUse): number =>
 
 const suggestionOf = (group: ReadonlyArray<PayeeUse>, confidence: Confidence): ReadonlyArray<Suggestion> => {
   const sorted = group.toSorted(byUse)
+
   if (sorted.length < 2) return []
 
   return sorted
@@ -69,6 +72,7 @@ const likelyGroups = (payees: ReadonlyArray<PayeeUse>): ReadonlyArray<ReadonlyAr
     (state, payee) => {
       if (state.used.has(payee.id)) return state
       const others = nearby(payee, payees, state.used)
+
       if (others.length === 0) return state
 
       return {
@@ -92,10 +96,12 @@ export const suggestions = (payees: ReadonlyArray<PayeeUse>): ReadonlyArray<Sugg
 export const Answer = Schema.Struct({
   groups: Schema.Array(Schema.Struct({ keep: PayeeId, merge: Schema.Array(PayeeId) }))
 })
+
 export type Answer = typeof Answer.Type
 
 export const promptFor = (likely: ReadonlyArray<Suggestion>, names: ReadonlyArray<PayeeUse>): string => {
   const nameOf = (id: PayeeId) => names.find((payee) => payee.id === id)?.name ?? id
+
   const lines = likely.map(
     (suggestion) =>
       `- keep ${suggestion.keep} "${nameOf(suggestion.keep)}"; maybe the same: ${suggestion.merge
@@ -114,6 +120,7 @@ export const promptFor = (likely: ReadonlyArray<Suggestion>, names: ReadonlyArra
 export const confirmed = (answer: Answer, likely: ReadonlyArray<Suggestion>): ReadonlyArray<Suggestion> =>
   answer.groups.flatMap((group) => {
     const asked = likely.find((suggestion) => suggestion.keep === group.keep)
+
     if (asked === undefined) return []
     const merge = group.merge.filter((id) => asked.merge.includes(id))
 

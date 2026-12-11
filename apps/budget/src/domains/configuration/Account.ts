@@ -7,14 +7,17 @@ export const AccountName = Schema.String.check(
   Schema.isNonEmpty({ message: "Name the account" }),
   Schema.isMaxLength(50, { message: "Use 50 characters or fewer" })
 ).pipe(Schema.brand("AccountName"), Private.name)
+
 export type AccountName = typeof AccountName.Type
 
 export const AccountNameInput = Schema.Trim.pipe(Schema.decodeTo(AccountName))
 
 export const AccountKind = Schema.Literals(["checking", "savings", "credit_card", "cash", "other"])
+
 export type AccountKind = typeof AccountKind.Type
 
 export const AccountType = Schema.Literals(["checking", "savings", "cash", "credit_card", "tracking"])
+
 export type AccountType = typeof AccountType.Type
 
 export const accountTypes: ReadonlyArray<readonly [AccountType, string]> = [
@@ -38,6 +41,7 @@ export const Account = Schema.Struct({
   closed: Schema.Boolean,
   note: Schema.String
 })
+
 export type Account = typeof Account.Type
 
 export type AccountGroups = {

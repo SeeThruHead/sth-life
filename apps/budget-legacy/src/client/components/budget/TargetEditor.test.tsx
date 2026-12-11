@@ -11,12 +11,14 @@ const renderEditor = (overrides: Partial<TargetEditorProps> = {}) => {
     onCancel: vi.fn(),
     ...overrides
   }
+
   const user = userEvent.setup()
   render(
     <MantineProvider>
       <TargetEditor {...props} />
     </MantineProvider>
   )
+
   return { user, props }
 }
 

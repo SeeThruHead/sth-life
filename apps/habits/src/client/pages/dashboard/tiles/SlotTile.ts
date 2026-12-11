@@ -10,6 +10,7 @@ import type { View } from "../data.ts"
 
 const noteOf = (count: number, score: string, today: { readonly done: number; readonly due: number }): string => {
   if (count === 0) return ""
+
   if (today.due === 0) return score
 
   return `${score} · today ${today.done}/${today.due}`

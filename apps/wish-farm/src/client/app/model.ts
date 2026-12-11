@@ -11,6 +11,7 @@ import * as Setup from "../pages/setup/update.ts"
 export const wideAt = 960
 
 export const Page = Schema.Literals(["plan", "setup", "settings"])
+
 export type Page = typeof Page.Type
 
 export const Data = Schema.Struct({
@@ -19,6 +20,7 @@ export const Data = Schema.Struct({
   forecast: ForecastView,
   budget: Schema.NullOr(Connection)
 })
+
 export type Data = typeof Data.Type
 
 export const Ui = Schema.Struct({
@@ -27,6 +29,7 @@ export const Ui = Schema.Struct({
   settings: Settings.Model,
   rewards: Schema.NullOr(Overview)
 })
+
 export type Ui = typeof Ui.Type
 
 export const initialUi: Ui = {
@@ -41,6 +44,7 @@ export const Session = Schema.Union([
   Schema.TaggedStruct("SignedOut", { auth: Auth.Model }),
   Schema.TaggedStruct("Ready", { data: Data, page: Page, ui: Ui })
 ])
+
 export type Session = typeof Session.Type
 
 export type Ready = Extract<Session, { readonly _tag: "Ready" }>
@@ -56,6 +60,7 @@ export const Model = Schema.Struct({
   travelling: Schema.Boolean,
   travelOpen: Schema.Boolean
 })
+
 export type Model = typeof Model.Type
 
 export const isWide = (model: Model): boolean => model.width >= wideAt

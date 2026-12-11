@@ -15,6 +15,7 @@ const accountDifferences = (plan: YnabPlan, standing: Standing): ReadonlyArray<D
     .filter((account) => !account.deleted)
     .flatMap((account) => {
       const found = standing.accounts.find((each) => each.accountId === accountIdOf(account.id))
+
       const compared: ReadonlyArray<Compared> = [
         { what: "account", name: account.name, field: "balance", ynab: account.balance, budget: found?.working ?? 0 },
         {
@@ -35,6 +36,7 @@ const quiet: Figures = { assigned: 0, activity: 0, available: 0 }
 
 const figuresIn = (found: CategoryStanding | undefined, month: Month): Figures => {
   if (found === undefined) return quiet
+
   if (found.month === month) return found
 
   return { ...quiet, available: Math.max(found.available, 0) }
@@ -55,6 +57,7 @@ const categoryDifferences = (
         standing.categories.find((each) => each.categoryId === categoryIdOf(category.id)),
         month
       )
+
       const compared: ReadonlyArray<Compared> = [
         {
           what: "category",
@@ -97,6 +100,7 @@ const readyDifference = (detail: MonthDetail, standing: Standing): ReadonlyArray
 export const audit = (plan: YnabPlan, month: Month, standing: Standing): ReadonlyArray<Difference> => {
   const detail = plan.months.find((each) => monthOfYnab(each.month) === month)
   const accounts = accountDifferences(plan, standing)
+
   if (detail === undefined) return accounts
 
   return [...accounts, ...categoryDifferences(plan, detail, month, standing), ...readyDifference(detail, standing)]

@@ -12,6 +12,7 @@ const Spec = Schema.Struct({
     Schema.Struct({ status: Schema.String, projectName: Schema.String, results: Schema.Array(Result) })
   )
 })
+
 type Spec = typeof Spec.Type
 
 type Suite = {
@@ -27,20 +28,25 @@ const Suite: Schema.Codec<Suite> = Schema.Struct({
 })
 
 export const PlaywrightReport = Schema.Struct({ suites: Schema.Array(Suite) })
+
 export type PlaywrightReport = typeof PlaywrightReport.Type
 
 type Test = Spec["tests"][number]
 
 const errorOf = (test: Test) => {
   const message = test.results.flatMap((result) => (result.error?.message ? [result.error.message] : [])).at(-1)
+
   return message ? { error: firstLine(message) } : {}
 }
 
 const recordOf = (titles: ReadonlyArray<string>, spec: Spec, test: Test): TestRecord => {
   const name = [...titles, spec.title].join(" > ")
   const at = { file: spec.file, test: name, project: test.projectName }
+
   if (test.status === "unexpected") return { ...at, state: "failed", flaky: false, ...errorOf(test) }
+
   if (test.status === "skipped") return { ...at, state: "skipped", flaky: false }
+
   return { ...at, state: "passed", flaky: test.status === "flaky" }
 }
 

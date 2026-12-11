@@ -245,6 +245,7 @@ export class Transactions extends Context.Service<
         const addPayee = Effect.fn("Transactions.addPayee")(function* (userId: UserId, name: Payee) {
           const all = yield* payees(userId)
           const same = existingPayee(all, name, null)
+
           if (Option.isSome(same)) return same.value
           const id = yield* newId(PayeeId)
           yield* recorded(userId, events.payeeAdded({ id, name }))
@@ -260,6 +261,7 @@ export class Transactions extends Context.Service<
           yield* findPayee(userId, payeeId)
           const known = yield* payees(userId)
           const same = existingPayee(known, name, payeeId)
+
           if (Option.isSome(same)) return yield* new PayeeExists({ payeeId: same.value.id })
           yield* recorded(userId, events.payeeRenamed({ id: payeeId, name }))
 
@@ -316,9 +318,12 @@ export class Transactions extends Context.Service<
 
         const allowed = Effect.fnUntraced(function* (userId: UserId, transaction: Recorded, onBudget: boolean) {
           const tracked = offBudget(transaction.accountId, onBudget, transaction.placement)
+
           if (Option.isSome(tracked)) return yield* tracked.value
+
           if (transaction.payeeId !== null) yield* findPayee(userId, transaction.payeeId)
           const problem = unbalanced(transaction.placement, transaction.amount)
+
           if (Option.isSome(problem)) return yield* problem.value
         })
 
@@ -330,6 +335,7 @@ export class Transactions extends Context.Service<
             approved: true,
             externalId: null
           }
+
           yield* allowed(userId, transaction, onBudget)
           yield* recorded(userId, events.transactionRecorded({ transaction }))
 
@@ -338,6 +344,7 @@ export class Transactions extends Context.Service<
 
         const find = Effect.fn("Transactions.find")(function* (userId: UserId, id: TransactionId) {
           const entry = yield* repo.entry(userId, id).pipe(Effect.orDie)
+
           return yield* Effect.fromOption(entry, () => new TransactionNotFound({ transactionId: id }))
         })
 
@@ -349,9 +356,11 @@ export class Transactions extends Context.Service<
           partnerOnBudget: Option.Option<boolean>
         ) {
           const next = edited(current, changes)
+
           const transfer = Option.flatMap(partnerOnBudget, (partnerBudget) =>
             transferEditRefused(current, next, partnerBudget, onBudget)
           )
+
           if (Option.isSome(transfer)) return yield* transfer.value
           yield* allowed(userId, next, onBudget)
           yield* recorded(userId, events.transactionEdited({ id: current.id, changes }))
@@ -444,6 +453,7 @@ export class Transactions extends Context.Service<
 
         const ahead = Effect.fn("Transactions.ahead")(function* (userId: UserId, at: Month) {
           const aheadRows = yield* repo.ahead(userId, at)
+
           return heldAhead(aheadRows)
         }, Effect.orDie)
 
@@ -455,6 +465,7 @@ export class Transactions extends Context.Service<
           const known = yield* payees(userId)
           const found = existingPayee(known, name, null)
           const payeeId = Option.isSome(found) ? found.value.id : yield* newId(PayeeId)
+
           const transaction: Recorded = {
             id: yield* newId(TransactionId),
             accountId: starting.accountId,
@@ -468,6 +479,7 @@ export class Transactions extends Context.Service<
             externalId: null,
             placement: starting.onBudget && !starting.card ? { _tag: "ReadyToAssign" } : { _tag: "None" }
           }
+
           yield* recorded(
             userId,
             ...(Option.isSome(found) ? [] : [events.payeeAdded({ id: payeeId, name })]),
@@ -491,11 +503,13 @@ export class Transactions extends Context.Service<
 
         const working = Effect.fn("Transactions.working")(function* (userId: UserId, accountId: AccountId) {
           const entries = yield* register(userId)
+
           return balancesOf(entries, accountId).working
         })
 
         const upcoming = Effect.fn("Transactions.upcoming")(function* (userId: UserId) {
           const schedules = yield* repo.schedules(userId).pipe(Effect.orDie)
+
           return upcomingOf(schedules)
         })
 
@@ -517,12 +531,15 @@ export class Transactions extends Context.Service<
 
         const enterDue = Effect.fn("Transactions.enterDue")(function* (userId: UserId, today: Day) {
           const stored = yield* repo.schedules(userId).pipe(Effect.orDie)
+
           const due = stored.flatMap(({ schedule: saved, lastEntered }) =>
             dueBetween(saved, lastEntered, today).map((on) => ({ saved, on }))
           )
+
           const entries = yield* Effect.forEach(due, ({ saved, on }) =>
             Effect.map(newId(TransactionId), (id) => entryOn(saved, on, id, on))
           )
+
           if (entries.length === 0) return 0
           yield* recorded(userId, ...entries.map((entry) => events.scheduledEntered(entry)))
 
@@ -536,14 +553,17 @@ export class Transactions extends Context.Service<
         ) {
           const missing = () => new ScheduleNotFound({ scheduleId })
           const schedules = yield* repo.schedules(userId).pipe(Effect.orDie)
+
           const stored = yield* Effect.fromOption(
             Array.findFirst(schedules, (entry) => entry.schedule.id === scheduleId),
             missing
           )
+
           const next = yield* Effect.fromOption(
             Option.fromNullishOr(nextOn(stored.schedule, stored.lastEntered)),
             missing
           )
+
           const transactionId = yield* newId(TransactionId)
           const entry = entryOn(stored.schedule, next, transactionId, enteredOn(next, today))
           yield* recorded(
@@ -563,7 +583,9 @@ export class Transactions extends Context.Service<
         ) {
           const entries = yield* list(userId, { accountId: reconciling.accountId, from: null, through: today })
           const difference = adjustmentFor(clearedBalance(entries), reconciling.balance)
+
           if (difference !== 0 && !reconciling.adjust) return yield* new ReconcileMismatch({ difference })
+
           const adjustment: Recorded | null =
             difference === 0
               ? null
@@ -580,6 +602,7 @@ export class Transactions extends Context.Service<
                   externalId: null,
                   placement: onBudget ? { _tag: "ReadyToAssign" } : { _tag: "None" }
                 }
+
           yield* recorded(
             userId,
             events.accountReconciled({

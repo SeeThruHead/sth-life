@@ -7,16 +7,19 @@ import * as Steps from "./steps.ts"
 export const connectBudget = Handler.prepared(Contract.ConnectBudget, Steps.verifyBudget, Steps.rememberBudget)
 export const disconnectBudget = Handler.make(Contract.DisconnectBudget, Steps.disconnectBudget)
 export const getBudgetConnection = Handler.make(Contract.GetBudgetConnection, Steps.getBudgetConnection)
+
 export const refreshFromBudget = Handler.prepared(
   Contract.RefreshFromBudget,
   Steps.fetchBudget,
   Steps.refreshFromBudget
 )
+
 export const getBudgetCategories = Handler.prepared(
   Contract.GetBudgetCategories,
   Steps.fetchCategories,
   Steps.budgetCategories
 )
+
 export const setBudgetSync = Handler.make(Contract.SetBudgetSync, Steps.setBudgetSync)
 export const keepBudgetInStep = Handler.make(Contract.KeepBudgetInStep, Steps.keepBudgetInStep)
 

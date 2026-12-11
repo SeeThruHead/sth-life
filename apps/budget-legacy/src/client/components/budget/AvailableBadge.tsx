@@ -12,9 +12,13 @@ export interface AvailableBadgeProps {
 
 const getState = (amount: number, targetMet?: boolean, underfunded?: boolean): FundingState => {
   if (amount < 0) return "overspent"
+
   if (targetMet) return "funded"
+
   if (underfunded) return "underfunded"
+
   if (amount > 0) return "funded"
+
   return "zero"
 }
 

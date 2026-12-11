@@ -15,6 +15,7 @@ const rent = categoryId(1)
 const groceries = categoryId(2)
 const bills = groupId(1)
 const living = groupId(2)
+
 const report = spendingReport(
   incomeExpense(
     [january],
@@ -60,6 +61,7 @@ describe("spending from the budget", () => {
   it("adds up each category's spending from the first month to today's, by group", () => {
     const food = CategoryId.make("01900000-0000-7000-8000-c00000000001")
     const games = CategoryId.make("01900000-0000-7000-8000-c00000000002")
+
     const fromBudget = spendingFrom({
       firstMonth: Month.make("2026-09"),
       today: Day.make("2026-10-24"),

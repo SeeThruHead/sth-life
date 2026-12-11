@@ -41,13 +41,16 @@ describe("money actions", () => {
       const early = yield* Money.assignMoney
         .run({ categoryId: missing, month: october, amount: dollars(5) })
         .pipe(run, Effect.flip)
+
       assert.strictEqual(early._tag, "NoBudget")
 
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
       const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+
       const rent = yield* Configuration.addCategory
         .run({ groupId: bills.id, name: CategoryName.make("Rent") })
         .pipe(run)
+
       const hydro = yield* Configuration.addCategory
         .run({ groupId: bills.id, name: CategoryName.make("Hydro") })
         .pipe(run)
@@ -101,6 +104,7 @@ describe("money actions", () => {
           .run({ month: october, from: { _tag: "ReadyToAssign" }, to: { _tag: "ReadyToAssign" }, amount: moved(5) })
           .pipe(run, Effect.flip)
       ])
+
       assert.deepStrictEqual(
         refused.map((error) => error._tag),
         ["BeforeBudget", "BeforeBudget", "CategoryNotFound", "CategoryNotFound", "MoveToItself"]

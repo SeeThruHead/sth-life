@@ -1,5 +1,7 @@
 export type TargetType = "weekly" | "monthly" | "yearly" | "custom"
+
 export type NextPeriodBehavior = "set_aside" | "refill"
+
 export type CustomBehavior = "set_aside" | "refill" | "balance"
 
 export type TargetData =

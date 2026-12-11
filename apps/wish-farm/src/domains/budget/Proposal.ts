@@ -27,6 +27,7 @@ export const keyOf = (name: string): string =>
 
 const sameTarget = (a: Target | null, b: Target | null): boolean => {
   if (a === null) return b === null
+
   if (b === null) return false
 
   return a.amount === b.amount && a.by === b.by
@@ -35,6 +36,7 @@ const sameTarget = (a: Target | null, b: Target | null): boolean => {
 const nextFunding = (wishes: ReadonlyArray<PlannedWish>): Day | null =>
   wishes.reduce<Day | null>((soonest, wish) => {
     if (wish.fundedOn === null) return soonest
+
     if (wish.cost === null) return soonest
 
     return soonest === null || wish.fundedOn < soonest ? wish.fundedOn : soonest
@@ -42,6 +44,7 @@ const nextFunding = (wishes: ReadonlyArray<PlannedWish>): Day | null =>
 
 const wantOf = (wish: PlannedWish | undefined, next: Day | null): Target | null => {
   if (wish === undefined) return null
+
   if (wish.cost === null) return null
 
   return wish.fundedOn !== null && wish.fundedOn === next ? { amount: wish.cost, by: wish.fundedOn } : null
@@ -50,6 +53,7 @@ const wantOf = (wish: PlannedWish | undefined, next: Day | null): Target | null 
 export const savedSince = (category: WishCategory, since: Day | undefined): Cents => {
   const counted = category.months.filter((each) => since !== undefined && each.month >= since)
   const first = counted[0]
+
   if (first === undefined) return category.balance
 
   return cents(first.heldBefore + counted.reduce((sum, each) => sum + each.assigned, 0))

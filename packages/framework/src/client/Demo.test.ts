@@ -51,6 +51,7 @@ describe("Demo mode", () => {
       el("input", { props: { placeholder: "$0.00" } }),
       el("p", undefined, [])
     ])
+
     const masked = maskAmounts(page)
 
     assert.notMatch(texts(masked).join(" "), /\d/)
@@ -66,6 +67,7 @@ describe("Demo mode", () => {
     const amount = maskAmounts(
       el("input", { props: { value: "1,250.00" }, on: { input: () => undefined }, hook: { insert: () => undefined } })
     )
+
     const name = maskAmounts(el("input", { props: { value: "Rent" } }))
     const empty = maskAmounts(el("input", { props: { value: "" } }))
     const bare = maskAmounts(el("input", undefined))

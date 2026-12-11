@@ -14,6 +14,7 @@ const meta: Meta<typeof AppLayout> = {
     layout: "fullscreen"
   }
 }
+
 export default meta
 
 type Story = StoryObj<typeof AppLayout>

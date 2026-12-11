@@ -117,10 +117,12 @@ describe("signing in", () => {
 
   it("submits credentials, then loads everything once signed in", () => {
     const out = update(phone, Message.SignedOut()).model
+
     const typed = run(out, [
       Message.GotAuth({ message: Auth.Message.ChangedUsername({ value: "shane" }) }),
       Message.GotAuth({ message: Auth.Message.ChangedPassword({ value: "pw" }) })
     ])
+
     const submitted = update(typed.model, Message.GotAuth({ message: Auth.Message.Submitted() }))
     assert.deepStrictEqual(names(submitted), ["Authenticate"])
 
@@ -145,6 +147,7 @@ describe("signing in", () => {
 describe("wish farm settings", () => {
   it("changing the split shows it straight away, saves it, and reloads the plan once saved", () => {
     const greedier = { treatShare: TreatShare.make(70), borrowLimit: dollars(500) }
+
     const choosing = update(
       loadedOn(phone),
       settingsMessage(Settings.Message.ChoseAllocation({ allocation: greedier }))
@@ -164,6 +167,7 @@ describe("budget", () => {
     const refreshing = update(loaded, settingsMessage(Settings.Message.PressedRefreshBudget()))
     const disconnecting = update(loaded, settingsMessage(Settings.Message.PressedDisconnectBudget()))
     const refreshed = { connected: true, incomes: 2, expenses: 3, removed: 0, skipped: [] }
+
     const connection = {
       source: "ynab" as const,
       planName: "PAYEE",
@@ -200,12 +204,15 @@ describe("plan", () => {
       loadedOn(phone),
       Message.GotPlan({ message: PlanUi.Message.ChoseView({ view: "calendar" }) })
     )
+
     assert.deepStrictEqual(names(calendar), [])
     assert.strictEqual(sessionOf(calendar.model).ui.plan.view, "calendar")
+
     const picked = update(
       calendar.model,
       Message.GotPlan({ message: PlanUi.Message.SelectedDay({ day: Day.make("2026-10-30") }) })
     )
+
     assert.deepStrictEqual(names(picked), ["RevealDay"])
     assert.strictEqual(
       update(picked.model, Message.GotPlan({ message: PlanUi.Message.Revealed() })).model,
@@ -241,6 +248,7 @@ describe("settings", () => {
         }
       })
     ).model
+
     assert.strictEqual(sessionOf(saved).data.profile.profile.preferences.appearance.palette, "tide")
   })
 
@@ -254,6 +262,7 @@ describe("settings", () => {
       id: ApiTokenId.make("01900000-0000-7000-8000-d00000000002"),
       name: ApiTokenName.make("Codex")
     }
+
     const created = update(creating.model, Message.TokenCreated({ secret: "s3cret", token })).model
     assert.deepStrictEqual(
       sessionOf(created).data.profile.tokens.map((entry) => entry.name),
@@ -327,6 +336,7 @@ describe("the shell", () => {
       loadedOn(phone),
       Message.GotSettings({ message: Settings.Message.ChoseDemoMode({ on: true }) })
     )
+
     const on = update(chosen.model, Message.DemoModeChanged({ on: true })).model
 
     assert.deepStrictEqual(names(chosen), ["RememberDemoMode"])
@@ -342,6 +352,7 @@ describe("the shell", () => {
         loadedOn(phone),
         Message.GotPlan({ message: PlanUi.Message.SelectedDay({ day: Day.make("2026-10-30") }) })
       )
+
       vi.stubGlobal("document", { querySelectorAll: () => [] })
       const revealed = yield* required(picked.commands?.[0]).effect
       vi.unstubAllGlobals()
@@ -419,10 +430,12 @@ describe("what each change sends", () => {
 
   it("submitting the sign in form marks it busy while the credentials are sent", () => {
     const signedOut = update(phone, Message.SignedOut()).model
+
     const filled = run(signedOut, [
       Message.GotAuth({ message: Auth.Message.ChangedUsername({ value: "shane" }) }),
       Message.GotAuth({ message: Auth.Message.ChangedPassword({ value: "pw" }) })
     ]).model
+
     const submitted = update(filled, Message.GotAuth({ message: Auth.Message.Submitted() }))
 
     assert.isTrue(submitted.model.session._tag === "SignedOut" && submitted.model.session.auth.busy)

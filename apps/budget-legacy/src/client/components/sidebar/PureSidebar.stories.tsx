@@ -8,6 +8,7 @@ const meta: Meta<typeof PureSidebar> = {
   component: PureSidebar,
   tags: ["autodocs"]
 }
+
 export default meta
 
 type Story = StoryObj<typeof PureSidebar>

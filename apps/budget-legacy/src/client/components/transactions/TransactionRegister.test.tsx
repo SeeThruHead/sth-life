@@ -138,6 +138,7 @@ describe("TransactionRegister", () => {
       transferAccountId: null,
       approved: true
     }
+
     wrap(<TransactionRegister {...baseProps} transactions={[uncategorizedTx]} />)
     expect(screen.getByText("Needs a Category")).toBeInTheDocument()
   })
@@ -159,6 +160,7 @@ describe("TransactionRegister", () => {
       transferAccountId: null,
       approved: true
     }
+
     const { container } = wrap(<TransactionRegister {...baseProps} transactions={[uncategorizedTx]} />)
     expect(container.querySelector("[data-testid='alert-icon']")).toBeTruthy()
   })
@@ -186,14 +188,18 @@ describe("TransactionRegister", () => {
       transferAccountId: null,
       approved: true
     }
+
     const { container } = wrap(<TransactionRegister {...baseProps} transactions={[flaggedUncategorizedTx]} />)
     expect(container.querySelector("[data-testid='alert-icon']")).toBeTruthy()
     // Flag icon should also be present (IconFlag renders with color="red")
     const flagSvgs = container.querySelectorAll("svg")
+
     const hasFlag = Array.from(flagSvgs).some((svg) => {
       const color = svg.getAttribute("color") || svg.getAttribute("stroke") || svg.style?.color
+
       return color === "red"
     })
+
     // At minimum, there should be more than one SVG (alert + flag)
     expect(flagSvgs.length).toBeGreaterThanOrEqual(2)
   })
@@ -215,6 +221,7 @@ describe("TransactionRegister", () => {
       transferAccountId: null,
       approved: true
     }
+
     wrap(<TransactionRegister {...baseProps} transactions={[txWithUnknownCategory]} />)
     expect(screen.getByText("Unknown Category")).toBeInTheDocument()
   })

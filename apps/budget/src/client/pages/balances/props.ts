@@ -58,16 +58,20 @@ export const balanceProps = (
   const index = chosenIndex(months.length, ui.selected)
   const accounts = colouredApart(all, owed)
   const shown = accounts.filter((entry) => !ui.hidden.includes(entry.item.key))
+
   const total = combined(
     shown.map((entry) => entry.item),
     "Combined"
   )
+
   const chosen = drawn(shown, total, ui)
+
   const geometry = lines(
     chosen.map((entry) => entry.line.values),
     size,
     ui.on.includes("steps")
   )
+
   const totalAt = valueAt(total, index)
 
   return {

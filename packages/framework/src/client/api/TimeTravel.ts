@@ -28,6 +28,7 @@ export class TimeTravel extends Context.Service<
         const client = yield* HttpClient.HttpClient
         const base = yield* Effect.clockWith(Effect.succeed)
         const read = yield* readNow(client, origin)
+
         const offset = Option.match(read, {
           onNone: () => 0,
           onSome: ({ now }) => DateTime.toEpochMillis(now) - base.currentTimeMillisUnsafe()

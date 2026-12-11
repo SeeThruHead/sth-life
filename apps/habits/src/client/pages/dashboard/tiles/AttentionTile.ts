@@ -7,6 +7,7 @@ import type { DashHabit, View } from "../data.ts"
 
 const adviceFor = (habit: DashHabit, recent: number): string => {
   if (recent < 35) return `Done ${recent}% of the time. Make it easier, or archive it?`
+
   if (habit.perWeek === 7) return "Slipping. Try 5 times a week instead of every day?"
 
   return "Slipping lately. Move it to a different time of day?"
@@ -21,6 +22,7 @@ const assess = (habit: DashHabit) => {
 
 export const AttentionTile = <M>(h: HtmlBuilder<M>, view: View): ReadonlyArray<Html> => {
   const settled = doHabits(view.data).filter((habit) => trackedIn(habit.values, settledFor) === settledFor)
+
   if (settled.length === 0)
     return [
       TileHeader(h, { title: "Needs attention", note: "last 4 weeks" }),

@@ -11,11 +11,13 @@ export const ExpenseName = Schema.String.check(
   Schema.isNonEmpty({ message: "Name the expense" }),
   Schema.isMaxLength(80, { message: "Use 80 characters or fewer" })
 ).pipe(Schema.brand("ExpenseName"), Private.name)
+
 export type ExpenseName = typeof ExpenseName.Type
 
 export const ExpenseNameInput = Schema.Trim.pipe(Schema.decodeTo(ExpenseName))
 
 export const ExpenseKind = Schema.Literals(["bill", "debt", "fun"])
+
 export type ExpenseKind = typeof ExpenseKind.Type
 
 export const ExpenseCadence = Schema.Union([
@@ -24,12 +26,15 @@ export const ExpenseCadence = Schema.Union([
   Schema.TaggedStruct("Yearly", { month: Month, day: DayOfMonth }),
   Schema.TaggedStruct("Once", { day: Day })
 ])
+
 export type ExpenseCadence = typeof ExpenseCadence.Type
 
 export const ExpenseAmount = Schema.Struct({ from: Day, amount: Cents })
+
 export type ExpenseAmount = typeof ExpenseAmount.Type
 
 export const Balance = Schema.Struct({ amount: Cents, asOf: Day })
+
 export type Balance = typeof Balance.Type
 
 export const Expense = Schema.Struct({
@@ -45,6 +50,7 @@ export const Expense = Schema.Struct({
   categoryId: Schema.optionalKey(Schema.String),
   fundedFrom: Schema.optionalKey(Schema.Array(Schema.String))
 })
+
 export type Expense = typeof Expense.Type
 
 export type Due = { readonly day: Day; readonly amount: Cents }
@@ -56,6 +62,7 @@ const dayInMonth = (month: Day, monthNumber: number): boolean => Number(month.sl
 
 const occurrences = (cadence: ExpenseCadence, from: Day, to: Day): ReadonlyArray<Day> => {
   if (cadence._tag === "Once") return [cadence.day]
+
   if (cadence._tag === "Biweekly") {
     const first = Math.max(0, Math.ceil(daysBetween(cadence.from, from) / 14))
 
@@ -63,6 +70,7 @@ const occurrences = (cadence: ExpenseCadence, from: Day, to: Day): ReadonlyArray
       addDays(cadence.from, (first + index) * 14)
     )
   }
+
   if (cadence._tag === "Yearly")
     return monthsCovering(from, to)
       .filter((month) => dayInMonth(month, cadence.month))
@@ -115,8 +123,10 @@ export const assignedIn = (expenses: ReadonlyArray<Expense>, month: Day): Readon
 
 const lastByBalance = (expense: Expense): Day | null => {
   const balance = expense.balance
+
   if (balance === undefined) return null
   const dues = dueDates(expense, addDays(balance.asOf, 1), addDays(balance.asOf, 366 * 30))
+
   const covering = dues.reduce<{ readonly paid: number; readonly last: Day | null }>(
     (acc, due) => (acc.paid >= balance.amount ? acc : { paid: acc.paid + due.amount, last: due.day }),
     { paid: 0, last: null }
@@ -127,6 +137,7 @@ const lastByBalance = (expense: Expense): Day | null => {
 
 const lastByEnd = (expense: Expense): Day | null => {
   const endsOn = expense.endsOn
+
   if (endsOn === undefined) return null
 
   return dueDates(expense, expense.startsOn, endsOn).at(-1)?.day ?? null

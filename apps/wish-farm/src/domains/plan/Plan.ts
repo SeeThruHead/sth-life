@@ -71,7 +71,9 @@ const startOf = (wish: Wish, today: Day): Day => sinceOf(wish) ?? monthStart(tod
 const savedNow = (wish: Wish, savedFor: FromBudget["savedFor"], today: Day): Wish => {
   const since = startOf(wish, today)
   const amount = savedFor(wish.name, since) ?? (wish.bought === undefined ? undefined : cents(0))
+
   if (amount === undefined) return wish
+
   if (wish.saved?.amount === amount && wish.since === since) return wish
 
   return { ...wish, since, saved: { amount, asOf: today } }
@@ -151,6 +153,7 @@ export class Plan extends Context.Service<
 
       const expenseOf = Effect.fnUntraced(function* (userId: UserId, id: ExpenseId) {
         const found = (yield* saved(userId)).expenses.find((expense) => expense.id === id)
+
         if (found === undefined) return yield* new ExpenseNotFound({ expenseId: id })
 
         return found
@@ -158,6 +161,7 @@ export class Plan extends Context.Service<
 
       const wishOf = Effect.fnUntraced(function* (userId: UserId, id: WishId) {
         const found = (yield* saved(userId)).wishes.find((wish) => wish.id === id)
+
         if (found === undefined) return yield* new WishNotFound({ wishId: id })
 
         return found
@@ -198,6 +202,7 @@ export class Plan extends Context.Service<
           const current = yield* saved(userId)
           const incomeIds = new Set(linked.incomes.map((each) => each.budgetId))
           const expenseIds = new Set(linked.expenses.map((each) => each.budgetId))
+
           const incomes = yield* Effect.forEach(linked.incomes, (each) =>
             Effect.map(newId(IncomeId), (id) =>
               mergeIncome(
@@ -208,6 +213,7 @@ export class Plan extends Context.Service<
               )
             )
           )
+
           const expenses = yield* Effect.forEach(linked.expenses, (each) =>
             Effect.map(newId(ExpenseId), (id) =>
               mergeExpense(
@@ -218,7 +224,9 @@ export class Plan extends Context.Service<
               )
             )
           )
+
           const own = current.wishes.map((wish) => savedNow(wish, linked.savedFor, today))
+
           const matched = matchPurchases({
             lines: linked.lines,
             wishes: own.filter((wish) => wish.cost._tag === "Fixed"),
@@ -226,6 +234,7 @@ export class Plan extends Context.Service<
             categories: linked.categories,
             ownCategory: linked.ownCategory
           })
+
           const settled = settle({
             wishes: own,
             bought: matched.bought,
@@ -233,22 +242,28 @@ export class Plan extends Context.Service<
             monthsOf: linked.monthsOf,
             today
           })
+
           const closed = new Set(settled.closing.map((each) => each.id))
           const changedWishes = settled.wishes.filter((wish, index) => !sameWish(wish, current.wishes[index]))
           const wishes = settled.wishes.filter((wish) => !closed.has(wish.id))
+
           const newlyBought = settled.wishes.filter(
             (wish, index) => wish.bought !== undefined && current.wishes[index]?.bought === undefined
           )
+
           const goneIncomes = current.incomes.filter(
             (known) => known.budgetId !== undefined && !incomeIds.has(known.budgetId)
           )
+
           const goneExpenses = current.expenses.filter(
             (known) => known.budgetId !== undefined && !expenseIds.has(known.budgetId)
           )
+
           yield* Effect.forEach(incomes, (each) => repo.saveIncome(userId, each))
           yield* Effect.forEach(expenses, (each) => repo.saveExpense(userId, each))
           yield* Effect.forEach(changedWishes, (each) => repo.saveWish(userId, each))
           yield* Effect.forEach(settled.closing, (each) => repo.closeWish(userId, each.id, each.on, "bought"))
+
           if (!sameUnmatched(matched.unmatched, current.unmatched)) yield* repo.noteUnmatched(userId, matched.unmatched)
           yield* Effect.forEach(goneIncomes, (each) => repo.removeIncome(userId, each.id))
           yield* Effect.forEach(goneExpenses, (each) => repo.removeExpense(userId, each.id))
@@ -293,6 +308,7 @@ export class Plan extends Context.Service<
 
       const incomeOf = Effect.fnUntraced(function* (userId: UserId, id: IncomeId) {
         const found = (yield* saved(userId)).incomes.find((income) => income.id === id)
+
         if (found === undefined) return yield* new IncomeNotFound({ incomeId: id })
 
         return found
@@ -307,6 +323,7 @@ export class Plan extends Context.Service<
       ) {
         const income = yield* incomeOf(userId, id)
         const earlier = income.amounts.filter((each) => each.from < from)
+
         const changed: Income = {
           id: income.id,
           startsOn: income.startsOn,
@@ -314,6 +331,7 @@ export class Plan extends Context.Service<
           ...(income.nextPay === undefined ? {} : { nextPay: income.nextPay }),
           ...details
         }
+
         yield* repo.saveIncome(userId, changed).pipe(Effect.orDie)
 
         return changed
@@ -321,6 +339,7 @@ export class Plan extends Context.Service<
 
       const removeIncome = Effect.fn("Plan.removeIncome")(function* (userId: UserId, id: IncomeId) {
         const removed = yield* repo.removeIncome(userId, id).pipe(Effect.orDie)
+
         if (!removed) return yield* new IncomeNotFound({ incomeId: id })
       })
 
@@ -343,6 +362,7 @@ export class Plan extends Context.Service<
 
       const removeLumpSum = Effect.fn("Plan.removeLumpSum")(function* (userId: UserId, id: LumpSumId) {
         const removed = yield* repo.removeLumpSum(userId, id).pipe(Effect.orDie)
+
         if (!removed) return yield* new LumpSumNotFound({ lumpSumId: id })
       })
 
@@ -398,6 +418,7 @@ export class Plan extends Context.Service<
 
       const removeExpense = Effect.fn("Plan.removeExpense")(function* (userId: UserId, id: ExpenseId) {
         const removed = yield* repo.removeExpense(userId, id).pipe(Effect.orDie)
+
         if (!removed) return yield* new ExpenseNotFound({ expenseId: id })
       })
 
@@ -439,6 +460,7 @@ export class Plan extends Context.Service<
         outcome: "bought" | "dropped"
       ) {
         const closed = yield* repo.closeWish(userId, id, on, outcome).pipe(Effect.orDie)
+
         if (!closed) return yield* new WishNotFound({ wishId: id })
       })
 

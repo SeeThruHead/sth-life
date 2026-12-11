@@ -22,6 +22,7 @@ const isPocketIdLogin = (subject: string, id: string) => {
 
 const matches = (entry: string, subject: string): boolean => {
   if (entry.startsWith(username)) return subject === `${passwordPrefix}${entry.slice(username.length).toLowerCase()}`
+
   if (entry.startsWith(pocketId)) return isPocketIdLogin(subject, entry.slice(pocketId.length))
 
   return false

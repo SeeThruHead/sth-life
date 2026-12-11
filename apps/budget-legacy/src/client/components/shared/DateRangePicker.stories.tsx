@@ -8,6 +8,7 @@ const meta: Meta<typeof DateRangePicker> = {
   component: DateRangePicker,
   tags: ["autodocs"]
 }
+
 export default meta
 
 type Story = StoryObj<typeof DateRangePicker>
@@ -32,6 +33,7 @@ export const AllStates: Story = {
 
 const InteractiveTemplate = () => {
   const [value, setValue] = useState<[string | null, string | null]>([null, null])
+
   return (
     <div style={{ maxWidth: 400 }}>
       <DateRangePicker label="Select Date Range" value={value} onChange={setValue} />

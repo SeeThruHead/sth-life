@@ -29,7 +29,9 @@ const dropsOne = (longer: string, shorter: string): boolean =>
 
 const lengthMistake = (one: string, other: string): Mistake | null => {
   if (one.length === other.length) return sameLengthMistake(one, other)
+
   if (Number(one) === Number(other) * 10 || Number(other) === Number(one) * 10) return "decimal point"
+
   if (Math.abs(one.length - other.length) !== 1) return null
   const [longer, shorter] = one.length > other.length ? [one, other] : [other, one]
 
@@ -39,6 +41,7 @@ const lengthMistake = (one: string, other: string): Mistake | null => {
 export const mistakeBetween = (bank: Amount, ledger: Amount): Mistake | null => {
   if (bank < 0 !== ledger < 0) return null
   const typo = lengthMistake(digitsOf(bank), digitsOf(ledger))
+
   if (typo !== null) return typo
 
   return Math.abs(bank - ledger) <= largestSmallChange ? "small change" : null
@@ -47,6 +50,7 @@ export const mistakeBetween = (bank: Amount, ledger: Amount): Mistake | null => 
 const plausible = (bank: BankTransaction, entry: LedgerEntry): Mistake | null => {
   if (Math.abs(daysBetween(entry.date, bank.date)) > typoWindow) return null
   const mistake = mistakeBetween(bank.amount, entry.amount)
+
   if (mistake !== "small change") return mistake
 
   return sameMerchant(bank.description, entry.payee) ? mistake : null
@@ -68,6 +72,7 @@ const candidatesFor = (bank: BankTransaction, ledger: ReadonlyArray<LedgerEntry>
 
 const pair = (pairing: Pairing, bank: BankTransaction): Pairing => {
   const best = candidatesFor(bank, pairing.ledger).toSorted((one, other) => rank(bank, one) - rank(bank, other))[0]
+
   if (best === undefined) return { ...pairing, outcomes: [...pairing.outcomes, { _tag: "BankOnly", bank }] }
 
   return {

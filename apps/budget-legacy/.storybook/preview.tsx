@@ -42,6 +42,7 @@ const preview: Preview = {
     (Story, context) => {
       const themeName = (context.globals.themeColor || "green") as ThemeName
       const colorMode = (context.globals.colorMode || "light") as ColorMode
+
       return (
         <MantineProvider
           theme={themes[themeName]}

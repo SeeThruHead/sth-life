@@ -177,7 +177,9 @@ const mcp = Effect.fnUntraced(function* (fetch: Fetch, token: string, message: o
       body: JSON.stringify({ jsonrpc: "2.0", ...message })
     })
   )
+
   const text = yield* Effect.promise(() => response.text())
+
   const json =
     text
       .split("\n")
@@ -282,6 +284,7 @@ describe("Routes", () => {
         const fetch = yield* server
         const opened = yield* mcp(fetch, token, initialize)
         yield* mcp(fetch, token, { method: "notifications/initialized" }, opened.session ?? undefined)
+
         const call = (id: number, name: string, args: object) =>
           mcp(
             fetch,
@@ -289,6 +292,7 @@ describe("Routes", () => {
             { id, method: "tools/call", params: { name, arguments: args } },
             opened.session ?? undefined
           )
+
         const answer = (id: number, name: string, args: object) =>
           Effect.flatMap(call(id, name, args), (response) => Schema.decodeEffect(ToolCall)(response.body))
 
@@ -328,9 +332,11 @@ describe("Routes", () => {
       const fetch = yield* server
 
       const client = yield* rpcClient(withHeader(fetch, "cookie", `${sessionCookie}=${session}`))
+
       const preferences = yield* client.UpdatePreferences({
         appearance: { look: "calm", palette: "moss", mode: "dark" }
       })
+
       const profile = yield* client.GetProfile({})
 
       assert.strictEqual(preferences.appearance.palette, "moss")
@@ -355,6 +361,7 @@ describe("Routes", () => {
       const fetch = yield* server
       const phone = yield* syncClient(withHeader(fetch, "cookie", `${sessionCookie}=${session}`))
       const stranger = yield* syncClient(fetch)
+
       const event = {
         name: "v1.Test",
         args: {},
@@ -366,13 +373,17 @@ describe("Routes", () => {
 
       const pushed = yield* phone.Push({ storeId: ownStore(actor.userId), batch: [event] })
       const pulled = yield* Stream.runCollect(phone.Pull({ storeId: ownStore(actor.userId), after: 0, live: false }))
+
       const live = yield* Stream.runCollect(
         phone.Pull({ storeId: ownStore(actor.userId), after: 0, live: true }).pipe(Stream.take(1))
       )
+
       const elsewhere = yield* phone.Push({ storeId: someoneElse, batch: [event] }).pipe(Effect.flip)
+
       const peeking = yield* Stream.runCollect(phone.Pull({ storeId: someoneElse, after: 0, live: false })).pipe(
         Effect.flip
       )
+
       const anonymous = yield* stranger.Push({ storeId: ownStore(actor.userId), batch: [event] }).pipe(Effect.flip)
 
       assert.strictEqual(pushed.head, 1)
@@ -434,6 +445,7 @@ describe("Routes", () => {
 
       const rejected = yield* mcp(fetch, "not-a-token", initialize)
       assert.strictEqual(rejected.status, 401)
+
       const anonymous = yield* Effect.promise(() =>
         fetch("/mcp", {
           method: "POST",
@@ -441,6 +453,7 @@ describe("Routes", () => {
           body: JSON.stringify(initialize)
         })
       )
+
       assert.strictEqual(anonymous.status, 401)
 
       const opened = yield* mcp(fetch, token, initialize)
@@ -451,6 +464,7 @@ describe("Routes", () => {
       const listed = yield* Schema.decodeEffect(ToolList)(
         (yield* mcp(fetch, token, { id: 2, method: "tools/list" }, opened.session ?? undefined)).body
       )
+
       const names = listed.result.tools.map((tool) => tool.name)
       assert.include(names, "GetProfile")
       assert.include(names, "UpdatePreferences")
@@ -472,6 +486,7 @@ describe("Routes", () => {
           opened.session ?? undefined
         )).body
       )
+
       assert.notStrictEqual(updated.result.isError, true)
       assert.include(JSON.stringify(updated.result.structuredContent), '"palette":"ember"')
     }).pipe(Effect.provide(TestLayer))
@@ -521,6 +536,7 @@ describe("Routes", () => {
       const identity = yield* Identity
       const session = yield* identity.issueSession(actor.userId)
       const fetch = yield* serverWith({ collector: new URL("http://alloy:4318") })
+
       const upload = (body: string, headers: Record<string, string>) =>
         Effect.promise(() =>
           fetch("/otel/v1/traces", {
@@ -532,6 +548,7 @@ describe("Routes", () => {
 
       const stranger = yield* upload('{"resourceSpans":[]}', {})
       const signedInUpload = yield* upload('{"resourceSpans":["tap"]}', { cookie: `${sessionCookie}=${session}` })
+
       const collectorDown = yield* upload('{"resourceSpans":["collector down"]}', {
         cookie: `${sessionCookie}=${session}`
       })

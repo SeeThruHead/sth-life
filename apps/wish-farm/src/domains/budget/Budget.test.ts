@@ -209,6 +209,7 @@ describe("the budget connection", () => {
       Effect.gen(function* () {
         const budget = yield* Budget
         yield* breakTable("budget_connections")
+
         const exits = yield* Effect.all([
           Effect.exit(budget.connection(userId)),
           Effect.exit(budget.disconnect(userId)),

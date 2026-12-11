@@ -213,7 +213,9 @@ const wishFields = (h: H, props: PageProps, editor: Extract<Editor, { _tag: "Wis
 
 const fieldsOf = (h: H, props: PageProps, editor: Editor): ReadonlyArray<Html> => {
   if (editor._tag === "Income") return incomeFields(h, props, editor)
+
   if (editor._tag === "Expense") return expenseFields(h, props, editor)
+
   if (editor._tag === "Wish") return wishFields(h, props, editor)
 
   return [text(h, editor, "cash", "Cash on hand", "0.00"), text(h, editor, "floor", "Never go below", "0.00")]

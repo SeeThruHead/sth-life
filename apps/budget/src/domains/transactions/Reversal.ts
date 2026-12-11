@@ -33,6 +33,7 @@ const EntryRow = Schema.Struct({
   placement: Schema.fromJsonString(Placement),
   transfer_id: Schema.NullOr(TransactionId)
 })
+
 type EntryRow = typeof EntryRow.Type
 
 const columns =
@@ -111,12 +112,14 @@ const categoryMerges = (ask: Ask, ids: ReadonlyArray<CategoryId>) => {
 }
 
 const IdRow = Schema.Struct({ id: CategoryId })
+
 const pointingAt = (ask: Ask, categoryId: CategoryId) =>
   rowsOf(IdRow)(ask, `SELECT id FROM transactions_merged_categories WHERE "into" = $categoryId`, { categoryId }).map(
     (row) => row.id
   )
 
 const MonthRow = Schema.Struct({ month: Month })
+
 const assignedMonths = (ask: Ask, categoryId: CategoryId) =>
   rowsOf(MonthRow)(ask, "SELECT month FROM transactions_assigned WHERE category_id = $categoryId ORDER BY month", {
     categoryId
@@ -148,6 +151,7 @@ const QuickRow = Schema.Struct({
   pinned: Schema.NullOr(Schema.Finite),
   icon: Schema.NullOr(Schema.fromJsonString(PayeeIcon))
 })
+
 const quickRows = (ask: Ask, id: PayeeId) =>
   rowsOf(QuickRow)(ask, "SELECT pinned, icon FROM transactions_payees WHERE id = $id", { id })
 
@@ -157,6 +161,7 @@ const pinnedBack = (id: PayeeId, pinned: number | null): Event =>
 const SiteRow = Schema.Struct({ image: SiteImage })
 
 const CardRow = Schema.Struct({ payment_category: CategoryId })
+
 const cardRows = (ask: Ask, accountId: AccountId) =>
   rowsOf(CardRow)(ask, "SELECT payment_category FROM transactions_cards WHERE account_id = $id", { id: accountId })
 
@@ -187,6 +192,7 @@ const unmerged = (ask: Ask, others: ReadonlyArray<PayeeId>): ReadonlyArray<Event
 ]
 
 const ScheduleRow = Schema.Struct({ data: Schema.fromJsonString(Schedule), removed: Schema.Int })
+
 const activeSchedule = (ask: Ask, id: string) =>
   Option.fromNullishOr(
     rowsOf(ScheduleRow)(ask, "SELECT data, removed FROM transactions_schedules WHERE id = $id", { id }).find(
@@ -195,6 +201,7 @@ const activeSchedule = (ask: Ask, id: string) =>
   )
 
 const EnteredRow = Schema.Struct({ transaction_id: TransactionId })
+
 const enteredOn = (ask: Ask, id: string) =>
   rowsOf(EnteredRow)(ask, "SELECT transaction_id FROM transactions_schedule_entries WHERE id = $id", { id })
 
@@ -262,6 +269,7 @@ export const reverse = reversing([
   on(events.accountReconciled, (ask, { accountId, on: day, balance, adjustment }) => {
     const ids = reconciledIds(ask, accountId, day)
     const added = adjustment !== null && missing(ask, [adjustment.id]).length > 0 ? adjustment : null
+
     if (ids.length === 0 && added === null) return []
 
     return [events.reconcileReverted({ accountId, on: day, balance, ids, adjustment: added })]

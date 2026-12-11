@@ -83,6 +83,7 @@ export class Outbox extends Context.Service<
 
         const waitForWork = Effect.gen(function* () {
           const next = yield* repo.nextAttemptAt.pipe(Effect.orDie, Effect.withTracerEnabled(false))
+
           if (Option.isNone(next)) return yield* Queue.take(signal)
           const now = yield* DateTime.now
           const wait = Duration.max(Duration.zero, DateTime.distance(now, next.value))
@@ -92,6 +93,7 @@ export class Outbox extends Context.Service<
 
         const attempt = Effect.fn("Outbox.attempt")(function* (row: OutboxRow) {
           const target = byTopic.get(row.topic)
+
           if (target === undefined) return yield* new DeliveryFailed({ message: `no deliverer for ${row.topic}` })
 
           yield* target.deliver(row.payload)
@@ -105,6 +107,7 @@ export class Outbox extends Context.Service<
 
           const exit = yield* Effect.exit(attempt(row))
           const now = yield* DateTime.now
+
           if (Exit.isSuccess(exit)) return yield* repo.markDelivered(row.id, now)
 
           yield* repo.markFailed({

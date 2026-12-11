@@ -29,6 +29,7 @@ const RecordingOutbox = Layer.unwrap(
         Greeting,
         Effect.fnUntraced(function* (payload) {
           const left = yield* Ref.getAndUpdate(inbox.failuresLeft, (n) => n - 1)
+
           if (left > 0) return yield* new DeliveryFailed({ message: "push service unavailable" })
 
           yield* Ref.update(inbox.delivered, (all) => [...all, payload.to])
@@ -43,6 +44,7 @@ const withFailures = (failures: number) =>
 
 const lastError = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
+
   const rows = yield* sql<{
     readonly last_error: string | null
     readonly attempts: number

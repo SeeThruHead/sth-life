@@ -21,21 +21,27 @@ export type Funding = {
 const chosen = Effect.fnUntraced(function* (userId: UserId, funding: Funding) {
   const budget = yield* Budget
   const recorded = yield* budget.funding(funding.commandId)
+
   if (Option.isSome(recorded)) return recorded.value
   const plan = yield* Plan
   const identity = yield* Identity
   const today = yield* identity.today(userId)
   const saved = yield* plan.saved(userId)
+
   const wish = yield* Effect.fromOption(Option.fromNullishOr(wishFundedNow(saved, funding.kind, today))).pipe(
     Effect.mapError(() => refused(`no ${funding.kind} is being funded`))
   )
+
   const snapshot = yield* budget.snapshot(userId, null).pipe(Effect.mapError((error) => refused(error.reason)))
+
   const wishCategories = yield* Effect.fromOption(snapshot).pipe(
     Effect.mapError(() => refused("no budget is connected"))
   )
+
   const categoryId = yield* Effect.fromOption(
     Option.fromNullishOr(farmCategoryOf(wishCategories.wishCategories)(wish.name))
   ).pipe(Effect.mapError(() => refused(`${wish.name} has no category in the Wish Farm group`)))
+
   const entry = {
     commandId: funding.commandId,
     userId,
@@ -46,6 +52,7 @@ const chosen = Effect.fnUntraced(function* (userId: UserId, funding: Funding) {
     amount: funding.amount,
     month: monthStart(today)
   }
+
   yield* budget.recordFunding(entry)
 
   return entry

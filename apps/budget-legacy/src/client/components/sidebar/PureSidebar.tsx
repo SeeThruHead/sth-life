@@ -30,6 +30,7 @@ export const PureSidebar = ({
     setCollapsedGroups((prev) => {
       const next = new Set(prev)
       next.has(group) ? next.delete(group) : next.add(group)
+
       return next
     })
   }

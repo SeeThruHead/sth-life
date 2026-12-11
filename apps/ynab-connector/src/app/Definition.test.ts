@@ -59,6 +59,7 @@ describe("the ynab unit", () => {
   it.effect("while the suite is time travelling, reads reach YNAB and writes never do", () =>
     Effect.gen(function* () {
       const answered = yield* whileTravelling({ WRITE_ANSWERS: fixtures })
+
       const unset = yield* whileTravelling({}).pipe(
         Effect.catchTag("ConfigError", () => Effect.succeed("refuses to start"))
       )
@@ -76,6 +77,7 @@ describe("the ynab unit", () => {
       const plans = yield* plansWith({
         FIXTURES: new URL("../../../../packages/ynab/fixtures", import.meta.url).pathname
       })
+
       const live = yield* Effect.flip(plansWith({}))
 
       assert.isAbove(plans.length, 0)

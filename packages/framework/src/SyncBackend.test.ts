@@ -35,6 +35,7 @@ describe("SyncBackend", () => {
   it.effect("pages carry how many events remain, and a cursor resumes after its event", () =>
     Effect.gen(function* () {
       const seen = yield* Ref.make<ReadonlyArray<number>>([])
+
       const sync = yield* connected({
         pull: (_storeId, after) =>
           Stream.fromIterable([
@@ -47,6 +48,7 @@ describe("SyncBackend", () => {
       const items = yield* Stream.runCollect(
         sync.pull(Option.some({ eventSequenceNumber: EventSequenceNumber.Global.make(4), metadata: Option.none() }))
       )
+
       const fresh = yield* Stream.runCollect(sync.pull(Option.none()))
 
       assert.deepStrictEqual(
@@ -74,10 +76,12 @@ describe("SyncBackend", () => {
         pull: () => Stream.make({ batch: [], remaining: 0, backendId: server }),
         send: noPush
       })
+
       const refused = yield* connected({
         pull: () => Stream.fail(new SyncRejected({ reason: "WrongStore", head: 0 })),
         send: noPush
       })
+
       const unreachable = yield* connected({ pull: () => Stream.fail(offline("down")), send: noPush })
 
       const ended = yield* Stream.runCollect(live.pull(Option.none(), { live: true })).pipe(Effect.exit)
@@ -95,6 +99,7 @@ describe("SyncBackend", () => {
   it.effect("a push with no connection is retried until it goes through, and shows as offline meanwhile", () =>
     Effect.gen(function* () {
       const attempts = yield* Ref.make(0)
+
       const sync = yield* connected({
         pull: () => Stream.make({ batch: [], remaining: 0, backendId: server }),
         send: () =>
@@ -103,6 +108,7 @@ describe("SyncBackend", () => {
             (count) => (count < 3 ? Effect.fail(offline("down")) : Effect.succeed({ backendId: server }))
           )
       })
+
       yield* Stream.runDrain(sync.pull(Option.none()))
 
       const { push } = sync
@@ -123,6 +129,7 @@ describe("SyncBackend", () => {
   it.effect("a server that goes quiet counts as offline: a live pull with no heartbeat, a push with no answer", () =>
     Effect.gen(function* () {
       const attempts = yield* Ref.make(0)
+
       const sync = yield* connected(
         quietIsOffline({
           pull: () => Stream.concat(Stream.make({ batch: [], remaining: 0, backendId: server }), Stream.never),
@@ -137,6 +144,7 @@ describe("SyncBackend", () => {
       const pulling = yield* Effect.forkChild(
         Stream.runDrain(sync.pull(Option.none(), { live: true })).pipe(Effect.exit)
       )
+
       const { push } = sync
       const pushing = yield* Effect.forkChild(push([event(1)]))
       yield* Effect.yieldNow
@@ -157,6 +165,7 @@ describe("SyncBackend", () => {
         pull: () => Stream.empty,
         send: () => Effect.fail(new SyncRejected({ reason: "ServerAhead", head: 7 }))
       })
+
       const malformed = yield* connected({
         pull: () => Stream.empty,
         send: () => Effect.fail(new SyncRejected({ reason: "BadBatch", head: 7 }))
@@ -169,6 +178,7 @@ describe("SyncBackend", () => {
       const broken = yield* pushMalformed([event(3)]).pipe(Effect.exit)
 
       assert.strictEqual(rebase._tag, "ServerAheadError")
+
       if (rebase._tag !== "ServerAheadError") return
       assert.strictEqual(rebase.minimumExpectedNum, 8)
       assert.strictEqual(rebase.providedNum, 3)
@@ -180,18 +190,22 @@ describe("SyncBackend", () => {
   it.effect("a server with a different id, or one that is behind the phone, makes the phone start over", () =>
     Effect.gen(function* () {
       const answers = yield* Ref.make(["server-1", "server-2"])
+
       const next = Effect.map(
         Ref.getAndUpdate(answers, (all) => all.slice(1)),
         (all) => all[0] ?? ""
       )
+
       const replaced = yield* connected({
         pull: () => Stream.fromEffect(Effect.map(next, (backendId) => ({ batch: [], remaining: 0, backendId }))),
         send: () => Effect.map(next, (backendId) => ({ backendId }))
       })
+
       const restored = yield* connected({
         pull: () => Stream.fail(new SyncRejected({ reason: "Behind", head: 2 })),
         send: () => Effect.fail(new SyncRejected({ reason: "Behind", head: 2 }))
       })
+
       const { push: pushReplaced } = replaced
       const { push: pushRestored } = restored
 
@@ -213,6 +227,7 @@ describe("SyncBackend", () => {
     Effect.gen(function* () {
       const kv = yield* KeyValueStore.KeyValueStore
       yield* kv.set("habits.backendId", "server-0")
+
       const sync = yield* connected({
         pull: () => Stream.make({ batch: [], remaining: 0, backendId: server }),
         send: noPush

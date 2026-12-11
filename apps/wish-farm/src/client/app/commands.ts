@@ -25,6 +25,7 @@ import { signedCents } from "../../kernel/Money.ts"
 const reason = (error: unknown): string => {
   if (Schema.is(Schema.TaggedStruct("RpcClientError", {}))(error))
     return "The server can't be reached. Your last change may not be saved."
+
   if (Schema.is(Schema.Struct({ message: Schema.String }))(error) && error.message !== "") return error.message
 
   return "Something went wrong. Try again."
@@ -44,6 +45,7 @@ export const LoadAll = Command.define("LoadAll", {
     const local = yield* LocalStore
     const profile = yield* api.GetProfile({ withTokens: true })
     yield* local.use(profile.profile.userId)
+
     const [plan, forecast, budget] = yield* Effect.all(
       [api.GetPlan({}), api.GetForecast({}), api.GetBudgetConnection({})],
       { concurrency: 3 }
@@ -208,6 +210,7 @@ export const ChooseAdminBackup = Command.define("ChooseAdminBackup", {
   messages: [Message.GotSettings],
   execute: Effect.gen(function* () {
     const chosen = yield* File.select(["application/json", ".json"])
+
     if (Option.isNone(chosen)) return toAdmin(AdminBackup.Message.CancelledRestore())
     const file = yield* File.readAsText(chosen.value)
     const contents = yield* wishFarmDatabase.read(file)

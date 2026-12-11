@@ -72,6 +72,7 @@ export class DashboardsRepo extends Context.Service<
       const backup = Effect.fn("DashboardsRepo.backup")(
         function* (userId: UserId) {
           const store = yield* storeOf(ownStore(userId))
+
           const found = yield* read(
             store,
             "SELECT id, name, tiles, created_at, updated_at FROM dashboards_boards ORDER BY position, rowid",
@@ -117,6 +118,7 @@ export class DashboardsRepo extends Context.Service<
       const update = Effect.fn("DashboardsRepo.update")(
         function* (userId: UserId, board: Board, now: DateTime.Utc) {
           const store = yield* storeOf(ownStore(userId))
+
           if (!(yield* exists(userId, board.id))) return false
 
           yield* commit(store, events.boardSaved({ board, at: DateTime.formatIso(now) }))
@@ -130,6 +132,7 @@ export class DashboardsRepo extends Context.Service<
       const remove = Effect.fn("DashboardsRepo.remove")(
         function* (userId: UserId, id: BoardId) {
           const store = yield* storeOf(ownStore(userId))
+
           if (!(yield* exists(userId, id))) return false
 
           yield* commit(store, events.boardRemoved({ boardId: id }))

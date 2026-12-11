@@ -13,6 +13,7 @@ const byId =
     rowsOf(schema)(ask, query, { id })
 
 const BudgetRow = Schema.Struct({ name: BudgetName, entered_cleared: Schema.Int })
+
 const budgetRows = (ask: Ask) =>
   byId(BudgetRow)(ask, "SELECT name, entered_cleared FROM configuration_budget WHERE key = $id", "budget")
 
@@ -25,6 +26,7 @@ const AccountRow = Schema.Struct({
   note: Schema.String,
   position: Position
 })
+
 const accountRows = (ask: Ask, id: AccountId) =>
   byId(AccountRow)(
     ask,
@@ -33,10 +35,12 @@ const accountRows = (ask: Ask, id: AccountId) =>
   )
 
 const GroupRow = Schema.Struct({ id: CategoryGroupId, name: GroupName, hidden: Schema.Int, position: Position })
+
 const groupRows = (ask: Ask, id: CategoryGroupId) =>
   byId(GroupRow)(ask, "SELECT id, name, hidden, position FROM configuration_groups WHERE id = $id", id)
 
 const CategoryIdRow = Schema.Struct({ id: CategoryId })
+
 const holdsCategories = (ask: Ask, id: CategoryGroupId) =>
   byId(CategoryIdRow)(ask, "SELECT id FROM configuration_categories WHERE group_id = $id AND deleted = 0 LIMIT 1", id)
     .length > 0
@@ -51,6 +55,7 @@ const CategoryRow = Schema.Struct({
   position: Position,
   deleted: Schema.Int
 })
+
 const categoryRows = (ask: Ask, id: CategoryId) =>
   byId(CategoryRow)(
     ask,

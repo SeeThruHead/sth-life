@@ -552,6 +552,7 @@ const meta: Meta = {
   title: "Full Pages/Transactions",
   parameters: { layout: "fullscreen" }
 }
+
 export default meta
 
 type Story = StoryObj
@@ -565,12 +566,14 @@ const FullTransactionsPageRender = () => {
   const filteredTransactions = useMemo(() => {
     if (!search) return transactions
     const q = search.toLowerCase()
+
     return transactions.filter((tx) => tx.payeeName?.toLowerCase().includes(q) || tx.memo?.toLowerCase().includes(q))
   }, [transactions, search])
 
   const onSaveTransaction = useCallback((data: TransactionSaveData) => {
     const id = `tx-new-${++txCounter}`
     const amount = data.inflow > 0 ? data.inflow : -data.outflow
+
     const newTx: TransactionView = {
       id,
       accountId: "acc-1",
@@ -587,6 +590,7 @@ const FullTransactionsPageRender = () => {
       transferAccountId: data.transferAccountId ?? null,
       approved: true
     }
+
     setTransactions((prev) => [newTx, ...prev])
   }, [])
 
@@ -595,6 +599,7 @@ const FullTransactionsPageRender = () => {
       prev.map((tx) => {
         if (tx.id !== id) return tx
         const amount = data.inflow > 0 ? data.inflow : -data.outflow
+
         return {
           ...tx,
           date: data.date,
@@ -633,6 +638,7 @@ const FullTransactionsPageRender = () => {
           id: `tx-dup-${++txCounter}`,
           status: "uncleared" as const
         }))
+
       return [...dupes, ...prev]
     })
   }, [])

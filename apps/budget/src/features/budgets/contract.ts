@@ -5,9 +5,11 @@ import { BudgetName, NoBudget } from "../../domains/configuration/Budget.ts"
 import { BudgetNotFound } from "../../domains/budgets/List.ts"
 
 export const BudgetSummary = Schema.Struct({ id: BudgetId, name: Schema.NullOr(BudgetName) })
+
 export type BudgetSummary = typeof BudgetSummary.Type
 
 export const BudgetList = Schema.Struct({ open: BudgetId, budgets: Schema.Array(BudgetSummary) })
+
 export type BudgetList = typeof BudgetList.Type
 
 export const ListBudgets = Action.query("ListBudgets", {

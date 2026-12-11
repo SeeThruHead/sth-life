@@ -5,6 +5,7 @@ import { CategoryId } from "@sth-life/habits-domain/Ids.ts"
 import { Weeks } from "../../lib/range.ts"
 
 export const Model = Schema.Struct({ weeks: Weeks, expanded: Schema.Array(CategoryId) })
+
 export type Model = typeof Model.Type
 
 export const initial: Model = { weeks: 4, expanded: [] }
@@ -13,6 +14,7 @@ export const Message = defineMessageUnion({
   ToggledCategory: { id: CategoryId },
   ChoseWeeks: { weeks: Weeks }
 })
+
 export type Message = typeof Message.Type
 
 const toggled = (expanded: ReadonlyArray<CategoryId>, id: CategoryId) =>

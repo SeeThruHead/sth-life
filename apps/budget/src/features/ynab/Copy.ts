@@ -55,7 +55,9 @@ const fit = (text: string, length: number, fallback: string): string => {
 
 const kindOf = (type: string): AccountKind => {
   if (type === "creditCard") return "credit_card"
+
   if (type === "checking") return "checking"
+
   if (type === "savings") return "savings"
 
   return type === "cash" ? "cash" : "other"
@@ -67,6 +69,7 @@ const nextOf = (category: YnabCategory) => (category.goal_needs_whole_amount ===
 
 const targetDay = (category: YnabCategory): Day | null => {
   const date = category.goal_target_date ?? category.goal_target_month
+
   if (date === null || date === undefined) return null
 
   return Schema.is(Day)(date) ? date : null
@@ -74,9 +77,12 @@ const targetDay = (category: YnabCategory): Day | null => {
 
 const needTarget = (category: YnabCategory, amount: Milliunits): Target | null => {
   const next = nextOf(category)
+
   if (category.goal_cadence === 1) return { _tag: "Monthly", amount, dueDay: category.goal_day ?? 0, next }
+
   if (category.goal_cadence === 2) return { _tag: "Weekly", amount, weekday: category.goal_day ?? 0, next }
   const date = targetDay(category)
+
   if (date === null) return { _tag: "Custom", amount, behavior: next }
 
   return { _tag: "Yearly", amount, date, next }
@@ -84,15 +90,20 @@ const needTarget = (category: YnabCategory, amount: Milliunits): Target | null =
 
 export const targetOf = (category: YnabCategory): Target | null => {
   const amount = milliunits(category.goal_target ?? 0)
+
   if (category.goal_type === "NEED") return needTarget(category, amount)
+
   if (category.goal_type === "TB") return { _tag: "Custom", amount, behavior: "balance" }
+
   if (category.goal_type === "TBD") return { _tag: "Custom", amount, behavior: "balance" }
+
   if (category.goal_type === "MF") return { _tag: "Monthly", amount, dueDay: 0, next: "set_aside" }
 
   return null
 }
 
 const BudgetValue = Schema.Struct({ name: BudgetName, firstMonth: Month })
+
 const AccountValue = Schema.Struct({
   id: AccountId,
   name: AccountName,
@@ -102,7 +113,9 @@ const AccountValue = Schema.Struct({
   note: Schema.String,
   position: Position
 })
+
 const GroupValue = Schema.Struct({ id: CategoryGroupId, name: GroupName, hidden: Schema.Boolean, position: Position })
+
 const CategoryValue = Schema.Struct({
   id: CategoryId,
   groupId: CategoryGroupId,
@@ -113,8 +126,10 @@ const CategoryValue = Schema.Struct({
   snoozed: Schema.NullOr(Month).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   position: Position
 })
+
 const PayeeValue = Schema.Struct({ id: PayeeId, name: Payee })
 const AssignedValue = Schema.Struct({ categoryId: CategoryId, month: Month, amount: Milliunits })
+
 const Side = Schema.Struct({
   id: TransactionId,
   accountId: AccountId,
@@ -122,6 +137,7 @@ const Side = Schema.Struct({
   cleared: Cleared,
   flag: Flag
 })
+
 const TransferValue = Schema.Struct({ date: Day, amount: Milliunits, memo: Memo, out: Side, in: Side })
 
 const nothing = (): ReadonlyArray<Event> => []
@@ -150,10 +166,13 @@ const diff = <S extends Schema.Codec<unknown, unknown>>(
   const decode = Schema.decodeSync(Schema.fromJsonString(kind.schema))
   const keys = new Set(wanted.map((entry) => entry.key))
   const gone = [...written.entries()].filter(([key]) => key.startsWith(kind.prefix) && !keys.has(key))
+
   const changes = wanted.flatMap((entry) => {
     const json = toJson(entry.value)
     const before = written.get(entry.key)
+
     if (before === undefined) return kind.created(entry.value)
+
     if (before === json) return []
 
     return kind.changed(decode(before), entry.value)
@@ -400,12 +419,15 @@ const assignedWanted = (plan: YnabPlan, lookup: Lookup): ReadonlyArray<Wanted<ty
   const opening = addMonths(lookup.start, -1)
   const copied = plan.months.filter((month) => monthKey(month.month) >= lookup.start)
   const first = copied.find((month) => monthKey(month.month) === lookup.start)
+
   const live = (category: { readonly id: string; readonly deleted: boolean }) =>
     !category.deleted && lookup.categories.has(category.id)
+
   const carried = (first?.categories ?? []).filter(live).map((category) => ({
     key: `assigned:${opening}:${category.id}`,
     value: { categoryId: categoryIdOf(category.id), month: opening, amount: milliunits(carriedInto(category)) }
   }))
+
   const budgeted = copied.flatMap((month) =>
     month.categories.filter(live).map((category) => ({
       key: `assigned:${monthKey(month.month)}:${category.id}`,
@@ -422,6 +444,7 @@ const assignedWanted = (plan: YnabPlan, lookup: Lookup): ReadonlyArray<Wanted<ty
 
 const budgetedOf = (lookup: Lookup, categoryId: string | null) => {
   if (categoryId === null) return null
+
   if (lookup.inflow.has(categoryId)) return { _tag: "ReadyToAssign" as const }
 
   return lookup.categories.has(categoryId) ? { _tag: "Category" as const, categoryId: categoryIdOf(categoryId) } : null
@@ -449,7 +472,9 @@ const onBudgetOf = (lookup: Lookup, accountId: string): boolean => lookup.onBudg
 
 const entryPlacement = (lookup: Lookup, transaction: YnabTransaction): Placement => {
   const onBudget = onBudgetOf(lookup, transaction.account_id)
+
   if (!onBudget) return { _tag: "None" }
+
   if (transaction.subtransactions.length > 0) return splitOf(lookup, transaction)
 
   return placementOf(lookup, onBudget, transaction.category_id)
@@ -503,6 +528,7 @@ const transferPlacements = (lookup: Lookup, out: YnabTransaction, incoming: Ynab
   const outOnBudget = onBudgetOf(lookup, out.account_id)
   const inOnBudget = onBudgetOf(lookup, incoming.account_id)
   const none: Placement = { _tag: "None" }
+
   if (outOnBudget === inOnBudget) return { out: none, in: none }
 
   return {
@@ -514,6 +540,7 @@ const transferPlacements = (lookup: Lookup, out: YnabTransaction, incoming: Ynab
 const transferOf = (lookup: Lookup, out: YnabTransaction, incoming: YnabTransaction): Wanted<typeof TransferValue> => {
   const key = `transfer:${out.id}`
   const placements = transferPlacements(lookup, out, incoming)
+
   const base = {
     date: Day.make(out.date),
     amount: milliunits(Math.abs(out.amount)),
@@ -521,6 +548,7 @@ const transferOf = (lookup: Lookup, out: YnabTransaction, incoming: YnabTransact
     out: sideOf(out, placements.out),
     in: sideOf(incoming, placements.in)
   }
+
   const content = toJson(base)
 
   return {
@@ -537,6 +565,7 @@ const copied =
   (lookup: Lookup) =>
   (transaction: YnabTransaction): boolean => {
     if (transaction.deleted) return false
+
     if (transaction.date < lookup.startDay) return false
 
     return lookup.accounts.has(transaction.account_id)
@@ -547,6 +576,7 @@ const liveTransactions = (plan: YnabPlan, lookup: Lookup): ReadonlyArray<YnabTra
 
 const partnerOf = (all: ReadonlyArray<YnabTransaction>, transaction: YnabTransaction) => {
   const partner = transaction.transfer_transaction_id ?? null
+
   if (partner === null) return undefined
 
   return all.find((other) => other.id === partner)
@@ -559,11 +589,13 @@ type Ledger = {
 
 const ledgerWanted = (plan: YnabPlan, lookup: Lookup): Ledger => {
   const all = liveTransactions(plan, lookup)
+
   const paired = all.flatMap((transaction) => {
     const partner = partnerOf(all, transaction)
 
     return partner === undefined ? [] : [{ transaction, partner }]
   })
+
   const pairedIds = new Set(paired.map((pair) => pair.transaction.id))
 
   return {
@@ -588,6 +620,7 @@ const balanceOf = (account: YnabAccount, part: Part): number => {
 
 const openingAmount = (plan: YnabPlan, lookup: Lookup, account: YnabAccount, part: Part): number => {
   const total = balanceOf(account, part)
+
   const since = liveTransactions(plan, lookup)
     .filter((transaction) => transaction.account_id === account.id)
     .filter((transaction) => partOf(transaction.cleared ?? "uncleared") === part)
@@ -661,6 +694,7 @@ const schedulesWanted = (plan: YnabPlan, lookup: Lookup): ReadonlyArray<Wanted<t
     .filter((scheduled) => !scheduled.deleted && lookup.accounts.has(scheduled.account_id))
     .flatMap((scheduled) => {
       const repeat = repeatOf(scheduled)
+
       if (repeat === undefined) return []
       const transfer = (scheduled.transfer_account_id ?? null) !== null
 
@@ -706,12 +740,14 @@ const lookupOf = (plan: YnabPlan, start: Month): Lookup => {
 export const copyPlan = (plan: YnabPlan, start: Month, written: Written): CopyPlan => {
   const lookup = lookupOf(plan, start)
   const ledger = ledgerWanted(plan, lookup)
+
   const budget: ReadonlyArray<Wanted<typeof BudgetValue>> = [
     {
       key: "budget",
       value: { name: BudgetName.make(fit(plan.planName, 50, "Budget")), firstMonth: addMonths(start, -1) }
     }
   ]
+
   const parts = [
     diff(budgetKind, budget, written),
     diff(accountKind, accountsWanted(plan), written),

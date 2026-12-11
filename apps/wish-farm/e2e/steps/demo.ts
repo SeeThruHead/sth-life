@@ -12,6 +12,7 @@ const rpc = async (request: APIRequestContext, headers: Record<string, string>, 
     headers: { ...headers, "content-type": "application/json", accept: "application/json, text/event-stream" },
     data: body
   })
+
   expect(response.ok(), await response.text()).toBe(true)
 
   return response
@@ -31,20 +32,24 @@ Given("my plan has cash, pay, a bill and a wish with amounts I'd recognise", asy
   const secret = (await page.locator("code").first().innerText()).trim()
   await page.getByRole("button", { name: "Done" }).click()
   const auth = { authorization: `Bearer ${secret}`, "mcp-protocol-version": "2025-06-18" }
+
   const opened = await rpc(page.request, auth, {
     jsonrpc: "2.0",
     id: 1,
     method: "initialize",
     params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "0" } }
   })
+
   const session = { ...auth, "mcp-session-id": opened.headers()["mcp-session-id"] ?? "" }
   await rpc(page.request, session, { jsonrpc: "2.0", method: "notifications/initialized" })
+
   const calls = [
     tool(2, "CountCash", { cash: 432198, floor: 0 }),
     tool(3, "AddIncome", { name: "Pay", cadence: { _tag: "SemiMonthly" }, landing: "onTheDay", amount: 187654 }),
     tool(4, "AddExpense", { name: "Rent", kind: "bill", cadence: { _tag: "Monthly", day: 1 }, amount: 76543 }),
     tool(5, "AddWish", { name: "Bike", cost: { _tag: "Fixed", amount: 234567 } })
   ]
+
   await calls.reduce(async (before, call) => {
     await before
     const response = await rpc(page.request, session, call)
@@ -99,6 +104,7 @@ Then("no field shows an amount", async ({ page }) => {
   const values = await page
     .locator("input")
     .evaluateAll((inputs) => inputs.flatMap((input) => (input instanceof HTMLInputElement ? [input.value] : [])))
+
   expect(values.length).toBeGreaterThan(0)
   expect(values.filter((value) => /\d[\d,]*\.\d{2}|^\s*\$?\d/.test(value))).toEqual([])
 })

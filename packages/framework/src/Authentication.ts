@@ -53,6 +53,7 @@ const resolveBearer = Effect.fn("Authentication.resolveBearer")(function* (
   headers: Headers.Headers
 ) {
   const bearer = bearerToken(headers)
+
   if (Option.isNone(bearer)) return Option.none<UserId>()
 
   return yield* identify.resolver.fromApiToken(bearer.value)
@@ -62,6 +63,7 @@ const resolveAny = Effect.fn("Authentication.resolveAny")(function* (identify: I
   if (Option.isSome(bearerToken(headers))) return yield* resolveBearer(identify, headers)
 
   const session = sessionToken(headers, identify.cookie)
+
   if (Option.isNone(session)) return Option.none<UserId>()
 
   return yield* identify.resolver.fromSession(session.value)
@@ -82,6 +84,7 @@ export const rpcLayer = Layer.effect(
     return Authenticated.of(
       Effect.fnUntraced(function* (effect, { headers }) {
         const userId = yield* resolveAny(identify, headers)
+
         if (Option.isNone(userId)) return yield* new Unauthenticated()
 
         return yield* Effect.provideService(effect, Actor, Actor.of({ userId: userId.value }))

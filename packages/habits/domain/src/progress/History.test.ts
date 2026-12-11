@@ -14,6 +14,7 @@ describe("History", () => {
 
   it("knows the days each habit was deferred, none for a habit never deferred", () => {
     const other = HabitId.make("01900000-0000-7000-8000-a00000000002")
+
     const history = History.make({
       today,
       from: daysAgo(5),

@@ -23,6 +23,7 @@ const meta: Meta<typeof SidebarLink> = {
     )
   ]
 }
+
 export default meta
 
 type Story = StoryObj<typeof SidebarLink>

@@ -60,6 +60,7 @@ export const step = Effect.fnUntraced(function* (cursor: Ref.Ref<DateTime.Utc>) 
   const next = yield* nextAfter(position)
   const now = yield* DateTime.now
   const due = Option.filter(next, (found) => !DateTime.isGreaterThan(found.at, now))
+
   if (Option.isNone(due)) return yield* signal.waitUntil(Option.map(next, (found) => found.at))
 
   yield* send(due.value)

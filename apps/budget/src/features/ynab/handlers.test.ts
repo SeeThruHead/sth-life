@@ -307,9 +307,11 @@ describe("copying YNAB into Budget", () => {
 
         const failed = yield* Handlers.syncFromYnab.run({}).pipe(run, Effect.flip)
         const shown = yield* Handlers.getYnabCopy.run({}).pipe(run)
+
         const delivered = yield* Effect.flatMap(syncing, (deliverers) =>
           Effect.exit(deliverers[0]?.deliver(JSON.stringify({ userId: actor.userId })) ?? Effect.void)
         )
+
         yield* syncEveryone
 
         assert.strictEqual(failed.message, "YNAB refused the request (503): down")

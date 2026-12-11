@@ -40,6 +40,7 @@ const allZero = (row: Readonly<Record<string, unknown>>) =>
 
 const unseen = (table: string, row: Readonly<Record<string, unknown>>) => {
   if (table === "transactions_schedules") return row["removed"] === 1
+
   if (table === "configuration_categories") return row["deleted"] === 1
 
   return zeroable.has(table) && allZero(row)

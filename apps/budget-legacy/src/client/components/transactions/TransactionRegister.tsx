@@ -57,11 +57,13 @@ export const TransactionRegister = ({
 }: TransactionRegisterProps) => {
   const categoryMap = useMemo(() => {
     const map = new Map<string, string>()
+
     for (const group of categoryOptions) {
       for (const item of group.items) {
         map.set(item.value, item.label)
       }
     }
+
     return map
   }, [categoryOptions])
 
@@ -106,6 +108,7 @@ export const TransactionRegister = ({
       if (editingId && onUpdateTransaction) {
         onUpdateTransaction(editingId, data)
       }
+
       setEditingId(null)
     },
     [editingId, onUpdateTransaction]
@@ -122,7 +125,9 @@ export const TransactionRegister = ({
         setEditingId(null)
       }
     }
+
     window.addEventListener("keydown", handleKeyDown)
+
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [clearSelection])
 
@@ -213,6 +218,7 @@ export const TransactionRegister = ({
         if (editingId === tx.id) {
           const outflow = tx.amount < 0 ? Math.abs(tx.amount) : 0
           const inflow = tx.amount >= 0 ? tx.amount : 0
+
           return (
             <EditableTransactionRow
               key={tx.id}

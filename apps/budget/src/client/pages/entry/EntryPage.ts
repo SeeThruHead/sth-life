@@ -19,6 +19,7 @@ export type EntryPageProps = {
 }
 
 type Picking = Extract<Model, { readonly _tag: "Picking" }>
+
 type Entering = Extract<Model, { readonly _tag: "Entering" }>
 
 const notPayees = ["Starting Balance", "Reconciliation Balance Adjustment"]
@@ -76,6 +77,7 @@ const lookFor = (budget: BudgetView, name: string): Look => {
 const shownTiles = (budget: BudgetView, model: Picking): ReadonlyArray<TileView> => {
   const tiles = tilesOf(payees(budget), budget.transactions, budget.today, [])
   const views = tiles.map((tile) => viewOf(budget, tile.payee, usualText(budget, tile)))
+
   if (!model.editing) return views
 
   return [
@@ -172,6 +174,7 @@ const form = (props: EntryPageProps, h: HtmlBuilder<Message>, model: Entering): 
 
 const page = (props: EntryPageProps, h: HtmlBuilder<Message>): Html => {
   const model = props.ui
+
   if (model._tag === "Entering") return form(props, h, model)
   const editing = model.iconFor === null ? undefined : props.budget.payees.find((payee) => payee.id === model.iconFor)
 

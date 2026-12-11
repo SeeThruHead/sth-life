@@ -9,6 +9,7 @@ export const Plan = Schema.Struct({
   name: Schema.String,
   last_modified_on: Schema.NullOr(Schema.String)
 })
+
 export type Plan = typeof Plan.Type
 
 export const Category = Schema.Struct({
@@ -30,6 +31,7 @@ export const Category = Schema.Struct({
   goal_snoozed_at: Schema.optionalKey(Schema.NullOr(Schema.String)),
   note: Schema.optionalKey(Schema.NullOr(Schema.String))
 })
+
 export type Category = typeof Category.Type
 
 export const CategoryGroup = Schema.Struct({
@@ -39,6 +41,7 @@ export const CategoryGroup = Schema.Struct({
   deleted: Schema.Boolean,
   categories: Schema.Array(Category)
 })
+
 export type CategoryGroup = typeof CategoryGroup.Type
 
 export const Account = Schema.Struct({
@@ -53,9 +56,11 @@ export const Account = Schema.Struct({
   note: Schema.optionalKey(Schema.NullOr(Schema.String)),
   transfer_payee_id: Schema.optionalKey(Schema.NullOr(Schema.String))
 })
+
 export type Account = typeof Account.Type
 
 export const Month = Schema.Struct({ month: Schema.String, to_be_budgeted: Schema.Int })
+
 export type Month = typeof Month.Type
 
 export const MonthSummary = Schema.Struct({
@@ -64,6 +69,7 @@ export const MonthSummary = Schema.Struct({
   to_be_budgeted: Schema.Int,
   deleted: Schema.Boolean
 })
+
 export type MonthSummary = typeof MonthSummary.Type
 
 export const MonthCategory = Schema.Struct({
@@ -74,9 +80,11 @@ export const MonthCategory = Schema.Struct({
   balance: Schema.Int,
   deleted: Schema.Boolean
 })
+
 export type MonthCategory = typeof MonthCategory.Type
 
 export const MonthDetail = Schema.Struct({ ...Month.fields, categories: Schema.Array(MonthCategory) })
+
 export type MonthDetail = typeof MonthDetail.Type
 
 export const ScheduledTransaction = Schema.Struct({
@@ -95,6 +103,7 @@ export const ScheduledTransaction = Schema.Struct({
   flag_color: Schema.optionalKey(Schema.NullOr(Schema.String)),
   deleted: Schema.Boolean
 })
+
 export type ScheduledTransaction = typeof ScheduledTransaction.Type
 
 export const SubTransaction = Schema.Struct({
@@ -107,6 +116,7 @@ export const SubTransaction = Schema.Struct({
   transfer_account_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
   deleted: Schema.Boolean
 })
+
 export type SubTransaction = typeof SubTransaction.Type
 
 export const Transaction = Schema.Struct({
@@ -126,6 +136,7 @@ export const Transaction = Schema.Struct({
   deleted: Schema.Boolean,
   subtransactions: Schema.Array(SubTransaction)
 })
+
 export type Transaction = typeof Transaction.Type
 
 export const Payee = Schema.Struct({
@@ -134,6 +145,7 @@ export const Payee = Schema.Struct({
   transfer_account_id: Schema.NullOr(Schema.String),
   deleted: Schema.Boolean
 })
+
 export type Payee = typeof Payee.Type
 
 export type NewScheduled = {

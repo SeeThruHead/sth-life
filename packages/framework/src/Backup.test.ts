@@ -4,6 +4,7 @@ import * as Backup from "./Backup.ts"
 
 const V1 = Schema.Struct({ notes: Schema.Array(Schema.String) })
 const V2 = Schema.Struct({ notes: Schema.Array(Schema.Struct({ text: Schema.String, pinned: Schema.Boolean })) })
+
 const V3 = Schema.Struct({
   notes: Schema.Array(Schema.Struct({ text: Schema.String, pinned: Schema.Boolean })),
   owner: Schema.String

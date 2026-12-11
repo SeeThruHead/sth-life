@@ -6,8 +6,11 @@ const often = (habit: Habit): string => (habit.perWeek === 7 ? "Every day" : `${
 
 const amount = (habit: Habit): string => {
   if (habit.kind === "avoid") return "Avoid"
+
   if (habit.measure === "health") return `${habit.target.toLocaleString("en-CA")} ${habit.unit} from Health`
+
   if (habit.measure !== "count") return ""
+
   if (habit.unit === "") return counted(habit.target, "time")
 
   return `${habit.target} ${habit.unit}`
@@ -50,7 +53,9 @@ export const groupNote = (group: Group, habits: ReadonlyArray<Habit>): string =>
 
 export const scheduledWith = (habitId: string, catalogue: Groups): string | null => {
   const group = groupOf(habitId, catalogue.groups)
+
   if (group === undefined) return null
+
   const others = namesIn(
     group.habitIds.filter((id) => id !== habitId),
     catalogue.habits
@@ -62,6 +67,7 @@ export const scheduledWith = (habitId: string, catalogue: Groups): string | null
 export const apart = (habits: ReadonlyArray<Habit>, restDays: number): string => {
   if (habits.length < 2) return "Pick two or more habits to keep them apart."
   const names = listed(habits.map((habit) => habit.name))
+
   if (restDays === 0) return `${names} never land on the same day.`
 
   return `${names} never land on the same day, with at least ${days(restDays)} between them, across weeks too.`
@@ -91,9 +97,11 @@ export const groupSlot = (
   choosing: boolean
 ): GroupSlot => {
   if (draft.habitId === null) return { _tag: "Unsaved" }
+
   if (draft.kind === "avoid") return { _tag: "Avoid" }
   const group = groupOf(draft.habitId, catalogue.groups)
   const text = scheduledWith(draft.habitId, catalogue)
+
   if (group !== undefined && text !== null)
     return { _tag: "In", groupId: group.id, text, last: group.habitIds.length <= 2 }
 

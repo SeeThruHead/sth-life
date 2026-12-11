@@ -28,6 +28,7 @@ export const setup = Effect.gen(function* () {
 
 export const restartFirstDesignRuns = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
+
   const firstDesign = sql`
     SELECT steps.run_id FROM framework_workflow_steps AS steps
     JOIN framework_workflow_runs AS runs ON runs.id = steps.run_id

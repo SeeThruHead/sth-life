@@ -52,7 +52,9 @@ const meta: Meta<typeof DraggableBudgetTable> = {
     allGroupsCollapsed: false
   }
 }
+
 export default meta
+
 type Story = StoryObj<typeof DraggableBudgetTable>
 
 export const Empty: Story = {
@@ -91,6 +93,7 @@ export const WithFocusedCategory: Story = {
 function InteractiveHeaderWrapper(props: DraggableBudgetTableProps) {
   const [allCollapsed, setAllCollapsed] = useState(false)
   const [allSelected, setAllSelected] = useState(false)
+
   return (
     <DraggableBudgetTable
       {...props}
@@ -116,8 +119,10 @@ function InteractiveDragWrapper(props: DraggableBudgetTableProps) {
   const onToggleCollapse = useCallback((name: string) => {
     setCollapsed((prev) => {
       const next = new Set(prev)
+
       if (next.has(name)) next.delete(name)
       else next.add(name)
+
       return next
     })
   }, [])
@@ -125,6 +130,7 @@ function InteractiveDragWrapper(props: DraggableBudgetTableProps) {
   const onReorderGroups = useCallback((groupNames: string[]) => {
     setGroups((prev) => {
       const byName = new Map(prev.map((g) => [g.name, g]))
+
       return groupNames.map((n) => byName.get(n)!).filter(Boolean)
     })
   }, [])
@@ -134,6 +140,7 @@ function InteractiveDragWrapper(props: DraggableBudgetTableProps) {
       prev.map((g) => {
         if (g.name !== group) return g
         const byName = new Map(g.categories.map((c) => [c.name, c]))
+
         return { ...g, categories: categoryNames.map((n) => byName.get(n)!).filter(Boolean) }
       })
     )
@@ -142,17 +149,23 @@ function InteractiveDragWrapper(props: DraggableBudgetTableProps) {
   const onMoveCategory = useCallback((category: string, toGroup: string, newIndex: number) => {
     setGroups((prev) => {
       let movedCat: CategoryGroupView["categories"][0] | undefined
+
       const without = prev.map((g) => {
         const idx = g.categories.findIndex((c) => c.name === category)
+
         if (idx === -1) return g
         movedCat = g.categories[idx]
+
         return { ...g, categories: g.categories.filter((_, i) => i !== idx) }
       })
+
       if (!movedCat) return prev
+
       return without.map((g) => {
         if (g.name !== toGroup) return g
         const cats = [...g.categories]
         cats.splice(newIndex, 0, movedCat!)
+
         return { ...g, categories: cats }
       })
     })

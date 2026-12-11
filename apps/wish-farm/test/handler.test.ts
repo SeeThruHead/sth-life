@@ -41,6 +41,7 @@ const probe = Handler.make(
 
     yield* identity.issueApiToken(actor.userId, input.name)
     yield* outbox.enqueue(Greeting, { to: input.name })
+
     if (input.fail) return yield* new ProbeFailed()
   })
 )
@@ -66,6 +67,7 @@ const TestLayer = Layer.mergeAll(Identity.layer, RecordingOutbox).pipe(
 const actionSpan = Effect.gen(function* () {
   const seen = yield* Seen
   const span = yield* Ref.get(seen)
+
   if (Option.isNone(span) || span.value._tag !== "Span") return yield* Effect.die("the action ran without a span")
 
   return Object.fromEntries(span.value.attributes)

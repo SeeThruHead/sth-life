@@ -28,7 +28,9 @@ const overlap = (first: number, firstEnd: number, second: number, secondEnd: num
 
 const beyond = (from: DOMRect, to: DOMRect, direction: Direction): number | null => {
   if (direction === "left") return to.right <= from.left + 1 ? from.left - to.right : null
+
   if (direction === "right") return to.left >= from.right - 1 ? to.left - from.right : null
+
   if (direction === "up") return to.bottom <= from.top + 1 ? from.top - to.bottom : null
 
   return to.top >= from.bottom - 1 ? to.top - from.bottom : null
@@ -41,6 +43,7 @@ const alongside = (from: DOMRect, to: DOMRect, direction: Direction): number =>
 
 const neighbour = (from: HTMLElement, direction: Direction): HTMLElement | null => {
   const origin = from.getBoundingClientRect()
+
   const ranked = panes()
     .filter((placed) => placed.pane !== from)
     .flatMap((placed) => {
@@ -65,6 +68,7 @@ const landing = (pane: HTMLElement): HTMLElement | null => {
 
 const remembered = (target: HTMLElement): void => {
   const pane = target.closest<HTMLElement>("[data-pane]")
+
   if (pane === null) return
   pane.querySelectorAll(`[${lastAttribute}]`).forEach((item) => item.removeAttribute(lastAttribute))
   target.setAttribute(lastAttribute, "")
@@ -97,6 +101,7 @@ const stepped = (items: ReadonlyArray<HTMLElement>, at: number, step: number): H
 export const moveItem = (step: number) =>
   Effect.sync(() => {
     const pane = currentPane() ?? mainPane()
+
     if (pane === null) return
     const items = itemsIn(pane)
     const active = activeElement()
@@ -110,9 +115,12 @@ const unselectedRow = (element: HTMLElement): boolean =>
 
 export const openItem = Effect.sync(() => {
   const active = activeElement()
+
   if (active === null) return
+
   if (active === document.body) return
   const selecting = unselectedRow(active)
   active.click()
+
   if (selecting) active.click()
 })

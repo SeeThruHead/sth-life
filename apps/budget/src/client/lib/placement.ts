@@ -17,7 +17,9 @@ const within = (start: number, end: number, limit: number): number => {
 
 const flipped = (start: number, end: number, before: number, limit: number): number => {
   const size = end - start
+
   if (end <= limit - margin) return within(start, end, limit)
+
   if (before - gap - size >= margin) return before - gap - size - start
 
   return within(start, end, limit)

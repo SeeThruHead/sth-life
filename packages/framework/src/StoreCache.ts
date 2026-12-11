@@ -8,6 +8,7 @@ export const make = Effect.fnUntraced(function* (open: (storeId: StoreId) => Eff
   return (storeId: StoreId): Effect.Effect<Store> =>
     SynchronizedRef.modifyEffect(stores, (known) => {
       const found = known.get(storeId)
+
       if (found !== undefined) return Effect.succeed([found, known] as const)
 
       return Effect.map(open(storeId), (store) => [store, new Map([...known, [storeId, store]])] as const)

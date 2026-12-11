@@ -126,6 +126,7 @@ describe("an app under the platform", () => {
       const fs = yield* FileSystem.FileSystem
       const folder = yield* fs.makeTempDirectoryScoped()
       const seen = yield* Deferred.make<string>()
+
       const probe = App.make({
         name: "probe",
         version: "1.0.0",
@@ -164,7 +165,9 @@ describe("an app under the platform", () => {
         App.restarting(
           Effect.fnUntraced(function* (restart) {
             const count = yield* Ref.updateAndGet(starts, (n) => n + 1)
+
             if (count === 1) yield* restart
+
             if (count === 2) yield* Deferred.succeed(again, count)
 
             return yield* Effect.never

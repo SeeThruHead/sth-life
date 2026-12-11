@@ -63,6 +63,7 @@ const side = <M>(h: HtmlBuilder<M>, props: BudgetShellProps<M>): ReadonlyArray<H
     return [
       h.aside([...sx(h, styles.side, props.selecting && styles.sideOpen), h.AriaLabel("Inspector")], [props.inspector])
     ]
+
   if (!props.selecting) return []
 
   return [

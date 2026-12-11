@@ -44,6 +44,7 @@ export const identity = Effect.gen(function* () {
     )
   `
   const columns = yield* sql<{ readonly name: string }>`SELECT name FROM pragma_table_info('identity_users')`
+
   if (columns.some((column) => column.name === "day_cutoff_hour")) return
 
   yield* sql`ALTER TABLE identity_users ADD COLUMN day_cutoff_hour INTEGER NOT NULL DEFAULT 0`

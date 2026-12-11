@@ -50,6 +50,7 @@ export class CiMetrics extends Context.Service<
       Effect.gen(function* () {
         const httpClient = yield* HttpClient.HttpClient
         const client = HttpClient.filterStatusOk(httpClient)
+
         const history = Effect.fn("CiMetrics.history")(function* (sha: string) {
           const body = yield* HttpClientRequest.get(endpoints.loki).pipe(
             HttpClientRequest.bearerToken(Redacted.value(endpoints.readToken)),
@@ -58,6 +59,7 @@ export class CiMetrics extends Context.Service<
             Effect.flatMap(HttpClientResponse.schemaBodyJson(QueryBody)),
             Effect.mapError(failed("read earlier failures from Loki"))
           )
+
           return body.data.result.map((entry) => priorOf(entry.stream))
         })
 

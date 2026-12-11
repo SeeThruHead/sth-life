@@ -109,10 +109,12 @@ describe("plan days on screen", () => {
       "New laptop"
     ])
     expect(propsFrom(Sample.plan, forecast, "soft").boughtEarly).toEqual([])
+
     const unsaved = {
       ...Sample.withPurchases,
       wishes: Sample.withPurchases.wishes.map((wish) => Struct.omit(wish, ["saved"]))
     }
+
     expect(propsFrom(unsaved, forecast, "soft").boughtEarly[0]?.detail).toBe(
       "Bought Tue 20 Oct from Discretionary, $1,800 left to put back"
     )

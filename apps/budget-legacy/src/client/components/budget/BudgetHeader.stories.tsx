@@ -12,7 +12,9 @@ const meta: Meta<typeof BudgetHeader> = {
     onMonthNext: fn()
   }
 }
+
 export default meta
+
 type Story = StoryObj<typeof BudgetHeader>
 
 const sharedArgs = {

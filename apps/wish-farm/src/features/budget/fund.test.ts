@@ -107,9 +107,11 @@ const setUp = Effect.gen(function* () {
   const actor = yield* signedIn
   const run = asActor(actor)
   yield* BudgetActions.connectBudget.run({ token: goodBudgetToken }).pipe(run)
+
   const tablet = yield* Plan.addWish
     .run({ name: WishName.make("Tablet"), cost: { _tag: "Fixed", amount: dollars(1200) } })
     .pipe(run)
+
   yield* Plan.addWish
     .run({ name: WishName.make("FHSA 2026"), cost: { _tag: "Fixed", amount: dollars(16000) }, kind: "saving" })
     .pipe(run)
@@ -154,6 +156,7 @@ describe("funding the wish Wish Farm is funding now", () => {
     () =>
       Effect.gen(function* () {
         const { run } = yield* setUp
+
         const stranger = yield* reasons(
           fundCurrentWish({
             person: Internal.Person.make("habits/password|shane"),
@@ -163,6 +166,7 @@ describe("funding the wish Wish Farm is funding now", () => {
             fromCategoryId: "c-reward"
           })
         )
+
         const unknown = yield* reasons(
           fundCurrentWish({
             person: Internal.Person.make("pocket-id|nobody"),
@@ -172,11 +176,13 @@ describe("funding the wish Wish Farm is funding now", () => {
             fromCategoryId: "c-reward"
           })
         )
+
         const identity = yield* Identity
         yield* identity.provisionUser({
           subject: Subject.make("pocket-id|empty"),
           displayName: DisplayName.make("Empty")
         })
+
         const nothing = yield* reasons(
           fundCurrentWish({
             person: Internal.Person.make("pocket-id|empty"),
@@ -186,6 +192,7 @@ describe("funding the wish Wish Farm is funding now", () => {
             fromCategoryId: "c-reward"
           })
         )
+
         yield* Plan.addWish
           .run({ name: WishName.make("Boat"), cost: { _tag: "Fixed", amount: dollars(9000) }, kind: "saving" })
           .pipe(run)
@@ -219,14 +226,18 @@ describe("funding the wish Wish Farm is funding now", () => {
     Effect.gen(function* () {
       yield* setUp
       const context = yield* Effect.context<Layer.Success<typeof TestYnab>>()
+
       const settings = ConfigProvider.layer(
         ConfigProvider.fromUnknown({ SUITE_INTERNAL_KEY: "k", SUITE_PEERS: "wish-farm=http://wish-farm.test" })
       )
+
       const { handler, dispose } = HttpRouter.toWebHandler(
         internal.pipe(Layer.provide([settings, BunServices.layer, Layer.succeedContext(context)])),
         { disableLogger: true }
       )
+
       yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
       const throughHandler = Layer.succeed(HttpClient.HttpClient)(
         HttpClient.make((request, url) =>
           Effect.promise(async () => {
@@ -237,6 +248,7 @@ describe("funding the wish Wish Farm is funding now", () => {
           })
         )
       )
+
       const wishFarm = yield* Internal.client("wish-farm", WishFarmApi).pipe(Effect.provide([throughHandler, settings]))
 
       const held = yield* wishFarm.HoldTreat({ person: shane, holdId: "week-2:hold", amount: 100 })
@@ -250,6 +262,7 @@ describe("funding the wish Wish Farm is funding now", () => {
         to: null,
         wishName: null
       })
+
       const funded = yield* wishFarm.FundCurrentWish({
         person: shane,
         commandId: "week-2:treat",
@@ -257,6 +270,7 @@ describe("funding the wish Wish Farm is funding now", () => {
         amount: 1000,
         fromCategoryId: "c-reward"
       })
+
       assert.deepStrictEqual(funded, { wishName: "Tablet" })
     }).pipe(Effect.scoped, Effect.provide(TestYnab))
   )

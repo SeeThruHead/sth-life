@@ -14,6 +14,7 @@ describe("Live", () => {
       const store = yield* freshStore
 
       const missing = yield* read(store, "SELECT * FROM nowhere", {}, Schema.Array(Schema.Struct({}))).pipe(Effect.flip)
+
       const mismatched = yield* read(
         store,
         "SELECT 1 AS n",
@@ -80,6 +81,7 @@ describe("Live", () => {
           commit(store, events.noteRemoved({ id: "kept" }))
         )
       )
+
       const afterDoing = yield* notes(store)
       const redo = yield* reversed(reverseNotes, done.reversals)
       const afterUndoing = yield* notes(store)

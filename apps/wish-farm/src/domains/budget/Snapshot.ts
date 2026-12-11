@@ -110,9 +110,13 @@ const monthOf = (day: Day): number => Number(day.slice(5, 7))
 
 const cadenceOf = (schedule: BudgetSchedule): Cadence | null => {
   if (schedule.frequency === "twiceAMonth") return { _tag: "SemiMonthly" }
+
   if (schedule.frequency === "everyOtherWeek") return { _tag: "Biweekly", from: schedule.next }
+
   if (schedule.frequency === "weekly" && schedule.inflow) return { _tag: "Weekly", from: schedule.next }
+
   if (schedule.frequency === "monthly") return { _tag: "Monthly", day: dayOf(schedule.next) }
+
   if (schedule.frequency === "yearly")
     return { _tag: "Yearly", month: monthOf(schedule.next), day: dayOf(schedule.next) }
 
@@ -146,6 +150,7 @@ const rollup = (amount: number, categoryIds: ReadonlyArray<string>): ReadonlyArr
 
 const datedBill = (target: BudgetTarget): ReadonlyArray<PlannedExpense> => {
   if (target.due === null) return []
+
   if (target.amount <= 0) return []
 
   return [
@@ -176,6 +181,7 @@ const heldFor = (
 
 const counted = (target: BudgetTarget, scheduled: ReadonlySet<string>, assigned: ReadonlySet<string>): boolean => {
   if (target.wish) return false
+
   if (scheduled.has(target.categoryId)) return false
 
   return !assigned.has(target.categoryId)
@@ -190,6 +196,7 @@ export const planFrom = (
   const outflows = schedules.filter((schedule) => !schedule.inflow)
   const scheduled = new Set(outflows.flatMap((schedule) => (schedule.categoryId === null ? [] : [schedule.categoryId])))
   const unscheduled = snapshot.targets.filter((target) => counted(target, scheduled, assigned))
+
   const onceTargets = unscheduled.flatMap((target) =>
     target.once === null || target.once.day < today
       ? []
@@ -203,11 +210,13 @@ export const planFrom = (
           }
         ]
   )
+
   const repeating = unscheduled.filter((target) => target.once === null)
   const dated = repeating.flatMap((target) => datedBill(target))
   const undated = unscheduled.filter((target) => datedBill(target).length === 0)
   const monthly = undated.reduce((sum, target) => sum + target.monthly, 0)
   const rolledUp = undated.filter((target) => target.monthly > 0).map((target) => target.categoryId)
+
   const expenses = [
     ...outflows.flatMap((schedule) =>
       planned(schedule, nameOf(schedule, outflows)).map((each) => ({ ...each, categoryIds: paidFrom(schedule) }))

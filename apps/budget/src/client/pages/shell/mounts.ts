@@ -4,6 +4,7 @@ import { Message } from "./update.ts"
 
 const focusFirstField = (element: Element): void => {
   const field = element.querySelector("input")
+
   if (field === null) return
   field.focus()
 }

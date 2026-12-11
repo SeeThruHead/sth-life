@@ -130,6 +130,7 @@ const held = (entry: MonthRollup) =>
 describe("months with nothing recorded yet", () => {
   it("carry what is available forward, start overspent categories at zero, and take overspending once from Ready to Assign", () => {
     const [first] = rollup([month(0, 1000, [line(groceries, 100, -130), line(rent, 200, 0)])])
+
     if (first === undefined) return assert.fail("no rollup")
     const march = carriedTo(first, addMonths(first.month, 2))
 
@@ -152,8 +153,10 @@ describe("months with nothing recorded yet", () => {
     fc.assert(
       fc.property(entries, fc.integer({ min: 1, max: 6 }), (months, gap) => {
         const last = rollup(months).at(-1)
+
         if (last === undefined) return true
         const later = carriedTo(last, addMonths(last.month, gap))
+
         return held(later) === held(last) - last.overspent
       })
     )
@@ -171,6 +174,7 @@ const spent = (
   activity: dollars(cash + onCards.reduce((sum, [, paid]) => sum + paid, 0)),
   onCards: onCards.map(([card, paid]) => ({ card, amount: dollars(paid) }))
 })
+
 const of = (rolled: MonthRollup | undefined, categoryId: CategoryId) =>
   rolled?.categories.find((category) => category.categoryId === categoryId)
 
@@ -184,14 +188,17 @@ describe("credit cards in the month", () => {
   const amex = AccountId.make("01900000-0000-7000-8000-0000000000a2")
   const visaPayment = CategoryId.make("01900000-0000-7000-8000-0000000000b1")
   const amexPayment = CategoryId.make("01900000-0000-7000-8000-0000000000b2")
+
   const cards = [
     { card: visa, payment: visaPayment },
     { card: amex, payment: amexPayment }
   ]
+
   const withCards = (offset: number, inflows: number, categories: MonthEntry["categories"]): MonthEntry => ({
     ...month(offset, inflows, categories),
     cards
   })
+
   it("spending on a card moves what the category covers into the card's payment category", () => {
     const [first] = rollup([withCards(0, 1000, [spent(groceries, 500, 0, [[visa, -120]])])])
 
@@ -302,11 +309,13 @@ describe("budgeting ahead", () => {
       month(november, 5000, [line(groceries, 0, -300)]),
       month(december, 0, [line(rent, 5000, 0)])
     ])
+
     const covered = rollup([
       ...Array.from({ length: 10 }, (_, offset) => month(offset, 0, [])),
       month(november, 5000, [line(groceries, 300, -300)]),
       month(december, 0, [line(rent, 4700, 0)])
     ])
+
     assert.deepStrictEqual(
       [overspent[november]?.readyToAssign, overspent[december]?.readyToAssign],
       [dollars(5000), dollars(-300)]

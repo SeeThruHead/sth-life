@@ -8,12 +8,14 @@ import { balanceSeries, changeAt, combined, owed, trend, valueAt } from "./Balan
 const chequing = AccountId.make("01900000-0000-7000-8000-a00000000001")
 const savings = AccountId.make("01900000-0000-7000-8000-a00000000002")
 const months = ["2026-01", "2026-02", "2026-03"].map((text) => Month.make(text))
+
 const row = (accountId: AccountId, month: string, working: number) => ({
   accountId,
   month: Month.make(month),
   cleared: dollars(working),
   working: dollars(working)
 })
+
 const accounts = [
   { id: chequing, name: "Chequing" },
   { id: savings, name: "Savings" }

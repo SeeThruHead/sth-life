@@ -36,6 +36,7 @@ export const setup = Effect.gen(function* () {
 })
 
 export const RunStatus = Schema.Literals(["running", "waiting", "retrying", "done", "failed"])
+
 export type RunStatus = typeof RunStatus.Type
 
 export const Run = Schema.Struct({
@@ -47,6 +48,7 @@ export const Run = Schema.Struct({
   attempts: Schema.Int,
   last_error: Schema.NullOr(Schema.String)
 })
+
 export type Run = typeof Run.Type
 
 const Ids = Schema.Struct({ id: Schema.String })
@@ -138,6 +140,7 @@ export class WorkflowRepo extends Context.Service<
 
       const step = Effect.fn("WorkflowRepo.step")(function* (runId: string, name: string) {
         const stored = yield* findStep({ runId, step: name })
+
         return Option.map(stored, (found) => found.result)
       }, Effect.orDie)
 
@@ -150,6 +153,7 @@ export class WorkflowRepo extends Context.Service<
 
       const signal = Effect.fn("WorkflowRepo.signal")(function* (key: string) {
         const stored = yield* findSignal(key)
+
         return Option.map(stored, (found) => found.payload)
       }, Effect.orDie)
 

@@ -31,6 +31,7 @@ export const problems = (
     .map(() => `That backup comes from a newer version of ${app}; update the app first`),
   ...Object.entries(contents.tables).flatMap(([table, { columns }]) => {
     const known = current.tables.get(table)
+
     if (known === undefined) return [`That backup has a table this version of ${app} doesn't know: ${table}`]
 
     return columns
@@ -41,17 +42,20 @@ export const problems = (
 
 const reading = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
+
   const names = yield* sql<{ readonly name: string }>`
     SELECT name FROM sqlite_master
     WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != ${migrationsTable}
     ORDER BY name
   `
+
   const tables = yield* Effect.forEach(names, ({ name }) =>
     Effect.map(
       sql.unsafe<{ readonly name: string }>(`PRAGMA table_info(${quoted(name)})`),
       (columns) => [name, columns.map((column) => column.name)] as const
     )
   )
+
   const migrations = yield* sql<{ readonly migration_id: number; readonly name: string }>`
     SELECT migration_id, name FROM ${sql(migrationsTable)} ORDER BY migration_id
   `
@@ -65,6 +69,7 @@ const reading = Effect.gen(function* () {
 const dump = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
   const current = yield* reading
+
   const tables = yield* Effect.forEach([...current.tables], ([table, columns]) =>
     Effect.flatMap(sql.unsafe<Readonly<Record<string, unknown>>>(`SELECT * FROM ${quoted(table)}`), (rows) =>
       Effect.map(
@@ -103,6 +108,7 @@ export const layer = (app: string, restart: Effect.Effect<void>): Layer.Layer<Sn
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       const format = formatOf(app)
+
       const inTransaction = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
         sql
           .withTransaction(effect)
@@ -119,16 +125,19 @@ export const layer = (app: string, restart: Effect.Effect<void>): Layer.Layer<Sn
 
       const restore = Effect.fn("Snapshots.restore")(function* (file: string) {
         const contents = yield* format.read(file)
+
         const restored = yield* inTransaction(
           Effect.gen(function* () {
             const current = yield* reading
             const [first] = problems(app, contents, current)
+
             if (first !== undefined) return yield* unreadable(first)
             yield* replace(contents, current.tables)
 
             return summaryOf(contents)
           })
         )
+
         yield* restart
 
         return restored

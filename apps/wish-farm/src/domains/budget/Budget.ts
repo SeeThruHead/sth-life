@@ -103,6 +103,7 @@ export class Budget extends Context.Service<
 
         const personFor = Effect.fnUntraced(function* (userId: UserId) {
           const found = yield* resolver.subjectOf(userId)
+
           const subject = yield* Effect.fromOption(found).pipe(
             Effect.mapError(() => new BudgetUnavailable({ reason: "that person isn't known here" }))
           )
@@ -130,6 +131,7 @@ export class Budget extends Context.Service<
 
           const stored = yield* repo.connection(userId)
           const connection = yield* Effect.orDie(Effect.fromOption(stored))
+
           return viewOf(connection)
         }, Effect.orDie)
 
@@ -146,6 +148,7 @@ export class Budget extends Context.Service<
 
         const connected = Effect.fnUntraced(function* (userId: UserId) {
           const stored = yield* repo.connection(userId).pipe(Effect.orDie)
+
           return Option.isSome(stored)
         })
 
@@ -154,6 +157,7 @@ export class Budget extends Context.Service<
 
           const person = yield* personFor(userId)
           const latest = yield* source.snapshot(person, since)
+
           return Option.some(latest)
         })
 
@@ -194,6 +198,7 @@ export class Budget extends Context.Service<
           if (!(yield* connected(userId))) return yield* new BudgetUnavailable({ reason: "no budget is connected" })
 
           const person = yield* personFor(userId)
+
           return yield* source.ensureCategory(person, ensuring)
         })
 
@@ -211,11 +216,15 @@ export class Budget extends Context.Service<
 
         const handOver = Effect.fn("Budget.handOver")(function* (userId: UserId) {
           const stored = yield* repo.connection(userId).pipe(Effect.orDie)
+
           if (Option.isNone(stored)) return
+
           if (stored.value.sealedToken === "") return
+
           const token = yield* vault
             .open(stored.value.sealedToken)
             .pipe(Effect.mapError((error) => new BudgetUnavailable({ reason: error.message })))
+
           const person = yield* personFor(userId)
           yield* source.connect(person, token)
           yield* repo.clearToken(userId).pipe(Effect.orDie)

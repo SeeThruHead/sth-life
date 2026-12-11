@@ -72,7 +72,9 @@ const board = (h: HtmlBuilder<Message>, session: Ready): Html =>
 
 const phonePage = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html => {
   if (session.page === "habits") return habits(h, session, false)
+
   if (session.page === "settings") return settings(h, model, session, false)
+
   if (session.page === "progress" || session.page === "board") return progress(h, session)
 
   return today(h, session, false)
@@ -80,7 +82,9 @@ const phonePage = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html 
 
 const deskPage = (h: HtmlBuilder<Message>, model: Model, session: Ready): Html => {
   if (session.page === "today") return Narrow(h, { children: [today(h, session, true)] })
+
   if (session.page === "habits") return habits(h, session, true)
+
   if (session.page === "settings") return settings(h, model, session, true)
 
   return board(h, session)
@@ -139,7 +143,9 @@ const notice = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> => [
 
 const body = (h: HtmlBuilder<Message>, model: Model): Html => {
   const session = model.session
+
   if (session._tag === "Loading") return Centered(h, { title: "habits", children: [] })
+
   if (session._tag === "SignedOut")
     return h.submodel({
       slotId: "auth",

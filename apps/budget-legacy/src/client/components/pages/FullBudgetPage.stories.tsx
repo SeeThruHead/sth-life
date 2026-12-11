@@ -14,6 +14,7 @@ const meta: Meta = {
   title: "Full Pages/Budget",
   parameters: { layout: "fullscreen" }
 }
+
 export default meta
 
 type Story = StoryObj

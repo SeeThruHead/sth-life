@@ -35,16 +35,21 @@ describe("what a screen reads from the person's store", () => {
       const user = yield* signedIn
       const run = asActor(user)
       yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
       const chequing = yield* Configuration.openAccount
         .run({ name: AccountName.make("Chequing"), kind: "checking", onBudget: true })
         .pipe(run)
+
       const savings = yield* Configuration.openAccount
         .run({ name: AccountName.make("Savings"), kind: "savings", onBudget: true })
         .pipe(run)
+
       const bills = yield* Configuration.addGroup.run({ name: GroupName.make("Bills") }).pipe(run)
+
       const groceries = yield* Configuration.addCategory
         .run({ groupId: bills.id, name: CategoryName.make("Groceries") })
         .pipe(run)
+
       const costco = yield* Transactions.addPayee.run({ name: Payee.make("Costco") }).pipe(run)
       yield* Transactions.recordTransaction
         .run({

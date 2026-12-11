@@ -44,4 +44,5 @@ export const Message = defineMessageUnion({
   BudgetRefreshed: { refreshed: Refreshed },
   BudgetDisconnected: {}
 })
+
 export type Message = typeof Message.Type

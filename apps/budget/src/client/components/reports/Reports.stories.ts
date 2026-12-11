@@ -12,6 +12,7 @@ type Context = { readonly globals: Globals }
 
 const rowNamed = (canvasElement: HTMLElement, name: string) => {
   const found = within(canvasElement).getByRole("rowheader", { name }).closest("tr")
+
   if (!(found instanceof HTMLElement)) throw new Error(`no row ${name}`)
 
   return within(found)
@@ -19,6 +20,7 @@ const rowNamed = (canvasElement: HTMLElement, name: string) => {
 
 const lineOf = (canvasElement: HTMLElement, key: string) => {
   const found = canvasElement.querySelector(`[data-line="${key}"]`)
+
   if (!(found instanceof HTMLElement)) throw new Error(`no line ${key}`)
 
   return within(found)
@@ -57,6 +59,7 @@ export const IncomeExpensePhone: StoryObj = {
   play: async ({ canvas, canvasElement }) => {
     await canvas.findByRole("table", { name: "Income vs expense" })
     const frame = canvasElement.querySelector("table")?.parentElement
+
     if (!(frame instanceof HTMLElement)) throw new Error("no frame")
     await expect(frame.scrollWidth).toBeGreaterThan(frame.clientWidth)
     await expect(getComputedStyle(frame).overflowX).toBe("auto")
@@ -100,8 +103,10 @@ export const NetWorthPhone: StoryObj = {
   play: async ({ canvas, canvasElement }) => {
     await canvas.findByRole("region", { name: "Net worth" })
     const chart = canvasElement.querySelector("svg[role=img]")
+
     if (!(chart instanceof SVGElement)) throw new Error("no chart")
     const frame = chart.parentElement
+
     if (!(frame instanceof HTMLElement)) throw new Error("no frame")
     await expect(chart.getBoundingClientRect().width).toBeLessThanOrEqual(frame.getBoundingClientRect().width)
   }
@@ -204,10 +209,12 @@ const monthLabelsFit = async (region: HTMLElement) => {
   const strip = within(within(region).getByRole("group", { name: "Months" }))
   const buttons = strip.getAllByRole("button")
   await expect(buttons).toHaveLength(24)
+
   const labels = buttons
     .map((button) => button.querySelector("span"))
     .filter((label): label is HTMLSpanElement => label !== null && label.textContent !== "")
     .map((label) => label.getBoundingClientRect())
+
   const edges = within(region).getByRole("group", { name: "Months" }).getBoundingClientRect()
   await expect(labels).toHaveLength(8)
   await expect(labels.every((label) => label.left >= edges.left - 1 && label.right <= edges.right + 1)).toBe(true)

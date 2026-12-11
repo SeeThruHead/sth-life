@@ -70,6 +70,7 @@ const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 
 const ordinal = (day: number): string => {
   const tens = day % 100
+
   if (tens >= 11 && tens <= 13) return `${day}th`
   const suffix = ["th", "st", "nd", "rd"][day % 10] ?? "th"
 

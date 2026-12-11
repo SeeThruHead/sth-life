@@ -355,6 +355,7 @@ type Copying = NonNullable<YnabCopy["copy"]>
 
 const syncLine = (copy: Copying, timeZone: string): string => {
   if (copy.error !== null) return `The last sync failed: ${copy.error}`
+
   if (copy.syncedAt === null) return "Waiting for the first sync"
 
   return `Synced ${momentText(copy.syncedAt, timeZone)}, and every hour`
@@ -364,6 +365,7 @@ const auditRows = (h: HtmlBuilder<Message>, copy: Copying): ReadonlyArray<Html> 
   if (copy.audit === null) return []
   const { differences } = copy.audit
   const month = ` for ${monthTitle(copy.audit.month)}`
+
   if (differences.length === 0)
     return [
       SettingRow(h, {
@@ -417,7 +419,9 @@ const elsewhere = (h: HtmlBuilder<Message>, name: string): ReadonlyArray<Html> =
 
 const ynabRows = (h: HtmlBuilder<Message>, props: Props): ReadonlyArray<Html> => {
   if (props.copyPlace._tag === "Elsewhere") return elsewhere(h, props.copyPlace.name)
+
   if (props.ynab.copy !== null) return copying(h, props, props.ynab.copy)
+
   if (props.ynab.connected === null) return notConnected(h, props)
 
   return notStarted(h, props, props.ynab.connected)

@@ -8,6 +8,7 @@ import { ciReporter } from "./CiReporter.ts"
 describe("ciReporter", () => {
   it("writes every test's outcome, flaky passes and files that failed to load", async () => {
     const path = join(mkdtempSync(join(tmpdir(), "ci-reporter-")), "vitest", "app.test.pure.json")
+
     const vitest = await createVitest("test", {
       root: new URL("../fixtures/run", import.meta.url).pathname,
       config: false,
@@ -17,6 +18,7 @@ describe("ciReporter", () => {
       coverage: { enabled: false },
       reporters: [ciReporter(path, { app: "app", task: "test", suite: "pure" })]
     })
+
     await vitest.start()
     await vitest.close()
     const report = JSON.parse(readFileSync(path, "utf8"))

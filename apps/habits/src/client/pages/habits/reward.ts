@@ -7,6 +7,7 @@ import { AmountInput, dollarsOf, money } from "@sth-life/habits-domain/rewards/A
 export const rewardForm = Form.make({ amount: AmountInput })
 
 export const RewardDraft = Schema.Struct({ amount: Form.Text, rewardId: Schema.NullOr(RewardId) })
+
 export type RewardDraft = typeof RewardDraft.Type
 
 export const suggested = "100"
@@ -55,9 +56,12 @@ export const rewardState = (
   draft: Option.Option<RewardDraft>
 ): RewardState | null => {
   if (rewards === null) return null
+
   if (rewards.unavailable !== null) return { _tag: "Unavailable", reason: rewards.unavailable }
+
   if (Option.isSome(draft)) return { _tag: "Editing", draft: draft.value }
   const reward = rewards.rewards.find((each) => each.habitId === habitId)
+
   if (reward === undefined) return { _tag: "Off" }
 
   return { _tag: "On", reward, amount: money(reward.amount), weeks: reward.weeks.map(weekLine) }

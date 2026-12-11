@@ -16,6 +16,7 @@ export const FocusInput = Mount.define("FocusInput", {
 
 const focusFirst = (element: Element): void => {
   const control = element.querySelector("select, button")
+
   if (!(control instanceof HTMLElement)) return
   control.focus({ preventScroll: true })
 }

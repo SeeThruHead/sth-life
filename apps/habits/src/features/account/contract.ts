@@ -9,6 +9,7 @@ export const ProfileView = Schema.Struct({
   today: Day,
   tokens: Schema.Array(ApiTokenSummary)
 })
+
 export type ProfileView = typeof ProfileView.Type
 
 export const GetProfile = Action.query("GetProfile", {

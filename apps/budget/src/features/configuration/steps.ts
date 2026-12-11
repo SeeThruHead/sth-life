@@ -67,11 +67,13 @@ const paymentCategoryFor = Effect.fnUntraced(function* (account: Account) {
   const actor = yield* Actor
   const configuration = yield* Configuration
   const transactions = yield* Transactions
+
   const category = yield* configuration.addInGroupNamed(
     actor.userId,
     cardPaymentsGroup,
     CategoryName.make(account.name.slice(0, 50))
   )
+
   yield* transactions.openCard(actor.userId, account.id, category.id)
 })
 
@@ -79,14 +81,18 @@ export const openAccount = Effect.fnUntraced(function* (input: Action.Input<type
   const actor = yield* Actor
   const configuration = yield* Configuration
   const transactions = yield* Transactions
+
   const account = yield* configuration.openAccount(actor.userId, {
     name: input.name,
     kind: input.kind,
     onBudget: input.onBudget
   })
+
   const card = input.kind === "credit_card" && input.onBudget
+
   if (card) yield* paymentCategoryFor(account)
   const balance = input.balance ?? 0
+
   if (balance === 0) return account
   const setup = yield* configuration.setup(actor.userId)
   const today = yield* (yield* Today).of(actor.userId)
@@ -107,6 +113,7 @@ export const closeAccount = Effect.fnUntraced(function* (input: Action.Input<typ
   const transactions = yield* Transactions
   yield* configuration.requireOpenAccount(actor.userId, input.accountId)
   const balance = yield* transactions.working(actor.userId, input.accountId)
+
   if (balance !== 0) return yield* new AccountNotEmpty({ accountId: input.accountId, balance })
 
   return yield* configuration.setAccountClosed(actor.userId, input.accountId, true)

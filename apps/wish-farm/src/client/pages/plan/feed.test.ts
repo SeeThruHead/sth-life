@@ -95,6 +95,7 @@ describe("the Wish Farm timeline", () => {
         }
       ]
     }
+
     const entries = onDay(feedOf(rushed, Sample.forecastFor(rushed)), day("2026-11-13"))
 
     expect(entries.map((entry) => entry._tag)).toEqual(["Payday", "Missed"])
@@ -113,12 +114,14 @@ describe("the Wish Farm timeline", () => {
     ).filter((entry) => entry._tag === "Ends")
 
     expect(ended.map((entry) => entry._tag === "Ends" && entry.label)).toEqual(["Consumer proposal", "Car"])
+
     const gymOnce = stillWaiting({
       ...Sample.plan,
       expenses: Sample.plan.expenses.map((expense) =>
         expense.name === "Gym" ? { ...expense, cadence: { _tag: "Once" as const, day: day("2027-07-15") } } : expense
       )
     })
+
     expect(
       feedOf(gymOnce, Sample.forecastFor(gymOnce)).find((entry) => entry._tag === "Ends" && entry.label === "Gym")
     ).toMatchObject({ every: null })
@@ -128,11 +131,13 @@ describe("the Wish Farm timeline", () => {
 describe("where the timeline ends", () => {
   it("ends on the day the last wish is funded, and runs on while a wish is still waiting", () => {
     const forecast = Sample.forecastFor()
+
     const last =
       forecast.funded
         .map((each) => each.day)
         .toSorted()
         .at(-1) ?? ""
+
     const big = {
       ...Sample.plan,
       wishes: [
@@ -163,6 +168,7 @@ describe("paychecks and other income", () => {
       amounts: [{ from: day("2026-01-01"), amount: dollars(192.34) }] as const,
       startsOn: day("2026-01-01")
     }
+
     const withJoon = { ...Sample.plan, incomes: [gig] }
     const entries = feedOf(withJoon, Sample.forecastFor(withJoon))
 
@@ -176,6 +182,7 @@ describe("paychecks and other income", () => {
 
   it("with no regular income, nothing starts a pay period", () => {
     const lumpsOnly = { ...Sample.plan, schedule: null }
+
     const paydays = feedOf(lumpsOnly, Sample.forecastFor(lumpsOnly)).flatMap((entry) =>
       entry._tag === "Payday" ? [entry.expenses] : []
     )

@@ -247,6 +247,7 @@ describe("a budget turned into a plan", () => {
       { categoryId: "c-coffee", balance: dollars(20) },
       { categoryId: "c-unplanned", balance: dollars(50) }
     ]
+
     const pulled = planFrom({ ...snapshot, held }, day("2026-10-24"), new Set(["c-fun"]))
 
     expect(pulled.held).toEqual([
@@ -371,6 +372,7 @@ describe("a budget turned into a plan", () => {
       accountId: "a1",
       payeeId: null
     })
+
     const plan = planFrom(
       {
         cash: signedDollars(0),

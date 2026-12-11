@@ -9,6 +9,7 @@ export const OidcConfig = Schema.Struct({
   clientSecret: Schema.Redacted(Schema.NonEmptyString),
   redirectUri: Schema.URL
 })
+
 export type OidcConfig = typeof OidcConfig.Type
 
 export class OidcError extends Schema.TaggedError<OidcError, { readonly brand: unique symbol }>()("OidcError", {
@@ -24,6 +25,7 @@ const failed = () => new OidcError({ message: "Pocket ID login failed. Please st
 const random = Effect.gen(function* () {
   const secure = yield* SecureRandom.SecureRandom
   const bytes = yield* secure.randomBytes(32)
+
   return Base64Url.encode(bytes)
 })
 
@@ -46,6 +48,7 @@ export class Oidc extends Context.Service<
       Effect.gen(function* () {
         const pending = yield* Ref.make(HashMap.empty<string, Attempt>())
         const context = yield* Effect.context<SecureRandom.SecureRandom | Digest.Digest>()
+
         const discovery = yield* Effect.tryPromise({
           try: () =>
             client.discovery(config.issuer, config.clientId, Redacted.value(config.clientSecret), undefined, {
@@ -71,6 +74,7 @@ export class Oidc extends Context.Service<
               { verifier, nonce, expiresAt: now + 600_000 }
             )
           )
+
           const url = client.buildAuthorizationUrl(provider, {
             redirect_uri: config.redirectUri.href,
             scope: "openid profile",
@@ -79,6 +83,7 @@ export class Oidc extends Context.Service<
             state,
             nonce
           })
+
           return { state, url: url.href }
         }).pipe(Effect.provideContext(context), Effect.withSpan("Oidc.begin"))
 
@@ -87,10 +92,13 @@ export class Oidc extends Context.Service<
             pending,
             (attempts) => [HashMap.get(attempts, state), HashMap.remove(attempts, state)] as const
           )
+
           if (Option.isNone(attempt)) return yield* failed()
           const now = yield* Clock.currentTimeMillis
+
           if (attempt.value.expiresAt <= now) return yield* failed()
           const provider = yield* discovery
+
           const tokens = yield* Effect.tryPromise({
             try: () =>
               client.authorizationCodeGrant(provider, callbackUrl, {
@@ -101,7 +109,9 @@ export class Oidc extends Context.Service<
               }),
             catch: failed
           })
+
           const claims = yield* Schema.decodeUnknownEffect(Claims)(tokens.claims()).pipe(Effect.mapError(failed))
+
           return { subject: `${config.issuer.href}|${claims.sub}`, displayName: claims.name }
         })
 

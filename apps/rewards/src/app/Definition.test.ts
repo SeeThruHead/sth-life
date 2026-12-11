@@ -34,6 +34,7 @@ const shane = Internal.Person.make("https://id.example/|shane")
 
 const holdFor = (person: string, amount: number) => {
   if (person.includes("refused")) return Effect.fail(new WishFarmRefused({ reason: "no budget is connected" }))
+
   if (person.includes("down")) return Effect.die("Wish Farm broke")
 
   return Effect.succeed({ held: amount, wishName: "Tablet" })
@@ -109,6 +110,7 @@ describe("the rewards unit", () => {
     Effect.gen(function* () {
       const world = yield* Ref.make<World>(calm)
       const context = yield* Effect.context<Layer.Success<typeof busFor>>()
+
       const { handler, dispose } = HttpRouter.toWebHandler(
         unitWith(fakePeers(world), "10 millis").pipe(
           Layer.provide([
@@ -120,13 +122,17 @@ describe("the rewards unit", () => {
         ),
         { disableLogger: true }
       )
+
       yield* Effect.addFinalizer(() => Effect.promise(dispose))
+
       const health = yield* Effect.promise(() =>
         handler(new Request("http://rewards.test/healthz")).then((answer) => answer.text())
       )
+
       const client = yield* Internal.client("rewards", RewardsApi).pipe(
         Effect.provide([through(handler), settings("rewards=http://rewards.test")])
       )
+
       const reward = yield* client.StartReward({
         person: shane,
         habitId: "h-gym",
@@ -134,10 +140,13 @@ describe("the rewards unit", () => {
         amount: Cents.make(10000),
         today: Day.make("2026-10-28")
       })
+
       const bus = yield* Bus
+
       const weeks = Effect.map(client.GetOverview({ person: shane }), (overview) =>
         (overview.rewards[0]?.weeks ?? []).map((week) => week.state).join(",")
       )
+
       yield* weeks.pipe(
         Effect.repeat({ schedule: Schedule.spaced("10 millis"), until: (states) => states === "waiting" }),
         Effect.timeout("5 seconds")
@@ -150,6 +159,7 @@ describe("the rewards unit", () => {
           at: "2026-11-02T07:00:00.000Z"
         }
       ])
+
       const settled = yield* weeks.pipe(
         Effect.repeat({ schedule: Schedule.spaced("10 millis"), until: (states) => states === "waiting,treat" }),
         Effect.timeout("5 seconds")

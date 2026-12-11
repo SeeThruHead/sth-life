@@ -129,6 +129,7 @@ const lines: ReadonlyArray<Line> = [
 
 const assignmentOf = (line: Line): Assignment => {
   if (line.category !== null) return { _tag: "Category", categoryId: categoryId(line.category) }
+
   if (line.transfer !== undefined) return { _tag: "Transfer", accountId: accountId(line.transfer) }
 
   return line.inflow === true ? { _tag: "ReadyToAssign" } : { _tag: "None" }

@@ -38,6 +38,7 @@ const page = {
 }
 
 const rows = rowsOf(page, initial)
+
 const data = {
   rows,
   accounts: SampleAccounts.accounts,
@@ -53,6 +54,7 @@ const run = (messages: ReadonlyArray<Message>, model: Model = initial): Return =
 
 const byPayee = (payee: string): Transaction => {
   const found = rows.find((row) => row.payee === payee)
+
   if (found === undefined) throw new Error(`no ${payee}`)
 
   return found
@@ -67,11 +69,14 @@ describe("account page", () => {
     const one = run([Message.ClickedRow({ transactionId: netflix.id })]).model
     expect(one.selected).toEqual([netflix.id])
     expect(Option.isSome(run([Message.ClickedRow({ transactionId: netflix.id })], one).model.editing)).toBe(true)
+
     const range = run(
       [Message.HeldKey({ key: "shift", held: true }), Message.ClickedRow({ transactionId: shell.id })],
       one
     ).model
+
     expect(range.selected).toHaveLength(2)
+
     const toggled = run(
       [
         Message.HeldKey({ key: "shift", held: false }),
@@ -80,11 +85,14 @@ describe("account page", () => {
       ],
       range
     ).model
+
     expect(toggled.selected).toEqual([shell.id])
+
     const plain = run(
       [Message.HeldKey({ key: "toggle", held: false }), Message.ClickedRow({ transactionId: hydro.id })],
       toggled
     )
+
     expect(plain.model.selected).toEqual([hydro.id])
     expect(run([Message.CheckedRow({ transactionId: hydro.id })], plain.model).model.selected).toEqual([])
     expect(run([Message.CheckedAll()]).model.selected).toHaveLength(rows.length)
@@ -103,13 +111,16 @@ describe("account page", () => {
       Message.CheckedRow({ transactionId: netflix.id }),
       Message.CheckedRow({ transactionId: shell.id })
     ]).model
+
     const open = run([Message.OpenedMenu({ transactionId: shell.id, x: 10, y: 20 })], selected).model
     expect(open.selected).toEqual([netflix.id, shell.id])
     const elsewhere = run([Message.OpenedMenu({ transactionId: hydro.id, x: 1, y: 2 })], selected).model
     expect(elsewhere.selected).toEqual([hydro.id])
     const ids = [netflix.id, shell.id]
+
     const press = (action: Parameters<typeof Message.PressedMenu>[0]["action"]) =>
       run([Message.PressedMenu({ action })], open)
+
     expect(press({ _tag: "Cleared" }).outMessage).toEqual(
       OutMessage.SetCleared({ transactionIds: ids, cleared: "cleared" })
     )
@@ -130,6 +141,7 @@ describe("account page", () => {
     expect(deleted.outMessage).toEqual(OutMessage.Delete({ transactionIds: ids }))
     expect(deleted.model.selected).toEqual([])
     expect(press({ _tag: "Memo" }).outMessage).toBeUndefined()
+
     const memo = run(
       [
         Message.ChoseSubmenu({ submenu: "memo" }),
@@ -138,6 +150,7 @@ describe("account page", () => {
       ],
       open
     )
+
     expect(memo.outMessage).toEqual(OutMessage.EditMemo({ transactionIds: ids, memo: Memo.make("Hi") }))
     expect(memo.model.menu).toEqual(Option.none())
     expect(run([Message.ClosedMenu()], open).model.menu).toEqual(Option.none())
@@ -148,12 +161,15 @@ describe("account page", () => {
 
   it("adding and editing a transaction checks the date, and saving another starts a fresh row", () => {
     const adding = run([Message.StartedAdding()]).model
+
     const bad = run(
       [Message.GotEditor({ message: EditorMessage.TypedDate({ text: "" }) }), Message.SavedEdit({ andAnother: false })],
       adding
     )
+
     expect(bad.outMessage).toBeUndefined()
     expect(Option.map(bad.model.editing, (draft) => draft.date._tag)).toEqual(Option.some("Invalid"))
+
     const good = run(
       [
         Message.GotEditor({ message: EditorMessage.TypedDate({ text: "2026-02-16" }) }),
@@ -165,6 +181,7 @@ describe("account page", () => {
       ],
       bad.model
     )
+
     expect(good.outMessage).toEqual(
       OutMessage.Save({
         transactionId: Option.none(),
@@ -244,6 +261,7 @@ describe("account props", () => {
     })
     expect(rowsOf(page, { ...initial, search: "GROCERIES" }).map((row) => row.payee)).toEqual(["Loblaws", "Costco"])
     expect(rowsOf(page, { ...initial, search: "rent" }).map((row) => row.payee)).toEqual(["Landlord Properties"])
+
     const unknown = {
       ...page,
       transactions: [
@@ -254,6 +272,7 @@ describe("account props", () => {
         }
       ]
     }
+
     expect(shownFrom(unknown, initial).lines[0]).toMatchObject({
       row: { payee: "—", category: { _tag: "Name", text: "Unknown Category" } }
     })
@@ -312,19 +331,23 @@ describe("transaction editor", () => {
     const draft = draftOf(netflix, SampleAccounts.accounts)
     const inflow = edited(draft, EditorMessage.TypedInflow({ text: "5" }))
     expect([inflow.inflow, inflow.outflow]).toEqual(["5", ""])
+
     const transfer = submitted(
       edited(draft, EditorMessage.TypedPayee({ text: "Transfer: Visa" })),
       SampleAccounts.accounts,
       today
     )
+
     expect(Option.map(transfer.saving, (saving) => saving.assignment)).toEqual(
       Option.some({ _tag: "Transfer", accountId: SampleAccounts.accountId(3) })
     )
+
     const relative = submitted(
       edited(draft, EditorMessage.TypedOutflow({ text: "+2" })),
       SampleAccounts.accounts,
       today
     )
+
     expect(Option.map(relative.saving, (saving) => saving.amount)).toEqual(Option.some(dollars(-17.99)))
     const nonsense = submitted({ ...draft, outflow: "/0" }, SampleAccounts.accounts, today)
     expect(Option.map(nonsense.saving, (saving) => saving.amount)).toEqual(Option.some(dollars(-15.99)))
@@ -360,6 +383,7 @@ describe("choosing a category in the editor", () => {
 
   it("Tab or Enter takes the top match of what was typed by the time the key arrives, for the transaction or a split line", () => {
     const adding = run([Message.StartedAdding()]).model
+
     const typed = run(
       [
         Message.GotEditor({ message: EditorMessage.OpenedPicker({ line: null }) }),
@@ -368,6 +392,7 @@ describe("choosing a category in the editor", () => {
       ],
       adding
     ).model
+
     const nothing = run(
       [
         Message.GotEditor({ message: EditorMessage.OpenedPicker({ line: null }) }),
@@ -375,6 +400,7 @@ describe("choosing a category in the editor", () => {
       ],
       adding
     ).model
+
     const line = run(
       [
         Message.GotEditor({ message: EditorMessage.OpenedSplit() }),
@@ -385,6 +411,7 @@ describe("choosing a category in the editor", () => {
       ],
       adding
     ).model
+
     const coffee = editorView(page, { ...newDraft(today), picking: { line: null, query: "coff" } }).pickerGroups[0]
       ?.items[0]?.value
 
@@ -447,6 +474,7 @@ describe("the register's page from the budget", () => {
       month: SampleBudget.february,
       today: Day.make("2026-02-15")
     }
+
     const accountId = SampleAccounts.accountId(1)
 
     expect(pageFrom(source, { _tag: "Account", accountId }).accountId).toEqual(Option.some(accountId))
@@ -457,11 +485,13 @@ describe("the register's page from the budget", () => {
 describe("deleting from the editor", () => {
   it("deletes the transaction being edited and closes the editor, and does nothing while adding", () => {
     const transactionId = rows[0]?.id ?? TransactionId.make("01900000-0000-7000-8000-0000000000ff")
+
     const editing = update(
       update(initial, Message.ClickedRow({ transactionId }), data).model,
       Message.ClickedRow({ transactionId }),
       data
     ).model
+
     const deleted = update(editing, Message.DeletedEdit(), data)
     const adding = update(update(initial, Message.StartedAdding(), data).model, Message.DeletedEdit(), data)
 
@@ -488,6 +518,7 @@ describe("repeating and entering schedules", () => {
       Message.GotEditor({ message: EditorMessage.TypedDate({ text: "2026-02-16" }) }),
       Message.SavedEdit({ andAnother: false })
     ])
+
     const scheduleId = SampleAccounts.scheduleId(1)
 
     expect(repeating.outMessage).toMatchObject({ _tag: "Save", repeat: "monthly" })
@@ -506,11 +537,13 @@ describe("repeating and entering schedules", () => {
     ])
     expect(shownFrom({ ...page, accountId: Option.none() }, initial).scheduled).toHaveLength(1)
     expect(shownFrom({ ...page, accountId: Option.some(SampleAccounts.accountId(2)) }, initial).scheduled).toEqual([])
+
     const income = SampleAccounts.scheduled.map((upcoming) => ({
       ...upcoming,
       payee: Payee.make(""),
       amount: dollars(2500)
     }))
+
     expect(shownFrom({ ...page, scheduled: income }, initial).scheduled).toMatchObject([
       { payee: "—", outflow: "", inflow: "$2,500.00" }
     ])
@@ -527,10 +560,12 @@ describe("reconciling the account", () => {
     expect(yes.model.reconciling).toEqual(Option.none())
 
     const entering = run([Message.AnsweredReconcile({ matches: false })], asked.model).model
+
     const bad = run(
       [Message.TypedBalance({ text: "abc" }), Message.LeftBalance(), Message.FinishedReconcile()],
       entering
     )
+
     expect(bad.outMessage).toBeUndefined()
     expect(reconcileView(page, bad.model)).toMatchObject(Option.some({ _tag: "Entering", adjustment: null }))
     const typed = run([Message.TypedBalance({ text: "4,000" })], entering).model
@@ -561,6 +596,7 @@ const draft = (state: Return) => Option.getOrThrow(state.model.editing)
 describe("splitting in the editor", () => {
   const groceries = SampleBudget.categoryId(7)
   const fuel = SampleBudget.categoryId(8)
+
   const splitting = [
     Message.StartedAdding(),
     editor(EditorMessage.TypedDate({ text: "2026-02-15" })),
@@ -582,12 +618,14 @@ describe("splitting in the editor", () => {
       ],
       true
     ])
+
     const again = draft(
       run(
         [editor(EditorMessage.ChoseCategory({ key: "ready" })), editor(EditorMessage.ChoseCategory({ key: "split" }))],
         run(splitting).model
       )
     )
+
     expect(again.lines.map((line) => line.outflow)).toEqual(["150.00", ""])
   })
 
@@ -598,6 +636,7 @@ describe("splitting in the editor", () => {
       "The split lines must add up to the transaction's amount"
     ])
     expect(run([Message.SavedEdit({ andAnother: false })], short.model).outMessage).toBeUndefined()
+
     const balanced = run(
       [
         editor(EditorMessage.TypedLineOutflow({ index: 1, text: "50.00" })),
@@ -606,6 +645,7 @@ describe("splitting in the editor", () => {
       ],
       short.model
     )
+
     expect([draft(balanced).splitOpen, draft(balanced).splitError]).toEqual([false, null])
     expect(run([Message.SavedEdit({ andAnother: false })], balanced.model).outMessage).toMatchObject({
       assignment: {
@@ -630,6 +670,7 @@ describe("splitting in the editor", () => {
         editor(EditorMessage.OpenedSplit())
       ])
     )
+
     expect(changed.lines.map((line) => [line.category, line.outflow, line.inflow])).toEqual([
       [`category:${groceries}`, "100.00", ""],
       ["ready", "", "5"]
@@ -671,6 +712,7 @@ describe("splitting in the editor", () => {
       { category: "Category", inflow: "$1.00" },
       { category: "Inflow: Ready to Assign", outflow: "$1.00" }
     ])
+
     const split: Transaction = {
       ...netflix,
       assignment: {
@@ -682,6 +724,7 @@ describe("splitting in the editor", () => {
         ]
       }
     }
+
     const shown = shownFrom({ ...page, transactions: [split] }, initial).lines
     expect(shown.flatMap((line) => (line._tag === "Row" ? line.row.splits : []))).toMatchObject([
       { memo: "food", outflow: "$10.00", inflow: "" },
@@ -737,10 +780,12 @@ describe("split rows in the register", () => {
     const hidden = run([Message.ToggledSplit({ transactionId: netflix.id })]).model
     expect(hidden.closedSplits).toEqual([netflix.id])
     expect(run([Message.ToggledSplit({ transactionId: netflix.id })], hidden).model.closedSplits).toEqual([])
+
     const inflow = {
       ...page,
       scheduled: page.scheduled.map((upcoming) => ({ ...upcoming, assignment: { _tag: "ReadyToAssign" as const } }))
     }
+
     expect(shownFrom(inflow, initial).scheduled.map((view) => view.category)).toContain("Inflow: Ready to Assign")
   })
 })

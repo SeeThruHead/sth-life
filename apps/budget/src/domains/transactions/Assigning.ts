@@ -7,6 +7,7 @@ import { Budgeted } from "./Ledger.ts"
 export { Budgeted }
 
 const operators = ["+", "-", "*", "/"] as const
+
 type Operator = (typeof operators)[number]
 
 const isOperator = (text: string): text is Operator => operators.some((operator) => operator === text)
@@ -37,8 +38,10 @@ const relative = (operator: Operator, rest: string, current: Milliunits): Option
 
 export const assignedFrom = (text: string, current: Milliunits): Option.Option<Milliunits> => {
   const trimmed = text.trim()
+
   if (trimmed === "") return Option.some(milliunits(0))
   const first = trimmed.slice(0, 1)
+
   if (isOperator(first)) return relative(first, trimmed.slice(1), current)
 
   return Option.map(amountOf(trimmed), (dollars) => milliunits(dollars * 1000))
@@ -46,7 +49,9 @@ export const assignedFrom = (text: string, current: Milliunits): Option.Option<M
 
 const kept = (typed: string, character: string): boolean => {
   if (/\d/.test(character)) return true
+
   if (typed === "" && isOperator(character)) return true
+
   if (character === ".") return !typed.includes(".")
 
   return character === " " && isOperator(typed) && typed.length === 1
@@ -56,12 +61,14 @@ export const typedAmount = (raw: string): string =>
   raw.split("").reduce((typed, character) => (kept(typed, character) ? `${typed}${character}` : typed), "")
 
 export const KeypadKey = Schema.Literals(["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "+", "-", "back"])
+
 export type KeypadKey = typeof KeypadKey.Type
 
 export const pressedKey = (text: string, key: KeypadKey): string =>
   key === "back" ? text.slice(0, -1) : typedAmount(`${text}${key}`)
 
 export const MovedAmount = Milliunits.check(Schema.isGreaterThan(0, { message: "Move more than zero" }))
+
 export type MovedAmount = typeof MovedAmount.Type
 
 export class MoveToItself extends Schema.TaggedError<MoveToItself, { readonly brand: unique symbol }>()(
@@ -102,6 +109,7 @@ export const coverMoves = (
   shortfalls.reduce<Covering>(
     (covering, shortfall) => {
       const amount = Math.min(covering.left, shortfall.short)
+
       if (amount <= 0) return covering
 
       return {
@@ -126,6 +134,7 @@ export type LaterLine = {
 }
 
 export const Held = Schema.Struct({ month: Month, categoryId: CategoryId, has: Milliunits })
+
 export type Held = typeof Held.Type
 
 const lowestFrom = (lines: ReadonlyArray<LaterLine>, line: LaterLine): number =>

@@ -11,7 +11,9 @@ const quickFiltersMeta: Meta<typeof BudgetQuickFilters> = {
   component: BudgetQuickFilters,
   tags: ["autodocs"]
 }
+
 export default quickFiltersMeta
+
 type QuickFiltersStory = StoryObj<typeof BudgetQuickFilters>
 
 export const AllStates: QuickFiltersStory = {
@@ -63,6 +65,7 @@ export const AllStates: QuickFiltersStory = {
 export const CategoryFilterBarDefault = {
   render: () => {
     const [search, setSearch] = useState("")
+
     return <BudgetCategoryFilterBar searchQuery={search} onSearchChange={setSearch} onAddGroup={fn()} />
   }
 }
@@ -70,6 +73,7 @@ export const CategoryFilterBarDefault = {
 export const CategoryFilterBarWithUndoRedo = {
   render: () => {
     const [search, setSearch] = useState("")
+
     return (
       <BudgetCategoryFilterBar
         searchQuery={search}
@@ -87,6 +91,7 @@ export const CategoryFilterBarWithUndoRedo = {
 export const CategoryFilterBarWithSearch = {
   render: () => {
     const [search, setSearch] = useState("groceries")
+
     return <BudgetCategoryFilterBar searchQuery={search} onSearchChange={setSearch} onAddGroup={fn()} />
   }
 }
@@ -97,6 +102,7 @@ export const CombinedDefault = {
   render: () => {
     const [filter, setFilter] = useState("all")
     const [search, setSearch] = useState("")
+
     return (
       <BudgetFilterBar
         filter={filter}
@@ -113,6 +119,7 @@ export const CombinedWithUndoRedo = {
   render: () => {
     const [filter, setFilter] = useState("all")
     const [search, setSearch] = useState("")
+
     return (
       <BudgetFilterBar
         filter={filter}

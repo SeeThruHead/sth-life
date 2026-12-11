@@ -35,6 +35,7 @@ describe("account handlers", () => {
       const preferences = yield* updatePreferences
         .run({ appearance: { look: "crisp", palette: "tide", mode: "dark" } })
         .pipe(run)
+
       yield* revokeApiToken.run({ tokenId: created.token.id }).pipe(run)
       const again = yield* revokeApiToken.run({ tokenId: created.token.id }).pipe(run, Effect.flip)
 

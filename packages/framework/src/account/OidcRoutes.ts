@@ -7,6 +7,7 @@ import { Oidc } from "../Oidc.ts"
 import type { CookiePolicy } from "./AccountRoutes.ts"
 
 const Claims = Schema.Struct({ subject: Subject, displayName: DisplayName })
+
 const cookieOptions = (policy: CookiePolicy) =>
   ({
     httpOnly: true,
@@ -20,6 +21,7 @@ const login = Effect.fn("OidcRoutes.login")(function* (policy: CookiePolicy) {
   const oidc = yield* Oidc
   const cookies = yield* SessionCookie
   const attempt = yield* oidc.begin
+
   return yield* HttpServerResponse.redirect(attempt.url).pipe(
     HttpServerResponse.setCookie(cookies.loginAttempt, attempt.state, cookieOptions(policy))
   )
@@ -29,14 +31,17 @@ const callback = Effect.fn("OidcRoutes.callback")(function* (policy: CookiePolic
   const request = yield* HttpServerRequest.HttpServerRequest
   const oidc = yield* Oidc
   const cookies = yield* SessionCookie
+
   const cookie = Headers.get(request.headers, "cookie").pipe(
     Option.flatMap((header) => Option.fromNullishOr(Cookies.parseHeader(header)[cookies.loginAttempt]))
   )
+
   if (Option.isNone(cookie)) return HttpServerResponse.text("Login expired. Please start again.", { status: 400 })
   const url = new URL(request.url, redirectUri)
   const claims = yield* oidc.complete(cookie.value, url)
   const input = yield* Schema.decodeEffect(Claims)(claims)
   const secret = yield* Sessions.oidcLogin(input)
+
   return yield* HttpServerResponse.redirect("/").pipe(
     HttpServerResponse.setCookie(cookies.name, secret, {
       httpOnly: true,

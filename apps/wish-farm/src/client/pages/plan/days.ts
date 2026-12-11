@@ -24,7 +24,9 @@ const eventsOf = (entry: Entry): ReadonlyArray<DayEvent> => {
       })),
       ...entry.shares.map(shareEvent)
     ]
+
   if (entry._tag === "Saved") return entry.shares.map(shareEvent)
+
   if (entry._tag === "Ends") return [{ kind: "stops", label: entry.label, amount: null }]
 
   return [{ kind: "missed", label: entry.label, amount: null }]

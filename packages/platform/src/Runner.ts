@@ -81,11 +81,13 @@ const started = Effect.fnUntraced(function* (entry: Entry, settings: Settings, s
   const fs = yield* FileSystem.FileSystem
   const folder = `${settings.root}/${entry.name}`
   yield* fs.makeDirectory(folder, { recursive: true })
+
   const shared = {
     SUITE_INTERNAL_KEY: suite.key,
     SUITE_PEERS: suite.peers,
     ...(settings.admins === undefined ? {} : { SUITE_ADMINS: settings.admins })
   }
+
   const config = yield* configOf(entry.name, { ...entry.defaults, ...shared })
 
   return yield* App.restarting(

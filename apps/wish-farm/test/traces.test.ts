@@ -148,6 +148,7 @@ describe("traces", () => {
       const trace = yield* traceOf(
         oidcLogin({ subject: Subject.make("pocket-id|x"), displayName: DisplayName.make("X") })
       )
+
       assert.deepStrictEqual(trace, under("Account.oidcLogin", inTransaction([...provisioning, ...sessionIssued])))
     }).pipe(Effect.provide(Traced))
   )
@@ -229,6 +230,7 @@ describe("traces", () => {
 
       const tokens = yield* getProfile.run({ withTokens: true }).pipe(run)
       const tokenId = tokens.tokens[0]?.id
+
       if (tokenId === undefined) return yield* Effect.die("the token was not created")
       const revokeTrace = yield* traceOf(revokeApiToken.run({ tokenId }).pipe(run))
       assert.deepStrictEqual(
@@ -253,6 +255,7 @@ describe("traces", () => {
       const addWishTrace = yield* traceOf(
         Plan.addWish.run({ name: WishName.make("Tablet"), cost: { _tag: "Fixed", amount: dollars(1700) } }).pipe(run)
       )
+
       assert.deepStrictEqual(addWishTrace, [
         ...under(
           "AddWish",
@@ -266,6 +269,7 @@ describe("traces", () => {
         "AddWish > LiveStore.commit",
         "AddWish > LiveStore.reachedLeader"
       ])
+
       const addIncomeTrace = yield* traceOf(
         Plan.addIncome
           .run({
@@ -275,6 +279,7 @@ describe("traces", () => {
           })
           .pipe(run)
       )
+
       assert.deepStrictEqual(addIncomeTrace, [
         ...under(
           "AddIncome",
@@ -283,6 +288,7 @@ describe("traces", () => {
         "AddIncome > LiveStore.commit",
         "AddIncome > LiveStore.reachedLeader"
       ])
+
       const gym = yield* Plan.addExpense
         .run({
           name: ExpenseName.make("Gym"),
@@ -291,6 +297,7 @@ describe("traces", () => {
           amount: dollars(329)
         })
         .pipe(run)
+
       const changeExpenseTrace = yield* traceOf(
         Plan.changeExpense
           .run({
@@ -301,6 +308,7 @@ describe("traces", () => {
           })
           .pipe(run)
       )
+
       assert.deepStrictEqual(changeExpenseTrace, [
         ...under(
           "ChangeExpense",
@@ -314,9 +322,11 @@ describe("traces", () => {
         "ChangeExpense > LiveStore.commit",
         "ChangeExpense > LiveStore.reachedLeader"
       ])
+
       const allocationTrace = yield* traceOf(
         Plan.setAllocation.run({ treatShare: TreatShare.make(70), borrowLimit: dollars(300) }).pipe(run)
       )
+
       assert.deepStrictEqual(allocationTrace, [
         ...under(
           "SetAllocation",
@@ -326,6 +336,7 @@ describe("traces", () => {
         "SetAllocation > LiveStore.reachedLeader"
       ])
       const tablet = (yield* Plan.getPlan.run({}).pipe(run)).wishes[0]
+
       if (tablet === undefined) return yield* Effect.die("no wish")
       const pickTrace = yield* traceOf(Plan.pickPurchase.run({ lineId: "t-1", wishId: tablet.id }).pipe(run))
       assert.deepStrictEqual(pickTrace, [

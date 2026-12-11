@@ -87,6 +87,7 @@ const auth = (model: Model, message: Auth.Message): Return => {
   if (model.session._tag !== "SignedOut") return { model }
   const next = Auth.update(model.session.auth, message)
   const session = { _tag: "SignedOut" as const, auth: next.model }
+
   if (next.outMessage === undefined) return { model: { ...model, session } }
 
   return { model: { ...model, session }, commands: [Commands.Authenticate(next.outMessage)] }
@@ -110,6 +111,7 @@ const adminCommand = (request: AdminBackup.Request) =>
 const settings = (session: Ready, message: Settings.Message): Step => {
   const next = Settings.update(session.ui.settings, message, session.data.profile.profile.preferences)
   const base: Ready = { ...session, ui: { ...session.ui, settings: next.model } }
+
   if (next.outMessage === undefined) return { session: base }
 
   return Settings.OutMessage.match<Step>(next.outMessage, {
@@ -206,6 +208,7 @@ const entryOut = (session: Ready, out: EntryUi.OutMessage, budget: BudgetData, m
 
 const entryStep = (session: Ready, message: EntryUi.Message): Step => {
   const open = Option.all({ ui: session.ui.entry, budget: session.data.budget })
+
   if (Option.isNone(open)) return { session }
   const { ui, budget } = open.value
   const next = EntryUi.update(ui, message, { budget, accountId: accountShown(session) })
@@ -224,6 +227,7 @@ const navigated = (session: Ready, destination: Destination): Ready => ({
 const start = (session: Ready, message: Start.Message): Step => {
   const next = Start.update(session.ui.start, message)
   const base = withUi(session, (ui) => ({ ...ui, start: next.model }))
+
   if (next.outMessage === undefined) return { session: base }
 
   return {
@@ -244,6 +248,7 @@ const startSettled = (session: Ready): Ready =>
 const shell = (session: Ready, message: ShellUi.Message): Step => {
   const next = ShellUi.update(session.ui.shell, message)
   const base = withUi(session, (ui) => ({ ...ui, shell: next.model }))
+
   if (next.outMessage === undefined) return { session: base }
 
   return ShellUi.OutMessage.match<Step>(next.outMessage, {
@@ -265,6 +270,7 @@ const onBudget = (session: Ready, step: (budget: BudgetData) => Step): Step =>
 
 const budgetCommands = (out: BudgetUi.OutMessage, budget: BudgetData): Update.Commands<Message, Phone> => {
   const month = Option.some(budget.month.month)
+
   switch (out._tag) {
     case "StepMonth":
       return [Commands.ReadBudget({ month: Option.some(addMonths(budget.month.month, out.step)) })]
@@ -301,6 +307,7 @@ const budgetScreen = (session: Ready, message: BudgetUi.Message): Step =>
   onBudget(session, (budget) => {
     const next = BudgetUi.update(session.ui.budget, message, budget)
     const base = withUi(session, (ui) => ({ ...ui, budget: next.model }))
+
     if (next.outMessage === undefined) return { session: base }
 
     return { session: base, commands: budgetCommands(next.outMessage, budget) }
@@ -345,7 +352,9 @@ const placementOf = (assignment: Exclude<Save["assignment"], { readonly _tag: "T
 const saved = (save: Save, budget: BudgetData, at: Destination): Update.Commands<Message, Phone> => {
   const assignment = save.assignment
   const month = Option.some(budget.month.month)
+
   if (assignment._tag === "Transfer") return transferred(save, assignment.accountId, budget, at, month)
+
   const entry = {
     date: Day.make(save.date),
     payee: save.payee,
@@ -355,6 +364,7 @@ const saved = (save: Save, budget: BudgetData, at: Destination): Update.Commands
     flag: save.flag,
     month
   }
+
   if (Option.isSome(save.transactionId))
     return [Commands.EditEntry({ transactionId: save.transactionId.value, ...entry })]
 
@@ -381,6 +391,7 @@ const registerCommands = (
 ): Update.Commands<Message, Phone> => {
   if (out._tag === "Save") return saved(out, budget, at)
   const month = Option.some(budget.month.month)
+
   switch (out._tag) {
     case "Reconcile":
       return at._tag === "Account"
@@ -414,6 +425,7 @@ const registerCommands = (
 const register = (session: Ready, message: AccountUi.Message): Step =>
   onBudget(session, (budget) => {
     const page = AccountProps.pageFrom(budget, session.at)
+
     const next = AccountUi.update(session.ui.account, message, {
       rows: AccountProps.rowsOf(page, session.ui.account),
       accounts: budget.accounts,
@@ -423,6 +435,7 @@ const register = (session: Ready, message: AccountUi.Message): Step =>
       accountId: page.accountId,
       firstMatch: (draft) => AccountProps.firstMatch(page, draft)
     })
+
     const base = withUi(session, (ui) => ({ ...ui, account: next.model }))
 
     return next.outMessage === undefined
@@ -489,6 +502,7 @@ const settledSaves = (session: Ready, outcome: SaveOutcome): Step =>
 
 const inRegister = (session: Ready): Ready => {
   if (session.at._tag === "Account") return session
+
   if (session.at._tag === "Accounts") return session
 
   return navigated(session, { _tag: "Accounts" })
@@ -618,8 +632,11 @@ export const update = (model: Model, message: Message): Return =>
     ClosedHelp: () => ({ model: { ...model, help: false } }),
     Keyed: ({ pending, command }) => {
       const next = { ...model, keyPending: pending }
+
       if (command === null) return { model: next }
+
       if (command === "palette") return { model: { ...next, palette: { query: "", at: 0 } } }
+
       if (command === "help") return { model: { ...next, help: !next.help } }
 
       return onReady(next, (session) => keyCommand(session, command))

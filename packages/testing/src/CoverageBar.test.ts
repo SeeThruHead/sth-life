@@ -105,6 +105,7 @@ const run = (files: Readonly<Record<string, Summary>>) => {
   const write = vi.fn<(text: string) => void>()
   const annotate = vi.fn<(lines: ReadonlyArray<string>) => void>()
   coverageWarnings(fullBar, "pure", { write, annotate }, "/repo").onCoverage?.(coverageMap(files))
+
   return { written: write.mock.calls.map(([text]) => text), annotated: annotate.mock.calls.map(([lines]) => lines) }
 }
 

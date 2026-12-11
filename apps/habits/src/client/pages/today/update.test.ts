@@ -17,6 +17,7 @@ describe("holding a row", () => {
     Effect.gen(function* () {
       const pressed = step(initial, Message.PressedRow({ id, at: 1000, x: 0, y: 0, avoid: false }))
       const timer = pressed.commands?.[0]
+
       if (timer === undefined) return assert.fail("pressing a row should start the hold timer")
 
       const fiber = yield* Effect.forkChild(timer.effect)
@@ -35,6 +36,7 @@ describe("holding a row", () => {
     Effect.gen(function* () {
       const pressed = step(initial, Message.PressedRow({ id, at: 1000, x: 0, y: 0, avoid: true }))
       const timer = pressed.commands?.[0]
+
       if (timer === undefined) return assert.fail("pressing a row should start the hold timer")
 
       assert.isUndefined(step(pressed.model, Message.ReleasedRow({ id })).outMessage)
@@ -152,6 +154,7 @@ describe("going back to an earlier day", () => {
   it("a swipe right shows the day before and a swipe left the day after; short, mostly vertical or unstarted swipes do nothing", () => {
     const swiped = (from: Model, x: number, y: number) =>
       dayAfter(step(from, Message.TouchedPage({ x: 200, y: 300 })).model, Message.LiftedPage({ x, y }))
+
     const yesterday = { ...initial, day: Option.some(Day.make("2026-10-23")) }
 
     assert.strictEqual(swiped(initial, 300, 310), "2026-10-23")
@@ -189,6 +192,7 @@ describe("a row's menu", () => {
   const other = HabitId.make("01900000-0000-7000-8000-0000000000a2")
   const opened = step(initial, Message.PressedMenu({ id })).model
   const ready = step(opened, Message.TouchedMenu()).model
+
   const chose = (from: Model, action: Parameters<typeof Message.ChoseAction>[0]["action"]) =>
     step(from, Message.ChoseAction({ id, action }))
 

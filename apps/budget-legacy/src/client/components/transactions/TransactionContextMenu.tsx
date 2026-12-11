@@ -66,6 +66,7 @@ export const TransactionContextMenu = ({
       clearTimeout(closeTimer.current)
       closeTimer.current = null
     }
+
     setSubmenu(which)
   }, [])
 
@@ -78,8 +79,10 @@ export const TransactionContextMenu = ({
   const selectedTxs = selectedIds
     .map((id) => transactions.find((t) => t.id === id))
     .filter(Boolean) as TransactionView[]
+
   const allClearedOrReconciled =
     selectedTxs.length > 0 && selectedTxs.every((t) => t.status === "cleared" || t.status === "reconciled")
+
   const allUncleared = selectedTxs.length > 0 && selectedTxs.every((t) => t.status === "uncleared")
 
   const markClearedDisabled = allClearedOrReconciled
@@ -233,6 +236,7 @@ export const TransactionContextMenu = ({
                   onEditMemo(selectedIds, memoValue.trim())
                   onClose()
                 }
+
                 e.stopPropagation()
               }}
               autoFocus

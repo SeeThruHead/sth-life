@@ -29,6 +29,7 @@ export const layer = (browser: Browser): Layer.Layer<LocalStore> =>
     LocalStore,
     Effect.gen(function* () {
       const scope = yield* Effect.scope
+
       const everything = queries(
         [...browser.schema.state.sqlite.tables.keys()].filter((name) => !name.startsWith("__"))
       )
@@ -42,6 +43,7 @@ export const layer = (browser: Browser): Layer.Layer<LocalStore> =>
 
       const make = Effect.fnUntraced(function* (storeId: StoreId) {
         const shutdown = yield* makeShutdownDeferred
+
         const store = yield* createStore({
           schema: browser.schema,
           storeId,
@@ -53,6 +55,7 @@ export const layer = (browser: Browser): Layer.Layer<LocalStore> =>
             sharedWorker: browser.sharedWorker
           })
         }).pipe(provideOtel({}), Effect.orDie, Scope.provide(scope))
+
         yield* startOver(shutdown)
 
         return store

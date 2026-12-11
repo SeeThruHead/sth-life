@@ -147,6 +147,7 @@ describe("what an expense assigns to its budget category", () => {
 
   it("two expenses in one category ask for their total, and one that has ended asks for nothing", () => {
     const shared = { categoryId: "c-fun" }
+
     const both = [
       expense({ ...shared, name: ExpenseName.make("Games") }),
       expense({

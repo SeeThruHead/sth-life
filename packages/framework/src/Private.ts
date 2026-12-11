@@ -52,7 +52,9 @@ const sameKey = (from: SchemaAST.AST, to: SchemaAST.AST): SchemaAST.AST =>
 
 const swap = (ast: SchemaAST.AST): SchemaAST.AST => {
   const kind = kindOf(ast)
+
   if (kind === "amount") return sameKey(ast, privateAmount(ast))
+
   if (kind === "name") return sameKey(ast, privateName(ast))
 
   return children(ast)

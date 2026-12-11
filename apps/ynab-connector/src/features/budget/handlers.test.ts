@@ -75,6 +75,7 @@ describe("the YNAB connector", () => {
       yield* budget.MoveCategory({ person: shane, commandId: command("m1"), categoryId: "c-fun", groupId: "g-done" })
       yield* budget.Unschedule({ person: shane, commandId: command("u1"), scheduledId: "s1" })
       yield* budget.Unschedule({ person: shane, commandId: command("u2"), scheduledId: "gone" })
+
       const broken = yield* Effect.flip(
         budget.Unschedule({ person: shane, commandId: command("u3"), scheduledId: "refused" })
       )
@@ -95,6 +96,7 @@ describe("the YNAB connector", () => {
       Effect.gen(function* () {
         const { fake, budget } = yield* connector
         yield* budget.Connect({ person: shane, token: "good" })
+
         const hold = {
           person: shane,
           commandId: command("hold-1"),
@@ -102,10 +104,12 @@ describe("the YNAB connector", () => {
           month: "2026-11-01",
           change: 250000
         }
+
         yield* Ref.update(fake, (state) => ({ ...state, failNextAssign: true }))
         const lost = yield* Effect.flip(budget.Assign(hold))
         const first = yield* budget.Assign(hold)
         const again = yield* budget.Assign(hold)
+
         const missing = yield* Effect.flip(
           budget.Assign({ ...hold, commandId: command("hold-2"), categoryId: "c-none" })
         )
@@ -124,8 +128,10 @@ describe("the YNAB connector", () => {
     Effect.gen(function* () {
       const { fake, budget } = yield* connector
       yield* budget.Connect({ person: shane, token: "good" })
+
       const ensure = (group: string, name: string, id: string) =>
         budget.EnsureCategory({ person: shane, commandId: command(id), group, name })
+
       const found = yield* ensure("Spending", "Discretionary", "e1")
       const added = yield* ensure("Spending", "Treats", "e2")
       const fresh = yield* ensure("Wish Farm", "Habit reward", "e3")
@@ -155,8 +161,10 @@ describe("the YNAB connector", () => {
       Effect.gen(function* () {
         const { fake, budget } = yield* connector
         yield* budget.Connect({ person: shane, token: "good" })
+
         const target = (id: string) =>
           budget.SetTarget({ person: shane, commandId: command(id), categoryId: "c-fun", target: null })
+
         yield* Ref.update(fake, (state) => ({ ...state, busyTargets: 2 }))
         const retried = yield* Effect.forkChild(target("b1"))
         yield* TestClock.adjust("10 seconds")

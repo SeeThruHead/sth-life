@@ -36,6 +36,7 @@ const probe = Handler.make(
     )
     yield* sql`INSERT INTO probe_notes (name) VALUES (${input.name})`.pipe(Effect.orDie)
     yield* outbox.enqueue(Greeting, { to: input.name })
+
     if (input.fail) return yield* new ProbeFailed()
   })
 )
@@ -88,6 +89,7 @@ const TestLayer = RecordingOutbox.pipe(
 const actionSpan = Effect.gen(function* () {
   const seen = yield* Seen
   const span = yield* Ref.get(seen)
+
   if (Option.isNone(span) || span.value._tag !== "Span") return yield* Effect.die("the action ran without a span")
 
   return Object.fromEntries(span.value.attributes)

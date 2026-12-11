@@ -26,6 +26,7 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const wishFarm = yield* Effect.option(Internal.client("wish-farm", WishFarmApi))
     const present = yield* Internal.running
+
     const withWishFarm = Effect.fromOption(wishFarm).pipe(
       Effect.mapError(() => new Unreachable({ reason: "Wish Farm isn't running in this suite" }))
     )

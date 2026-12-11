@@ -97,10 +97,12 @@ describe("covering overspending", () => {
   const groceries = CategoryId.make("01900000-0000-7000-8000-c00000000001")
   const gas = CategoryId.make("01900000-0000-7000-8000-c00000000002")
   const fun = { _tag: "Category" as const, categoryId: CategoryId.make("01900000-0000-7000-8000-c00000000003") }
+
   const shortfalls = [
     { categoryId: groceries, short: dollars(30) },
     { categoryId: gas, short: dollars(20) }
   ]
+
   const amounts = (has: number) => coverMoves(shortfalls, fun, dollars(has)).map((move) => move.amount)
 
   it("a source gives what it has, filling each overspent category in order, and no more than is short", () => {

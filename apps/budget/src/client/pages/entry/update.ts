@@ -23,6 +23,7 @@ const siteForm = Form.make({ site: DomainInput })
 const amountOf = Schema.decodeUnknownOption(MoneyInput)
 
 export const Direction = Schema.Literals(["outflow", "inflow"])
+
 export type Direction = typeof Direction.Type
 
 export const Picking = Schema.TaggedStruct("Picking", {
@@ -47,6 +48,7 @@ export const Entering = Schema.TaggedStruct("Entering", {
 })
 
 export const Model = Schema.Union([Picking, Entering])
+
 export type Model = typeof Model.Type
 
 export const picking: Model = { _tag: "Picking", query: "", editing: false, iconFor: null, site: Form.blank }
@@ -84,6 +86,7 @@ export const Message = defineMessageUnion({
   SaveFailed: {},
   Focused: {}
 })
+
 export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
@@ -102,6 +105,7 @@ export const OutMessage = defineMessageUnion({
   FetchIcons: { domains: Schema.Array(Domain) },
   Close: {}
 })
+
 export type OutMessage = typeof OutMessage.Type
 
 export type Context = {
@@ -125,6 +129,7 @@ const usualOf = (context: Context, name: string) =>
 
 const categoryKeyOf = (assignment: BudgetView["transactions"][number]["assignment"] | undefined): string => {
   if (assignment?._tag === "Category") return `category:${assignment.categoryId}`
+
   if (assignment?._tag === "ReadyToAssign") return "ready"
 
   return ""
@@ -155,6 +160,7 @@ const payeeById = (context: Context, payeeId: PayeeId): QuickPayee | undefined =
 
 const placementOf = (key: string): Option.Option<Placement> => {
   if (key === "ready") return Option.some({ _tag: "ReadyToAssign" })
+
   if (!key.startsWith("category:")) return Option.none()
 
   return Option.map(
@@ -170,11 +176,15 @@ const refused = (model: EnteringModel, error: string): Return => ({ model: { ...
 const saved = (model: EnteringModel): Return => {
   if (model.saving) return { model }
   const amount = amountOf(model.amount)
+
   if (Option.isNone(amount)) return refused(model, "Enter an amount like 12.50")
   const placement = placementOf(model.category)
+
   if (Option.isNone(placement)) return refused(model, "Choose a category")
+
   if (model.accountId === "") return refused(model, "Choose an account")
   const date = Schema.decodeOption(Day)(model.date)
+
   if (Option.isNone(date)) return refused(model, "Choose a date")
 
   return {
@@ -202,6 +212,7 @@ const choseFirst = (
   orClose: boolean
 ): Return => {
   const query = model.choosing ?? ""
+
   if (query.trim() === "" && orClose) return { model: { ...model, choosing: null } }
 
   return Option.match(firstCategory(context, query), {
@@ -212,6 +223,7 @@ const choseFirst = (
 
 const iconSite = (context: Context, payeeId: PayeeId): Form.Text => {
   const payee = payeeById(context, payeeId)
+
   if (payee?.icon?._tag === "Site") return Form.filled(payee.icon.domain)
 
   return Option.match(
@@ -242,6 +254,7 @@ export const missingSites = (budget: BudgetView): ReadonlyArray<Domain> => {
     ...new Set(
       budget.payees.flatMap((payee) => {
         if (payee.icon?._tag === "Emoji") return []
+
         if (payee.icon?._tag === "Site") return [payee.icon.domain]
 
         return Option.toArray(guessedSite(payee.name))

@@ -44,11 +44,13 @@ const formatOf = <A, I>(app: string, schema: Schema.Codec<A, I>, readers: Readon
 
   const read = Effect.fnUntraced(function* (file: string) {
     const envelope = yield* envelopeOf(file)
+
     if (envelope.format !== name)
       return yield* new BackupUnreadable({
         reason: `That backup is from ${envelope.format.replace("sth-life/", "")}, not ${app}`
       })
     const reader = readers.find((each) => each.version === envelope.version)
+
     if (reader === undefined)
       return yield* new BackupUnreadable({
         reason: `That backup is format ${envelope.version}, newer than this version of ${app} reads (up to ${version}); update the app first`

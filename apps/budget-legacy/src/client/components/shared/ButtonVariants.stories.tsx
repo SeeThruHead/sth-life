@@ -4,6 +4,7 @@ import { Button, Box, Group, SimpleGrid, Stack, Text, Title } from "@mantine/cor
 const meta: Meta = {
   title: "Shared/ButtonVariants"
 }
+
 export default meta
 
 type Story = StoryObj

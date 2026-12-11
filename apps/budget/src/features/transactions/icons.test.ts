@@ -40,6 +40,7 @@ const sites: Site = {
 const Web = Layer.succeed(HttpClient.HttpClient)(
   HttpClient.make((request) => {
     const page = sites[request.url]
+
     if (page === undefined) return Effect.die(`no such site in the test: ${request.url}`)
 
     return Effect.succeed(
@@ -118,6 +119,7 @@ describe("the quick entry grid's payees", () => {
     Effect.gen(function* () {
       const { run } = yield* started
       const missing = PayeeId.make("01900000-0000-7000-8000-0000000000ff")
+
       const refused = yield* Effect.all([
         Transactions.pinPayee.run({ payeeId: missing }).pipe(run, Effect.flip),
         Transactions.unpinPayee.run({ payeeId: missing }).pipe(run, Effect.flip),

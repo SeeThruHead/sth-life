@@ -15,6 +15,7 @@ type Seen = { readonly method: string; readonly url: string; readonly auth: stri
 
 const answering = Effect.fnUntraced(function* (status: number, payload: unknown) {
   const seen = yield* Ref.make<ReadonlyArray<Seen>>([])
+
   const client = HttpClient.make((request: HttpClientRequest.HttpClientRequest, url) =>
     Ref.update(seen, (all) => [
       ...all,
@@ -26,7 +27,9 @@ const answering = Effect.fnUntraced(function* (status: number, payload: unknown)
       }
     ]).pipe(Effect.as(HttpClientResponse.fromWeb(request, new Response(JSON.stringify(payload), { status }))))
   )
+
   const layer = CiMetrics.layer(endpoints).pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, client)))
+
   return { seen, layer }
 })
 
@@ -42,6 +45,7 @@ describe("CiMetrics", () => {
           ]
         }
       })
+
       const prior = yield* CiMetrics.use((metrics) => metrics.history("abc123")).pipe(Effect.provide(layer))
       assert.deepStrictEqual(prior, [
         { kind: "test_failure", app: "habits", task: "check", file: "a.test.ts", test: "bad", project: "", how: "" },
@@ -89,6 +93,7 @@ describe("CiMetrics", () => {
           })
         )
       )
+
       const layer = CiMetrics.layer(endpoints).pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, client)))
       const error = yield* CiMetrics.use((metrics) => metrics.send({})).pipe(Effect.provide(layer), Effect.flip)
       assert.strictEqual(error.step, "send the events")

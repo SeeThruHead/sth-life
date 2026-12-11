@@ -151,6 +151,7 @@ export const app = (
 }
 
 const Snapshot = Schema.Struct({ groups: Schema.Array(CategoryGroup), month: BudgetMonth, ahead: Schema.Array(Held) })
+
 type Snapshot = typeof Snapshot.Type
 
 const BudgetStory = Schema.Struct({
@@ -161,6 +162,7 @@ const BudgetStory = Schema.Struct({
   past: Schema.Array(Snapshot),
   future: Schema.Array(Snapshot)
 })
+
 type BudgetStory = typeof BudgetStory.Type
 
 const sequence = (story: BudgetStory) =>
@@ -197,6 +199,7 @@ const changed = (story: BudgetStory, next: Snapshot): BudgetStory => ({
 
 const undone = (story: BudgetStory): BudgetStory => {
   const last = story.past.at(-1)
+
   if (last === undefined) return story
 
   return { ...story, ...last, past: story.past.slice(0, -1), future: [snapshot(story), ...story.future] }
@@ -204,6 +207,7 @@ const undone = (story: BudgetStory): BudgetStory => {
 
 const redone = (story: BudgetStory): BudgetStory => {
   const next = story.future[0]
+
   if (next === undefined) return story
 
   return { ...story, ...next, past: [...story.past, snapshot(story)], future: story.future.slice(1) }
@@ -402,6 +406,7 @@ const AppStory = Schema.Struct({
   budget: BudgetStory,
   budgets: BudgetList
 })
+
 type AppStory = typeof AppStory.Type
 
 const AppMessage = defineMessageUnion({
@@ -409,6 +414,7 @@ const AppMessage = defineMessageUnion({
   GotBudget: { message: BudgetUi.Message },
   GotAccount: { message: AccountUi.Message }
 })
+
 type AppMessage = typeof AppMessage.Type
 
 const opening = (story: AppStory, name: Account["name"], balance: Milliunits): AppStory => {
@@ -438,6 +444,7 @@ const opening = (story: AppStory, name: Account["name"], balance: Milliunits): A
 const shellStep = (story: AppStory, message: ShellUi.Message): AppStory => {
   const next = ShellUi.update(story.shell, message)
   const moved = { ...story, shell: next.model }
+
   if (next.outMessage === undefined) return moved
 
   return ShellUi.OutMessage.match(next.outMessage, {
@@ -490,8 +497,10 @@ const savedTransaction = (
   const existing = Option.flatMap(save.transactionId, (transactionId) =>
     Option.fromNullishOr(story.transactions.find((entry) => entry.id === transactionId))
   )
+
   const fallback =
     story.at._tag === "Account" ? story.at.accountId : (story.accounts[0]?.id ?? SampleAccounts.accountId(1))
+
   const base = Option.getOrElse(existing, () => ({
     id: newTransactionId(story),
     accountId: fallback,
@@ -532,7 +541,9 @@ const scheduledFrom = (story: AppStory, save: Extract<AccountUi.OutMessage, { re
 
 const enteredFrom = (story: AppStory, scheduleId: ScheduledTransactionId): AppStory => {
   const upcoming = story.scheduled.find((entry) => entry.id === scheduleId)
+
   if (upcoming === undefined) return story
+
   const entered: Transaction = {
     id: newTransactionId(story),
     accountId: upcoming.accountId,
@@ -556,6 +567,7 @@ const reconciledStory = (story: AppStory, balance: Milliunits, adjust: boolean):
   const accountId = story.at.accountId
   const adjustment = adjustmentFor(AccountProps.clearedOf(pageOf(story)), balance)
   const reconciled = reconciledIn(story.transactions, accountId)
+
   const extra: ReadonlyArray<Transaction> =
     adjust && adjustment !== 0
       ? [
@@ -601,6 +613,7 @@ const accountApplied = (story: AppStory, out: AccountUi.OutMessage): AppStory =>
     ReopenAccount: ({ accountId }) => closedStory(story, accountId, false),
     Undo: () => {
       const last = story.earlier.at(-1)
+
       if (last === undefined) return story
 
       return {
@@ -612,6 +625,7 @@ const accountApplied = (story: AppStory, out: AccountUi.OutMessage): AppStory =>
     },
     Redo: () => {
       const next = story.later[0]
+
       if (next === undefined) return story
 
       return {
@@ -633,6 +647,7 @@ const accountStep = (story: AppStory, message: AccountUi.Message): AppStory => {
     today,
     firstMatch: (draft) => AccountProps.firstMatch(pageOf(story), draft)
   })
+
   const updated = { ...story, account: next.model }
 
   return next.outMessage === undefined

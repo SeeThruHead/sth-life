@@ -110,6 +110,7 @@ const load = (folder: string) =>
     )
 
     const listed = [at(at(months, "data"), "months")].flat().map((entry) => String(at(entry, "month")))
+
     const found = await Promise.all(
       listed.map(async (key) => {
         const file = Bun.file(`${folder}/month-${key}.json`)

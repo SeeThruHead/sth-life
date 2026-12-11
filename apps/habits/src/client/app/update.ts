@@ -90,6 +90,7 @@ const heldOnAvoided = (session: Ready, habitId: HabitId): Log.Press =>
 
 const tapped = (session: Ready, habitId: HabitId, press: Log.Press, today = session.data.counts.today): Step => {
   const current = countOn(session.data.counts.counts, habitId, today)
+
   if (!Log.allows(press, current, limitOf(session, habitId))) return { session }
   const undo = press === "undo"
 
@@ -129,7 +130,9 @@ const deferral = (session: Ready, habitId: HabitId, undo: boolean): Step => ({
 
 const deferred = (session: Ready, habitId: HabitId): Step => {
   const outcome = deferringFor(session.data.counts, session.data.catalogue, habitId)
+
   if (outcome._tag === "Blocked") return { session, commands: [Commands.Defer({ habitId, undo: false })] }
+
   if (outcome._tag === "Defer") return deferral(session, habitId, false)
 
   return cycled(session, habitId, outcome.withdraw)
@@ -155,6 +158,7 @@ const auth = (model: Model, message: Auth.Message): Return => {
   if (model.session._tag !== "SignedOut") return { model }
   const next = Auth.update(model.session.auth, message)
   const session = { _tag: "SignedOut" as const, auth: next.model }
+
   if (next.outMessage === undefined) return { model: { ...model, session } }
 
   return { model: { ...model, session }, commands: [Commands.Authenticate(next.outMessage)] }
@@ -162,6 +166,7 @@ const auth = (model: Model, message: Auth.Message): Return => {
 
 const isQuiet = (session: Ready, next: Today.Return): boolean => {
   if (next.model !== session.ui.today) return false
+
   if (next.outMessage !== undefined) return false
 
   return (next.commands ?? []).length === 0
@@ -170,8 +175,10 @@ const isQuiet = (session: Ready, next: Today.Return): boolean => {
 const today = (session: Ready, message: Today.Message): Step => {
   const next = Today.update(session.ui.today, message, TodayProps.boundsOf(session.data))
   const commands = Command.mapMessages(next.commands, (lifted) => Message.GotToday({ message: lifted }))
+
   if (isQuiet(session, next)) return { session }
   const base: Ready = { ...session, ui: { ...session.ui, today: next.model } }
+
   if (next.outMessage === undefined) return { session: base, commands }
 
   return Today.OutMessage.match<Step>(next.outMessage, {
@@ -222,6 +229,7 @@ const context = (session: Ready): Habits.Context => ({
 const habits = (session: Ready, message: Habits.Message): Step => {
   const next = Habits.update(session.ui.habits, message, context(session))
   const base: Ready = { ...session, ui: { ...session.ui, habits: next.model } }
+
   if (next.outMessage === undefined) return { session: base }
 
   return Habits.OutMessage.match<Step>(next.outMessage, {
@@ -277,6 +285,7 @@ const adminCommand = (request: AdminBackup.Request) =>
 const settings = (session: Ready, message: Settings.Message): Step => {
   const next = Settings.update(session.ui.settings, message, session.data.profile.profile.preferences)
   const base: Ready = { ...session, ui: { ...session.ui, settings: next.model } }
+
   if (next.outMessage === undefined) return { session: base }
 
   return Settings.OutMessage.match<Step>(next.outMessage, {
@@ -320,6 +329,7 @@ const dashboard = (session: Ready, message: Dashboard.Message): Step =>
     onSome: (board) => {
       const next = Dashboard.update(session.ui.dashboard, message, board)
       const base: Ready = { ...session, ui: { ...session.ui, dashboard: next.model } }
+
       if (next.outMessage === undefined) return { session: base }
 
       return Dashboard.OutMessage.match<Step>(next.outMessage, {

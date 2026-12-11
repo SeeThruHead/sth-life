@@ -11,6 +11,7 @@ const walk = (text: string, query: string): Walk =>
     (state, letter) => {
       if (state === null) return null
       const at = text.indexOf(letter, state.from)
+
       if (at === -1) return null
       const bonus = (wordStart(text, at) ? 6 : 0) + (at === state.last + 1 ? 10 : 0) + 1
 
@@ -21,6 +22,7 @@ const walk = (text: string, query: string): Walk =>
 
 export const scoreOf = (title: string, query: string): number | null => {
   const wanted = query.trim().toLowerCase()
+
   if (wanted === "") return 0
   const found = walk(title.toLowerCase(), wanted.replace(/\s+/g, ""))
 

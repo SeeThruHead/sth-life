@@ -21,6 +21,7 @@ const calm: Machine = {
   memoryPressure: 0,
   ioPressure: 0
 }
+
 const profile = defaultProfile(calm)
 const running = (workers: number): Grant => ({ pid: 1, kind: "node", workers, mb: workers * 450 })
 

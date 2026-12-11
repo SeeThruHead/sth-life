@@ -9,11 +9,13 @@ import { assignmentOf } from "./Register.ts"
 import { Assignment, Flag, Memo, Payee } from "./Transaction.ts"
 
 export const Every = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 366 })).pipe(Schema.brand("Every"))
+
 export type Every = typeof Every.Type
 
 export const DayOfMonth = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 31 })).pipe(
   Schema.brand("DayOfMonth")
 )
+
 export type DayOfMonth = typeof DayOfMonth.Type
 
 export const Repeat = Schema.Union([
@@ -23,6 +25,7 @@ export const Repeat = Schema.Union([
   Schema.TaggedStruct("Months", { every: Every }),
   Schema.TaggedStruct("TwiceAMonth", { first: DayOfMonth, second: DayOfMonth })
 ])
+
 export type Repeat = typeof Repeat.Type
 
 export const Schedule = Schema.Struct({
@@ -37,6 +40,7 @@ export const Schedule = Schema.Struct({
   start: Day,
   ends: Schema.NullOr(Day)
 })
+
 export type Schedule = typeof Schedule.Type
 
 export type ScheduleDraft = Omit<Schedule, "id">
@@ -65,6 +69,7 @@ export class ScheduleNotFound extends Schema.TaggedError<ScheduleNotFound, { rea
 }
 
 export const RepeatChoice = Schema.Literals(["never", "weekly", "biweekly", "monthly", "yearly"])
+
 export type RepeatChoice = typeof RepeatChoice.Type
 
 export const repeatChoices: ReadonlyArray<readonly [RepeatChoice, string]> = [
@@ -126,6 +131,7 @@ const candidates = (schedule: Schedule, through: Day): ReadonlyArray<Day> => {
   const repeat = schedule.repeat
   const span = daysBetween(start, through)
   const months = monthsApart(monthOf(start), monthOf(through))
+
   switch (repeat._tag) {
     case "Once":
       return [start]
@@ -147,7 +153,9 @@ const candidates = (schedule: Schedule, through: Day): ReadonlyArray<Day> => {
 export const dueBetween = (schedule: Schedule, after: Day | null, through: Day): ReadonlyArray<Day> =>
   [...new Set(candidates(schedule, through))].filter((day) => {
     if (day < schedule.start) return false
+
     if (day > through) return false
+
     if (schedule.ends !== null && day > schedule.ends) return false
 
     return after === null || day > after
@@ -189,12 +197,14 @@ export const Upcoming = Schema.Struct({
   flag: Flag,
   repeat: Repeat
 })
+
 export type Upcoming = typeof Upcoming.Type
 
 export type StoredSchedule = { readonly schedule: Schedule; readonly lastEntered: Day | null; readonly payee: Payee }
 
 const upcomingFrom = ({ schedule, lastEntered, payee }: StoredSchedule): ReadonlyArray<Upcoming> => {
   const next = nextOn(schedule, lastEntered)
+
   if (next === undefined) return []
 
   return [

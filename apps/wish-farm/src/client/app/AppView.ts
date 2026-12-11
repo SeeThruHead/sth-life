@@ -114,7 +114,9 @@ const notice = (h: HtmlBuilder<Message>, model: Model): ReadonlyArray<Html> => [
 
 export const body = (model: Model, h: HtmlBuilder<Message>): Html => {
   const session = model.session
+
   if (session._tag === "Loading") return Centered(h, { title, children: [] })
+
   if (session._tag === "SignedOut")
     return h.submodel({
       slotId: "auth",

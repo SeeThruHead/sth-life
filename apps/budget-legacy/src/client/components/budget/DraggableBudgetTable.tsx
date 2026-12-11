@@ -55,7 +55,9 @@ class RowPointerSensor extends LibPointerSensor {
       eventName: "onPointerDown" as const,
       handler: ({ nativeEvent: event }: { nativeEvent: PointerEvent }) => {
         if (event.button !== 0) return false
+
         if (event.ctrlKey || event.metaKey || event.altKey) return false
+
         return true
       }
     }
@@ -71,12 +73,14 @@ function parseDragId(
   | { type: "category"; itemName: string; groupName: string } {
   if (id.startsWith("group:")) return { type: "group", itemName: id.slice(6), groupName: undefined }
   const parts = id.split(":")
+
   return { type: "category", itemName: parts[2]!, groupName: parts[1]! }
 }
 
 function groupDragId(name: string) {
   return `group:${name}`
 }
+
 function categoryDragId(groupName: string, catName: string) {
   return `category:${groupName}:${catName}`
 }
@@ -306,6 +310,7 @@ export function DraggableBudgetTable({
       if (activeParsed.type === "group" && overParsed.type === "group") {
         const oldIndex = groups.findIndex((g) => g.name === activeParsed.itemName)
         const newIndex = groups.findIndex((g) => g.name === overParsed.itemName)
+
         if (oldIndex !== -1 && newIndex !== -1) {
           onReorderGroups(
             arrayMove(
@@ -321,18 +326,22 @@ export function DraggableBudgetTable({
 
         if (overParsed.type === "category") {
           const toGroupName = overParsed.groupName!
+
           if (fromGroupName === toGroupName) {
             const group = groups.find((g) => g.name === fromGroupName)
+
             if (group) {
               const catNames = group.categories.map((c) => c.name)
               const oldIdx = catNames.indexOf(catName)
               const newIdx = catNames.indexOf(overParsed.itemName)
+
               if (oldIdx !== -1 && newIdx !== -1) {
                 onReorderCategories(fromGroupName, arrayMove(catNames, oldIdx, newIdx))
               }
             }
           } else {
             const toGroup = groups.find((g) => g.name === toGroupName)
+
             if (toGroup) {
               const toIdx = toGroup.categories.findIndex((c) => c.name === overParsed.itemName)
               onMoveCategory(catName, toGroupName, toIdx >= 0 ? toIdx : toGroup.categories.length)
@@ -340,6 +349,7 @@ export function DraggableBudgetTable({
           }
         } else if (overParsed.type === "group") {
           const toGroupName = overParsed.itemName
+
           if (fromGroupName !== toGroupName) {
             const toGroup = groups.find((g) => g.name === toGroupName)
             onMoveCategory(catName, toGroupName, toGroup?.categories.length ?? 0)
@@ -352,31 +362,39 @@ export function DraggableBudgetTable({
 
   const allSortableIds = useMemo(() => {
     const ids: string[] = []
+
     for (const g of groups) {
       ids.push(groupDragId(g.name))
+
       if (!collapsed.has(g.name) && !isDraggingGroup) {
         for (const c of g.categories) {
           ids.push(categoryDragId(g.name, c.name))
         }
       }
     }
+
     return ids
   }, [groups, collapsed, isDraggingGroup])
 
   const activeItem = useMemo(() => {
     if (!activeId) return null
     const parsed = parseDragId(activeId)
+
     if (parsed.type === "group")
       return { kind: "group" as const, group: groups.find((g) => g.name === parsed.itemName)! }
+
     for (const g of groups) {
       const cat = g.categories.find((c) => c.name === parsed.itemName)
+
       if (cat) return { kind: "category" as const, category: cat }
     }
+
     return null
   }, [activeId, groups])
 
   const effectiveCollapsed = useMemo(() => {
     if (isDraggingGroup) return new Set(groups.map((g) => g.name))
+
     return collapsed
   }, [isDraggingGroup, collapsed, groups])
 
@@ -436,10 +454,12 @@ export function DraggableBudgetTable({
                 (sum, c) => sum + (getCategoryRow(c.name)?.budgeted ?? 0),
                 0
               )
+
               const groupActivity = group.categories.reduce(
                 (sum, c) => sum + (getCategoryRow(c.name)?.activity ?? 0),
                 0
               )
+
               const groupBalance = group.categories.reduce((sum, c) => sum + (getCategoryRow(c.name)?.balance ?? 0), 0)
               const showCategories = !effectiveCollapsed.has(group.name)
 

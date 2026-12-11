@@ -8,6 +8,7 @@ import { currentWish, forecastView, fundingOf } from "./Forecast.ts"
 import { Priority, WishName } from "./Wish.ts"
 
 const day = Day.make
+
 const loan = {
   id: ExpenseId.make("01900000-0000-7000-8000-e00000000001"),
   name: ExpenseName.make("Loan"),
@@ -17,6 +18,7 @@ const loan = {
   startsOn: day("2026-01-01"),
   balance: { amount: dollars(150), asOf: day("2026-10-23") }
 }
+
 const gym = {
   id: ExpenseId.make("01900000-0000-7000-8000-e00000000002"),
   name: ExpenseName.make("Gym"),
@@ -49,6 +51,7 @@ describe("the forecast view", () => {
       priority: Priority.make(1),
       after: []
     }
+
     const big = {
       ...small,
       id: WishId.make("01900000-0000-7000-8000-a00000000002"),
@@ -80,6 +83,7 @@ describe("the forecast view", () => {
 
   it("money already in a bill's YNAB category pays that bill, so cash isn't held back for it", () => {
     const car = wish(2, "Car", { _tag: "Fixed", amount: dollars(90000) })
+
     const view = (held: ReadonlyArray<{ readonly categoryId: string; readonly amount: ReturnType<typeof dollars> }>) =>
       forecastView(
         {
@@ -109,6 +113,7 @@ describe("the forecast view", () => {
       amounts: [{ from: day("2026-01-01"), amount: dollars(1000) }] as const,
       startsOn: day("2026-01-01")
     }
+
     const car = wish(2, "Car", { _tag: "Fixed", amount: dollars(90000) })
 
     const view = forecastView(
@@ -180,6 +185,7 @@ describe("the forecast view", () => {
       own,
       lineIds: ["t1"]
     })
+
     const funding = fundingOf(
       {
         schedule: null,
@@ -205,15 +211,18 @@ describe("the forecast view", () => {
 
   it("the wish being funded now is the first of its kind, in plan order, that has started and isn't saved up yet", () => {
     const today = day("2026-10-28")
+
     const full = {
       ...wish(1, "Book", { _tag: "Fixed", amount: dollars(20) }),
       saved: { amount: dollars(20), asOf: today }
     }
+
     const later = {
       ...wish(2, "FHSA 2027", { _tag: "Fixed", amount: dollars(8000) }),
       kind: "saving" as const,
       startsOn: day("2027-01-01")
     }
+
     const fhsa = { ...wish(3, "FHSA 2026", { _tag: "Fixed", amount: dollars(16000) }), kind: "saving" as const }
     const loanGone = wish(4, "Loan gone", { _tag: "PaysOff", expenseId: gym.id })
     const pen = wish(5, "Pen", { _tag: "Fixed", amount: dollars(5) })

@@ -12,6 +12,7 @@ export class WishFarmRefused extends Schema.TaggedError<WishFarmRefused, { reado
 }
 
 export const WishKind = Schema.Literals(["treat", "saving"])
+
 export type WishKind = typeof WishKind.Type
 
 export const FundCurrentWish = Action.procedure("FundCurrentWish", {
@@ -39,6 +40,7 @@ export const Settled = Schema.Struct({
   to: Schema.NullOr(WishKind),
   wishName: Schema.NullOr(Schema.String)
 })
+
 export type Settled = typeof Settled.Type
 
 export const SettleHold = Action.procedure("SettleHold", {

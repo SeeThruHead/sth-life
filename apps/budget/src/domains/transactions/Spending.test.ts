@@ -15,6 +15,7 @@ const rent = CategoryId.make(id("c", 1))
 const groceries = CategoryId.make(id("c", 2))
 const coffee = CategoryId.make(id("c", 3))
 const refunds = CategoryId.make(id("c", 4))
+
 const groups = [
   { id: bills, name: "Bills", categories: [{ id: rent, name: "Rent" }] },
   {
@@ -27,6 +28,7 @@ const groups = [
     ]
   }
 ]
+
 const spending = [
   { month: january, key: rent, amount: dollars(-1500) },
   { month: february, key: rent, amount: dollars(-1500) },

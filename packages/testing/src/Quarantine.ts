@@ -7,9 +7,11 @@ export const QuarantineEntry = Schema.Struct({
   since: Schema.String,
   reason: Schema.String
 })
+
 export type QuarantineEntry = typeof QuarantineEntry.Type
 
 export const QuarantineList = Schema.Array(QuarantineEntry)
+
 export type QuarantineList = typeof QuarantineList.Type
 
 export const decodeQuarantine = Schema.decodeUnknownSync(Schema.fromJsonString(QuarantineList))

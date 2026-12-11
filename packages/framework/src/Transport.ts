@@ -11,6 +11,7 @@ export const tool = Effect.fnUntraced(function* <A extends Action.Definition, R>
 
   return Effect.fn(`Mcp.${handler.action.name}`)(function* (params: Action.Input<A>) {
     const actor = yield* Effect.serviceOption(Actor)
+
     if (Option.isNone(actor)) return yield* Effect.die("MCP tool call reached a handler without an authenticated actor")
 
     return yield* handler

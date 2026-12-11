@@ -50,6 +50,7 @@ const latest = (amounts: Arr.NonEmptyReadonlyArray<{ readonly amount: number }>)
 
 const wishDetail = (wish: Wish, plan: PlanView): string => {
   const deadline = wish.deadline === undefined ? "" : ` by ${shortDay(wish.deadline, plan.today)}`
+
   if (wish.cost._tag === "Fixed") return `${money(wish.cost.amount)}${deadline}`
 
   const paysOff = wish.cost.expenseId
@@ -93,6 +94,7 @@ export type CategoryChoice = { readonly value: string; readonly label: string }
 
 const missing = (editor: ExpenseEditor): ReadonlyArray<CategoryChoice> => {
   if (editor.categoryId === "") return []
+
   if (editor.categories.some((category) => category.categoryId === editor.categoryId)) return []
 
   return [{ value: editor.categoryId, label: "The category it's linked to now" }]
@@ -100,6 +102,7 @@ const missing = (editor: ExpenseEditor): ReadonlyArray<CategoryChoice> => {
 
 export const categoryChoices = (editor: ExpenseEditor): ReadonlyArray<CategoryChoice> => {
   if (editor.linked) return []
+
   const choices = [
     ...missing(editor),
     ...editor.categories.map((category) => ({ value: category.categoryId, label: category.name }))

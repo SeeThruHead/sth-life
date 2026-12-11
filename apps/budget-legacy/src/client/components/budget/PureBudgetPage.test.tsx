@@ -119,9 +119,11 @@ describe("PureBudgetPage", () => {
     const { container } = wrap(<PureBudgetPage {...defaultProps} selectedCategoryNames={new Set(["Groceries"])} />)
     // The Groceries row should be highlighted
     const rows = container.querySelectorAll("tr")
+
     const groceryRow = Array.from(rows).find(
       (r) => r.textContent?.includes("Groceries") && !r.textContent?.includes("Essentials")
     )
+
     expect(groceryRow?.style.backgroundColor).toBe("var(--budget-selected-row-bg)")
   })
 })

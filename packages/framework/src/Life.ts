@@ -86,6 +86,7 @@ const Settings = Config.all({
 export const options = Effect.gen(function* () {
   const settings = yield* Settings
   const oidc = yield* settings.oidcEnabled ? Effect.asSome(OidcSettings) : Effect.succeedNone
+
   const read: Options = {
     cookie: { secure: settings.secureCookies },
     clientRoot: settings.clientRoot,
@@ -157,6 +158,7 @@ export const services = <
     Layer.provide(Layer.succeed(NewUserPreferences, declaration.newUserPreferences)),
     Layer.provideMerge(IdentityRepo.layer)
   )
+
   const domains = declaration.domains.pipe(Layer.provideMerge(identity), Layer.provideMerge(live(declaration.live)))
   const outbox = Layer.unwrap(Effect.map(declaration.deliverers, Outbox.layer)).pipe(Layer.provide(OutboxRepo.layer))
 
@@ -185,6 +187,7 @@ export const endpoints = <
   const rpc = RpcServer.layerHttp({ group: declaration.api, path: "/rpc", protocol: "http" }).pipe(
     Layer.provide([declaration.handlers, Authentication.rpcLayer, RpcSerialization.layerNdjson])
   )
+
   const mcp = McpServer.toolkit(declaration.tools).pipe(
     Layer.provideMerge(
       McpServer.layerHttp({
@@ -197,9 +200,11 @@ export const endpoints = <
     Layer.provide(declaration.toolHandlers),
     Layer.provide(Authentication.bearerMiddleware.layer)
   )
+
   const telemetry = TelemetryRoutes.layer(settings.collector).pipe(
     Layer.provide(Authentication.quietSessionMiddleware.layer)
   )
+
   const timeTravel = Layer.mergeAll(
     TimeTravelRoutes.reading,
     TimeTravelRoutes.travelling.pipe(Layer.provide(Authentication.sessionMiddleware.layer))

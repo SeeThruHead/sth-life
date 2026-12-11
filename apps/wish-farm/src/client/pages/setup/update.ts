@@ -23,6 +23,7 @@ import { Cents, MoneyInput } from "../../../kernel/Money.ts"
 const fields = ["cash", "floor", "name", "amount", "on", "balance", "cost", "deadline", "starts"] as const
 
 export const Field = Schema.Literals(fields)
+
 export type Field = typeof Field.Type
 
 export const Texts = Schema.Struct({
@@ -36,6 +37,7 @@ export const Texts = Schema.Struct({
   deadline: Form.Text,
   starts: Form.Text
 })
+
 export type Texts = typeof Texts.Type
 
 export const Editor = Schema.Union([
@@ -64,9 +66,11 @@ export const Editor = Schema.Union([
     texts: Texts
   })
 ])
+
 export type Editor = typeof Editor.Type
 
 export const Model = Schema.Struct({ editor: Schema.Option(Editor) })
+
 export type Model = typeof Model.Type
 
 export const initial: Model = { editor: Option.none() }
@@ -94,6 +98,7 @@ export const Message = defineMessageUnion({
   Cancelled: {},
   MovedWish: { id: WishId, by: Schema.Int }
 })
+
 export type Message = typeof Message.Type
 
 export const OutMessage = defineMessageUnion({
@@ -128,6 +133,7 @@ export const OutMessage = defineMessageUnion({
   CloseWish: { id: WishId, outcome: Schema.Literals(["bought", "dropped"]) },
   ReorderWishes: { order: Schema.Array(WishId) }
 })
+
 export type OutMessage = typeof OutMessage.Type
 
 export type Return = Update.ReturnWithOutMessage<Model, Message, OutMessage>
@@ -160,6 +166,7 @@ const cashEditor = (context: Context): Editor => ({
 
 const incomeEditor = (context: Context, id: IncomeId | null): Editor => {
   const income = context.plan.incomes.find((each) => each.id === id)
+
   if (income === undefined)
     return {
       _tag: "Income",
@@ -186,6 +193,7 @@ const incomeEditor = (context: Context, id: IncomeId | null): Editor => {
 
 const expenseChoiceOf = (cadence: ExpenseCadence): ExpenseChoice => {
   if (cadence._tag === "Biweekly") return "everyOtherWeek"
+
   if (cadence._tag === "Yearly") return "yearly"
 
   return cadence._tag === "Once" ? "once" : "monthly"
@@ -194,6 +202,7 @@ const expenseChoiceOf = (cadence: ExpenseCadence): ExpenseChoice => {
 const expenseEditor = (context: Context, id: ExpenseId | null): Editor => {
   const expense = context.plan.expenses.find((each) => each.id === id)
   const unlinked = { linked: false, categoryId: "", categories: [] }
+
   if (expense === undefined)
     return {
       _tag: "Expense",
@@ -223,6 +232,7 @@ const expenseEditor = (context: Context, id: ExpenseId | null): Editor => {
 
 const wishEditor = (context: Context, id: WishId | null): Editor => {
   const wish = context.plan.wishes.find((each) => each.id === id)
+
   if (wish === undefined)
     return {
       _tag: "Wish",
@@ -250,6 +260,7 @@ const wishEditor = (context: Context, id: WishId | null): Editor => {
 
 const nameRule = (editor: Editor): Form.Rule => {
   if (editor._tag === "Expense") return ExpenseNameInput
+
   if (editor._tag === "Wish") return WishNameInput
 
   return IncomeNameInput
@@ -263,7 +274,9 @@ const ruleOf = (editor: Editor, field: Field): Form.Rule => {
 
 const neededFields = (editor: Editor): ReadonlyArray<Field> => {
   if (editor._tag === "Cash") return ["cash", "floor"]
+
   if (editor._tag === "Income") return editor.choice === "twiceAMonth" ? ["name", "amount"] : ["name", "amount", "on"]
+
   if (editor._tag === "Expense")
     return editor.kind === "debt" ? ["name", "amount", "on", "balance"] : ["name", "amount", "on"]
 
@@ -299,11 +312,13 @@ const valueOf = <A>(rule: Schema.Codec<A, string>, text: Form.Text): Option.Opti
 
 const outOf = (editor: Editor, context: Context): Option.Option<OutMessage> => {
   const all = editor.texts
+
   if (editor._tag === "Cash")
     return Option.map(
       Option.all({ cash: valueOf(MoneyInput, all.cash), floor: valueOf(MoneyInput, all.floor) }),
       OutMessage.SaveCash
     )
+
   if (editor._tag === "Income")
     return Option.map(
       Option.all({
@@ -321,6 +336,7 @@ const outOf = (editor: Editor, context: Context): Option.Option<OutMessage> => {
           average: editor.average
         })
     )
+
   if (editor._tag === "Expense")
     return Option.map(
       Option.all({
@@ -385,8 +401,10 @@ const saved = (model: Model, context: Context): Return =>
 const removalOf = (editor: Editor): Option.Option<OutMessage> => {
   if (editor._tag === "Income")
     return Option.map(Option.fromNullishOr(editor.id), (id) => OutMessage.RemoveIncome({ id }))
+
   if (editor._tag === "Expense")
     return Option.map(Option.fromNullishOr(editor.id), (id) => OutMessage.RemoveExpense({ id }))
+
   if (editor._tag === "Wish")
     return Option.map(Option.fromNullishOr(editor.id), (id) => OutMessage.CloseWish({ id, outcome: "bought" }))
 
@@ -423,6 +441,7 @@ const change = (model: Model, step: (editor: Editor) => Editor): Return => ({
 const openedExpense = (context: Context, id: ExpenseId | null): Return => {
   const editor = expenseEditor(context, id)
   const model = { editor: Option.some(editor) }
+
   if (!context.connected) return { model }
 
   return editor._tag === "Expense" && !editor.linked ? { model, outMessage: OutMessage.LoadCategories() } : { model }

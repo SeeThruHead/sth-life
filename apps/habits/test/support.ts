@@ -10,6 +10,7 @@ import { migrations as own } from "../src/app/migrations.ts"
 import { withPlatform } from "@sth-life/platform/Migrations.ts"
 
 const migrations = withPlatform(own)
+
 import { declaration } from "../src/app/Definition.ts"
 import { schema } from "@sth-life/habits-domain/LiveSchema.ts"
 import * as Life from "@sth-life/framework/Life.ts"
@@ -42,6 +43,7 @@ const broken = () =>
 
 const answer = (status: number) => {
   if (status === 201) return null
+
   if (status === 503) return broken()
 
   return "BadJwtToken"
@@ -73,6 +75,7 @@ export class PushService extends Context.Service<
         Effect.fnUntraced(function* (request) {
           yield* Ref.update(service.received, (all) => [...all, request])
           const status = yield* Ref.get(service.status)
+
           if (status === 0)
             return yield* new HttpClientError.HttpClientError({
               reason: new HttpClientError.TransportError({ request })
@@ -107,6 +110,7 @@ export const at = (iso: string) => TestClock.setTime(DateTime.toEpochMillis(Date
 
 export const signedIn = Effect.gen(function* () {
   const identity = yield* Identity
+
   const userId = yield* identity.provisionUser({
     subject: Subject.make("pocket-id|shane"),
     displayName: DisplayName.make("Shane")
@@ -204,6 +208,7 @@ export const loggedEvents = Effect.fnUntraced(
     yield* TestClock.adjust("50 millis")
     yield* Effect.yieldNow
     const found = yield* eventCount(userId)
+
     if (found < expected) return yield* Effect.fail(found)
 
     return found

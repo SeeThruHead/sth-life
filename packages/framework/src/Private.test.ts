@@ -5,6 +5,7 @@ import * as Private from "./Private.ts"
 const Amount = Private.amount(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).pipe(Schema.brand("Amount")))
 const Name = Private.name(Schema.String.check(Schema.isNonEmpty()))
 const Line = Schema.Struct({ name: Name, cost: Amount, note: Schema.String })
+
 const Answer = Schema.Struct({
   lines: Schema.Array(Line),
   total: Schema.NullOr(Amount),
@@ -13,9 +14,11 @@ const Answer = Schema.Struct({
     Schema.TaggedStruct("Open", { label: Schema.String })
   ])
 })
+
 const ForAgents = Private.forAgents(Answer)
 
 type Tree = { readonly cost: number; readonly children: ReadonlyArray<Tree> }
+
 const Tree: Schema.Codec<Tree> = Schema.Struct({
   cost: Amount,
   children: Schema.Array(Schema.suspend((): Schema.Codec<Tree> => Tree))
@@ -66,11 +69,13 @@ describe("Private", () => {
           tree: Tree
         })
       )
+
       const value = {
         byMonth: { "2026-10": 5 },
         pair: ["Rent", 1] as const,
         tree: { cost: 3, children: [{ cost: 4, children: [] }] }
       }
+
       const hidden = yield* Schema.encodeUnknownEffect(Extras)(value).pipe(Private.hide)
 
       assert.deepStrictEqual(hidden, {

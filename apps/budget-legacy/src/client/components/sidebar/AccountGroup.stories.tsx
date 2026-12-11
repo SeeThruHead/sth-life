@@ -15,6 +15,7 @@ const meta: Meta<typeof AccountGroup> = {
     )
   ]
 }
+
 export default meta
 
 type Story = StoryObj<typeof AccountGroup>

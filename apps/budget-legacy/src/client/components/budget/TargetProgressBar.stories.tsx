@@ -14,7 +14,9 @@ const meta: Meta<typeof TargetProgressBar> = {
     )
   ]
 }
+
 export default meta
+
 type Story = StoryObj<typeof TargetProgressBar>
 
 function formatMoney(n: number) {
@@ -31,6 +33,7 @@ interface Scenario {
 
 function ScenarioCard({ heading, category, assigned, spent, target }: Scenario) {
   const available = assigned - spent
+
   return (
     <Box
       p="sm"

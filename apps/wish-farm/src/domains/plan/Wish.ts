@@ -10,6 +10,7 @@ export const WishName = Schema.String.check(
   Schema.isNonEmpty({ message: "Name the wish" }),
   Schema.isMaxLength(80, { message: "Use 80 characters or fewer" })
 ).pipe(Schema.brand("WishName"), Private.name)
+
 export type WishName = typeof WishName.Type
 
 export const WishNameInput = Schema.Trim.pipe(Schema.decodeTo(WishName))
@@ -18,15 +19,19 @@ export const WishCost = Schema.Union([
   Schema.TaggedStruct("Fixed", { amount: Cents }),
   Schema.TaggedStruct("PaysOff", { expenseId: ExpenseId })
 ])
+
 export type WishCost = typeof WishCost.Type
 
 export const WishKind = Schema.Literals(["treat", "saving"])
+
 export type WishKind = typeof WishKind.Type
 
 export const Saved = Schema.Struct({ amount: Cents, asOf: Day })
+
 export type Saved = typeof Saved.Type
 
 export const Priority = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).pipe(Schema.brand("Priority"))
+
 export type Priority = typeof Priority.Type
 
 export const Bought = Schema.Struct({
@@ -37,6 +42,7 @@ export const Bought = Schema.Struct({
   own: Schema.Boolean,
   lineIds: Schema.Array(Schema.String)
 })
+
 export type Bought = typeof Bought.Type
 
 export const Wish = Schema.Struct({
@@ -53,6 +59,7 @@ export const Wish = Schema.Struct({
   transferTo: Schema.optionalKey(Private.name(Schema.String)),
   bought: Schema.optionalKey(Bought)
 })
+
 export type Wish = typeof Wish.Type
 
 export const priceOf = (wish: Wish, fixed: number): number => wish.bought?.amount ?? fixed
@@ -73,6 +80,7 @@ export class WishNotFound extends Schema.TaggedError<WishNotFound, { readonly br
 
 const paysOff = (wish: Wish, expenseId: ExpenseId, except: WishId | undefined): boolean => {
   if (wish.id === except) return false
+
   if (wish.cost._tag !== "PaysOff") return false
 
   return wish.cost.expenseId === expenseId

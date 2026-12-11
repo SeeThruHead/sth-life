@@ -11,6 +11,7 @@ import { GroupName } from "./Group.ts"
 const gym = HabitId.make("01900000-0000-7000-8000-0000000000a1")
 const spinbike = HabitId.make("01900000-0000-7000-8000-0000000000a2")
 const yoga = HabitId.make("01900000-0000-7000-8000-0000000000a3")
+
 const workouts: Group = {
   id: GroupId.make("01900000-0000-7000-8000-0000000000f1"),
   name: GroupName.make("Workouts"),

@@ -35,6 +35,7 @@ const refused =
   (batch: ReadonlyArray<Event>, known: Option.Option<string>) =>
   (rejection: SyncRejected): Effect.Effect<never, ServerAheadError | BackendIdMismatchError> => {
     if (rejection.reason === "Behind") return Effect.fail(mismatch(known, behind))
+
     if (rejection.reason !== "ServerAhead") return Effect.die(rejection)
 
     return Effect.fail(
@@ -77,9 +78,11 @@ export const backend = (
     const connected = yield* SubscriptionRef.make(false)
     const pulling = yield* Ref.make(false)
     const sending = yield* Ref.make(true)
+
     const settle = Effect.flatMap(Effect.all([Ref.get(pulling), Ref.get(sending)]), ([pull, send]) =>
       SubscriptionRef.set(connected, pull && send)
     )
+
     const pulled = (up: boolean) => Effect.andThen(Ref.set(pulling, up), settle)
     const sent = (up: boolean) => Effect.andThen(Ref.set(sending, up), settle)
 
@@ -87,6 +90,7 @@ export const backend = (
       Effect.flatMap(Ref.get(known), (expected) => {
         if (Option.isNone(expected))
           return Effect.andThen(Ref.set(known, Option.some(received)), Effect.ignore(kv.set(backendKey, received)))
+
         if (expected.value === received) return Effect.void
 
         return Effect.fail(mismatch(expected, received))
@@ -96,6 +100,7 @@ export const backend = (
       error: IsOfflineError | SyncRejected
     ): Stream.Stream<never, IsOfflineError | BackendIdMismatchError> => {
       if (error._tag === "IsOfflineError") return Stream.fail(error)
+
       if (error.reason === "Behind")
         return Stream.unwrap(Effect.map(Ref.get(known), (id) => Stream.fail(mismatch(id, behind))))
 
@@ -116,10 +121,12 @@ export const backend = (
       pull: (cursor, options) => {
         const live = options?.live === true
         const after = Option.match(cursor, { onNone: () => 0, onSome: (at) => at.eventSequenceNumber })
+
         const pages = transport.pull(storeId, after, live).pipe(
           Stream.catch(failedPull),
           Stream.tap((page) => same(page.backendId))
         )
+
         const endless = live ? Stream.concat(pages, Stream.fail(offline("the live pull ended"))) : pages
 
         return endless.pipe(

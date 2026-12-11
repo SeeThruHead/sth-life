@@ -7,6 +7,7 @@ const wrap = (ui: React.ReactElement) => render(<MantineProvider>{ui}</MantinePr
 
 const getSegments = (container: HTMLElement) => {
   const track = container.querySelector('[data-testid="progress-track"]')!
+
   return {
     solidGreen: track.querySelector('[data-testid="segment-solid-green"]') as HTMLElement | null,
     stripedGreen: track.querySelector('[data-testid="segment-striped-green"]') as HTMLElement | null,

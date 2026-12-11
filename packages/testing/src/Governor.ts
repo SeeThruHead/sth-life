@@ -34,6 +34,7 @@ export type Admission = {
 const cgroupMemory = (probe: Probe): { readonly limit: number; readonly used: number } | undefined => {
   const limit = memoryLimitOf(probe.read("/sys/fs/cgroup/memory.max") ?? "")
   const used = Number(probe.read("/sys/fs/cgroup/memory.current") ?? Number.NaN)
+
   if (limit === undefined || !Number.isFinite(used)) return undefined
 
   return { limit, used }
@@ -44,6 +45,7 @@ const pressure = (probe: Probe, kind: "cpu" | "memory" | "io"): number =>
 
 const freeOf = (probe: Probe): number => {
   const percent = probe.freePercent()
+
   if (percent === undefined) return megabytes(probe.freeBytes())
 
   return Math.round((megabytes(probe.totalBytes()) * percent) / 100)
@@ -53,6 +55,7 @@ export const machineOf = (probe: Probe = hostProbe): Machine => {
   const cgroup = cgroupMemory(probe)
   const totalMb = cgroup === undefined ? megabytes(probe.totalBytes()) : megabytes(cgroup.limit)
   const hostAvailable = availableOf(probe.read("/proc/meminfo") ?? "") ?? freeOf(probe)
+
   const availableMb =
     cgroup === undefined ? hostAvailable : Math.min(hostAvailable, megabytes(cgroup.limit - cgroup.used))
 
@@ -81,6 +84,7 @@ const alive = (owner: number): boolean => {
 
 const isGrant = (value: unknown): value is Grant => {
   if (typeof value !== "object" || value === null) return false
+
   if (!("pid" in value) || typeof value.pid !== "number") return false
 
   return "workers" in value && typeof value.workers === "number"
@@ -97,7 +101,9 @@ const grantsIn = (folder: string): ReadonlyArray<Grant> =>
     .filter((name) => name.endsWith(".grant"))
     .flatMap((name) => {
       const grant = grantOf(readOrNothing(join(folder, name)) ?? "null")
+
       if (grant === undefined) return []
+
       if (alive(grant.pid)) return [grant]
       rmSync(join(folder, name), { force: true })
 
@@ -113,6 +119,7 @@ const takeLock = (lock: string, now: number): boolean => {
     return true
   } catch {
     const modified = statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? now
+
     if (now - modified > lockStaleMs) rmSync(lock, { recursive: true, force: true })
 
     return false
@@ -133,9 +140,12 @@ const attempt = (
   now: number
 ): Attempt => {
   const lock = join(folder, "lock")
+
   if (!takeLock(lock, now)) return { _tag: "Busy" }
+
   try {
     const decision = decide(want, kind, machine, grantsIn(folder), profile)
+
     if (decision._tag === "Wait") return decision
     const grant: Grant = { pid, kind, workers: decision.workers, mb: decision.mb }
     writeFileSync(join(folder, `${pid}.grant`), toJson(grant))
@@ -172,6 +182,7 @@ const admitting = async (
   const profile = profileFor(machine, overridesOf(environment))
   const now = clock.now()
   const result = attempt(folder, want, kind, profile, machine, now)
+
   if (result._tag === "Admit") {
     return {
       workers: result.workers,
@@ -182,8 +193,10 @@ const admitting = async (
       profile
     }
   }
+
   const reason = result._tag === "Wait" ? result.reason : "another run is being admitted"
   const speak = now - waiting.spoke > 15_000
+
   if (speak) say(`waiting to start ${kind} tests: ${reason}`)
   await clock.pause(pauseMs())
 
@@ -210,6 +223,7 @@ export const admit = async (
 
 export const record = (admission: Admission, name: string, environment: Environment = env): void => {
   const folder = environment["CI_REPORTS"]
+
   if (folder === undefined) return
   mkdirSync(join(folder, "governor"), { recursive: true })
   writeFileSync(join(folder, "governor", `${name}.json`), toJson(admission))

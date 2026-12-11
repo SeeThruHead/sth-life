@@ -8,6 +8,7 @@ import type { View } from "../data.ts"
 
 export const TargetsTile = <M>(h: HtmlBuilder<M>, view: View): ReadonlyArray<Html> => {
   const weekly = doHabits(view.data).filter((habit) => habit.perWeek < 7)
+
   if (weekly.length === 0)
     return [
       TileHeader(h, { title: "This week", note: "Sunday to Saturday" }),

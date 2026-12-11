@@ -9,10 +9,12 @@ import { GetRewards, RewardsApi, RewardsTools } from "./contract.ts"
 
 const overview = Effect.fnUntraced(function* (input: { readonly habitId?: string }) {
   const found = yield* Effect.serviceOption(Rewards)
+
   if (Option.isNone(found)) return null
   const actor = yield* Actor
   const resolver = yield* ActorResolver
   const subject = yield* Effect.flatMap(resolver.subjectOf(actor.userId), Effect.fromOption).pipe(Effect.orDie)
+
   const all = yield* found.value
     .overview(personOf("wish-farm", subject))
     .pipe(Effect.catch((refused) => Effect.succeed({ unavailable: refused.reason, rewards: [] })))

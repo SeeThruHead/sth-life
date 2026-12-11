@@ -74,6 +74,7 @@ describe("loading", () => {
 
   it("remembers whether the suite is time travelling, and a chosen day travels there", () => {
     const travelling = update(loadedOn(phone), Message.TravelRead({ travelling: true }))
+
     const chosen = update(
       travelling.model,
       settingsMessage(Settings.Message.ChoseTravelDay({ to: Day.make("2026-11-30") }))
@@ -124,10 +125,12 @@ describe("signing in", () => {
 
   it("submits credentials, then loads everything once signed in", () => {
     const out = update(phone, Message.SignedOut()).model
+
     const typed = run(out, [
       Message.GotAuth({ message: Auth.Message.ChangedUsername({ value: "shane" }) }),
       Message.GotAuth({ message: Auth.Message.ChangedPassword({ value: "pw" }) })
     ])
+
     const submitted = update(typed.model, Message.GotAuth({ message: Auth.Message.Submitted() }))
     assert.deepStrictEqual(names(submitted), ["Authenticate"])
 
@@ -164,6 +167,7 @@ describe("settings", () => {
         }
       })
     ).model
+
     assert.strictEqual(sessionOf(saved).data.profile.profile.preferences.appearance.palette, "tide")
   })
 
@@ -177,6 +181,7 @@ describe("settings", () => {
       id: ApiTokenId.make("01900000-0000-7000-8000-d00000000002"),
       name: ApiTokenName.make("Codex")
     }
+
     const created = update(creating.model, Message.TokenCreated({ secret: "s3cret", token })).model
     assert.deepStrictEqual(
       sessionOf(created).data.profile.tokens.map((entry) => entry.name),
@@ -256,21 +261,27 @@ describe("the shell", () => {
     const loaded = loadedOn(phone)
     const opened = update(loaded, Message.OpenedEntry())
     const loblaws = required(SamplePayees.payees.find((payee) => payee.name === "Loblaws")).id
+
     const pinned = run(opened.model, [
       toEntry(EntryUi.Message.ToggledEditing()),
       toEntry(EntryUi.Message.Pinned({ payeeId: loblaws }))
     ])
+
     const unpinned = update(opened.model, toEntry(EntryUi.Message.Unpinned({ payeeId: loblaws })))
+
     const iconed = run(opened.model, [
       toEntry(EntryUi.Message.EditedIcon({ payeeId: loblaws })),
       toEntry(EntryUi.Message.UsedEmoji({ emoji: "🛒" }))
     ])
+
     const found = update(opened.model, toEntry(EntryUi.Message.FoundIcons()))
+
     const saved = run(opened.model, [
       toEntry(EntryUi.Message.Chose({ payeeId: loblaws })),
       toEntry(EntryUi.Message.TypedAmount({ text: "12" })),
       toEntry(EntryUi.Message.Saved())
     ])
+
     const closed = update(opened.model, toEntry(EntryUi.Message.Closed()))
     const typed = update(opened.model, toEntry(EntryUi.Message.Searched({ text: "lob" })))
 
@@ -282,6 +293,7 @@ describe("the shell", () => {
       ["FetchSiteIcons"],
       ["RecordEntry"]
     ])
+
     const known = run(opened.model, [
       toEntry(
         EntryUi.Message.Chose({
@@ -292,6 +304,7 @@ describe("the shell", () => {
       toEntry(EntryUi.Message.ChoseCategory({ key: "ready" })),
       toEntry(EntryUi.Message.Saved())
     ])
+
     const unknown = run(opened.model, [
       toEntry(EntryUi.Message.Searched({ text: "Corner Bakery" })),
       toEntry(EntryUi.Message.ChoseTyped()),
@@ -299,6 +312,7 @@ describe("the shell", () => {
       toEntry(EntryUi.Message.ChoseCategory({ key: "ready" })),
       toEntry(EntryUi.Message.Saved())
     ])
+
     assert.deepStrictEqual([names(known), names(unknown)], [["FetchSiteIcons", "RecordEntry"], ["RecordEntry"]])
     assert.isTrue(savingIn(sessionOf(saved.model).ui))
     assert.isTrue(Option.isNone(sessionOf(closed.model).ui.entry))
@@ -306,6 +320,7 @@ describe("the shell", () => {
     assert.deepStrictEqual(update(loaded, toEntry(EntryUi.Message.Closed())).model, loaded)
     assert.deepStrictEqual(update(loaded, Message.IconsAsked()).model, loaded)
     const savings = required(Sample.budget.accounts[1]).id
+
     const fromRegister = run(loaded, [
       Message.Navigated({ destination: { _tag: "Account", accountId: savings } }),
       Message.OpenedEntry(),
@@ -315,6 +330,7 @@ describe("the shell", () => {
       toEntry(EntryUi.Message.ChoseCategory({ key: "ready" })),
       toEntry(EntryUi.Message.Saved())
     ])
+
     assert.deepStrictEqual(sent(fromRegister).at(-1)?.args, { ...sent(fromRegister).at(-1)?.args, accountId: savings })
   })
 
@@ -376,10 +392,12 @@ describe("what each change sends", () => {
 
   it("submitting the sign in form marks it busy while the credentials are sent", () => {
     const signedOut = update(phone, Message.SignedOut()).model
+
     const filled = run(signedOut, [
       Message.GotAuth({ message: Auth.Message.ChangedUsername({ value: "shane" }) }),
       Message.GotAuth({ message: Auth.Message.ChangedPassword({ value: "pw" }) })
     ]).model
+
     const submitted = update(filled, Message.GotAuth({ message: Auth.Message.Submitted() }))
 
     assert.isTrue(submitted.model.session._tag === "SignedOut" && submitted.model.session.auth.busy)
@@ -408,10 +426,12 @@ describe("the YNAB copy in settings", () => {
 
   it("asks for a token before connecting, then connects and waits for YNAB's answer", () => {
     const empty = update(onSettings, settingsMessage(Settings.Message.PressedConnectYnab()))
+
     const typed = run(onSettings, [
       settingsMessage(Settings.Message.ChangedYnabToken({ token: " secret " })),
       settingsMessage(Settings.Message.LeftYnabToken())
     ])
+
     const connecting = update(typed.model, settingsMessage(Settings.Message.PressedConnectYnab()))
 
     assert.deepStrictEqual(names(empty), [])
@@ -478,23 +498,28 @@ describe("the live budget", () => {
   it("switching or adding a budget goes back to the budget and loads it; Settings renames, copies and deletes it", () => {
     const onAccount = update(started, Message.Navigated({ destination: { _tag: "Settings" } })).model
     const shell = (message: ShellUi.Message) => update(onAccount, Message.GotShell({ message }))
+
     const settings = (messages: ReadonlyArray<Settings.Message>) =>
       messages.reduce(
         (state: ReturnType<typeof update>, message) => update(state.model, Message.GotSettings({ message })),
         { model: onAccount, commands: [] }
       )
+
     const side = BudgetId.make("01900000-0000-7000-8000-e00000000002")
 
     const switched = shell(ShellUi.Message.ChoseBudget({ budgetId: side }))
     const added = shell(ShellUi.Message.PressedNewBudget())
+
     const renamed = settings([
       Settings.Message.ChangedBudgetName({ text: "Household" }),
       Settings.Message.PressedRename()
     ])
+
     const copied = settings([
       Settings.Message.ChangedFreshName({ text: "Household 2027" }),
       Settings.Message.PressedFreshStart()
     ])
+
     const deleted = settings([Settings.Message.PressedDelete(), Settings.Message.ConfirmedDelete()])
 
     assert.deepStrictEqual(names(switched), ["OpenBudget"])
@@ -520,18 +545,22 @@ describe("the live budget", () => {
     )
 
     assert.deepStrictEqual(sessionOf(hidden.model).ui.balances.hidden, ["savings"])
+
     const spending = run(started, [
       Message.ChoseReport({ report: "spending" }),
       Message.GotSpending({ message: SpendingUi.Message.Showed({ view: "bars" }) })
     ])
+
     assert.deepStrictEqual(
       [sessionOf(spending.model).ui.report, sessionOf(spending.model).ui.spending.view],
       ["spending", "bars"]
     )
+
     const collapsed = update(
       started,
       Message.GotIncomeExpense({ message: IncomeExpenseUi.Message.Toggled({ key: "bills" }) })
     )
+
     assert.deepStrictEqual(sessionOf(collapsed.model).ui.incomeExpense.collapsed, ["bills"])
     const netWorth = update(started, Message.GotNetWorth({ message: NetWorthUi.Message.Flipped() }))
     assert.notDeepEqual(sessionOf(netWorth.model).ui.netWorth, sessionOf(started).ui.netWorth)
@@ -542,15 +571,19 @@ describe("the live budget", () => {
       started,
       Message.GotShell({ message: ShellUi.Message.Chose({ destination: { _tag: "AccountList" } }) })
     )
+
     const adding = run(started, [
       Message.GotShell({ message: ShellUi.Message.OpenedAddAccount() }),
       Message.GotShell({ message: ShellUi.Message.ChangedName({ text: "Chequing" }) })
     ])
+
     const unbalanced = update(adding.model, Message.GotShell({ message: ShellUi.Message.SubmittedAccount() }))
+
     const balanced = update(
       adding.model,
       Message.GotShell({ message: ShellUi.Message.ChangedBalance({ text: "2450" }) })
     )
+
     const added = update(balanced.model, Message.GotShell({ message: ShellUi.Message.SubmittedAccount() }))
 
     assert.deepStrictEqual(sessionOf(toAccount.model).at, { _tag: "AccountList" })
@@ -566,6 +599,7 @@ describe("the live budget", () => {
     const past = update(down, Message.MovedPalette({ step: 50 })).model
     const ran = update(typed, Message.ChosePalette({ index: 0 }))
     const account = required(Sample.budget.accounts.find((entry) => !entry.closed))
+
     const toAccount = update(
       update(opened, Message.TypedPalette({ text: `open ${account.name}` })).model,
       Message.ChosePalette({ index: 0 })
@@ -594,6 +628,7 @@ describe("the live budget", () => {
     const at = (command: string) => sessionOf(update(waiting.model, keyed(command)).model)
     const fromBudget = update(started, keyed("new-transaction"))
     const account = { _tag: "Account" as const, accountId: required(Sample.budget.accounts[0]).id }
+
     const fromAccount = update(
       update(started, Message.Navigated({ destination: account })).model,
       keyed("new-transaction")
@@ -613,12 +648,15 @@ describe("the live budget", () => {
     assert.isTrue(Option.isSome(sessionOf(fromBudget.model).ui.account.editing))
     assert.deepStrictEqual(sessionOf(fromAccount.model).at, account)
     assert.isTrue(Option.isSome(sessionOf(fromAccount.model).ui.account.editing))
+
     const panes = ["pane.left", "pane.right", "pane.down", "pane.up"].map((command) =>
       names(update(started, keyed(command)))
     )
+
     const rows = ["item.next", "item.previous", "item.first", "item.last", "item.open"].map((command) =>
       names(update(started, keyed(command)))
     )
+
     assert.deepStrictEqual(panes, [["MovePane"], ["MovePane"], ["MovePane"], ["MovePane"]])
     assert.deepStrictEqual(rows, [["MoveItem"], ["MoveItem"], ["MoveItem"], ["MoveItem"], ["OpenItem"]])
     assert.deepStrictEqual(update(started, Message.Focused()).model, started)
@@ -630,6 +668,7 @@ describe("the live budget", () => {
   it("Cmd+Z, Cmd+Shift+Z and the Undo and Redo buttons step through the history, and each change brings back where it stands", () => {
     const account = { _tag: "Account" as const, accountId: required(Sample.budget.accounts[0]).id }
     const inRegister = update(started, Message.Navigated({ destination: account })).model
+
     const changed = update(
       started,
       Message.Changed({ budget: Option.some(Sample.budget), history: { canUndo: true, canRedo: false } })
@@ -665,6 +704,7 @@ describe("the live budget", () => {
     const stepped = update(started, Message.GotBudget({ message: BudgetUi.Message.SteppedMonth({ step: 1 }) }))
     const undone = update(started, Message.GotBudget({ message: BudgetUi.Message.PressedUndo() }))
     const looked = update(started, Message.GotBudget({ message: BudgetUi.Message.ToggledBreakdown() }))
+
     const noted = run(
       started,
       [
@@ -679,41 +719,52 @@ describe("the live budget", () => {
     assert.deepStrictEqual(names(undone), ["Undo"])
     assert.deepStrictEqual(names(noted), ["NotYet"])
     const groupId = required(Sample.budget.groups[0]).id
+
     const grouped = run(started, [
       Message.GotBudget({ message: BudgetUi.Message.StartedAddingGroup() }),
       Message.GotBudget({ message: BudgetUi.Message.Typed({ text: "Pets" }) }),
       Message.GotBudget({ message: BudgetUi.Message.Saved() })
     ])
+
     const categorized = run(started, [
       Message.GotBudget({ message: BudgetUi.Message.StartedAdding({ groupId }) }),
       Message.GotBudget({ message: BudgetUi.Message.Typed({ text: "Vet" }) }),
       Message.GotBudget({ message: BudgetUi.Message.Saved() })
     ])
+
     assert.deepStrictEqual([names(grouped), names(categorized)], [["AddGroup"], ["AddCategory"]])
     const categoryId = required(required(Sample.budget.groups[0]).categories[0]).id
+
     const assigned = run(started, [
       Message.GotBudget({ message: BudgetUi.Message.StartedAssigning({ categoryId }) }),
       Message.GotBudget({ message: BudgetUi.Message.Typed({ text: "400" }) }),
       Message.GotBudget({ message: BudgetUi.Message.Saved() })
     ])
+
     assert.deepStrictEqual(names(assigned), ["Assign"])
+
     const renamedCategory = run(started, [
       Message.GotBudget({ message: BudgetUi.Message.StartedRenaming({ categoryId }) }),
       Message.GotBudget({ message: BudgetUi.Message.Typed({ text: "Rent" }) }),
       Message.GotBudget({ message: BudgetUi.Message.Saved() })
     ])
+
     const hiddenCategory = update(started, Message.GotBudget({ message: BudgetUi.Message.PressedHide({ categoryId }) }))
     assert.deepStrictEqual([names(renamedCategory), names(hiddenCategory)], [["RenameCategory"], ["SetCategoryHidden"]])
+
     const movedOut = run(started, [
       Message.GotBudget({ message: BudgetUi.Message.ShowedMoveMoney({ categoryId }) }),
       Message.GotBudget({ message: BudgetUi.Message.Typed({ text: "5" }) }),
       Message.GotBudget({ message: BudgetUi.Message.Saved() })
     ])
+
     assert.deepStrictEqual(names(movedOut), ["MoveMoney"])
+
     const coveredAll = run(started, [
       Message.GotBudget({ message: BudgetUi.Message.PressedCoverAll() }),
       Message.GotBudget({ message: BudgetUi.Message.Covered() })
     ])
+
     assert.isTrue(names(coveredAll).length > 1)
     assert.isTrue(names(coveredAll).every((name) => name === "MoveMoney"))
     assert.deepStrictEqual(
@@ -725,15 +776,19 @@ describe("the live budget", () => {
       ),
       ["AutoAssign"]
     )
+
     const targeted = run(started, [
       Message.GotBudget({ message: BudgetUi.Message.ClickedRow({ categoryId }) }),
       Message.GotBudget({ message: BudgetUi.Message.DeletedTarget() })
     ])
+
     assert.deepStrictEqual(names(targeted), ["SetTarget"])
+
     const snoozed = run(started, [
       Message.GotBudget({ message: BudgetUi.Message.ClickedRow({ categoryId }) }),
       Message.GotBudget({ message: BudgetUi.Message.PressedSnooze() })
     ])
+
     assert.deepStrictEqual(names(snoozed), ["SnoozeTarget"])
     assert.deepStrictEqual(names(looked), [])
     assert.strictEqual(budgetOf(looked.model).month.month, Sample.budget.month.month)
@@ -745,14 +800,17 @@ describe("the live budget", () => {
 
   it("the register keeps its own state, clears, flags and deletes, and says what isn't connected yet", () => {
     const transactionId = required(Sample.budget.transactions[0]).id
+
     const opened = update(
       started,
       Message.Navigated({ destination: { _tag: "Account", accountId: required(Sample.budget.accounts[0]).id } })
     )
+
     const clicked = update(
       opened.model,
       Message.GotAccount({ message: AccountUi.Message.ClickedRow({ transactionId }) })
     )
+
     const cleared = update(
       clicked.model,
       Message.GotAccount({ message: AccountUi.Message.PressedMenu({ action: { _tag: "Cleared" } }) })
@@ -761,20 +819,26 @@ describe("the live budget", () => {
     assert.deepStrictEqual(names(clicked), [])
     assert.deepStrictEqual(sessionOf(clicked.model).ui.account.selected, [transactionId])
     assert.deepStrictEqual(names(cleared), ["SetCleared"])
+
     const flagged = update(
       clicked.model,
       Message.GotAccount({ message: AccountUi.Message.PressedMenu({ action: { _tag: "Flag", flag: "red" } }) })
     )
+
     const duplicated = update(
       clicked.model,
       Message.GotAccount({ message: AccountUi.Message.PressedMenu({ action: { _tag: "Duplicate" } }) })
     )
+
     assert.deepStrictEqual([names(flagged), names(duplicated)], [["FlagEntries"], ["NotYet"]])
+
     const removed = update(
       clicked.model,
       Message.GotAccount({ message: AccountUi.Message.PressedMenu({ action: { _tag: "Delete" } }) })
     )
+
     assert.deepStrictEqual(names(removed), ["DeleteEntries"])
+
     const typed = run(opened.model, [
       Message.GotAccount({ message: AccountUi.Message.StartedAdding() }),
       Message.GotAccount({
@@ -785,14 +849,17 @@ describe("the live budget", () => {
       }),
       Message.GotAccount({ message: AccountUi.Message.ChoseFirstMatch({ orClose: true }) })
     ])
+
     assert.deepStrictEqual(
       Option.map(sessionOf(typed.model).ui.account.editing, (draft) => draft.picking),
       Option.some(null)
     )
+
     const nothing = update(
       update(opened.model, Message.GotAccount({ message: AccountUi.Message.PressedEscape() })).model,
       Message.GotAccount({ message: AccountUi.Message.PressedMenu({ action: { _tag: "Delete" } }) })
     )
+
     assert.deepStrictEqual(names(nothing), [])
   })
 })
@@ -819,6 +886,7 @@ describe("saving in the register", () => {
       started,
       Message.Navigated({ destination: { _tag: "Account", accountId: first.id } })
     ).model
+
     const typed = [
       Editor.EditorMessage.TypedPayee({ text: "Corner Store" }),
       Editor.EditorMessage.TypedOutflow({ text: "45.50" })
@@ -829,25 +897,30 @@ describe("saving in the register", () => {
       names(editing(update(started, Message.Navigated({ destination: { _tag: "Accounts" } })).model, typed)),
       ["RecordEntry"]
     )
+
     const repeating = editing(inAccount, [
       ...typed,
       Editor.EditorMessage.ChoseRepeat({ repeat: "weekly" }),
       Editor.EditorMessage.TypedDate({ text: "2026-02-16" })
     ])
+
     const entered = update(
       inAccount,
       Message.GotAccount({ message: AccountUi.Message.PressedEnter({ scheduleId: SampleAccounts.scheduleId(1) }) })
     )
+
     assert.deepStrictEqual([names(repeating), names(entered)], [["ScheduleEntry"], ["EnterScheduled"]])
     const everywhere = update(started, Message.Navigated({ destination: { _tag: "Accounts" } })).model
     assert.deepStrictEqual(
       [names(reconcile(inAccount)), names(reconcile(everywhere))],
       [["ReconcileAccount"], ["NotYet"]]
     )
+
     const oldChequing = update(
       started,
       Message.Navigated({ destination: { _tag: "Account", accountId: SampleAccounts.accountId(5) } })
     ).model
+
     const pressed = (model: Model, message: AccountUi.Message) => names(update(model, Message.GotAccount({ message })))
     assert.deepStrictEqual(
       [
@@ -864,7 +937,9 @@ describe("saving in the register", () => {
       started,
       Message.Navigated({ destination: { _tag: "Account", accountId: first.id } })
     ).model
+
     const category = required(Sample.budget.groups[0]?.categories[0]).id
+
     const result = editing(inAccount, [
       Editor.EditorMessage.TypedOutflow({ text: "20" }),
       Editor.EditorMessage.ChoseCategory({ key: "split" }),
@@ -889,10 +964,12 @@ describe("saving in the register", () => {
       started,
       Message.Navigated({ destination: { _tag: "Account", accountId: first.id } })
     ).model
+
     const transfer = editing(inAccount, [
       Editor.EditorMessage.TypedPayee({ text: `Transfer: ${other.name}` }),
       Editor.EditorMessage.TypedOutflow({ text: "10" })
     ])
+
     const closedOnly = update(
       unstartedWith(
         Option.some({
@@ -902,8 +979,10 @@ describe("saving in the register", () => {
       ),
       Message.Navigated({ destination: { _tag: "Accounts" } })
     ).model
+
     const nowhere = editing(closedOnly, [Editor.EditorMessage.TypedOutflow({ text: "10" })])
     const transactionId = required(Sample.budget.transactions.find((entry) => entry.accountId === first.id)).id
+
     const edited = run(inAccount, [
       Message.GotAccount({ message: AccountUi.Message.ClickedRow({ transactionId }) }),
       Message.GotAccount({ message: AccountUi.Message.ClickedRow({ transactionId }) }),
@@ -916,11 +995,13 @@ describe("saving in the register", () => {
     const transferId = required(
       Sample.budget.transactions.find((entry) => entry.accountId === first.id && entry.assignment._tag === "Transfer")
     ).id
+
     const editedTransfer = run(inAccount, [
       Message.GotAccount({ message: AccountUi.Message.ClickedRow({ transactionId: transferId }) }),
       Message.GotAccount({ message: AccountUi.Message.ClickedRow({ transactionId: transferId }) }),
       Message.GotAccount({ message: AccountUi.Message.SavedEdit({ andAnother: false }) })
     ])
+
     const transferNowhere = editing(closedOnly, [
       Editor.EditorMessage.TypedPayee({ text: `Transfer: ${other.name}` }),
       Editor.EditorMessage.TypedOutflow({ text: "10" })
@@ -943,21 +1024,25 @@ describe("an editor waits for its save", () => {
   const loblaws = required(SamplePayees.payees.find((payee) => payee.name === "Loblaws")).id
   const landed = Message.Changed({ budget: Option.some(Sample.budget), history: { canUndo: true, canRedo: false } })
   const inAccount = update(started, Message.Navigated({ destination: { _tag: "Account", accountId: first.id } })).model
+
   const registerSave = editing(inAccount, [
     Editor.EditorMessage.TypedPayee({ text: "Corner Store" }),
     Editor.EditorMessage.TypedOutflow({ text: "45.50" })
   ]).model
+
   const budgetSave = run(started, [
     Message.GotBudget({ message: BudgetUi.Message.StartedAssigning({ categoryId }) }),
     Message.GotBudget({ message: BudgetUi.Message.Typed({ text: "400" }) }),
     Message.GotBudget({ message: BudgetUi.Message.Saved() })
   ]).model
+
   const entrySave = run(started, [
     Message.OpenedEntry(),
     Message.GotEntry({ message: EntryUi.Message.Chose({ payeeId: loblaws }) }),
     Message.GotEntry({ message: EntryUi.Message.TypedAmount({ text: "12" }) }),
     Message.GotEntry({ message: EntryUi.Message.Saved() })
   ]).model
+
   const saves = [registerSave, budgetSave, entrySave]
 
   it("keeps the editor open while its save is on the way, and closes it once the save lands", () => {

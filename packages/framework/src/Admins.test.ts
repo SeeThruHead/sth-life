@@ -55,6 +55,7 @@ describe("admins", () => {
       const withBoth = yield* checks.pipe(
         Effect.provide(withSettings({ SUITE_ADMINS: "pocket-id:f00d", ADMINS: "username:guest" }))
       )
+
       assert.deepStrictEqual(withBoth, [true, true, false])
       const withAppAdmins = yield* checks.pipe(Effect.provide(withSettings({ ADMINS: "pocket-id:f00d" })))
       assert.deepStrictEqual(withAppAdmins, [true, false, false])

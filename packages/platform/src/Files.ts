@@ -25,15 +25,18 @@ export const limitedTo =
   (home: string, others: ReadonlyArray<string>) =>
   (fs: FileSystem.FileSystem): FileSystem.FileSystem => {
     const roots = [home, ...others].map((root) => NodePath.resolve(root))
+
     const check = (method: string, ...paths: ReadonlyArray<string>) => {
       const outside = outsideOf(roots, paths)
 
       return outside === undefined ? Effect.void : denied(method, outside)
     }
+
     const inHome = (options: Parameters<FileSystem.FileSystem["makeTempFile"]>[0]) => ({
       ...options,
       directory: options?.directory ?? home
     })
+
     const globbing = (pattern: string, root: string) =>
       escapes(pattern) ? denied("glob", pattern) : check("glob", root)
 
@@ -82,6 +85,7 @@ export const limitedTo =
       watch: (path, options) => Stream.unwrap(Effect.as(check("watch", path), fs.watch(path, options))),
       writeFile: (path, data, options) => Effect.andThen(check("writeFile", path), fs.writeFile(path, data, options))
     })
+
     const glob: FileSystem.FileSystem["glob"] = (pattern, options) => {
       const root = options?.root ?? home
 

@@ -10,11 +10,15 @@ const unseen = ["Log in", "can't be reached", "answered", "You're offline"]
 When("I keep watching the page", async ({ page }) => {
   await page.evaluate((hidden) => {
     const root = document.documentElement
+
     const looked = () => {
       const text = document.body.innerText
+
       if (!text.includes("Vitamins")) return root.setAttribute("data-left", text.slice(0, 120))
+
       if (hidden.some((word) => text.includes(word))) root.setAttribute("data-left", text.slice(0, 120))
     }
+
     root.setAttribute("data-watching", "yes")
     new MutationObserver(looked).observe(document.body, { subtree: true, childList: true, characterData: true })
   }, unseen)

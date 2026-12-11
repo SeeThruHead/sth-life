@@ -66,8 +66,10 @@ const editor = (h: HtmlBuilder<Message>, props: Props, draft: Draft): Html =>
 
 const rewardFields = (h: HtmlBuilder<Message>, props: Props, draft: Draft): ReadonlyArray<Html> => {
   const habitId = draft.habitId
+
   if (habitId === null) return []
   const state = rewardState(props.rewards, habitId, props.ui.reward)
+
   if (state === null) return []
 
   return [

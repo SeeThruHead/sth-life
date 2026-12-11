@@ -25,6 +25,7 @@ const rowOf = (reward: RewardView): RewardRow => {
 
 export const rewardRows = (rewards: Overview | null): ReadonlyArray<RewardRow> => {
   if (rewards === null) return []
+
   if (rewards.unavailable !== null) return [{ label: "Habit rewards are off", hint: rewards.unavailable }]
 
   return rewards.rewards.map(rowOf)

@@ -105,7 +105,9 @@ const meta: Meta<typeof TransactionRegister> = {
     onCancelAdd: fn()
   }
 }
+
 export default meta
+
 type Story = StoryObj<typeof TransactionRegister>
 
 export const Empty: Story = {

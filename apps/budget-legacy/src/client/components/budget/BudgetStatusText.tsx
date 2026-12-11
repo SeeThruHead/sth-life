@@ -11,6 +11,7 @@ export interface BudgetStatusTextProps {
 
 const formatTargetDate = (iso: string): string => {
   const date = new Date(iso)
+
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
 }
 
@@ -35,6 +36,7 @@ export const BudgetStatusText = ({ spent, available, assigned, targetAmount, tar
   if (available < 0) {
     const needed = Math.abs(available)
     const dateStr = targetDate ? ` by ${formatTargetDate(targetDate)}` : ""
+
     return (
       <Text
         ta="right"

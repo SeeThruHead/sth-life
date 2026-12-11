@@ -2,6 +2,7 @@ import { Schema, SchemaTransformation } from "effect"
 import * as Private from "@sth-life/framework/Private.ts"
 
 export const Cents = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).pipe(Schema.brand("Cents"), Private.amount)
+
 export type Cents = typeof Cents.Type
 
 export const cents = (amount: number): Cents => Cents.make(Math.max(0, Math.round(amount)))
@@ -9,6 +10,7 @@ export const cents = (amount: number): Cents => Cents.make(Math.max(0, Math.roun
 export const dollars = (amount: number): Cents => cents(amount * 100)
 
 export const SignedCents = Schema.Int.pipe(Schema.brand("SignedCents"), Private.amount)
+
 export type SignedCents = typeof SignedCents.Type
 
 export const signedCents = (amount: number): SignedCents => SignedCents.make(Math.round(amount))

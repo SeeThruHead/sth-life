@@ -11,6 +11,7 @@ const isPrimary =
   (element: Element) =>
   (event: PointerEvent): boolean => {
     if (!event.isPrimary) return false
+
     if (event.button !== 0) return false
 
     return isSwipeable(element)
@@ -38,6 +39,7 @@ const apply = (element: Element) => (gesture: Gesture) =>
   Effect.try({
     try: () => {
       if (gesture._tag === "Capture") return capture(element, gesture.pointer)
+
       if (gesture._tag !== "Follow") return settle(element)
       style(element, "--drag-ease", "none")
       style(element, "--drag", `${gesture.offset}px`)
@@ -91,7 +93,9 @@ const edge = 8
 
 const placeUnder = (menu: Element, anchorId: string): void => {
   const anchor = document.getElementById(anchorId)
+
   if (anchor === null) return
+
   if (!(menu instanceof HTMLElement)) return
   const at = anchor.getBoundingClientRect()
   const size = menu.getBoundingClientRect()

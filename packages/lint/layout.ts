@@ -6,6 +6,7 @@ type DomainFile = { readonly domain: string; readonly name: string }
 
 const domainFileOf = (path: string): DomainFile | undefined => {
   const found = domainFile.exec(path)
+
   if (found === null) return undefined
 
   return { domain: String(found[1]), name: String(found[2]) }
@@ -13,7 +14,9 @@ const domainFileOf = (path: string): DomainFile | undefined => {
 
 const isServiceName = ({ domain, name }: DomainFile): boolean => {
   if (name.endsWith("Repo")) return true
+
   if (name === "migrations") return true
+
   if (name.toLowerCase() === domain) return true
 
   return extraServices.has(`${domain}/${name}`)
@@ -21,6 +24,7 @@ const isServiceName = ({ domain, name }: DomainFile): boolean => {
 
 export const isServerOnlyDomainFile = (path: string): boolean => {
   const file = domainFileOf(path)
+
   if (file === undefined) return false
 
   return isServiceName(file)
@@ -32,7 +36,9 @@ const sharedDomains = new Set(["catalogue", "tracking", "dashboards", "configura
 
 export const isSharedService = (path: string): boolean => {
   const file = domainFileOf(path)
+
   if (file === undefined) return false
+
   if (!sharedDomains.has(file.domain)) return false
 
   return file.name !== "migrations"

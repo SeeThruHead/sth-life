@@ -88,7 +88,9 @@ const openedFor = (
   entry: CategoryMonth
 ): OpenedLine => {
   const opened = ui.opened
+
   if (!("categoryId" in opened) || opened.categoryId !== category.id) return { _tag: "Closed" }
+
   switch (opened._tag) {
     case "Renaming":
       return { _tag: "Renaming", text: opened.name.value, errors: Form.errors(opened.name) }
@@ -123,6 +125,7 @@ export const categoryLine = (ui: Model, data: Data, category: Category): Categor
   const spent = milliunits(Math.max(0, 0 - entry.activity))
   const target = neededIn(category, month.month)
   const asked = targetIn(category, month.month)
+
   const status = statusOf({
     assigned: entry.assigned,
     spent,
@@ -189,6 +192,7 @@ const groupLine = (ui: Model, data: Data, group: CategoryGroup): GroupLine => {
 
 const shown = (ui: Model, month: BudgetMonth, category: Category): boolean => {
   const query = ui.search.trim().toLowerCase()
+
   if (query !== "" && !category.name.toLowerCase().includes(query)) return false
 
   return matches(ui.filter, neededIn(category, month.month), monthOf(month, category.id))
@@ -374,6 +378,7 @@ const targetShown = (ui: Model, category: Category, entry: CategoryMonth, month:
   if (Option.isSome(ui.inspector.editing))
     return { _tag: "Editing", draft: ui.inspector.editing.value, saving: ui.saving === "target" }
   const target = category.target
+
   if (target === null) return { _tag: "None" }
   const share = target.amount > 0 ? Math.min(1, entry.assigned / target.amount) : 0
   const short = underfundedBy(neededIn(category, month), entry)
@@ -426,6 +431,7 @@ const summaryOf = (data: Data, ui: Model): InspectorShown => {
 export const inspectorFrom = (data: Data, ui: Model): InspectorShown => {
   const picked = selectionOf(data, ui)
   const first = picked[0]
+
   if (first === undefined) return summaryOf(data, ui)
   const chosen = picked.map((entry) => entry.category)
   const ids = chosen.map((category) => category.id)
@@ -475,7 +481,9 @@ export const editorChoices = (draft: TargetDraft) => {
 
 export const escapeClears = (ui: Model): boolean => {
   if (ui.selected.length === 0) return false
+
   if (ui.opened._tag !== "Closed") return false
+
   if (Option.isSome(ui.inspector.editing)) return false
 
   return Option.isNone(ui.inspector.note)
@@ -497,8 +505,10 @@ export type CoverShown = {
 
 const monthsShown = (data: Data, at: Month | null): Option.Option<CoverMonths<Message>> => {
   const months = coverMonths(data)
+
   if (months.length < 2) return Option.none()
   const showing = at ?? data.month.month
+
   const stepping = (step: -1 | 1) =>
     steppedFrom(months, showing, step) === undefined ? Option.none() : Option.some(Message.SteppedCoverMonth({ step }))
 
@@ -507,6 +517,7 @@ const monthsShown = (data: Data, at: Month | null): Option.Option<CoverMonths<Me
 
 const nothingToCover = (data: Data, at: Month | null): string => {
   if (at !== null) return `Nothing is assigned in ${monthTitle(at)} to cover with.`
+
   if (coverMonths(data).length > 1)
     return `Nothing in ${monthTitle(data.month.month)} has money to cover with. Try a later month.`
 
@@ -525,6 +536,7 @@ export type AssignSheetShown = {
 
 const typedShown = (text: string): string => {
   const first = text.slice(0, 1)
+
   if (first === "+" || first === "-") return `${first === "-" ? "−" : "+"} $${text.slice(1).trim()}`
 
   return `$${text}`
@@ -532,8 +544,10 @@ const typedShown = (text: string): string => {
 
 export const assignSheetFrom = (data: Data, ui: Model): Option.Option<AssignSheetShown> => {
   const opened = ui.opened
+
   if (opened._tag !== "Assigning") return Option.none()
   const category = categoriesOf(data.groups).find((each) => each.id === opened.categoryId)
+
   if (category === undefined) return Option.none()
   const month = data.month.month
   const entry = monthOf(data.month, category.id)
@@ -552,6 +566,7 @@ export const assignSheetFrom = (data: Data, ui: Model): Option.Option<AssignShee
 
 export const coverFrom = (data: Data, ui: Model): Option.Option<CoverShown> => {
   const opened = ui.opened
+
   if (opened._tag !== "Covering") return Option.none()
   const shorts = shortIn(data, opened.scope)
   const left = shorts.reduce((total, short) => total + short.shortfall.short, 0)

@@ -77,6 +77,7 @@ export class BudgetsRepo extends Context.Service<
 
       const opened = Effect.fn("BudgetsRepo.opened")(function* (userId: UserId) {
         const open = yield* openRow(userId)
+
         return Option.map(open, (row) => row.budget_id)
       }, repoError)
 
@@ -89,6 +90,7 @@ export class BudgetsRepo extends Context.Service<
 
       const ownerOf = Effect.fn("BudgetsRepo.ownerOf")(function* (budgetId: BudgetId) {
         const owner = yield* ownerRow(budgetId)
+
         return Option.map(owner, (row) => row.user_id)
       }, repoError)
 

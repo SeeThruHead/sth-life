@@ -25,6 +25,7 @@ When("I add the account {string} with a balance of {string}", async ({ page }, n
 Then("the account {string} shows {string}", async ({ page }, name: string, balance: string) => {
   await showAccounts(page)
   await expect(accountButton(page, name)).toContainText(balance)
+
   if (onPhone(page)) await page.getByRole("button", { name: "Budget", exact: true }).click()
 })
 

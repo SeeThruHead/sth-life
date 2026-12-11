@@ -19,9 +19,11 @@ import * as Start from "../pages/start/update.ts"
 export const wideAt = 960
 
 export const Destination = ShellUi.Destination
+
 export type Destination = ShellUi.Destination
 
 export const BudgetData = BudgetView
+
 export type BudgetData = BudgetView
 
 export const Data = Schema.Struct({
@@ -30,6 +32,7 @@ export const Data = Schema.Struct({
   budgets: BudgetList,
   budget: Schema.Option(BudgetData)
 })
+
 export type Data = typeof Data.Type
 
 export const Ui = Schema.Struct({
@@ -45,6 +48,7 @@ export const Ui = Schema.Struct({
   report: Schema.Literals(["balances", "netWorth", "spending", "incomeExpense"]),
   entry: Schema.Option(EntryUi.Model)
 })
+
 export type Ui = typeof Ui.Type
 
 export const initialUi: Ui = {
@@ -67,6 +71,7 @@ export const entrySaving = (ui: Ui): boolean =>
 export const savingIn = (ui: Ui): boolean => ui.account.saving || ui.budget.saving !== null || entrySaving(ui)
 
 export const History = Schema.Struct({ canUndo: Schema.Boolean, canRedo: Schema.Boolean })
+
 export type History = typeof History.Type
 
 export const Session = Schema.Union([
@@ -74,6 +79,7 @@ export const Session = Schema.Union([
   Schema.TaggedStruct("SignedOut", { auth: Auth.Model }),
   Schema.TaggedStruct("Ready", { data: Data, at: Destination, ui: Ui })
 ])
+
 export type Session = typeof Session.Type
 
 export type Ready = Extract<Session, { readonly _tag: "Ready" }>
@@ -94,6 +100,7 @@ export const Model = Schema.Struct({
   palette: Schema.NullOr(Schema.Struct({ query: Schema.String, at: Schema.Int })),
   help: Schema.Boolean
 })
+
 export type Model = typeof Model.Type
 
 export const isWide = (model: Model): boolean => model.width >= wideAt

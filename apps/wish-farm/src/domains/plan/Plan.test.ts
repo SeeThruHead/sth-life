@@ -46,6 +46,7 @@ describe("Plan", () => {
     Effect.gen(function* () {
       yield* atNow
       const plan = yield* Plan
+
       const schedule = {
         cadence: { _tag: "SemiMonthly" as const },
         landing: "dayBefore" as const,
@@ -54,11 +55,13 @@ describe("Plan", () => {
 
       yield* plan.setSchedule(userId, schedule)
       yield* plan.countCash(userId, { cash: signedDollars(2500), floor: dollars(500), countedOn: day("2026-10-23") })
+
       const bonus = yield* plan.addLumpSum(userId, {
         name: LumpSumName.make("Bonus"),
         amount: dollars(6777),
         day: day("2027-04-15")
       })
+
       const saved = yield* plan.saved(userId)
 
       assert.deepStrictEqual(Option.getOrThrow(saved.schedule), schedule)
@@ -81,6 +84,7 @@ describe("Plan", () => {
         const today = day("2026-10-24")
         yield* plan.countCash(userId, { cash: signedDollars(1), floor: dollars(500), countedOn: today })
         const fun = yield* plan.addExpense(userId, { ...rent, name: ExpenseName.make("Fun money") })
+
         const pay = {
           budgetId: "s-pay",
           name: IncomeName.make("Income Employer"),
@@ -88,6 +92,7 @@ describe("Plan", () => {
           amount: dollars(7312.73),
           next: day("2026-10-30")
         }
+
         const car = {
           budgetId: "s-car",
           name: ExpenseName.make("Car loan"),
@@ -95,9 +100,11 @@ describe("Plan", () => {
           amount: dollars(226.07),
           categoryIds: ["c-car"]
         }
+
         const old = { ...car, budgetId: "s-old", name: ExpenseName.make("Cancelled") }
 
         const oldPay = { ...pay, budgetId: "s-old-pay", name: IncomeName.make("Old job") }
+
         const first = yield* plan.syncFromBudget(
           userId,
           {
@@ -109,7 +116,9 @@ describe("Plan", () => {
           },
           today
         )
+
         const carId = (yield* plan.saved(userId)).expenses.find((each) => each.budgetId === "s-car")?.id
+
         const second = yield* plan.syncFromBudget(
           userId,
           {
@@ -122,6 +131,7 @@ describe("Plan", () => {
           },
           day("2026-10-25")
         )
+
         const after = yield* plan.saved(userId)
 
         assert.deepStrictEqual([first.incomes, first.expenses, first.removed], [2, 2, 0])
@@ -160,21 +170,25 @@ describe("Plan", () => {
       yield* atNow
       const plan = yield* Plan
       const today = day("2026-10-24")
+
       const savings = yield* plan.addWish(userId, {
         name: WishName.make("Savings 2026"),
         cost: { _tag: "Fixed", amount: dollars(11000) },
         after: []
       })
+
       const tent = yield* plan.addWish(userId, {
         name: WishName.make("Kayak"),
         cost: { _tag: "Fixed", amount: dollars(1200) },
         after: []
       })
+
       const synced = yield* plan.syncFromBudget(
         userId,
         { cash: signedDollars(1), incomes: [], expenses: [], savedFor: inYnab, ...noPurchases },
         today
       )
+
       const wishes = (yield* plan.saved(userId)).wishes
 
       assert.deepStrictEqual(wishes.find((wish) => wish.id === savings.id)?.saved, {
@@ -205,6 +219,7 @@ describe("Plan", () => {
       Effect.gen(function* () {
         yield* atNow
         const plan = yield* Plan
+
         const added = yield* plan.addIncome(userId, {
           name: IncomeName.make("Employer"),
           cadence: { _tag: "SemiMonthly" },
@@ -213,6 +228,7 @@ describe("Plan", () => {
           startsOn: day("2026-01-01"),
           nextPay: day("2026-10-31")
         })
+
         const changed = yield* plan.changeIncome(
           userId,
           added.id,
@@ -241,15 +257,18 @@ describe("Plan", () => {
 
         yield* plan.removeIncome(userId, added.id)
         assert.lengthOf((yield* plan.saved(userId)).incomes, 0)
+
         const missing = {
           name: IncomeName.make("x"),
           cadence: { _tag: "SemiMonthly" as const },
           landing: "onTheDay" as const
         }
+
         const errors = yield* Effect.all([
           plan.changeIncome(userId, missingIncome, missing, dollars(1), day("2026-10-24")).pipe(Effect.flip),
           plan.removeIncome(userId, missingIncome).pipe(Effect.flip)
         ])
+
         assert.deepStrictEqual(
           errors.map((error) => error._tag),
           ["IncomeNotFound", "IncomeNotFound"]
@@ -314,11 +333,13 @@ describe("Plan", () => {
 
       yield* plan.removeExpense(userId, added.id)
       assert.lengthOf((yield* plan.saved(userId)).expenses, 0)
+
       const errors = yield* Effect.all([
         plan.changeExpenseAmount(userId, missingExpense, dollars(1), day("2027-01-01")).pipe(Effect.flip),
         plan.endExpense(userId, missingExpense, day("2027-01-01")).pipe(Effect.flip),
         plan.removeExpense(userId, missingExpense).pipe(Effect.flip)
       ])
+
       assert.deepStrictEqual(
         errors.map((error) => error._tag),
         ["ExpenseNotFound", "ExpenseNotFound", "ExpenseNotFound"]
@@ -332,16 +353,19 @@ describe("Plan", () => {
       const plan = yield* Plan
       const car = yield* plan.addExpense(userId, { ...rent, kind: "debt", name: ExpenseName.make("Car") })
       const paysOffCar = { _tag: "PaysOff" as const, expenseId: car.id }
+
       const first = yield* plan.addWish(userId, {
         name: WishName.make("Pay off the loan"),
         cost: paysOffCar,
         after: []
       })
+
       const board = yield* plan.addWish(userId, fixed("Electric board", 5800))
 
       const refused = yield* Effect.flip(
         plan.addWish(userId, { name: WishName.make("Again"), cost: paysOffCar, after: [] })
       )
+
       const changed = yield* Effect.flip(plan.changeWish(userId, board.id, { cost: paysOffCar }))
       const same = yield* plan.changeWish(userId, first.id, { name: WishName.make("Car, gone"), cost: paysOffCar })
 
@@ -378,10 +402,12 @@ describe("Plan", () => {
         (yield* plan.saved(userId)).wishes.map((wish) => wish.name),
         ["Electric board", "Tablet"]
       )
+
       const errors = yield* Effect.all([
         plan.changeWish(userId, missingWish, {}).pipe(Effect.flip),
         plan.closeWish(userId, rayBans.id, day("2026-11-02"), "dropped").pipe(Effect.flip)
       ])
+
       assert.deepStrictEqual(
         errors.map((error) => error._tag),
         ["WishNotFound", "WishNotFound"]
@@ -405,6 +431,7 @@ describe("Plan", () => {
       assert.isTrue(addDies)
       const closeDies = yield* dies(plan.closeWish(other, missingWish, day("2026-11-01"), "dropped"))
       assert.isTrue(closeDies)
+
       const scheduleDies = yield* dies(
         plan.setSchedule(other, {
           cadence: { _tag: "SemiMonthly" },
@@ -412,6 +439,7 @@ describe("Plan", () => {
           amounts: [{ from: day("2026-01-01"), net: dollars(1) }]
         })
       )
+
       assert.isFalse(scheduleDies)
     }).pipe(Effect.provide(TestLayer))
   )

@@ -63,6 +63,7 @@ describe("setup rows", () => {
         }
       ]
     }
+
     const props = propsFrom(plan, initial)
 
     expect(props.incomes).toEqual([
@@ -108,6 +109,7 @@ describe("setup rows", () => {
       amounts: [{ from: today, amount: dollars(192.34) }] as const,
       startsOn: today
     }
+
     const props = propsFrom({ ...Sample.plan, incomes: [income], expenses: [] }, initial)
 
     expect(props.incomes[0]?.detail).toBe("$192.34 monthly on the 9th")

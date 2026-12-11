@@ -5,9 +5,11 @@ import { Day, addDays, startOfNextMonth } from "@sth-life/kernel/Day.ts"
 export const path = "/time-travel"
 
 export const TravelledNow = Schema.Struct({ now: Schema.DateTimeUtcFromString })
+
 export type TravelledNow = typeof TravelledNow.Type
 
 export const TravelTo = Schema.Struct({ to: Day })
+
 export type TravelTo = typeof TravelTo.Type
 
 const nanosPerMilli = BigInt(1_000_000)
@@ -38,6 +40,7 @@ export const travelChoices = (today: Day): ReadonlyArray<TravelChoice> => {
 
 export const pickedDay = (text: string, today: Day): Day | null => {
   if (!Schema.is(Day)(text)) return null
+
   if (text <= today) return null
 
   return text

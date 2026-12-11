@@ -8,6 +8,7 @@ import { IncomeId, LumpSumId } from "../../kernel/Ids.ts"
 export const DayOfMonth = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: 31 }, { message: "Pick a day from 1 to 31" })
 ).pipe(Schema.brand("DayOfMonth"))
+
 export type DayOfMonth = typeof DayOfMonth.Type
 
 export const PayCadence = Schema.Union([
@@ -15,14 +16,17 @@ export const PayCadence = Schema.Union([
   Schema.TaggedStruct("Biweekly", { from: Day }),
   Schema.TaggedStruct("Monthly", { day: DayOfMonth })
 ])
+
 export type PayCadence = typeof PayCadence.Type
 
 export const Month = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 12 }))
 
 export const PayLanding = Schema.Literals(["onTheDay", "dayBefore"])
+
 export type PayLanding = typeof PayLanding.Type
 
 export const PayAmount = Schema.Struct({ from: Day, net: Cents })
+
 export type PayAmount = typeof PayAmount.Type
 
 export const PaySchedule = Schema.Struct({
@@ -30,6 +34,7 @@ export const PaySchedule = Schema.Struct({
   landing: PayLanding,
   amounts: Schema.NonEmptyArray(PayAmount)
 })
+
 export type PaySchedule = typeof PaySchedule.Type
 
 export const LumpSumName = Schema.String.check(
@@ -37,9 +42,11 @@ export const LumpSumName = Schema.String.check(
   Schema.isNonEmpty({ message: "Name it: a tax refund, a bonus" }),
   Schema.isMaxLength(80, { message: "Use 80 characters or fewer" })
 ).pipe(Schema.brand("LumpSumName"), Private.name)
+
 export type LumpSumName = typeof LumpSumName.Type
 
 export const LumpSum = Schema.Struct({ id: LumpSumId, name: LumpSumName, amount: Cents, day: Day })
+
 export type LumpSum = typeof LumpSum.Type
 
 export const IncomeName = Schema.String.check(
@@ -47,6 +54,7 @@ export const IncomeName = Schema.String.check(
   Schema.isNonEmpty({ message: "Name it: your pay, a bonus, a refund" }),
   Schema.isMaxLength(80, { message: "Use 80 characters or fewer" })
 ).pipe(Schema.brand("IncomeName"), Private.name)
+
 export type IncomeName = typeof IncomeName.Type
 
 export const IncomeNameInput = Schema.Trim.pipe(Schema.decodeTo(IncomeName))
@@ -59,9 +67,11 @@ export const IncomeCadence = Schema.Union([
   Schema.TaggedStruct("Yearly", { month: Month, day: DayOfMonth }),
   Schema.TaggedStruct("Once", { day: Day })
 ])
+
 export type IncomeCadence = typeof IncomeCadence.Type
 
 export const IncomeAmount = Schema.Struct({ from: Day, amount: Cents })
+
 export type IncomeAmount = typeof IncomeAmount.Type
 
 export const Income = Schema.Struct({
@@ -76,6 +86,7 @@ export const Income = Schema.Struct({
   nextPay: Schema.optionalKey(Day),
   estimate: Schema.optionalKey(Schema.Boolean)
 })
+
 export type Income = typeof Income.Type
 
 export type Payday = { readonly day: Day; readonly amount: Cents }
@@ -103,12 +114,16 @@ const everyFrom = (start: Day, step: number, from: Day, to: Day): ReadonlyArray<
 
 const nominalDays = (cadence: IncomeCadence, from: Day, to: Day): ReadonlyArray<Day> => {
   if (cadence._tag === "Once") return [cadence.day]
+
   if (cadence._tag === "Yearly")
     return monthsCovering(from, to)
       .filter((month) => inMonth(month, cadence.month))
       .map((month) => inMonthOn(month, cadence.day))
+
   if (cadence._tag === "Biweekly") return everyFrom(cadence.from, 14, from, to)
+
   if (cadence._tag === "Weekly") return everyFrom(cadence.from, 7, from, to)
+
   if (cadence._tag === "Monthly") return monthsCovering(from, to).map((month) => inMonthOn(month, cadence.day))
 
   return monthsCovering(from, to).flatMap((month) => [inMonthOn(month, 15), inMonthOn(month, daysInMonth(month))])
@@ -132,6 +147,7 @@ const amountFrom = (amounts: ReadonlyArray<IncomeAmount>, nominal: Day): Cents |
 
 const earning = (income: Income, nominal: Day): boolean => {
   if (nominal < income.startsOn) return false
+
   if (income.nextPay !== undefined && nominal < income.nextPay) return false
 
   return income.endsOn === undefined || nominal <= income.endsOn
@@ -141,6 +157,7 @@ export const incomeDays = (income: Income, from: Day, to: Day): ReadonlyArray<Pa
   nominalDays(income.cadence, addDays(from, -slack), addDays(to, slack)).flatMap((nominal) => {
     const amount = amountFrom(income.amounts, nominal)
     const day = landsOn(income.landing, nominal)
+
     if (!earning(income, nominal)) return []
 
     return amount !== undefined && within(day, from, to) ? [{ day, amount }] : []

@@ -49,6 +49,7 @@ describe("the bus log", () => {
       inTemp(
         Effect.fnUntraced(function* (folder) {
           const file = `${folder}/bus.db`
+
           const heard = yield* Effect.gen(function* () {
             const bus = yield* Bus
             const listening = yield* bus.appended("shop").pipe(Stream.take(2), Stream.runCollect, Effect.forkScoped)
@@ -70,9 +71,11 @@ describe("the bus log", () => {
           }).pipe(Effect.scoped, Effect.provide(BusLog.layer(file)))
 
           expect(heard._tag).toBe("Success")
+
           const reopened = yield* Effect.flatMap(Bus, (bus) => bus.after("shop", 0, 10)).pipe(
             Effect.provide(BusLog.layer(file))
           )
+
           expect(reopened.length).toBe(3)
         })
       )
@@ -107,6 +110,7 @@ describe("apps talking over the bus", () => {
     inTemp(
       Effect.fnUntraced(function* (root) {
         const sold = yield* Ref.make<ReadonlyArray<string>>([])
+
         const settings: Runner.Settings = {
           root,
           collector: Option.none(),
@@ -114,6 +118,7 @@ describe("apps talking over the bus", () => {
           restartAfter: "10 millis",
           restartAtMost: "50 millis"
         }
+
         const shopPort = yield* freePort
         const ledgerPort = yield* freePort
         const apps = [Runner.app(shop, shopPort), Runner.app(ledger(sold), ledgerPort)]
@@ -134,6 +139,7 @@ describe("apps talking over the bus", () => {
 
         const soldItems = yield* Ref.get(sold)
         expect(soldItems).toEqual(["tent"])
+
         const outbox = yield* Effect.flatMap(BusRepo, (repo) => repo.waiting(10)).pipe(
           Effect.provide(
             BusRepo.layer.pipe(
@@ -141,6 +147,7 @@ describe("apps talking over the bus", () => {
             )
           )
         )
+
         expect(outbox).toEqual([])
       })
     )

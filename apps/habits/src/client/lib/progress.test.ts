@@ -7,11 +7,13 @@ import * as Progress from "./progress.ts"
 const today = Day.make("2026-10-18")
 const ago = (days: number) => addDays(today, -days)
 const id = HabitId.make("01900000-0000-7000-8000-a00000000001")
+
 const counts = (rows: ReadonlyArray<readonly [number, number]>) => ({
   today,
   from: ago(13),
   counts: rows.map(([days, count]) => ({ habitId: id, day: ago(days), count }))
 })
+
 const vitamins = { id, kind: "do" as const, target: 1, perWeek: 7, restDays: 0, makeUp: true, trackedSince: ago(2) }
 
 describe("progress for the client", () => {
@@ -23,6 +25,7 @@ describe("progress for the client", () => {
         [5, 1]
       ])
     )
+
     const done = Progress.of(vitamins, history)
     const weekly = { ...vitamins, perWeek: 2, restDays: 1, trackedSince: ago(13) }
     const asked = Plan.assigned(weekly, today)[0] ?? today
@@ -60,14 +63,17 @@ describe("progress for the client", () => {
   it("progressFor reads the counts once and answers for any habit, scheduling grouped habits together", () => {
     const progress = Progress.progressFor(counts([[0, 1]]), { habits: [vitamins], groups: [] })
     const other = HabitId.make("01900000-0000-7000-8000-a00000000009")
+
     const pair = [
       { ...vitamins, perWeek: 1, trackedSince: ago(30) },
       { ...vitamins, id: other, perWeek: 1, trackedSince: ago(30) }
     ]
+
     const grouped = Progress.progressFor(counts([]), {
       habits: pair,
       groups: [{ id: "pair", habitIds: [id, other], restDays: 1, startsOn: ago(30) }]
     })
+
     const asked = [grouped(pair[0] ?? vitamins).asked, grouped(pair[1] ?? vitamins).asked]
 
     assert.isTrue(progress(vitamins).done)
@@ -84,8 +90,10 @@ describe("progress for the client", () => {
         perWeek: 3,
         trackedSince: ago(30)
       })).find((habit) => Plan.assigned(habit, today).includes(today)) ?? vitamins
+
     const scheduling = { habits: [weekly], groups: [] }
     const open = Progress.progressFor(counts([]), scheduling)(weekly)
+
     const putOff = Progress.progressFor(
       { ...counts([]), deferred: [{ habitId: weekly.id, day: today }] },
       scheduling

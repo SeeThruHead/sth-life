@@ -60,6 +60,7 @@ describe("the relay", () => {
       yield* publish(1)
       yield* publish(2)
       const [first] = yield* repo.waiting(10)
+
       if (first === undefined) return expect.fail("nothing waiting")
       const { seq: _seq, ...already } = first
       yield* bus.append("shop", [already])
@@ -107,6 +108,7 @@ const recording = (seen: Ref.Ref<ReadonlyArray<number>>, failOnce: Ref.Ref<boole
     Thing,
     Effect.fnUntraced(function* ({ n }) {
       const failing = n === 3 && (yield* Ref.getAndSet(failOnce, false))
+
       if (failing) return yield* Effect.die("handler crashed")
 
       yield* Ref.update(seen, (all) => [...all, n])

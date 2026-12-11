@@ -65,4 +65,5 @@ export const Message = defineMessageUnion({
   OpenedEntry: {},
   GotEntry: { message: EntryUi.Message }
 })
+
 export type Message = typeof Message.Type

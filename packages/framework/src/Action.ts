@@ -88,5 +88,7 @@ export type Definition = {
 }
 
 export type Input<A extends Definition> = A["input"]["Type"]
+
 export type Success<A extends Definition> = A["success"]["Type"]
+
 export type Failure<A extends Definition> = A["error"]["Type"]

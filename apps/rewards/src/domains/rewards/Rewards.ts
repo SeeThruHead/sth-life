@@ -63,7 +63,9 @@ export class Rewards extends Context.Service<
 
       const start = Effect.fn("Rewards.start")(function* (person: string, habit: Habit, today: Day) {
         const existing = yield* repo.active(person, habit.habitId)
+
         if (existing.length > 0) return yield* new RewardsRefused({ reason: `${habit.habitName} already has a reward` })
+
         const reward: RewardRow = {
           id: yield* newId(RewardId).pipe(Effect.provideService(SecureRandom.SecureRandom, secure)),
           person,
@@ -71,6 +73,7 @@ export class Rewards extends Context.Service<
           habit_name: habit.habitName,
           amount: habit.amount
         }
+
         yield* repo.insert({ id: reward.id, person, ...habit, at: yield* now })
         const run = weekRun(reward, firstWeek(today))
         yield* repo.addWeek(reward.id, run.week, run.runId)
@@ -81,6 +84,7 @@ export class Rewards extends Context.Service<
       const stop = Effect.fn("Rewards.stop")(function* (person: string, id: RewardId) {
         const stoppedAt = yield* now
         const stopped = yield* repo.stop(person, id, stoppedAt)
+
         if (!stopped) return yield* new RewardsRefused({ reason: "That reward isn't running" })
       })
 
@@ -102,6 +106,7 @@ export class Rewards extends Context.Service<
 
       const change = Effect.fn("Rewards.change")(function* (person: string, id: RewardId, amount: Cents) {
         const changed = yield* repo.setAmount(person, id, amount)
+
         if (!changed) return yield* new RewardsRefused({ reason: "That reward isn't running" })
 
         return yield* view(id)

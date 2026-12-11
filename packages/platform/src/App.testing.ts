@@ -19,6 +19,7 @@ export const fetchWhileRunning = Effect.fnUntraced(function* <E>(
   path: string
 ) {
   const address = yield* Deferred.make<string>()
+
   const body = Deferred.await(address).pipe(
     Effect.flatMap((url) => HttpClient.get(`${url}${path}`)),
     Effect.flatMap((response) => response.text)

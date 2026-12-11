@@ -80,8 +80,10 @@ export class PlanRepo extends Context.Service<
       const saved = Effect.fn("PlanRepo.saved")(
         function* (userId: UserId) {
           const store = yield* storeOf(ownStore(userId))
+
           const setting = <S extends Schema.Top>(key: string, schema: S) =>
             read(store, "SELECT data FROM plan_settings WHERE key = $key", { key }, Setting(schema))
+
           const open = <S extends Schema.Top>(table: string, schema: S) =>
             read(store, `SELECT data FROM ${table} WHERE closed_on IS NULL ORDER BY rowid`, {}, Rows(schema))
 
@@ -92,12 +94,14 @@ export class PlanRepo extends Context.Service<
           const expenses = yield* open("plan_expenses", Expense)
           const wishes = yield* open("plan_wishes", Wish)
           const allocation = yield* setting("allocation", Allocation)
+
           const picks = yield* read(
             store,
             "SELECT data FROM plan_settings WHERE key LIKE 'pick:%' ORDER BY key",
             {},
             Setting(PurchasePick)
           )
+
           const unmatched = yield* setting("unmatched", Schema.Array(TaggedPurchase))
 
           return {

@@ -109,6 +109,7 @@ describe("CategoryRow", () => {
         customBehavior: null
       }
     }
+
     wrap(<CategoryRow {...defaultProps} category={catWithTarget} />)
     expect(screen.getByText("Spent $120.00 of $600.00")).toBeInTheDocument()
   })
@@ -121,6 +122,7 @@ describe("CategoryRow", () => {
         { name: "Sub 2", category: "cat-1", sortOrder: 1, hidden: false }
       ]
     }
+
     wrap(<CategoryRow {...defaultProps} category={catWithSubs} />)
     expect(screen.getByText("2")).toBeInTheDocument()
   })

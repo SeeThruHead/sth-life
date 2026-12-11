@@ -10,6 +10,7 @@ export const StreaksTile = <M>(h: HtmlBuilder<M>, view: View): ReadonlyArray<Htm
     .filter((habit) => habit.streak > 1)
     .toSorted((a, b) => b.streak - a.streak)
     .slice(0, 6)
+
   const longest = Math.max(1, ...top.map((habit) => habit.streak))
 
   return [

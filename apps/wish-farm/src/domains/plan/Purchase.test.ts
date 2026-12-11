@@ -79,6 +79,7 @@ describe("matching tagged purchases to wishes", () => {
       line("t2", "#wf boat", 20),
       line("t3", "Gift #wf emergency", 30)
     ]
+
     const found = match(lines)
 
     expect(found.bought).toEqual([])
@@ -227,6 +228,7 @@ describe("settling purchases on the plan", () => {
       monthsOf: funMonths,
       today: day("2026-10-27")
     })
+
     const gone = settle({
       wishes: [{ ...wish(ipad, "iPad", 1200, 0), bought: { ...boughtFrom(ipad, 1300, "c-fun", false) } }],
       bought: [],

@@ -89,10 +89,12 @@ describe("budget settings", () => {
     expect(settingsAfter(typed, Settings.Message.ChoseAllocation({ allocation: greedier })).outMessage).toEqual(
       Settings.OutMessage.SetAllocation({ allocation: greedier })
     )
+
     const reported = settingsAfter(
       typed,
       Settings.Message.ReceivedBudgetReport({ text: "Pulled 2 incomes", targets: ["Kayak: clear its target"] })
     ).model
+
     expect(Option.getOrThrow(reported.budgetReport)).toBe("Pulled 2 incomes")
     expect(reported.budgetTargets).toEqual(["Kayak: clear its target"])
   })

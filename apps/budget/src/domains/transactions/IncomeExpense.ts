@@ -76,10 +76,13 @@ export const incomeExpense = <N extends string, P extends string = PayeeId>(
   sourceName: (key: P) => N
 ): IncomeExpense<N, P> => {
   const sources = [...new Set(income.filter((entry) => months.includes(entry.month)).map((entry) => entry.key))]
+
   const incomeRows = sources
     .map((key) => ({ ...totalsOf(perMonth(income, months, key)), key, name: sourceName(key) }))
     .toSorted((left, right) => right.total - left.total)
+
   const spent = flipped(spending)
+
   const expenseGroups = groups
     .map((group) => {
       const categories = group.categories
@@ -93,8 +96,10 @@ export const incomeExpense = <N extends string, P extends string = PayeeId>(
       return { ...columnTotals(categories, months), key: group.id, name: group.name, categories }
     })
     .filter((group) => group.categories.length > 0)
+
   const incomeTotal = columnTotals(incomeRows, months)
   const expenseTotal = columnTotals(expenseGroups, months)
+
   const net = totalsOf(
     Array.zipWith(incomeTotal.months, expenseTotal.months, (earned, paid) => milliunits(earned - paid))
   )
@@ -122,6 +127,7 @@ export type Earned = {
 
 const isIncome = (entry: Earned): boolean => {
   if (entry.assignment._tag !== "ReadyToAssign") return false
+
   if (entry.payee === startingPayee) return false
 
   return entry.amount > 0

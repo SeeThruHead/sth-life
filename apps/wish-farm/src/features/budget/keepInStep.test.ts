@@ -67,6 +67,7 @@ const fresh: Ynab = {
 const after = (state: Ynab, change: Change): Ynab => {
   if (change._tag === "SetTarget")
     return change.categoryId === "c-fun" ? { ...state, fun: change.target } : { ...state, target: change.target }
+
   if (change._tag === "MoveCategory") return { ...state, moved: [...state.moved, change.categoryId] }
 
   return { ...state, schedules: state.schedules.filter((each) => each.id !== change.id) }
@@ -107,6 +108,7 @@ const FakeYnab = Layer.succeed(
       Effect.flatMap(Ref.get(ynab), (state) => {
         if (state.refuse) return Effect.fail(new BudgetUnavailable({ reason: "YNAB refused" }))
         const next = after(state, change)
+
         if (state.lose === 0) return Ref.set(ynab, next)
 
         return Ref.set(ynab, { ...next, lose: state.lose - 1 }).pipe(
@@ -177,6 +179,7 @@ describe("keeping YNAB in step", () => {
       assert.strictEqual(secondSync, "YNAB matched the plan on 2026-10-24.")
 
       const wishId = (yield* Plan.getPlan.run({}).pipe(run)).wishes[0]?.id
+
       if (wishId === undefined) return yield* Effect.die("no wish")
       yield* Plan.closeWish.run({ wishId, outcome: "dropped" }).pipe(run)
       const dropped = yield* Budget.refreshFromBudget.run({}).pipe(run)
@@ -193,6 +196,7 @@ describe("keeping YNAB in step", () => {
     () =>
       Effect.gen(function* () {
         const { userId, run } = yield* setUp
+
         const fun = yield* Plan.addExpense
           .run({
             name: ExpenseName.make("Fun money"),
@@ -202,6 +206,7 @@ describe("keeping YNAB in step", () => {
             categoryId: "c-fun"
           })
           .pipe(run)
+
         yield* keepInStep({ userId, force: true })
         const linked = (yield* Ref.get(ynab)).fun
         yield* Plan.changeExpense
@@ -241,10 +246,12 @@ describe("keeping YNAB in step", () => {
       Effect.gen(function* () {
         const { userId, run } = yield* setUp
         const rent = budgetSnapshot.schedules.find((each) => each.id === "s-rent")
+
         if (rent === undefined) return yield* Effect.die("no rent")
         yield* Ref.update(ynab, (state) => ({ ...state, schedules: [...state.schedules, rent] }))
         yield* Budget.refreshFromBudget.run({}).pipe(run)
         const linked = (yield* Plan.getPlan.run({}).pipe(run)).expenses.find((each) => each.budgetId === "s-rent")
+
         if (linked === undefined) return yield* Effect.die("rent wasn't linked")
         yield* Plan.changeExpense
           .run({

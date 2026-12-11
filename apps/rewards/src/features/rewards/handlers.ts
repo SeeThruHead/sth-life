@@ -23,7 +23,9 @@ export const inputOf = (run: WeekRun) => ({
 
 const unavailable = Effect.fn("Rewards.unavailable")(function* (person: Person) {
   const peers = yield* Peers
+
   if (!isShared(person)) return notShared
+
   if (peers.missing.length > 0) return `Rewards need ${peers.missing.join(" and ")} running alongside them.`
 
   return null
@@ -31,6 +33,7 @@ const unavailable = Effect.fn("Rewards.unavailable")(function* (person: Person) 
 
 const available = Effect.fnUntraced(function* (person: Person) {
   const reason = yield* unavailable(person)
+
   if (reason !== null) return yield* new RewardsRefused({ reason })
 })
 
@@ -48,6 +51,7 @@ const startReward = Effect.fn("Rewards.startReward")(function* (input: {
   yield* available(input.person)
   const rewards = yield* Rewards
   const workflows = yield* Workflows
+
   const started = yield* Handler.transaction(
     Effect.tap(rewards.start(input.person, input, input.today), ({ run }) =>
       workflows.begin(rewardWeek, run.runId, inputOf(run))

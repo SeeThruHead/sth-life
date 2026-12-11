@@ -45,6 +45,7 @@ export const subscribe = <R>(
         const position = yield* repo.position(publisher)
         const events = yield* bus.after(publisher, position, batch)
         yield* Effect.forEach(events, handleOne, { discard: true })
+
         if (events.length === batch) yield* catchUp
       })
 

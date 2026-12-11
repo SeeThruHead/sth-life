@@ -25,6 +25,7 @@ const room = () => ({ width: document.documentElement.clientWidth, height: docum
 export const outside = (panel: Element): ReadonlyArray<string> => {
   const box = panel.getBoundingClientRect()
   const { width, height } = room()
+
   const edges: ReadonlyArray<readonly [string, boolean]> = [
     ["left", box.left < 0],
     ["top", box.top < 0],
@@ -59,6 +60,7 @@ export const iconOverStatus = (canvasElement: HTMLElement): ReadonlyArray<string
   [...canvasElement.querySelectorAll("tr[data-category]")].flatMap((row) => {
     const icon = row.querySelector('[role="img"][title]')
     const status = icon?.parentElement?.nextElementSibling
+
     if (icon === null || status === null || status === undefined) return []
 
     return icon.getBoundingClientRect().right > status.getBoundingClientRect().left

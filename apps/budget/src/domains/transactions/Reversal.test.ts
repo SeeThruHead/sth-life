@@ -184,6 +184,7 @@ describe("undoing transactions events", () => {
           transaction: transaction(12, "2026-02-01", -1800, category(rent))
         })
       ]
+
       const all = [transactionId(1), transactionId(2), transactionId(3), transactionId(12)]
       yield* roundTrip(marked, [events.transactionCleared({ ids: all })])
       yield* roundTrip(marked, [events.transactionUncleared({ ids: all })])
@@ -319,6 +320,7 @@ describe("undoing transactions events", () => {
         on: Day.make("2026-02-01"),
         transaction: transaction(12, "2026-02-01", -1800, category(rent))
       })
+
       yield* nothingToUndo(budgeted, [recorded(2, "2026-02-14", -150, category(groceries))])
       yield* nothingToUndo(budgeted, [events.transactionDeleted({ ids: [transactionId(99)] })])
       yield* nothingToUndo(budgeted, [events.transactionsRestored({ entries: [] })])

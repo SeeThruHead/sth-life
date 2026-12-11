@@ -3,6 +3,7 @@ import type { Update } from "foldkit"
 import { defineMessageUnion } from "foldkit/message"
 
 export const Option = Schema.Literals(["combine", "steps", "trend"])
+
 export type Option = typeof Option.Type
 
 export const Model = Schema.Struct({
@@ -10,6 +11,7 @@ export const Model = Schema.Struct({
   on: Schema.Array(Option),
   selected: Schema.NullOr(Schema.Int)
 })
+
 export type Model = typeof Model.Type
 
 export const initial: Model = { hidden: [], on: [], selected: null }
@@ -19,6 +21,7 @@ export const Message = defineMessageUnion({
   ToggledOption: { option: Option },
   Selected: { index: Schema.Int }
 })
+
 export type Message = typeof Message.Type
 
 export type Return = Update.Return<Model, Message>

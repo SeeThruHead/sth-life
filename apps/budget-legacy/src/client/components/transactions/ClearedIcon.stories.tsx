@@ -7,7 +7,9 @@ const meta: Meta<typeof ClearedIcon> = {
   component: ClearedIcon,
   tags: ["autodocs"]
 }
+
 export default meta
+
 type Story = StoryObj<typeof ClearedIcon>
 
 export const AllStates: Story = {
