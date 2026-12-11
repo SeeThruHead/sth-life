@@ -199,18 +199,18 @@ const eventCount = Effect.fnUntraced(function* (userId: UserId) {
   return rows[0]?.n ?? 0
 })
 
-export const loggedEvents = (userId: UserId, expected: number) =>
-  Effect.gen(function* () {
+export const loggedEvents = Effect.fnUntraced(
+  function* (userId: UserId, expected: number) {
     yield* TestClock.adjust("50 millis")
     yield* Effect.yieldNow
     const found = yield* eventCount(userId)
     if (found < expected) return yield* Effect.fail(found)
 
     return found
-  }).pipe(
-    Effect.retry({ times: 40 }),
-    Effect.catch((found) => Effect.succeed(found))
-  )
+  },
+  Effect.retry({ times: 40 }),
+  Effect.catch((found) => Effect.succeed(found))
+)
 
 export const breakStoreTable = Effect.fnUntraced(function* (userId: UserId, table: string) {
   const stores = yield* Stores

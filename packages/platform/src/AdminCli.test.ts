@@ -8,8 +8,8 @@ import { bootstrapToken, command, reported } from "./AdminCli.ts"
 
 const apps = { notes: { "9000_identity": identity } }
 
-const inFolder = <A, E, R>(effect: (root: string) => Effect.Effect<A, E, R>) =>
-  Effect.gen(function* () {
+const inFolder = Effect.fnUntraced(
+  function* <A, E, R>(effect: (root: string) => Effect.Effect<A, E, R>) {
     const fs = yield* FileSystem.FileSystem
     const root = yield* fs.makeTempDirectoryScoped()
     yield* fs.makeDirectory(`${root}/notes`)
@@ -17,7 +17,10 @@ const inFolder = <A, E, R>(effect: (root: string) => Effect.Effect<A, E, R>) =>
     return yield* effect(root).pipe(
       Effect.provide(ConfigProvider.layer(ConfigProvider.fromUnknown({ DATA_DIR: root })))
     )
-  }).pipe(Effect.scoped, Effect.provide(BunServices.layer))
+  },
+  Effect.scoped,
+  Effect.provide(BunServices.layer)
+)
 
 const run = (args: ReadonlyArray<string>) => Command.runWith(command(apps), { version: "test" })(args)
 

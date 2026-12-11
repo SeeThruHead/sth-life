@@ -4,7 +4,7 @@
     "typeAware": true
   },
   "plugins": ["typescript", "unicorn", "oxc", "import", "effecttsgo"],
-  "jsPlugins": ["./house-rules.ts"],
+  "jsPlugins": ["@sth/lint", "./house-rules.ts"],
   "categories": {
     "correctness": "error",
     "suspicious": "error"
@@ -15,18 +15,28 @@
     "typescript/consistent-type-definitions": ["error", "type"],
     "typescript/no-non-null-assertion": "error",
     "import/no-cycle": "error",
-    "house/no-loops": "error",
-    "house/no-let": "error",
-    "house/no-mutation": "error",
-    "house/no-comments": "error",
-    "house/no-nested-if": "error",
-    "house/no-multiline-logical": "error",
-    "house/no-casts": "error",
-    "house/deterministic": "error",
+    "sth/no-loops": "error",
+    "sth/no-let": "error",
+    "sth/no-mutation": "error",
+    "sth/no-comments": "error",
+    "sth/no-nested-if": "error",
+    "sth/no-multiline-logical": "error",
+    "sth/no-casts": "error",
+    "sth/deterministic": "error",
+    "sth/run-at-entry-only": ["error", { "entries": ["src/app/server.ts", "tools/*.ts"] }],
+    "sth/transports-from-contract": [
+      "error",
+      {
+        "owners": [
+          "packages/framework/src/Action.ts",
+          "packages/framework/src/PublicApi.ts",
+          "src/framework/Action.ts",
+          "src/framework/PublicApi.ts"
+        ]
+      }
+    ],
+    "sth/no-gen-wrapper": "error",
     "house/days-from-clock": "error",
-    "house/run-at-entry-only": "error",
-    "house/transports-from-contracts": "error",
-    "house/no-gen-wrapper": "error",
     "house/boundaries": "error",
     "house/shared-logic": "warn",
     "no-underscore-dangle": [
@@ -220,6 +230,12 @@
       "files": ["**/e2e/support/fixtures.ts"],
       "rules": {
         "no-empty-pattern": "off"
+      }
+    },
+    {
+      "files": ["**/testing/src/Governor.ts", "**/testing/src/Governor.test.ts", "**/client/Crash.ts"],
+      "rules": {
+        "sth/deterministic": "off"
       }
     }
   ]

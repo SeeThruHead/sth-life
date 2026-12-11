@@ -1,65 +1,23 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import * as Path from "node:path"
-import { Predicate } from "effect"
+import {
+  defineRule,
+  definePlugin,
+  field,
+  memberParts,
+  nameOf,
+  nodesAt,
+  posix,
+  stringAt,
+  textAt,
+  typeOf,
+  type Node,
+  type Reporter
+} from "@sth/lint/kit"
 import { duplicates } from "./duplicates.ts"
 import { isPureDomainModule, isServerOnlyDomainFile, isSharedService } from "./layout.ts"
 
-type Loc = { readonly start: { readonly line: number }; readonly end: { readonly line: number } }
-
-type Node = { readonly type: string; readonly loc: Loc; readonly parent?: Node | null }
-
-type Position = { readonly line: number; readonly column: number }
-
-type Report = {
-  readonly node: Node
-  readonly message: string
-  readonly loc?: { readonly start: Position; readonly end: Position }
-}
-
-type Context = {
-  readonly filename: string
-  readonly report: (report: Report) => void
-  readonly sourceCode: { readonly getAllComments: () => ReadonlyArray<Node> }
-}
-
-type Visitor = Readonly<Record<string, (node: Node) => void>>
-
-type Rule = { readonly meta: { readonly type: "problem" }; readonly create: (context: Context) => Visitor }
-
-const isNode = (value: unknown): value is Node => Predicate.hasProperty(value, "type") && Predicate.isString(value.type)
-
-const field = (node: unknown, key: string): unknown => (Predicate.hasProperty(node, key) ? node[key] : undefined)
-
-const nameOf = (node: unknown): string | undefined => {
-  const name = field(node, "name")
-
-  return Predicate.isString(name) ? name : undefined
-}
-
-const stringValue = (node: unknown): string | undefined => {
-  const value = field(node, "value")
-
-  return Predicate.isString(value) ? value : undefined
-}
-
-const memberParts = (
-  node: unknown
-): { readonly object: string | undefined; readonly property: string | undefined } => ({
-  object: nameOf(field(node, "object")),
-  property: nameOf(field(node, "property"))
-})
-
-const isFunction = (node: Node): boolean =>
-  ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"].includes(node.type)
-
-const rule = (create: (context: Context) => Visitor): Rule => ({ meta: { type: "problem" }, create })
-
-const reportAll =
-  (context: Context, message: string) =>
-  (node: Node): void =>
-    context.report({ node, message })
-
-const posix = (file: string): string => file.split(Path.sep).join("/")
+const docsRoot = "packages/lint/docs"
 
 const packageSource = /\/packages\/(?:shared\/([^/]+)|([^/]+)\/(domain|server|ui)|([^/]+))\/src\/(.+)$/
 
@@ -138,12 +96,6 @@ const styleMethods = new Set(["create", "keyframes", "defineVars", "createTheme"
 
 const isTestFile = (file: string): boolean => file.endsWith(".test.ts") || posix(file).includes("/test/")
 
-const isEntryPoint = (file: string): boolean => {
-  if (srcPath(file) === "app/server.ts") return true
-
-  return /\/tools\/[^/]+\.ts$/.test(posix(file))
-}
-
 const serverOnlyTargets: ReadonlyArray<RegExp> = [
   /\/handlers\.ts$/,
   /Repo\.ts$/,
@@ -193,114 +145,38 @@ const boundaryViolation = (file: string, specifier: string, names: ReadonlyArray
   const targetDomain = domainOf(target)
 
   if (fromDomain !== undefined && targetDomain !== undefined && fromDomain !== targetDomain)
-    return `domains/${fromDomain} must not import domains/${targetDomain}; put cross-domain steps in a handler`
+    return `domains/${fromDomain} imports domains/${targetDomain}; cross-domain steps belong in a handler.`
   if (isSqlImport(specifier) && !mayImportSql(file, from))
-    return "only *Repo.ts, migrations.ts and framework/ may import effect/sql"
-  if (isClientFile(from) && isServerOnly(target)) return `client code must not import server code (${target})`
+    return "effect/sql imported outside *Repo.ts, migrations.ts and framework/."
+  if (isClientFile(from) && isServerOnly(target)) return `client code imports server code (${target}).`
   if (isPureDomainModule(from ?? "") && importsService(specifier, names))
-    return "a concept module holds types and pure functions; services and layers belong in the domain's service"
+    return "a concept module imports Context or Layer; services and layers belong in the domain's service."
   if (isClientFile(from) && serverOnlyPackages.some((pattern) => pattern.test(specifier)))
-    return `client code must not import ${specifier}`
+    return `client code imports ${specifier}.`
   if (isClientFile(from) && specifier === "foldkit/fieldValidation")
-    return "forms use @sth-life/framework/Form.ts, which takes each field's rules and messages from its domain schema"
+    return "a form imports foldkit/fieldValidation; forms use @sth-life/framework/Form.ts, which takes each field's rules and messages from its domain schema."
   if (posix(file).endsWith("/handlers.ts") && /^effect\/(rpc|ai|http)/.test(specifier))
-    return "handlers orchestrate domain services; transports belong in framework/ and app/"
+    return "a handlers.ts imports a transport; handlers orchestrate domain services, and transports belong in framework/ and app/."
 
   return undefined
 }
 
-const importedNames = (node: Node): ReadonlyArray<string> => {
-  const specifiers = field(node, "specifiers")
-  if (!Array.isArray(specifiers)) return []
-
-  return specifiers.flatMap((specifier: unknown) => {
+const importedNames = (node: Node): ReadonlyArray<string> =>
+  nodesAt(node, "specifiers").flatMap((specifier) => {
     const name = nameOf(field(specifier, "imported"))
 
     return name === undefined ? [] : [name]
   })
-}
 
-const checkSource = (context: Context) => (node: Node) => {
-  const specifier = stringValue(field(node, "source"))
+const checkSource = (report: Reporter, filename: string) => (node: Node) => {
+  const specifier = stringAt(field(node, "source"), "value")
   if (specifier === undefined) return
 
-  const message = boundaryViolation(context.filename, specifier, importedNames(node))
-  if (message === undefined) return
+  const violation = boundaryViolation(filename, specifier, importedNames(node))
+  if (violation === undefined) return
 
-  context.report({ node, message })
+  report(node, `Found ${violation}`)
 }
-
-const locatorMethods = /^(getBy[A-Z]\w*|locator|first|last|nth|filter)$/
-
-const isLocator = (node: unknown): boolean => {
-  if (field(node, "type") !== "CallExpression") return false
-  const property = nameOf(field(field(node, "callee"), "property"))
-
-  return property !== undefined && locatorMethods.test(property)
-}
-
-const mutatingMethods = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "fill", "copyWithin"])
-
-const isModuleName = (name: string | undefined): boolean => name !== undefined && /^[A-Z]/.test(name)
-
-const freshValueTypes = new Set([
-  "ObjectExpression",
-  "ArrayExpression",
-  "ArrowFunctionExpression",
-  "FunctionExpression"
-])
-
-const isFreshValue = (node: unknown): boolean => isNode(node) && freshValueTypes.has(node.type)
-
-const nestedInIf = (node: Node): boolean => {
-  const parent: unknown = node.parent
-  if (!isNode(parent)) return false
-  if (isFunction(parent)) return false
-  if (parent.type === "IfStatement" && field(parent, "alternate") === node) return nestedInIf(parent)
-  if (parent.type === "IfStatement") return true
-
-  return nestedInIf(parent)
-}
-
-const returnsOnlyEffectGen = (body: unknown): boolean => {
-  if (isEffectGenCall(body)) return true
-  if (!isNode(body) || body.type !== "BlockStatement") return false
-
-  const statements = field(body, "body")
-  if (!Array.isArray(statements) || statements.length !== 1) return false
-
-  return isEffectGenCall(field(statements[0], "argument"))
-}
-
-const isEffectGenCall = (node: unknown): boolean => {
-  if (!isNode(node) || node.type !== "CallExpression") return false
-
-  const callee = memberParts(field(node, "callee"))
-
-  return callee.object === "Effect" && callee.property === "gen"
-}
-
-const isThunkArgument = (node: Node): boolean => {
-  const params = field(node, "params")
-  if (!Array.isArray(params) || params.length > 0) return false
-
-  return node.parent?.type === "CallExpression"
-}
-
-const isAsConst = (node: Node): boolean => nameOf(field(field(node, "typeAnnotation"), "typeName")) === "const"
-
-const runtimes = new Set(["Effect", "BunRuntime", "NodeRuntime"])
-
-const transportBuilders = new Set(["Rpc", "RpcGroup", "Tool", "Toolkit"])
-
-const buildsTransport = (parts: { readonly object: string | undefined; readonly property: string | undefined }) => {
-  if (parts.object === undefined) return false
-  if (parts.object.startsWith("HttpApi")) return true
-
-  return transportBuilders.has(parts.object) && parts.property === "make"
-}
-
-const nondeterministic = new Set(["Date.now", "Math.random", "crypto.randomUUID"])
 
 const dayFormatters = new Set(["formatIsoDate", "formatIsoDateUtc"])
 
@@ -310,216 +186,108 @@ const ownsDays = (file: string): boolean => srcPath(file) === "kernel/Day.ts"
 
 const shippedBefore = "2026102000"
 
-const migrationKey = (node: unknown): string | undefined => {
-  if (!isNode(node)) return undefined
-  const key = field(node, "type") === "Property" ? stringValue(field(node, "key")) : undefined
+const migrationKey = (node: Node | null | undefined): string | undefined => {
+  if (node === null || node === undefined) return undefined
+  const key = typeOf(node) === "Property" ? stringAt(field(node, "key"), "value") : undefined
 
-  return key ?? migrationKey(field(node, "parent"))
+  return key ?? migrationKey(node.parent)
 }
 
-const isShippedMigration = (node: unknown): boolean => {
+const isShippedMigration = (node: Node): boolean => {
   const key = migrationKey(node)
 
   return key !== undefined && /^\d{10}_/.test(key) && key < shippedBefore
 }
 
-const templateText = (node: unknown): string => {
-  const quasis = field(field(node, "quasi"), "quasis")
+const templateText = (node: Node): string =>
+  nodesAt(field(node, "quasi"), "quasis")
+    .map((quasi) => textAt(field(quasi, "value"), "raw"))
+    .join(" ")
 
-  return Array.isArray(quasis) ? quasis.map((quasi) => textOf(field(field(quasi, "value"), "raw"))).join(" ") : ""
-}
-
-const textOf = (value: unknown): string => (typeof value === "string" ? value : "")
-
-const rules: Readonly<Record<string, Rule>> = {
-  "no-loops": rule((context) => {
-    const report = reportAll(context, "no loops; use Array methods, Effect.forEach or recursion")
-
-    return {
-      ForStatement: report,
-      ForInStatement: report,
-      ForOfStatement: report,
-      WhileStatement: report,
-      DoWhileStatement: report
-    }
-  }),
-
-  "no-let": rule((context) => ({
-    VariableDeclaration: (node) => {
-      const kind = field(node, "kind")
-      if (kind !== "let" && kind !== "var") return
-
-      context.report({ node, message: "const only; no let or var" })
-    }
-  })),
-
-  "no-mutation": rule((context) => ({
-    CallExpression: (node) => {
-      const callee = field(node, "callee")
-      const parts = memberParts(callee)
-      const args = field(node, "arguments")
-      const first = Array.isArray(args) ? args[0] : undefined
-
-      if (parts.object === "Object" && parts.property === "assign" && !isFreshValue(first))
-        return context.report({
-          node,
-          message: "Object.assign onto an existing value mutates it; spread into a new object"
-        })
-      if (parts.property === undefined || !mutatingMethods.has(parts.property)) return
-      if (isModuleName(parts.object)) return
-      if (parts.property === "fill" && isLocator(field(callee, "object"))) return
-
-      context.report({
-        node,
-        message: `${parts.property}() mutates in place; use a non-mutating alternative (toSorted, toReversed, spread)`
-      })
-    },
-    AssignmentExpression: (node) => {
-      if (field(field(node, "left"), "type") !== "MemberExpression") return
-
-      context.report({ node, message: "no property assignment; build a new value" })
-    },
-    UpdateExpression: reportAll(context, "no ++ or --; build a new value")
-  })),
-
-  "no-comments": rule((context) => ({
-    Program: () =>
-      context.sourceCode.getAllComments().forEach(reportAll(context, "no comments; rationale goes in the commit or PR"))
-  })),
-
-  "no-nested-if": rule((context) => ({
-    IfStatement: (node) => {
-      if (!nestedInIf(node)) return
-
-      context.report({ node, message: "no nested if; use guard clauses or a named helper" })
-    }
-  })),
-
-  "no-multiline-logical": rule((context) => ({
-    LogicalExpression: (node) => {
-      if (node.parent?.type === "LogicalExpression") return
-      if (field(node, "operator") === "??") return
-      if (node.loc.start.line === node.loc.end.line) return
-
-      context.report({
-        node,
-        message: "no multi-line && / || chains; move the condition into a named helper of guard clauses"
-      })
-    }
-  })),
-
-  "no-casts": rule((context) => ({
-    TSAsExpression: (node) => {
-      if (isAsConst(node)) return
-
-      context.report({ node, message: "no casts; restructure until it typechecks" })
-    },
-    TSTypeAssertion: reportAll(context, "no casts; restructure until it typechecks")
-  })),
-
-  deterministic: rule((context) => ({
-    NewExpression: (node) => {
-      if (nameOf(field(node, "callee")) !== "Date") return
-
-      context.report({ node, message: "use DateTime and Clock, never Date" })
-    },
+const daysFromClock = defineRule({
+  docsRoot,
+  name: "days-from-clock",
+  docs: {
+    summary: "A Day comes only from dayOf in kernel/Day.ts, never from a UTC date or SQL date functions.",
+    why: "a day depends on the user's time zone and cutoff, so a UTC date or a SQL date() puts late-evening entries on the wrong day.",
+    fix: "compute the day in TypeScript with `dayOf(timestamp, zone, cutoff)` from kernel/Day.ts and store or compare that.",
+    origin: "sth-life architecture: days are computed once, from the clock and the user's settings."
+  },
+  create: ({ report, filename }) => ({
     MemberExpression: (node) => {
-      const parts = memberParts(node)
-      if (!nondeterministic.has(`${parts.object}.${parts.property}`)) return
+      const property = memberParts(node).property
+      if (!dayFormatters.has(property)) return
+      if (ownsDays(filename)) return
 
-      context.report({ node, message: "use the Clock and Crypto services so time and randomness stay deterministic" })
-    }
-  })),
-
-  "days-from-clock": rule((context) => ({
-    MemberExpression: (node) => {
-      if (!dayFormatters.has(memberParts(node).property ?? "")) return
-      if (ownsDays(context.filename)) return
-
-      context.report({
-        node,
-        message: "a Day comes only from dayOf with the user's time zone and cutoff, never a UTC date"
-      })
+      report(node, `Found \`${property}\` outside kernel/Day.ts.`)
     },
     TaggedTemplateExpression: (node) => {
       if (nameOf(field(node, "tag")) !== "sql") return
       if (!sqlDateFunctions.test(templateText(node))) return
       if (isShippedMigration(node)) return
 
-      context.report({
-        node,
-        message: "SQL must not turn timestamps into days; compute the Day with dayOf in TypeScript"
-      })
+      report(node, "Found a SQL date function that turns a timestamp into a day.")
     }
-  })),
+  })
+})
 
-  "run-at-entry-only": rule((context) => ({
-    MemberExpression: (node) => {
-      const parts = memberParts(node)
-      if (parts.object === undefined || !runtimes.has(parts.object)) return
-      if (parts.property === undefined || !parts.property.startsWith("run")) return
-      if (isEntryPoint(context.filename)) return
-
-      context.report({ node, message: "Effect.run* and runMain belong only in src/app/server.ts and tools/ scripts" })
-    }
-  })),
-
-  "transports-from-contracts": rule((context) => ({
-    MemberExpression: (node) => {
-      if (!buildsTransport(memberParts(node))) return
-      if (srcPath(context.filename) === "framework/Action.ts") return
-
-      context.report({
-        node,
-        message:
-          "declare the contract with Action (command, query, procedure) and build its RPC group and toolkit with Action.rpcs and Action.tools, so each RPC and its MCP tool come from one definition"
-      })
-    }
-  })),
-
-  "no-gen-wrapper": rule((context) => {
-    const check = (node: Node) => {
-      if (isThunkArgument(node)) return
-      if (!returnsOnlyEffectGen(field(node, "body"))) return
-
-      context.report({
-        node,
-        message: "a function that only returns Effect.gen should be Effect.fn or Effect.fnUntraced"
-      })
-    }
-
-    return { FunctionDeclaration: check, FunctionExpression: check, ArrowFunctionExpression: check }
-  }),
-
-  "markup-in-components": rule((context) => ({
+const markupInComponents = defineRule({
+  docsRoot,
+  name: "markup-in-components",
+  docs: {
+    summary: "HTML and styles live in client/components and client/theme; pages and apps compose components.",
+    why: "when pages build their own markup and styles, the same element is drawn several ways and a design change has to hunt through every page.",
+    fix: "add or extend a component in client/components (styles in client/theme) and have the page compose it.",
+    origin: "greenfield-personal.md, Front end: a components/ folder is the only place markup and styles live."
+  },
+  create: ({ report, filename }) => ({
     CallExpression: (node) => {
-      if (ownsMarkup(srcPath(context.filename))) return
+      if (ownsMarkup(srcPath(filename))) return
       const callee = memberParts(field(node, "callee"))
-      if (callee.object === "h" && !markupAllowed.has(callee.property ?? ""))
-        return context.report({ node, message: "HTML belongs in client/components; pages and apps compose components" })
-      if (callee.object !== "stylex" || !styleMethods.has(callee.property ?? "")) return
+      if (callee.object === "h" && !markupAllowed.has(callee.property))
+        return report(node, `Found \`h.${callee.property}\` outside client/components.`)
+      if (callee.object !== "stylex" || !styleMethods.has(callee.property)) return
 
-      context.report({ node, message: "styles belong in client/components and client/theme" })
+      report(node, `Found \`stylex.${callee.property}\` outside client/components and client/theme.`)
     }
-  })),
+  })
+})
 
-  "shared-logic": rule((context) => ({
+const sharedLogic = defineRule({
+  docsRoot,
+  name: "shared-logic",
+  docs: {
+    summary: "Logic the client and server share lives once, in a pure domain module.",
+    why: "logic copied between client and server drifts, so the two sides end up disagreeing about the same rule.",
+    fix: "move the repeated lines into a pure domain module and import it from both sides.",
+    origin: "greenfield-personal.md, Architecture: one way to handle each concern."
+  },
+  create: ({ report, filename }) => ({
     Program: (node) => {
-      const path = srcPath(context.filename) ?? ""
-      const found = duplicatesByRoot.get(rootOf(context.filename))?.get(path) ?? []
+      const path = srcPath(filename) ?? ""
+      const found = duplicatesByRoot.get(rootOf(filename))?.get(path) ?? []
 
       found.forEach((copy) =>
-        context.report({
-          node,
-          loc: { start: { line: copy.line, column: 0 }, end: { line: copy.endLine, column: 0 } },
-          message: `lines ${copy.line}-${copy.endLine} repeat ${copy.other}:${copy.otherLine}; logic the client and server share belongs once in a pure domain module both import`
+        report(node, `Found lines ${copy.line}-${copy.endLine} repeated in ${copy.other}:${copy.otherLine}.`, {
+          start: { line: copy.line, column: 0 },
+          end: { line: copy.endLine, column: 0 }
         })
       )
     }
-  })),
+  })
+})
 
-  boundaries: rule((context) => {
-    const check = checkSource(context)
+const boundaries = defineRule({
+  docsRoot,
+  name: "boundaries",
+  docs: {
+    summary: "Imports respect sth-life's boundaries: domains, client and server, SQL, forms and handlers.",
+    why: "each boundary keeps one kind of code from depending on another, so a change stays inside the module that owns it and the client bundle never pulls in server code.",
+    fix: "move the import to the layer that owns it: cross-domain steps into a handler, SQL into a *Repo.ts, server code behind the contract, services into the domain's service file.",
+    origin: "sth-life AGENTS.md, architecture."
+  },
+  create: ({ report, filename }) => {
+    const check = checkSource(report, filename)
 
     return {
       ImportDeclaration: check,
@@ -527,7 +295,7 @@ const rules: Readonly<Record<string, Rule>> = {
       ExportAllDeclaration: check,
       ImportExpression: check
     }
-  })
-}
+  }
+})
 
-export default { meta: { name: "house" }, rules }
+export default definePlugin("house", [daysFromClock, markupInComponents, sharedLogic, boundaries])

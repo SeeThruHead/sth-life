@@ -476,6 +476,7 @@
         "@effect/tsgo": "0.67.7",
         "@effect/vitest": "4.1.2",
         "@sth-life/testing": "workspace:*",
+        "@sth/lint": "0.2.0",
         "@types/bun": "1.4.3",
         "@vitest/coverage-istanbul": "5.0.5",
         "effect": "4.1.2",
@@ -1162,6 +1163,8 @@
     "@sth-life/wish-farm-contract": ["@sth-life/wish-farm-contract@workspace:packages/wish-farm-contract"],
 
     "@sth-life/ynab": ["@sth-life/ynab@workspace:packages/ynab"],
+
+    "@sth/lint": ["@sth/lint@0.2.0", "https://gitea.sthloc.vip/api/packages/sth/npm/%40sth%2Flint/-/0.2.0/lint-0.2.0.tgz", { "peerDependencies": { "effect": "^4.1.0" } }, "sha512-cbriLGQBsL08UXbqZO1WzLGbcORGyBjBZ7lc1tTviREVDySImo9BFZh0rcMnKbUzeQM+pE8g2lzwibKIhUAg8w=="],
 
     "@storybook/addon-a11y": ["@storybook/addon-a11y@10.6.2", "", { "dependencies": { "@storybook/global": "^5.0.0", "axe-core": "^4.2.0" }, "peerDependencies": { "storybook": "^10.6.2" } }, "sha512-zleS+btwrTRcUf3opbZntKsEt6PTqAtxsek08tx5jh5fRvd6wWmtnwW3uaBcypfIKnheTB3KGljJwFX+Mc+Umg=="],
 

@@ -48,13 +48,15 @@ const filled = Effect.gen(function* () {
   yield* sql`INSERT INTO framework_backend (id) VALUES ('before')`
 })
 
-const backupFrom = (migrations: Database.Migrations) =>
-  Effect.gen(function* () {
-    yield* filled
-    const snapshots = yield* Snapshots
+const fillAndBackUp = Effect.gen(function* () {
+  yield* filled
+  const snapshots = yield* Snapshots
 
-    return { file: yield* snapshots.take("2026-10-24T12:00:00Z"), rows: yield* rowsOf }
-  }).pipe(Effect.provide(install(migrations, Ref.makeUnsafe(0))))
+  return { file: yield* snapshots.take("2026-10-24T12:00:00Z"), rows: yield* rowsOf }
+})
+
+const backupFrom = (migrations: Database.Migrations) =>
+  Effect.provide(fillAndBackUp, install(migrations, Ref.makeUnsafe(0)))
 
 describe("snapshots of a whole app", () => {
   it.effect(

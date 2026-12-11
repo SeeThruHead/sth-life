@@ -18,15 +18,17 @@ const TestLayer = ServerStores.layer(schema).pipe(
   Layer.provide(Infrastructure)
 )
 
-const pushed = (storeId: StoreId, expected: number) =>
-  Effect.gen(function* () {
+const pushed = Effect.fnUntraced(
+  function* (storeId: StoreId, expected: number) {
     const log = yield* EventLog
     yield* TestClock.adjust("50 millis")
     const head = yield* log.head(storeId)
     if (head < expected) return yield* Effect.fail(head)
 
     return head
-  }).pipe(Effect.retry({ times: 40 }))
+  },
+  Effect.retry({ times: 40 })
+)
 
 describe("ServerStores", () => {
   it.effect("opens one store per id, keeps it open, and pushes what is committed to the event log", () =>

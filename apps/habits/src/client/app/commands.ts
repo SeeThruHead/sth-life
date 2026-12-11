@@ -94,13 +94,15 @@ export const LoadAll = Command.define("LoadAll", {
 export const Authenticate = Command.define("Authenticate", {
   args: { mode: Auth.Mode, username: Schema.String, password: Schema.String, displayName: Schema.String },
   messages: [Message.GotAuth, Message.Authenticated],
-  execute: (input) =>
-    Effect.gen(function* () {
+  execute: Effect.fnUntraced(
+    function* (input) {
       const auth = yield* AuthClient
       yield* input.mode === "signup" ? auth.signUp(input) : auth.logIn(input)
 
       return Message.Authenticated()
-    }).pipe(Effect.catch((error) => Effect.succeed(Message.GotAuth({ message: Auth.Message.Failed({ error }) }))))
+    },
+    Effect.catch((error) => Effect.succeed(Message.GotAuth({ message: Auth.Message.Failed({ error }) })))
+  )
 })
 
 export const LogOut = Command.define("LogOut", {
@@ -450,8 +452,8 @@ export const CheckPush = Command.define("CheckPush", {
 export const EnablePush = Command.define("EnablePush", {
   args: { key: Schema.String },
   messages: [Message.GotSettings],
-  execute: ({ key }) =>
-    Effect.gen(function* () {
+  execute: Effect.fnUntraced(
+    function* ({ key }) {
       const browser = yield* BrowserPush
       const api = yield* ApiClient
       const enabled = yield* browser.enable(key)
@@ -460,7 +462,9 @@ export const EnablePush = Command.define("EnablePush", {
       yield* api.EnablePush(enabled.subscription)
 
       return pushState("on", "Notifications are on for this device. Send a test to check.")
-    }).pipe(Effect.catch((error) => Effect.succeed(pushState("off", reason(error)))))
+    },
+    Effect.catch((error) => Effect.succeed(pushState("off", reason(error))))
+  )
 })
 
 export const DisablePush = Command.define("DisablePush", {

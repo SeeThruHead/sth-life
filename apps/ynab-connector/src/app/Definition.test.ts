@@ -41,17 +41,18 @@ const draft = {
   frequency: "never" as const
 }
 
-const whileTravelling = (settings: Record<string, string>) =>
-  Effect.gen(function* () {
-    const ynab = yield* YnabClient
-    const created = yield* ynab.createScheduled("token", "plan", draft)
-    const read = yield* Effect.flip(ynab.plans("token"))
+const writeThenRead = Effect.gen(function* () {
+  const ynab = yield* YnabClient
+  const created = yield* ynab.createScheduled("token", "plan", draft)
+  const read = yield* Effect.flip(ynab.plans("token"))
 
-    return { created: created.id, read: read.message }
-  }).pipe(
-    Effect.provide(
-      client.pipe(Layer.provide([ConfigProvider.layer(ConfigProvider.fromUnknown(settings)), ynabSaysNo, travelling]))
-    )
+  return { created: created.id, read: read.message }
+})
+
+const whileTravelling = (settings: Record<string, string>) =>
+  Effect.provide(
+    writeThenRead,
+    client.pipe(Layer.provide([ConfigProvider.layer(ConfigProvider.fromUnknown(settings)), ynabSaysNo, travelling]))
   )
 
 describe("the ynab unit", () => {

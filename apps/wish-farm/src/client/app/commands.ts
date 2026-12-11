@@ -56,13 +56,15 @@ export const LoadAll = Command.define("LoadAll", {
 export const Authenticate = Command.define("Authenticate", {
   args: { mode: Auth.Mode, username: Schema.String, password: Schema.String, displayName: Schema.String },
   messages: [Message.GotAuth, Message.Authenticated],
-  execute: (input) =>
-    Effect.gen(function* () {
+  execute: Effect.fnUntraced(
+    function* (input) {
       const auth = yield* AuthClient
       yield* input.mode === "signup" ? auth.signUp(input) : auth.logIn(input)
 
       return Message.Authenticated()
-    }).pipe(Effect.catch((error) => Effect.succeed(Message.GotAuth({ message: Auth.Message.Failed({ error }) }))))
+    },
+    Effect.catch((error) => Effect.succeed(Message.GotAuth({ message: Auth.Message.Failed({ error }) })))
+  )
 })
 
 export const LogOut = Command.define("LogOut", {
@@ -141,14 +143,13 @@ export const CheckVersion = Command.define("CheckVersion", {
 export const ConnectBudget = Command.define("ConnectBudget", {
   args: { token: Schema.String },
   messages: [Message.BudgetConnected, Message.Failed],
-  execute: ({ token }) =>
-    Effect.gen(function* () {
-      const api = yield* ApiClient
-      const connection = yield* api.ConnectBudget({ token })
-      const refreshed = yield* api.RefreshFromBudget({})
+  execute: Effect.fnUntraced(function* ({ token }) {
+    const api = yield* ApiClient
+    const connection = yield* api.ConnectBudget({ token })
+    const refreshed = yield* api.RefreshFromBudget({})
 
-      return Message.BudgetConnected({ connection, refreshed })
-    }).pipe(Effect.catch(failed))
+    return Message.BudgetConnected({ connection, refreshed })
+  }, Effect.catch(failed))
 })
 
 export const RefreshBudget = Command.define("RefreshBudget", {

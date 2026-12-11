@@ -392,13 +392,15 @@ export const CreateBudget = Command.define("CreateBudget", {
 export const Authenticate = Command.define("Authenticate", {
   args: { mode: Auth.Mode, username: Schema.String, password: Schema.String, displayName: Schema.String },
   messages: [Message.GotAuth, Message.Authenticated],
-  execute: (input) =>
-    Effect.gen(function* () {
+  execute: Effect.fnUntraced(
+    function* (input) {
       const auth = yield* AuthClient
       yield* input.mode === "signup" ? auth.signUp(input) : auth.logIn(input)
 
       return Message.Authenticated()
-    }).pipe(Effect.catch((error) => Effect.succeed(Message.GotAuth({ message: Auth.Message.Failed({ error }) }))))
+    },
+    Effect.catch((error) => Effect.succeed(Message.GotAuth({ message: Auth.Message.Failed({ error }) })))
+  )
 })
 
 export const LogOut = Command.define("LogOut", {
@@ -528,13 +530,12 @@ export const RememberDemoMode = Command.define("RememberDemoMode", {
   execute: ({ on }) => Demo.remember(on).pipe(Effect.as(Message.DemoModeChanged({ on })))
 })
 
-const ynabAfter = <E>(change: (api: ApiClient["Service"]) => Effect.Effect<unknown, E>) =>
-  Effect.gen(function* () {
-    const api = yield* ApiClient
-    yield* change(api)
+const ynabAfter = Effect.fnUntraced(function* <E>(change: (api: ApiClient["Service"]) => Effect.Effect<unknown, E>) {
+  const api = yield* ApiClient
+  yield* change(api)
 
-    return Message.YnabLoaded({ ynab: yield* api.GetYnabCopy({}) })
-  }).pipe(Effect.catch(failed))
+  return Message.YnabLoaded({ ynab: yield* api.GetYnabCopy({}) })
+}, Effect.catch(failed))
 
 export const ConnectYnab = Command.define("ConnectYnab", {
   args: { token: Schema.String },

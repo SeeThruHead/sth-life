@@ -101,16 +101,18 @@ export const SettingsConfig = Config.all({
   collector: Config.option(Config.URL("OTEL_EXPORTER_OTLP_ENDPOINT"))
 })
 
-export const restarting = <E, R>(
-  launch: (restart: Effect.Effect<void>) => Effect.Effect<never, E, R>,
-  after: Duration.Input = "1 second"
-): Effect.Effect<never, E, R> =>
-  Effect.gen(function* () {
+export const restarting = Effect.fnUntraced(
+  function* <E, R>(
+    launch: (restart: Effect.Effect<void>) => Effect.Effect<never, E, R>,
+    after: Duration.Input = "1 second"
+  ) {
     const requested = yield* Deferred.make<void>()
     const restart = Effect.asVoid(Effect.forkDetach(Effect.delay(Deferred.succeed(requested, undefined), after)))
 
     return yield* Effect.raceFirst(launch(restart), Deferred.await(requested))
-  }).pipe(Effect.forever)
+  },
+  (once) => Effect.forever(once)
+)
 
 export const serve = Effect.fnUntraced(function* <E>(definition: Definition<E>) {
   const settings = yield* SettingsConfig

@@ -58,22 +58,21 @@ const asking = (address: Deferred.Deferred<string>) =>
     Layer.succeed(Marker, "provided")
   )
 
-const markerWith = (peers: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem
-    const folder = yield* fs.makeTempDirectoryScoped()
+const markerWith = Effect.fnUntraced(function* (peers: string) {
+  const fs = yield* FileSystem.FileSystem
+  const folder = yield* fs.makeTempDirectoryScoped()
 
-    return yield* fetchWhileRunning(
-      (address) =>
-        App.layer(asking(address), { port: 0, folder, collector: Option.none(), restart: Effect.void }).pipe(
-          Layer.provide([
-            BusLog.layer(`${folder}/bus.db`),
-            ConfigProvider.layer(ConfigProvider.fromUnknown({ SUITE_PEERS: peers }))
-          ])
-        ),
-      "/marker"
-    )
-  }).pipe(Effect.scoped)
+  return yield* fetchWhileRunning(
+    (address) =>
+      App.layer(asking(address), { port: 0, folder, collector: Option.none(), restart: Effect.void }).pipe(
+        Layer.provide([
+          BusLog.layer(`${folder}/bus.db`),
+          ConfigProvider.layer(ConfigProvider.fromUnknown({ SUITE_PEERS: peers }))
+        ])
+      ),
+    "/marker"
+  )
+}, Effect.scoped)
 
 describe("an optional dependency", () => {
   it.live("is in an app's layer graph only when the unit that provides it runs in the suite", () =>

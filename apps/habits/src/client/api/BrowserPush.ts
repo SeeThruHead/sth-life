@@ -75,8 +75,8 @@ export class BrowserPush extends Context.Service<
 
         return { state: Option.isSome(subscription) ? "on" : "off", subscription } satisfies Current
       }).pipe(Effect.orElseSucceed((): Current => ({ state: "unsupported", subscription: Option.none() }))),
-      enable: (key) =>
-        Effect.gen(function* () {
+      enable: Effect.fnUntraced(
+        function* (key) {
           if (!isSupported()) return { _tag: "Refused", state: "unsupported" } satisfies Enabled
           const worker = yield* registration
           const existing = yield* attempt(() => worker.pushManager.getSubscription())
@@ -86,7 +86,9 @@ export class BrowserPush extends Context.Service<
           ).pipe(Effect.option)
 
           return Option.match(created, { onNone: refused, onSome: subscribed })
-        }).pipe(Effect.orElseSucceed((): Enabled => ({ _tag: "Refused", state: "unsupported" }))),
+        },
+        Effect.orElseSucceed((): Enabled => ({ _tag: "Refused", state: "unsupported" }))
+      ),
       disable: Effect.gen(function* () {
         if (!isSupported()) return Option.none()
         const existing = yield* current

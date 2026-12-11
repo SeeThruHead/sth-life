@@ -29,15 +29,18 @@ const eventually = <E, R>(check: Effect.Effect<boolean, E, R>) =>
     Effect.timeout("10 seconds")
   )
 
-const inTemp = <A, E>(
-  body: (folder: string) => Effect.Effect<A, E, FileSystem.FileSystem | Scope.Scope | SecureRandom.SecureRandom>
-) =>
-  Effect.gen(function* () {
+const inTemp = Effect.fnUntraced(
+  function* <A, E>(
+    body: (folder: string) => Effect.Effect<A, E, FileSystem.FileSystem | Scope.Scope | SecureRandom.SecureRandom>
+  ) {
     const fs = yield* FileSystem.FileSystem
     const folder = yield* fs.makeTempDirectoryScoped()
 
     return yield* body(folder)
-  }).pipe(Effect.scoped, Effect.provide([BunServices.layer, BunCrypto.layer]))
+  },
+  Effect.scoped,
+  Effect.provide([BunServices.layer, BunCrypto.layer])
+)
 
 describe("the bus log", () => {
   it.live(

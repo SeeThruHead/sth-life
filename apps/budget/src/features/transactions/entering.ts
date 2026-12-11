@@ -10,8 +10,8 @@ import { Ynab } from "../../domains/ynab/Ynab.ts"
 
 const midnight = DayCutoffHour.make(0)
 
-const enterBudget = (budgetId: BudgetId) =>
-  Effect.gen(function* () {
+const enterBudget = Effect.fnUntraced(
+  function* (budgetId: BudgetId) {
     const identity = yield* Identity
     const transactions = yield* Transactions
     const owner = yield* (yield* Budgets).ownerOf(budgetId)
@@ -22,11 +22,11 @@ const enterBudget = (budgetId: BudgetId) =>
     const today = dayOf(now, { ...clock, cutoffHour: midnight })
 
     yield* transactions.enterDue(owner, today)
-  }).pipe(
-    Effect.provideService(ChosenBudget, Option.some(budgetId)),
-    Effect.catchCause((cause) => Effect.logWarning("entering a budget's scheduled transactions failed", cause)),
-    Effect.annotateLogs({ "budget.id": budgetId })
-  )
+  },
+  (entering, budgetId) => Effect.provideService(entering, ChosenBudget, Option.some(budgetId)),
+  Effect.catchCause((cause) => Effect.logWarning("entering a budget's scheduled transactions failed", cause)),
+  (entering, budgetId) => Effect.annotateLogs(entering, { "budget.id": budgetId })
+)
 
 export const enterEveryBudget = Effect.gen(function* () {
   const log = yield* EventLog
