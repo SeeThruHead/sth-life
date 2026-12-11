@@ -60,15 +60,54 @@ const reward = Workflow.make(
   })
 )
 
+const slowHold = Workflow.make(
+  "slow-hold",
+  Schema.Struct({ name: Schema.String }),
+  Effect.fnUntraced(function* (input: { readonly name: string }, steps: Workflow.Steps) {
+    const world = yield* counters
+
+    yield* steps.step(
+      "hold",
+      Schema.Finite,
+      Effect.andThen(
+        Effect.yieldNow,
+        Ref.modify(world, (now) => [now.holds + 1, { ...now, holds: now.holds + 1 }])
+      )
+    )
+    yield* steps.waitFor("score", `score:${input.name}`, Schema.Finite)
+  })
+)
+
 const fresh: World = { holds: 0, paid: [], failPays: 0, dieOnPay: false }
 
-const Running = Layer.unwrap(
-  Effect.map(Effect.context<Counters>(), (context) => Workflows.layer([Workflow.register(reward, context)]))
-).pipe(
-  Layer.provideMerge(WorkflowRepo.layer),
-  Layer.provideMerge(Layer.effect(Counters, Ref.make(fresh))),
-  Layer.provideMerge(Database.layer({ filename: ":memory:", migrations: { "1_workflows": setup } }))
-)
+type Repo = WorkflowRepo["Service"]
+
+const runningWith = (decorate: (repo: Repo) => Repo) =>
+  Layer.unwrap(
+    Effect.map(Effect.context<Counters>(), (context) =>
+      Workflows.layer([Workflow.register(reward, context), Workflow.register(slowHold, context)])
+    )
+  ).pipe(
+    Layer.provideMerge(Layer.effect(WorkflowRepo, Effect.map(Effect.service(WorkflowRepo), decorate))),
+    Layer.provide(WorkflowRepo.layer),
+    Layer.provideMerge(Layer.effect(Counters, Ref.make(fresh))),
+    Layer.provideMerge(Database.layer({ filename: ":memory:", migrations: { "1_workflows": setup } }))
+  )
+
+const Running = runningWith((repo) => repo)
+
+const scoreLandsAfterTheRunLooks = (repo: Repo): Repo => ({
+  ...repo,
+  signal: (key) =>
+    Effect.tap(repo.signal(key), (found) =>
+      Option.isNone(found)
+        ? Effect.andThen(
+            repo.recordSignal(key, "1", "2026-10-18T16:00:00.000Z"),
+            repo.wake(key, "2026-10-18T16:00:00.000Z")
+          )
+        : Effect.void
+    )
+})
 
 const statusOf = (runId: string) =>
   Effect.flatMap(Effect.service(Workflows), (workflows) =>
@@ -208,6 +247,24 @@ describe("durable workflows", () => {
         Option.some("done")
       )
     }).pipe(Effect.provide(Running))
+  )
+
+  it.effect("a signal delivered between the run looking for it and the run suspending still finishes the run", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const workflows = yield* Workflows
+      yield* workflows.begin(reward, "run-9", { name: "late" })
+      yield* workflows.resumeDue
+      const afterLook = yield* statusOf("run-9")
+      yield* workflows.resumeDue
+
+      assert.deepStrictEqual(afterLook, Option.some(["running", null, 0, null]))
+      const status = yield* statusOf("run-9")
+      assert.deepStrictEqual(
+        Option.map(status, ([each]) => each),
+        Option.some("done")
+      )
+    }).pipe(Effect.provide(runningWith(scoreLandsAfterTheRunLooks)))
   )
 
   it.effect("the worker picks up runs that are due", () =>

@@ -139,14 +139,7 @@ export class Workflows extends Context.Service<
 
           if (Option.isNone(error)) return yield* settleFailed(run, reasonOf(exit.cause))
 
-          if (error.value._tag === "Suspended")
-            return yield* repo.settle(run.id, {
-              status: "waiting",
-              waitingFor: error.value.key,
-              attempts: run.attempts,
-              nextAt: at,
-              error: null
-            })
+          if (error.value._tag === "Suspended") return yield* repo.suspend(run.id, error.value.key, at)
 
           yield* settleFailed(run, error.value.reason)
         })

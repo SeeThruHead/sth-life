@@ -1,15 +1,15 @@
 import { assert, choice, test, type Choice } from "@anomaly/tear/mbt"
-import { type Act, key, rewardWeekHost, runId, type Ticks } from "./RewardWeekHost.ts"
+import { type Act, key, type Model, rewardWeekHost, runId } from "./RewardWeekHost.ts"
 
 const timesCalled = (calls: ReadonlyArray<string>, verb: string) =>
   calls.filter((call) => call.startsWith(`${verb} `) && call.includes(runId)).length
 
-export const rewardWeekTest = ({ id, ticks }: { readonly id: string; readonly ticks: Ticks }) => {
-  const rewards = rewardWeekHost(ticks)
+export const rewardWeekTest = ({ id, model }: { readonly id: string; readonly model: Model }) => {
+  const rewards = rewardWeekHost(model)
 
   return test<Act, undefined, { rewards: typeof rewards }>({
     id,
-    description: `with ${ticks} ticks, a reward week holds once, settles once, and never waits for a score that has already arrived`,
+    description: `with ${model.ticks} ticks, yielding every ${model.opsBeforeYield} ops, a reward week holds once, settles once, and never waits for a score that has already arrived`,
     maxSteps: 6,
     concurrency: 2,
     hosts: { rewards },

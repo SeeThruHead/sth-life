@@ -14,7 +14,7 @@
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test",
     "dev": "DATA_DIR=./.data PORT=3105 bun --watch src/app/server.ts",
     "test:related": "bun --bun vitest related --run",
-    "test:tear": "tear test test/tear --runs 200 --schedule random"
+    "test:tear": "tear test test/tear/rewardWeek.tear.ts --runs 200 --schedule random && tear test test/tear/rewardWeekTimeTravel.tear.ts --runs 200 --schedule random && tear test test/tear/rewardWeekScoreWhileSuspending.tear.ts --runs 200 --schedule random"
   },
   "dependencies": {
     "@effect/platform-bun": "4.1.2",

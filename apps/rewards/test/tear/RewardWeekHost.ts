@@ -88,10 +88,12 @@ const runIn = <A, E>(app: App, effect: Effect.Effect<A, E, Services>) =>
 
 const workerPermits = (ticks: Ticks) => (ticks === "one worker" ? 1 : 2)
 
-export const rewardWeekHost = (ticks: Ticks) =>
+export type Model = { readonly ticks: Ticks; readonly opsBeforeYield: number }
+
+export const rewardWeekHost = ({ ticks, opsBeforeYield }: Model) =>
   host<App, Act, null, Snap>({
     async open() {
-      const scheduler = new EffectHostScheduler({ maxOpsBeforeYield: 16, settleHorizonMs: 0 })
+      const scheduler = new EffectHostScheduler({ maxOpsBeforeYield: opsBeforeYield, settleHorizonMs: 0 })
       const scope = await scheduler.run(Scope.make())
       const context = await scheduler.run(Layer.buildWithScope(services, scope).pipe(Effect.orDie))
       const worker = await scheduler.run(Semaphore.make(workerPermits(ticks)))
