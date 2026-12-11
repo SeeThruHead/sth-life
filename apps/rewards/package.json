@@ -13,7 +13,8 @@
     "test": "bun --bun vitest run",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test",
     "dev": "DATA_DIR=./.data PORT=3105 bun --watch src/app/server.ts",
-    "test:related": "bun --bun vitest related --run"
+    "test:related": "bun --bun vitest related --run",
+    "test:tear": "tear test test/tear --runs 200 --schedule random"
   },
   "dependencies": {
     "@effect/platform-bun": "4.1.2",
@@ -27,6 +28,7 @@
     "effect": "4.1.2"
   },
   "devDependencies": {
+    "@anomaly/tear": "0.3.0",
     "@effect/tsgo": "0.67.7",
     "@effect/vitest": "4.1.2",
     "@sth-life/lint": "workspace:*",
