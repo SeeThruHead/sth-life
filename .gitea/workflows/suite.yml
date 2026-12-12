@@ -54,7 +54,7 @@ jobs:
         id: image
         if: github.event_name == 'push'
         env:
-          IMAGE: gitea.sthloc.vip/sth/suite
+          IMAGE: gitea.sthloc.vip/sth/sth-life
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
         run: ./scripts/ci/image-exists
       - name: Check every app in the suite
@@ -66,14 +66,14 @@ jobs:
         if: github.event_name == 'push' && steps.image.outputs.exists != 'true'
         env:
           APP: suite
-          IMAGE: gitea.sthloc.vip/sth/suite
+          IMAGE: gitea.sthloc.vip/sth/sth-life
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
         run: ./scripts/ci/publish
       - name: Deploy through homelab
         if: github.event_name == 'push'
         env:
           APP: suite
-          IMAGE: gitea.sthloc.vip/sth/suite
+          IMAGE: gitea.sthloc.vip/sth/sth-life
           GITEA_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
           REVISION: ${{ github.sha }}
           STACK: life
