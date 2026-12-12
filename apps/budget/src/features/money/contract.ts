@@ -7,6 +7,7 @@ import { BeforeBudget, NoBudget } from "../../domains/configuration/Budget.ts"
 import { CategoryNotFound } from "../../domains/configuration/Category.ts"
 import { MovedAmount, MoveToItself } from "../../domains/transactions/Assigning.ts"
 import { Budgeted } from "../../domains/transactions/Ledger.ts"
+import { MonthView } from "./MonthView.ts"
 
 const amounts =
   "Amounts are whole milliunits: $12.34 is 12340, and month is YYYY-MM, no earlier than the budget's first month."
@@ -31,6 +32,13 @@ export const MoveMoney = Action.command("MoveMoney", {
   error: Schema.Union([NoBudget, BeforeBudget, CategoryNotFound, MoveToItself])
 })
 
-export const MoneyApi = Action.rpcs(AssignMoney, MoveMoney)
+export const GetMonth = Action.query("GetMonth", {
+  description: `One month of the budget, to answer how much is left in a category. readyToAssign is the money not yet given to any category. Then the shown category groups in order, each with its categories (hidden ones are left out). For each category: assigned is what was budgeted to it in that month; activity is what was spent from it in that month (negative; positive for refunds); available is what is left to spend, carried over from earlier months included, and negative means overspent. month defaults to the current month. ${amounts}`,
+  input: { month: Schema.optionalKey(Month) },
+  success: MonthView,
+  error: Schema.Union([NoBudget, BeforeBudget])
+})
 
-export const MoneyTools = Action.tools(AssignMoney, MoveMoney)
+export const MoneyApi = Action.rpcs(AssignMoney, MoveMoney, GetMonth)
+
+export const MoneyTools = Action.tools(AssignMoney, MoveMoney, GetMonth)

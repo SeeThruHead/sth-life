@@ -564,6 +564,44 @@ describe("traces", () => {
       }).pipe(Effect.provide(Traced))
   )
 
+  it.effect("reading a month checks the month, then reads the categories and the month's amounts", () =>
+    Effect.gen(function* () {
+      yield* atNow
+      const run = yield* signedUp
+      yield* Configuration.createBudget.run({ name: BudgetName.make("Home") }).pipe(run)
+
+      const trace = yield* traceOf(Money.getMonth.run({}).pipe(run))
+
+      const rollup = [
+        "TransactionsRepo.rollup",
+        "TransactionsRepo.rollup > LiveStore.query",
+        "TransactionsRepo.rollup > LiveStore.query"
+      ]
+
+      assert.deepStrictEqual(
+        trace,
+        under(
+          "GetMonth",
+          inTransaction([
+            ...under("Identity.today", [
+              ...under("Identity.dayClock", ["IdentityRepo.findUser", "IdentityRepo.findUser > sqlite"])
+            ]),
+            ...under("Configuration.requireMonth", storedRead),
+            ...under("Configuration.groups", storedRead),
+            ...under("Transactions.month", [
+              ...rollup,
+              ...rollup,
+              "TransactionsRepo.spending",
+              "TransactionsRepo.spending > LiveStore.query",
+              "TransactionsRepo.readyAfter",
+              "TransactionsRepo.readyAfter > LiveStore.query"
+            ])
+          ])
+        )
+      )
+    }).pipe(Effect.provide(Traced))
+  )
+
   it.effect("auto-assigning checks the month, reads the categories and the month, then applies the assignments", () =>
     Effect.gen(function* () {
       yield* atNow

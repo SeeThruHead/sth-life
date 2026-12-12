@@ -1,11 +1,14 @@
 import { Effect } from "effect"
 import type * as Action from "@sth-life/framework/Action.ts"
 import { Actor } from "@sth-life/kernel/Actor.ts"
+import { Today } from "@sth-life/kernel/Today.ts"
 import type { UserId } from "../../kernel/Ids.ts"
+import { monthOf } from "../../kernel/Month.ts"
 import { Configuration } from "../../domains/configuration/Configuration.ts"
 import type { Budgeted } from "../../domains/transactions/Ledger.ts"
 import { Transactions } from "../../domains/transactions/Transactions.ts"
-import type { AssignMoney, MoveMoney } from "./contract.ts"
+import type { AssignMoney, GetMonth, MoveMoney } from "./contract.ts"
+import { monthView } from "./MonthView.ts"
 
 const exists = Effect.fnUntraced(function* (userId: UserId, end: Budgeted) {
   const configuration = yield* Configuration
@@ -48,4 +51,18 @@ export const moveMoney = Effect.fnUntraced(function* (input: Action.Input<typeof
     to: input.to.categoryId,
     amount: input.amount
   })
+})
+
+export const getMonth = Effect.fnUntraced(function* (input: Action.Input<typeof GetMonth>) {
+  const actor = yield* Actor
+  const configuration = yield* Configuration
+  const transactions = yield* Transactions
+  const days = yield* Today
+  const month = input.month ?? (yield* Effect.map(days.of(actor.userId), monthOf))
+
+  yield* configuration.requireMonth(actor.userId, month)
+  const groups = yield* configuration.groups(actor.userId)
+  const amounts = yield* transactions.month(actor.userId, month)
+
+  return monthView(groups, amounts)
 })
