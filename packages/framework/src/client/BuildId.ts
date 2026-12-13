@@ -4,6 +4,8 @@ const unstamped = "unstamped"
 
 const unknownEntry = "unknown"
 
+export const commitMetaName = "sth-life-commit"
+
 export const Commit = Schema.String.check(Schema.isPattern(/^(?:[0-9a-f]{40}|unstamped)$/)).pipe(Schema.brand("Commit"))
 
 export type Commit = typeof Commit.Type
@@ -36,8 +38,15 @@ export const read = (page: {
   entry: entryOf(page.entrySrc)
 })
 
-const toJson = Schema.encodeSync(Schema.fromJsonString(Schema.String))
+export type CommitMeta = {
+  readonly tag: "meta"
+  readonly attrs: { readonly name: string; readonly content: Commit }
+  readonly injectTo: "head"
+}
 
-export const viteDefine = (commit: string | undefined): Readonly<Record<string, string>> => ({
-  "import.meta.env.STH_LIFE_COMMIT": toJson(commitOf(commit))
+export const stampCommit = (commit: string | undefined) => ({
+  name: "sth-life-stamp-commit",
+  transformIndexHtml: (): ReadonlyArray<CommitMeta> => [
+    { tag: "meta", attrs: { name: commitMetaName, content: commitOf(commit) }, injectTo: "head" }
+  ]
 })

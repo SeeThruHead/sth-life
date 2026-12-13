@@ -1,7 +1,14 @@
 import { assert, describe, it } from "@effect/vitest"
-import { read, viteDefine } from "./BuildId.ts"
+import { Commit, commitMetaName, read, stampCommit } from "./BuildId.ts"
+import type { CommitMeta } from "./BuildId.ts"
 
 const commit = "0123456789abcdef0123456789abcdef01234567"
+
+const metaFor = (stamped: string | undefined) => stampCommit(stamped).transformIndexHtml()
+
+const metaTag = (content: string): ReadonlyArray<CommitMeta> => [
+  { tag: "meta", attrs: { name: commitMetaName, content: Commit.make(content) }, injectTo: "head" }
+]
 
 describe("the build id", () => {
   it("is the commit CI stamped and the hashed entry file the page loaded", () => {
@@ -22,9 +29,9 @@ describe("the build id", () => {
     })
   })
 
-  it("goes into the bundle as a Vite define the client reads back from import.meta.env", () => {
-    assert.deepStrictEqual(viteDefine(commit), { "import.meta.env.STH_LIFE_COMMIT": `"${commit}"` })
-    assert.deepStrictEqual(viteDefine(undefined), { "import.meta.env.STH_LIFE_COMMIT": `"unstamped"` })
-    assert.deepStrictEqual(viteDefine("main"), { "import.meta.env.STH_LIFE_COMMIT": `"unstamped"` })
+  it("goes into index.html as a meta tag, outside the hashed bundles, so a new commit alone keeps every asset name", () => {
+    assert.deepStrictEqual(metaFor(commit), metaTag(commit))
+    assert.deepStrictEqual(metaFor(undefined), metaTag("unstamped"))
+    assert.deepStrictEqual(metaFor("main"), metaTag("unstamped"))
   })
 })

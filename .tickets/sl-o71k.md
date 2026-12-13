@@ -17,3 +17,9 @@ CI passes the commit into each app's Vite build as a define (import.meta.env.STH
 
 BuildId module in packages/framework with tests; the three suite apps stamp it; the Dockerfile and publish pass the commit; crash span and Telemetry resource carry it.
 
+
+## Notes
+
+**2026-12-13T02:30:55Z**
+
+Fixed a regression: the define compiled the commit into every chunk, workers included, so the hashed entry changed on every commit even with no client change, AppVersion offered an update after every deploy and browser caches reset. The commit now goes into index.html as <meta name="sth-life-commit"> through the stampCommit Vite plugin (BuildId.ts) and Build.current() reads it from the document; viteDefine is gone. Two habits builds with different STH_LIFE_COMMIT values gave the same 26 asset files byte for byte, and only the meta in index.html differed.
