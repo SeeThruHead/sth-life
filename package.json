@@ -4,7 +4,8 @@
   "workspaces": [
     "apps/*",
     "packages/*",
-    "packages/habits/*"
+    "packages/habits/*",
+    "packages/bug-report/*"
   ],
   "type": "module",
   "scripts": {

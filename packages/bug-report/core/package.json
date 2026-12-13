@@ -1,0 +1,33 @@
+{
+  "name": "@sth-life/bug-report-core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "typecheck": "effect-tsgo tsrs -p tsconfig.json",
+    "lint": "bun --bun effect-tsgo --tsrs-lint oxlint -c ../../lint/oxlintrc.json src",
+    "test": "bun --bun vitest run",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test:related": "bun --bun vitest related --run"
+  },
+  "dependencies": {
+    "effect": "4.1.2"
+  },
+  "devDependencies": {
+    "@effect/platform-bun": "4.1.2",
+    "@effect/tsgo": "0.67.7",
+    "@effect/vitest": "4.1.2",
+    "@sth-life/lint": "workspace:*",
+    "@sth-life/testing": "workspace:*",
+    "@types/bun": "1.4.3",
+    "@vitest/coverage-istanbul": "5.0.5",
+    "fast-check": "4.10.2",
+    "oxfmt": "0.73.0",
+    "oxlint": "1.91.0",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  }
+}
