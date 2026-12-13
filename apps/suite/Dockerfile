@@ -5,6 +5,8 @@ COPY . .
 RUN bun install --frozen-lockfile --ignore-scripts --filter habits --filter wish-farm --filter budget --filter ynab-connector --filter rewards --filter suite
 ARG VITE_POCKET_ID=true
 ENV VITE_POCKET_ID=$VITE_POCKET_ID
+ARG STH_LIFE_COMMIT=unstamped
+ENV STH_LIFE_COMMIT=$STH_LIFE_COMMIT
 RUN cd apps/habits && bun run build:client
 RUN cd apps/wish-farm && bun run build:client
 RUN cd apps/budget && bun run build:client

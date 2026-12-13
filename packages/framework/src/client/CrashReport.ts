@@ -1,6 +1,8 @@
 import { Option } from "effect"
+import type { BuildId } from "./BuildId.ts"
 
 export type Crash = {
+  readonly build: BuildId
   readonly error: { readonly name: string; readonly message: string; readonly stack: string }
   readonly during: string | null
   readonly url: string
@@ -19,7 +21,13 @@ export const crashSpan = (serviceName: string, crash: Crash) => {
   return {
     resourceSpans: [
       {
-        resource: { attributes: [attribute("service.name", serviceName)] },
+        resource: {
+          attributes: [
+            attribute("service.name", serviceName),
+            attribute("service.version", crash.build.commit),
+            attribute("app.build.entry", crash.build.entry)
+          ]
+        },
         scopeSpans: [
           {
             scope: { name: "foldkit" },

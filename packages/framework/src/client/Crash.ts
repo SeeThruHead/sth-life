@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect"
 import type { CrashConfig, CrashContext } from "foldkit/runtime"
+import * as Build from "./api/Build.ts"
 import { CrashScreen } from "./components/layout/CrashScreen.ts"
 import { crashSpan, messageName, reloads } from "./CrashReport.ts"
 import type { Crash } from "./CrashReport.ts"
@@ -38,6 +39,7 @@ export const crashHandling = <Model, Message>(
     const now = nowMillis()
     const reloading = reloads(now, storedNumber(crashedAtKey))
     send(origin, serviceName, {
+      build: Build.current(),
       error: {
         name: context.error.name,
         message: context.error.message,

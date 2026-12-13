@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { Option } from "effect"
+import { read } from "./BuildId.ts"
 import { crashSpan, messageName, quietWindowMillis, reloads } from "./CrashReport.ts"
 
+const build = read({ stamped: "0123456789abcdef0123456789abcdef01234567", entrySrc: "/assets/index-B3x9_aQ1.js" })
+
 describe("a front-end crash", () => {
-  it("is reported as one failed span carrying the error, its stack and what the app was doing", () => {
+  it("is reported as one failed span carrying the build, the error, its stack and what the app was doing", () => {
     const payload = crashSpan("habits-web", {
+      build,
       error: { name: "TypeError", message: "x is undefined", stack: "TypeError: x is undefined\n at view" },
       during: "Loaded",
       url: "https://habits.example/today",
@@ -16,7 +20,9 @@ describe("a front-end crash", () => {
     const span = payload.resourceSpans[0]?.scopeSpans[0]?.spans[0]
 
     expect(payload.resourceSpans[0]?.resource.attributes).toEqual([
-      { key: "service.name", value: { stringValue: "habits-web" } }
+      { key: "service.name", value: { stringValue: "habits-web" } },
+      { key: "service.version", value: { stringValue: "0123456789abcdef0123456789abcdef01234567" } },
+      { key: "app.build.entry", value: { stringValue: "index-B3x9_aQ1.js" } }
     ])
     expect(span).toMatchObject({
       name: "Crash",
@@ -30,6 +36,7 @@ describe("a front-end crash", () => {
     })
     expect(
       crashSpan("habits-web", {
+        build,
         error: { name: "Error", message: "", stack: "" },
         during: null,
         url: "",

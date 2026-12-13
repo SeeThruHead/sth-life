@@ -1,10 +1,8 @@
 import { Context, Effect, Layer, Ref } from "effect"
 import { FetchHttpClient, HttpClient } from "effect/http"
+import { loadedEntry } from "./Build.ts"
 
 const entryOf = (html: string): string | undefined => /<script[^>]*\ssrc="([^"]+)"/.exec(html)?.[1]
-
-const loadedEntry = (): string | undefined =>
-  document.querySelector('script[type="module"][src]')?.getAttribute("src") ?? undefined
 
 const isStale = (served: string | undefined, loaded: string | undefined): boolean => {
   if (served === undefined) return false
