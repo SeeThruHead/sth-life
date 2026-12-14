@@ -186,4 +186,13 @@ describe("withCoverageBar", () => {
     expect(Array.isArray(reporters) ? reporters.length : 0).toBe(2)
     expect(Array.isArray(selected) ? selected.length : 0).toBe(2)
   })
+
+  it("follows the CI reporter of the environment it is given, not the one it runs in", async () => {
+    const ci = { ...quiet, CI: "true", CI_REPORTS: mkdtempSync(join(tmpdir(), "ci-reports-")) }
+    const reporters = (await packageSuite({ name: "kernel" }, ci)).test?.reporters
+    const selected = (await select({ pure: pureSuite(layout) }, "pure", ci)).test?.reporters
+
+    expect(Array.isArray(reporters) ? reporters.length : 0).toBe(3)
+    expect(Array.isArray(selected) ? selected.length : 0).toBe(3)
+  })
 })

@@ -178,15 +178,18 @@ export const withCoverageBar = (config: Config, environment: Environment = env):
 export const packageSuite = (suite: PackageSuite, environment: Environment = env): Promise<Config> =>
   governed(
     withCoverageBar(
-      withCi({
-        test: {
-          testTimeout,
-          name: suite.name,
-          include: [...(suite.include ?? ["src/**/*.test.ts"])],
-          ...(suite.sequential ? { sequence: { concurrent: false } } : {}),
-          coverage: fullCoverage(suite.covered ?? ["src/**"], suite.uncovered ?? [])
-        }
-      }),
+      withCi(
+        {
+          test: {
+            testTimeout,
+            name: suite.name,
+            include: [...(suite.include ?? ["src/**/*.test.ts"])],
+            ...(suite.sequential ? { sequence: { concurrent: false } } : {}),
+            coverage: fullCoverage(suite.covered ?? ["src/**"], suite.uncovered ?? [])
+          }
+        },
+        environment
+      ),
       environment
     ),
     environment
@@ -199,6 +202,6 @@ export const select = (
 ): Promise<Config> => {
   const suite = suites[chosen]
 
-  if (suite) return governed(withCoverageBar(withCi(suite), environment), environment)
+  if (suite) return governed(withCoverageBar(withCi(suite, environment), environment), environment)
   throw new Error(`Set VITEST_SUITE to one of: ${Object.keys(suites).join(", ")} (got "${chosen}")`)
 }
