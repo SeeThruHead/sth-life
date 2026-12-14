@@ -1,6 +1,8 @@
 pre-commit:
   piped: true
   commands:
+    gitleaks:
+      run: gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
     format:
       glob: "*.{ts,tsx,js,json,md,yml,yaml}"
       run: bun run --silent format:staged {staged_files}
