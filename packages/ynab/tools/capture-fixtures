@@ -3,7 +3,8 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 raw="$HOME/tmp/investigations/fixtures/raw/ynab"
 header="$HOME/.config/sth-life/ynab-header"
-mkdir -p "$raw" "$(dirname "$header")" "$here/fixtures"
+anonymized="$HOME/tmp/investigations/fixtures/ynab"
+mkdir -p "$raw" "$anonymized" "$(dirname "$header")"
 if [ ! -s "$header" ]; then
   read -r token < "$HOME/.local/share/ynab/token" || true
   umask 077

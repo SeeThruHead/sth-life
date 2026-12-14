@@ -12,7 +12,8 @@
     "format:check": "oxfmt --check",
     "test": "bun run test:pure",
     "check": "bun run typecheck && bun run lint && bun run format:check && bun run test",
-    "test:pure": "bun --bun vitest run"
+    "test:pure": "bun --bun vitest run",
+    "fixtures": "bun tools/sample-statement.ts fixtures/ws-cash-2026-09.csv"
   },
   "dependencies": {
     "@sth-life/kernel": "workspace:*",

@@ -51,11 +51,10 @@ type Txn = {
 }
 
 const [specPath, outDir] = process.argv.slice(2)
-if (specPath === undefined || outDir === undefined) throw new Error("usage: sandbox-plan <spec.json> <out folder>")
+
+if (specPath === undefined || outDir === undefined) throw new Error("usage: sample-plan <spec.json> <out folder>")
 
 const spec: Spec = await Bun.file(specPath).json()
-const fixtures = new URL("../../../packages/ynab/fixtures", import.meta.url).pathname
-const read = async (name: string) => (await Bun.file(`${fixtures}/${name}.json`)).json()
 
 const idOf = (key: string): string => {
   const hex = createHash("sha256").update(`sandbox:${key}`).digest("hex")
@@ -82,8 +81,9 @@ const pad = (value: number) => String(value).padStart(2, "0")
 
 const daysIn = (month: string): number => {
   const [year = 2000, number = 1] = month.split("-").map(Number)
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
 
-  return new Date(Date.UTC(year, number, 0)).getUTCDate()
+  return [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][number - 1] ?? 30
 }
 
 const monthsFrom = (start: string, through: string): ReadonlyArray<string> => {
@@ -105,56 +105,64 @@ const nextMonth = (month: string): string => monthsFrom(month, "9999-12")[1] ?? 
 
 const thisMonth = spec.today.slice(0, 7)
 const months = monthsFrom(spec.start, thisMonth)
+
 const categories = spec.groups.flatMap((group) =>
   group.categories.map((category) => ({ ...category, group: group.name }))
 )
+
 const happened = (txn: Txn) => txn.date <= spec.today
 
 const billTxns = categories.flatMap((category) =>
-  category.bill === undefined
-    ? []
-    : months.map((month): Txn => {
-        const bill = category.bill as Bill
-        const wobble = bill.varies === true ? 0.85 + seeded(`${category.name}${month}`) * 0.3 : 1
+  [category.bill].flatMap((bill) =>
+    bill === undefined
+      ? []
+      : months.map((month): Txn => {
+          const wobble = bill.varies === true ? 0.85 + seeded(`${category.name}${month}`) * 0.3 : 1
 
-        return {
-          date: dayIn(month, bill.day),
-          amount: -milli((category.monthly ?? 0) * wobble),
-          account: bill.account,
-          payee: bill.payee,
-          category: category.name,
-          transferTo: null,
-          key: `${category.name}:${month}`
-        }
-      })
+          return {
+            date: dayIn(month, bill.day),
+            amount: -milli((category.monthly ?? 0) * wobble),
+            account: bill.account,
+            payee: bill.payee,
+            category: category.name,
+            transferTo: null,
+            key: `${category.name}:${month}`
+          }
+        })
+  )
 )
 
 const spendTxns = categories.flatMap((category) =>
-  category.spend === undefined
-    ? []
-    : months.flatMap((month) => {
-        const spend = category.spend as Spend
-        const factor =
-          category.over === true && month === thisMonth ? 1.18 : 0.78 + seeded(`${category.name}${month}f`) * 0.2
-        const weights = Array.from(
-          { length: spend.count },
-          (_, index) => 0.4 + seeded(`${category.name}${month}${index}w`)
-        )
-        const total = weights.reduce((sum, weight) => sum + weight, 0)
+  [category.spend].flatMap((spend) =>
+    spend === undefined
+      ? []
+      : months.flatMap((month) => {
+          const factor =
+            category.over === true && month === thisMonth ? 1.18 : 0.78 + seeded(`${category.name}${month}f`) * 0.2
 
-        return weights.map((weight, index): Txn => ({
-          date: dayIn(
-            month,
-            1 + Math.floor(((index + seeded(`${category.name}${month}${index}d`)) / spend.count) * (daysIn(month) - 1))
-          ),
-          amount: -milli(((category.monthly ?? 0) * factor * weight) / total),
-          account: spend.account,
-          payee: spend.payees[Math.floor(seeded(`${category.name}${month}${index}p`) * spend.payees.length)] ?? "Store",
-          category: category.name,
-          transferTo: null,
-          key: `${category.name}:${month}:${index}`
-        }))
-      })
+          const weights = Array.from(
+            { length: spend.count },
+            (_, index) => 0.4 + seeded(`${category.name}${month}${index}w`)
+          )
+
+          const total = weights.reduce((sum, weight) => sum + weight, 0)
+
+          return weights.map((weight, index): Txn => ({
+            date: dayIn(
+              month,
+              1 +
+                Math.floor(((index + seeded(`${category.name}${month}${index}d`)) / spend.count) * (daysIn(month) - 1))
+            ),
+            amount: -milli(((category.monthly ?? 0) * factor * weight) / total),
+            account: spend.account,
+            payee:
+              spend.payees[Math.floor(seeded(`${category.name}${month}${index}p`) * spend.payees.length)] ?? "Store",
+            category: category.name,
+            transferTo: null,
+            key: `${category.name}:${month}:${index}`
+          }))
+        })
+  )
 )
 
 const payTxns = months.flatMap((month) =>
@@ -197,32 +205,25 @@ const moveTxns = months.flatMap((month) =>
 )
 
 const savingTxns = categories.flatMap((category) =>
-  category.saving === undefined
-    ? []
-    : months.flatMap((month) => {
-        const saving = category.saving as { readonly to: string; readonly day: number }
-
-        return transferPair(
-          spec.pay.account,
-          saving.to,
-          category.monthly ?? 0,
-          dayIn(month, saving.day),
-          `save:${category.name}:${month}`,
-          category.name
+  [category.saving].flatMap((saving) =>
+    saving === undefined
+      ? []
+      : months.flatMap((month) =>
+          transferPair(
+            spec.pay.account,
+            saving.to,
+            category.monthly ?? 0,
+            dayIn(month, saving.day),
+            `save:${category.name}:${month}`,
+            category.name
+          )
         )
-      })
+  )
 )
 
 const txns = [...billTxns, ...spendTxns, ...payTxns, ...moveTxns, ...savingTxns]
   .filter(happened)
-  .sort((a, b) => a.date.localeCompare(b.date))
-
-const accountOf = (name: string) => {
-  const found = spec.accounts.find((account) => account.name === name)
-  if (found === undefined) throw new Error(`no account ${name}`)
-
-  return found
-}
+  .toSorted((a, b) => a.date.localeCompare(b.date))
 
 const sumWhere = (pick: (txn: Txn) => boolean) => txns.filter(pick).reduce((sum, txn) => sum + txn.amount, 0)
 
@@ -233,20 +234,23 @@ const opening = new Map(
   ])
 )
 
+const leavesHolding = (txn: Txn, holds: ReadonlyArray<string>) => {
+  if (!holds.includes(txn.account)) return false
+
+  if (txn.transferTo === null) return false
+
+  return !holds.includes(txn.transferTo)
+}
+
 const heldIn = (month: string, category: Category) =>
-  sumWhere(
-    (txn) =>
-      txn.date.startsWith(month) &&
-      (category.holds ?? []).includes(txn.account) &&
-      txn.transferTo !== null &&
-      !(category.holds ?? []).includes(txn.transferTo)
-  )
+  sumWhere((txn) => txn.date.startsWith(month) && leavesHolding(txn, category.holds ?? []))
 
 const activityOf = (month: string, name: string) =>
   sumWhere((txn) => txn.date.startsWith(month) && txn.category === name)
 
 const budgetedOf = (month: string, category: Category): number => {
   if (category.holds !== undefined) return heldIn(month, category)
+
   if (category.buffer === true) return 0
 
   return milli(category.monthly ?? 0)
@@ -268,32 +272,60 @@ const balanceAt = (category: Category, through: string) =>
 const others = categories
   .filter((category) => category.buffer !== true)
   .reduce((sum, category) => sum + balanceAt(category, thisMonth), 0)
+
 const bufferFirst = cashEnd - others - milli(spec.readyToAssign)
+
 const budgeted = (month: string, category: Category) =>
   category.buffer === true ? (month === months[0] ? bufferFirst : 0) : budgetedOf(month, category)
 
-const [plansFile, categoriesFile, accountsFile, monthFile, monthsFile, scheduledFile, transactionsFile, payeesFile] =
-  await Promise.all(
-    [
-      "plans",
-      "categories",
-      "accounts",
-      "month-current",
-      "months",
-      "scheduled_transactions",
-      "transactions",
-      "payees"
-    ].map(read)
-  )
-
 const planId = idOf("plan")
+
 const template = {
-  account: accountsFile.data.accounts[0],
-  group: categoriesFile.data.category_groups[1],
-  category: categoriesFile.data.category_groups[1].categories[0],
-  txn: transactionsFile.data.transactions[0],
-  scheduled: scheduledFile.data.scheduled_transactions[0],
-  summary: monthsFile.data.months[0]
+  account: {
+    direct_import_linked: false,
+    direct_import_in_error: false,
+    last_reconciled_at: null,
+    debt_original_balance: null,
+    debt_interest_rates: {},
+    debt_minimum_payments: {},
+    debt_escrow_amounts: {}
+  },
+  group: {},
+  category: {
+    original_category_group_id: null,
+    goal_cadence_frequency: null,
+    goal_creation_month: null,
+    goal_percentage_complete: null,
+    goal_months_to_budget: null,
+    goal_under_funded: null,
+    goal_under_funded_formatted: null,
+    goal_under_funded_currency: null,
+    goal_overall_funded: null,
+    goal_overall_funded_formatted: null,
+    goal_overall_funded_currency: null,
+    goal_overall_left: null,
+    goal_overall_left_formatted: null,
+    goal_overall_left_currency: null,
+    goal_snoozed_at: null
+  },
+  txn: {},
+  scheduled: {},
+  summary: {}
+}
+
+const planTemplate = {
+  last_modified_on: `${spec.today}T12:00:00.000Z`,
+  date_format: { format: "YYYY-MM-DD" },
+  currency_format: {
+    iso_code: "CAD",
+    example_format: "123,456.78",
+    decimal_digits: 2,
+    decimal_separator: ".",
+    symbol_first: true,
+    group_separator: ",",
+    currency_symbol: "$",
+    display_symbol: true
+  }
 }
 
 const accountId = (name: string) => idOf(`account:${name}`)
@@ -336,6 +368,7 @@ const goalFields = (category: Category & { readonly group: string }) => {
       goal_day: null,
       goal_needs_whole_amount: null
     }
+
   if (category.monthly === undefined || category.holds !== undefined || category.buffer === true)
     return { goal_type: null, goal_target: 0, goal_cadence: null, goal_day: null, goal_needs_whole_amount: null }
 
@@ -379,11 +412,17 @@ const internalOut = (entry: { readonly name: string; readonly group: string }) =
   name: entry.name,
   hidden: false,
   internal: true,
+  note: null,
   ...amountFields("budgeted", 0),
   ...amountFields("activity", 0),
   ...amountFields("balance", 0),
   goal_type: null,
+  goal_needs_whole_amount: null,
+  goal_day: null,
+  goal_cadence: null,
   ...amountFields("goal_target", 0),
+  goal_target_month: null,
+  goal_target_date: null,
   deleted: false
 })
 
@@ -449,6 +488,7 @@ const payeeNames = [
     "Reconciliation Balance Adjustment"
   ])
 ]
+
 const payeesOut = [
   ...payeeNames
     .filter((name) => !name.startsWith("Transfer : "))
@@ -492,6 +532,7 @@ const txnOut = (txn: Txn) => ({
 })
 
 const after = months.at(-1) ?? thisMonth
+
 const nextDate = (day: number) => {
   const here = dayIn(after, day)
 
@@ -500,9 +541,8 @@ const nextDate = (day: number) => {
 
 const scheduledOut = [
   ...categories
-    .filter((category) => category.bill !== undefined)
-    .map((category) => {
-      const bill = category.bill as Bill
+    .flatMap((category) => (category.bill === undefined ? [] : [{ category, bill: category.bill }]))
+    .map(({ category, bill }) => {
       const next = nextDate(bill.day)
 
       return {
@@ -549,7 +589,7 @@ const scheduledOut = [
 ]
 
 const plan = {
-  ...plansFile.data.plans[0],
+  ...planTemplate,
   id: planId,
   name: spec.planName,
   first_month: `${spec.start}-01`,
@@ -562,7 +602,9 @@ const allCategories = (month: string) => [
 ]
 
 mkdirSync(outDir, { recursive: true })
-const write = (name: string, data: unknown) => Bun.write(`${outDir}/${name}.json`, JSON.stringify({ data }, null, 2))
+
+const write = (name: string, data: unknown) =>
+  Bun.write(`${outDir}/${name}.json`, `${JSON.stringify({ data }, null, 2)}\n`)
 
 await Promise.all([
   write("plans", { plans: [plan], default_plan: null }),
@@ -579,6 +621,7 @@ await Promise.all([
 ])
 
 const negative = spec.accounts.filter((account) => (opening.get(account.name) ?? 0) < 0).map((account) => account.name)
+
 console.log(
-  `sandbox plan: ${txns.length} transactions over ${months.join(", ")}; Ready to Assign ${money(readyAt(thisMonth)).formatted}; emergency buffer ${money(bufferFirst).formatted}${negative.length === 0 ? "" : `; NEGATIVE opening: ${negative.join(", ")}`}`
+  `sample plan: ${txns.length} transactions over ${months.join(", ")}; Ready to Assign ${money(readyAt(thisMonth)).formatted}; emergency buffer ${money(bufferFirst).formatted}${negative.length === 0 ? "" : `; NEGATIVE opening: ${negative.join(", ")}`}`
 )

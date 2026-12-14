@@ -85,7 +85,7 @@ describe("Wish Farm targets proposed from the plan", () => {
         categoryId: "c-Sample Wish",
         name: "Sample Wish",
         now: null,
-        want: { amount: dollars(622.56), by: nov13 }
+        want: { amount: dollars(450), by: nov13 }
       },
       { categoryId: "c-Savings 2026", name: "Savings 2026", now: { amount: dollars(500), by: null }, want: null }
     ])

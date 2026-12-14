@@ -70,6 +70,33 @@ describe("YNAB sample fixtures", () => {
     }).pipe(Effect.provide(Fixtures))
   )
 
+  it.effect("the fixtures are exactly what the sample plan generator makes, so nothing captured can slip in", () =>
+    Effect.gen(function* () {
+      const files = yield* Effect.promise(async () => {
+        const fixtures = new URL("../fixtures", import.meta.url).pathname
+        const tools = new URL("../tools", import.meta.url).pathname
+        const target = await mkdtemp(`${tmpdir()}/ynab-sample-`)
+
+        Bun.spawnSync(["bun", `${tools}/sample-plan.ts`, `${tools}/sample-plan.json`, target])
+
+        const names = (await readdir(fixtures)).toSorted()
+        const made = (await readdir(target)).toSorted()
+
+        const same = await Promise.all(
+          names.map(
+            async (name) =>
+              (await Bun.file(`${fixtures}/${name}`).text()) === (await Bun.file(`${target}/${name}`).text())
+          )
+        )
+
+        return { names, made, same }
+      })
+
+      assert.deepStrictEqual(files.names, files.made)
+      assert.isTrue(files.same.every(Boolean))
+    })
+  )
+
   it.effect("without YNAB_FIXTURES the client talks to the real API", () =>
     Effect.gen(function* () {
       const ynab = yield* YnabClient

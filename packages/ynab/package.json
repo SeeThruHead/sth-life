@@ -11,7 +11,8 @@
     "test": "bun --bun vitest run",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "test:related": "bun --bun vitest related --run"
+    "test:related": "bun --bun vitest related --run",
+    "fixtures": "rm -f fixtures/*.json && bun tools/sample-plan.ts tools/sample-plan.json fixtures"
   },
   "dependencies": {
     "effect": "4.1.2"

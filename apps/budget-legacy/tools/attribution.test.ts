@@ -33,10 +33,7 @@ describe("AI attribution guard", () => {
   })
 
   it("leaves ordinary messages alone", () => {
-    assert.deepStrictEqual(
-      offendingLines("Co-authored-by: Shane Keulen <shane@example.com>\nGenerated migrations"),
-      []
-    )
+    assert.deepStrictEqual(offendingLines("Co-authored-by: Shane Keulen <shane@example.com>\nGenerated migrations"), [])
   })
 
   it.effect("no tracked file carries attribution", () =>
